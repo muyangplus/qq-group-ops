@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 
-import {
-  adminApi,
-  type AdminApiPendingItem,
-  type AdminApiProfileSummary,
-} from "@/api/admin";
-import { ApiError } from "@/api/client";
+import { adminApi, type AdminApiPendingItem } from "@/api/admin";
 import EntityLabel from "@/components/EntityLabel.vue";
+import GroupSelect from "@/components/GroupSelect.vue";
+import ListPager from "@/components/ListPager.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import { useGroupScope } from "@/composables/useGroupScope";
+import { usePagedList } from "@/composables/usePagedList";
+import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
+import { formatLocaleTime } from "@/lib/format";
 import {
   GROUP_ADMIN_LEVEL,
   MODERATOR_LEVEL,
@@ -26,47 +27,26 @@ import {
  * - 两个动作都**二次确认**；拒绝可以在弹窗里写自定义理由，留空 = 指令层同一份默认文案。
  */
 
-/**
- * 列表项的本地扩展：`/api/pending` 现在会附带申请人资料摘要（学号已脱敏），
- * 但 `api/admin.ts` 里的 `AdminApiPendingItem` 还没这个可选字段 —— 按约定不改那个文件，
- * 所以在页面里交叉一个本地可选 `profile`（字段真到齐了就能直接删掉这层）。
- */
-type PendingItem = AdminApiPendingItem & {
-  profile?: AdminApiProfileSummary | undefined;
-};
-
 const session = useSessionStore();
-
-const items = ref<PendingItem[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = ref(20);
+const { groupIds } = useGroupScope();
 const groupFilter = ref("");
-const loading = ref(false);
-const error = ref("");
+
+const { items, total, page, totalPages, loading, error, load, search, goto } =
+  usePagedList<AdminApiPendingItem>({
+    pageSize: 20,
+    fetch: (paging) => adminApi.pending({ ...paging, group: groupFilter.value }),
+  });
+
+onMounted(load);
+
 const notice = ref("");
-const syncing = ref(false);
 
-/** 两个独立的弹窗目标：通过 / 拒绝各自一次确认，不共用状态。 */
-const approveTarget = ref<PendingItem | null>(null);
-const rejectTarget = ref<PendingItem | null>(null);
-const rejectReason = ref("");
-const busy = ref(false);
-
-const totalPages = computed(() =>
-  Math.max(1, Math.ceil(total.value / pageSize.value)),
-);
-const groupOptions = computed(() =>
-  (session.identity?.permissions?.groups ?? []).map((group) => group.groupId),
-);
-
-/** 群展示文本（群号 → 短码 → 完整 id），`groupId` 仍是发给后端的内部 id。 */
-function groupLabel(groupId: string): string {
-  return session.groupLabelIn(groupId);
+function fail(text: string): void {
+  error.value = text;
 }
 
 /** 操作回执里也别再露 openid：优先绑定号 / 短码，退回 `userId`。 */
-function applicantLabel(item: PendingItem): string {
+function applicantLabel(item: AdminApiPendingItem): string {
   return entityLabel(item.applicant, item.userId);
 }
 
@@ -74,7 +54,7 @@ function applicantLabel(item: PendingItem): string {
  * 「申请人资料」列：后端只把填过的字段给出来，所以拼出来是「姓名 · 班级 · 学院 · 年级 · 学号」，
  * 缺的字段直接跳过；一个字段都没有时说明这人在资料卡里什么都没填。
  */
-function profileText(item: PendingItem): string {
+function profileText(item: AdminApiPendingItem): string {
   const profile = item.profile;
   if (!profile) {
     return "";
@@ -91,26 +71,6 @@ function profileText(item: PendingItem): string {
     .join(" · ");
 }
 
-async function load(): Promise<void> {
-  loading.value = true;
-  try {
-    const result = await adminApi.pending({
-      page: page.value,
-      pageSize: pageSize.value,
-      group: groupFilter.value,
-    });
-    items.value = result.items;
-    total.value = result.total;
-    error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-onMounted(load);
-
 function canDecide(groupId: string): boolean {
   return session.levelIn(groupId) >= GROUP_ADMIN_LEVEL;
 }
@@ -120,34 +80,31 @@ function canSync(groupId: string): boolean {
   return session.levelIn(groupId) >= MODERATOR_LEVEL;
 }
 
+const { pending: syncing, run: runSync } = useTask(fail);
+
 /** 同步是**群维度**的：没有「全部群」同步，所以必须先选一个具体群。 */
 async function sync(): Promise<void> {
   const group = groupFilter.value;
   if (group === "") {
-    error.value = "请先选择一个群：同步官方队列是群维度的，没有「全部群」同步。";
+    fail("请先选择一个群：同步官方队列是群维度的，没有「全部群」同步。");
     return;
   }
-  syncing.value = true;
-  try {
+  await runSync(async () => {
     const result = await adminApi.syncJoinRequests(group);
     notice.value = result.message;
-    error.value = "";
     await load();
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    syncing.value = false;
-  }
+  });
 }
 
-function openApprove(item: PendingItem): void {
-  approveTarget.value = item;
-}
+/** 两个独立的弹窗目标：通过 / 拒绝各自一次确认，不共用状态。 */
+const approveTarget = ref<AdminApiPendingItem | null>(null);
+const rejectTarget = ref<AdminApiPendingItem | null>(null);
+const rejectReason = ref("");
+const { pending: busy, run: runDecision } = useTask(fail);
 
-function openReject(item: PendingItem): void {
+function openReject(item: AdminApiPendingItem): void {
   rejectTarget.value = item;
   rejectReason.value = "";
-  busy.value = false;
 }
 
 async function confirmApprove(): Promise<void> {
@@ -155,17 +112,12 @@ async function confirmApprove(): Promise<void> {
   if (!item) {
     return;
   }
-  busy.value = true;
-  try {
+  await runDecision(async () => {
     const result = await adminApi.approveJoin(item.requestId);
     notice.value = `${result.message}（${applicantLabel(item)}）`;
     approveTarget.value = null;
     await load();
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    busy.value = false;
-  }
+  });
 }
 
 async function confirmReject(): Promise<void> {
@@ -173,27 +125,12 @@ async function confirmReject(): Promise<void> {
   if (!item) {
     return;
   }
-  busy.value = true;
-  try {
+  await runDecision(async () => {
     const result = await adminApi.rejectJoin(item.requestId, rejectReason.value);
     notice.value = `${result.message}（${applicantLabel(item)}）`;
     rejectTarget.value = null;
     await load();
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function goto(next: number): Promise<void> {
-  page.value = Math.min(Math.max(1, next), totalPages.value);
-  await load();
-}
-
-function formatTime(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+  });
 }
 </script>
 
@@ -203,12 +140,13 @@ function formatTime(value: string): string {
 
     <div class="toolbar">
       <label for="group-filter">群</label>
-      <select id="group-filter" v-model="groupFilter" @change="goto(1)">
-        <option value="">（我够权限的全部群）</option>
-        <option v-for="groupId in groupOptions" :key="groupId" :value="groupId">
-          {{ groupLabel(groupId) }}
-        </option>
-      </select>
+      <GroupSelect
+        id="group-filter"
+        v-model="groupFilter"
+        :group-ids="groupIds"
+        empty-label="（我够权限的全部群）"
+        @change="search"
+      />
       <button type="button" class="link" :disabled="loading" @click="load">
         刷新
       </button>
@@ -249,7 +187,7 @@ function formatTime(value: string): string {
             <div class="row-title">
               <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
               <EntityLabel :entity="item.group" :fallback="item.groupId" />
-              <span class="hint">{{ formatTime(item.createdAt) }}</span>
+              <span class="hint">{{ formatLocaleTime(item.createdAt) }}</span>
             </div>
             <div class="hint">
               申请人 <EntityLabel :entity="item.applicant" :fallback="item.userId" />
@@ -270,7 +208,7 @@ function formatTime(value: string): string {
               type="button"
               :disabled="!canDecide(item.groupId)"
               :title="canDecide(item.groupId) ? '通过' : '需要该群的群管理员（130）'"
-              @click="openApprove(item)"
+              @click="approveTarget = item"
             >
               通过
             </button>
@@ -288,20 +226,7 @@ function formatTime(value: string): string {
       </li>
     </ul>
 
-    <div class="pager">
-      <button type="button" class="link" :disabled="page <= 1" @click="goto(page - 1)">
-        上一页
-      </button>
-      <span class="hint">第 {{ page }} / {{ totalPages }} 页</span>
-      <button
-        type="button"
-        class="link"
-        :disabled="page >= totalPages"
-        @click="goto(page + 1)"
-      >
-        下一页
-      </button>
-    </div>
+    <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
 
     <ModalDialog
       :open="approveTarget !== null"

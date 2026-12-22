@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -98,8 +98,30 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   const read = (relative: string): string =>
     readFileSync(`${ROOT}web/src/${relative}`, "utf8");
 
+  /** `web/src/<目录>` 下的源码文件（不含单测；目录不存在 = 没有拆分）。 */
+  const sourcesIn = (directory: string): string[] =>
+    existsSync(`${ROOT}web/src/${directory}`)
+      ? readdirSync(`${ROOT}web/src/${directory}`, { recursive: true })
+          .map((entry) => `${directory}/${String(entry).replaceAll("\\", "/")}`)
+          .filter((file) => /\.(vue|ts)$/u.test(file) && !file.endsWith(".spec.ts"))
+          .sort()
+      : [];
+
+  /**
+   * 一个页面的全部源码：`views/XxxView.vue` + 它自己的区块目录 `views/xxx/`
+   * （页面太长时按区块拆进同名目录，契约看的是整个页面）。
+   */
+  const readPage = (name: string): string =>
+    [`views/${name}View.vue`, ...sourcesIn(`views/${name.toLowerCase()}`)]
+      .map(read)
+      .join("\n");
+
+  /** 接口层的全部源码：汇总文件 + 按业务域拆开的 `api/admin/`。 */
+  const readApi = (): string =>
+    ["api/admin.ts", ...sourcesIn("api/admin")].map(read).join("\n");
+
   it("api/admin.ts 覆盖全部已实现的端点", () => {
-    const source = read("api/admin.ts");
+    const source = readApi();
 
     for (const endpoint of [
       "/api/status",
@@ -147,10 +169,10 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("P1 只读页：处罚 / 黑名单 / 申诉 / 投递都挂上了，且都只读", () => {
-    const punishments = read("views/PunishmentsView.vue");
-    const blacklist = read("views/BlacklistView.vue");
-    const appeals = read("views/AppealsView.vue");
-    const deliveries = read("views/DeliveriesView.vue");
+    const punishments = readPage("Punishments");
+    const blacklist = readPage("Blacklist");
+    const appeals = readPage("Appeals");
+    const deliveries = readPage("Deliveries");
     const router = read("router.ts");
     const app = read("App.vue");
 
@@ -174,9 +196,9 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("P2 写操作：被处罚 / 被拉黑人 / 申诉人只有二次确认后才动手", () => {
-    const punishments = read("views/PunishmentsView.vue");
-    const blacklist = read("views/BlacklistView.vue");
-    const appeals = read("views/AppealsView.vue");
+    const punishments = readPage("Punishments");
+    const blacklist = readPage("Blacklist");
+    const appeals = readPage("Appeals");
 
     // 处罚动作：与指令层同一服务；不可逆动作要写明后果
     expect(punishments).toContain("adminApi.punish");
@@ -201,12 +223,12 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("通知页：门槛（240，二次确认）+ 测试推送（只发自己）+ 订阅口径说明", () => {
-    const view = read("views/NotifyView.vue");
+    const view = readPage("Notify");
     const router = read("router.ts");
 
     expect(view).toContain("adminApi.notifyTopics");
     // 服务端回的是 `{ topics }`，客户端要拆包（以前当数组用，表格永远是空的）
-    expect(read("api/admin.ts")).toContain(".topics");
+    expect(readApi()).toContain(".topics");
     expect(view).toContain("adminApi.setNotifyLevel");
     expect(view).toContain("adminApi.resetNotifyLevels");
     expect(view).toContain("adminApi.sendNotifyTest");
@@ -223,7 +245,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("规则页：关键词增删 + 恢复继承（字段级 / 整群都要确认）", () => {
-    const view = read("views/RulesView.vue");
+    const view = readPage("Rules");
 
     expect(view).toContain("adminApi.ruleKeywords");
     expect(view).toContain("adminApi.resetRuleFields");
@@ -235,7 +257,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("别名页：平台超管专属，增删都二次确认", () => {
-    const view = read("views/AliasesView.vue");
+    const view = readPage("Aliases");
     const router = read("router.ts");
     const app = read("App.vue");
 
@@ -251,7 +273,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("待审批页：申请人资料摘要 + 同步官方队列（120 起）", () => {
-    const source = read("views/PendingView.vue");
+    const source = readPage("Pending");
 
     expect(source).toContain("profile");
     expect(source).toContain("adminApi.syncJoinRequests");
@@ -259,7 +281,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("审计页：导出 CSV 的同源链接（完整那份只给平台超管）", () => {
-    const source = read("views/AuditView.vue");
+    const source = readPage("Audit");
 
     expect(source).toContain("adminApi.auditExportUrl");
     expect(source).toContain("full: true");
@@ -267,7 +289,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("待审批页：列表 + 二次确认弹窗 + 按 130 禁用按钮", () => {
-    const source = read("views/PendingView.vue");
+    const source = readPage("Pending");
 
     expect(source).toContain("adminApi.pending");
     expect(source).toContain("adminApi.approveJoin");
@@ -278,7 +300,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("状态页：只对平台超管发请求（服务端也会 403）", () => {
-    const view = read("views/StatusView.vue");
+    const view = readPage("Status");
     const app = read("App.vue");
 
     expect(view).toContain("adminApi.status");
@@ -290,7 +312,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("配置页：只有热改项可写，`.env` 只读；同样只给平台超管", () => {
-    const view = read("views/SettingsView.vue");
+    const view = readPage("Settings");
     const app = read("App.vue");
 
     expect(view).toContain("adminApi.settings");
@@ -323,7 +345,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("审计页：非超管必须先选群（服务端不带 group 回 400）", () => {
-    const source = read("views/AuditView.vue");
+    const source = readPage("Audit");
 
     expect(source).toContain("adminApi.audit");
     expect(source).toContain("MODERATOR_LEVEL");
@@ -331,7 +353,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("规则页：读用 120 / 写用 130，提交前给 diff", () => {
-    const source = read("views/RulesView.vue");
+    const source = readPage("Rules");
 
     expect(source).toContain("adminApi.rules");
     expect(source).toContain("adminApi.updateRule");
@@ -343,7 +365,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("活动页：三个状态动作 + 名单 CSV 下载链接", () => {
-    const source = read("views/ActivitiesView.vue");
+    const source = readPage("Activities");
 
     expect(source).toContain("adminApi.activities");
     expect(source).toContain("adminApi.setActivityStatus");
@@ -367,8 +389,8 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("报表页（E5）：四块聚合 + 两档 CSV，全量只有超管能选", () => {
-    const source = read("views/ReportsView.vue");
-    const api = read("api/admin.ts");
+    const source = readPage("Reports");
+    const api = readApi();
     const app = read("App.vue");
 
     expect(source).toContain("adminApi.reports");
@@ -392,8 +414,8 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("权限页（P3）：只有平台超管能用，改权限要二次确认", () => {
-    const source = read("views/PermissionsView.vue");
-    const api = read("api/admin.ts");
+    const source = readPage("Permissions");
+    const api = readApi();
     const app = read("App.vue");
 
     expect(source).toContain("adminApi.permissions");
@@ -413,8 +435,8 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
   });
 
   it("身份页（P3）：只读展示映射，写（代绑）不搬", () => {
-    const source = read("views/IdentitiesView.vue");
-    const api = read("api/admin.ts");
+    const source = readPage("Identities");
+    const api = readApi();
     const app = read("App.vue");
 
     expect(source).toContain("adminApi.identities");
@@ -431,7 +453,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
 
   it("外壳与概览不直接渲染登录账号的 openid（正文出 QQ号 / 短码）", () => {
     const app = read("App.vue");
-    const dashboard = read("views/DashboardView.vue");
+    const dashboard = readPage("Dashboard");
 
     // 顶栏 / 概览的登录账号都要走 EntityLabel（QQ号 → 短码 → 长 id 收进「详情」）
     expect(app).toContain("EntityLabel");
@@ -459,25 +481,14 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     // 走的是展示函数的调用（返回的是展示名，不是原始 id）
     const interpolation = new RegExp(`\\{\\{[^}()]*\\.${idField}\\b[^}()]*\\}\\}`, "u");
 
-    for (const file of [
+    // 全部组件都扫（不手工列名单，拆出来的新区块也逃不掉）
+    const files = [
       "App.vue",
-      "views/ActivitiesView.vue",
-      "views/AliasesView.vue",
-      "views/AppealsView.vue",
-      "views/AuditView.vue",
-      "views/BlacklistView.vue",
-      "views/DashboardView.vue",
-      "views/DeliveriesView.vue",
-      "views/IdentitiesView.vue",
-      "views/NotifyView.vue",
-      "views/PendingView.vue",
-      "views/PermissionsView.vue",
-      "views/PunishmentsView.vue",
-      "views/ReportsView.vue",
-      "views/RulesView.vue",
-      "views/SettingsView.vue",
-      "views/StatusView.vue",
-    ]) {
+      ...sourcesIn("components"),
+      ...sourcesIn("views"),
+    ].filter((file) => file.endsWith(".vue"));
+    expect(files.length).toBeGreaterThanOrEqual(17);
+    for (const file of files) {
       const source = read(file);
       source.split("\n").forEach((line, index) => {
         if (!interpolation.test(line)) {

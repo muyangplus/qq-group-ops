@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 
-import { adminApi, type AdminApiAliasItem } from "@/api/admin";
-import { ApiError } from "@/api/client";
+import {
+  adminApi,
+  type AdminApiAliasItem,
+  type AdminApiAliasResult,
+} from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
+import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -26,7 +30,6 @@ const session = useSessionStore();
 const allowed = computed(() => session.isSuperAdmin);
 
 const aliases = ref<AdminApiAliasItem[]>([]);
-const loading = ref(false);
 const error = ref("");
 /** 写操作回执（后端已经用「别名 X → Y（类型）」这种中文，直接显示）。 */
 const notice = ref("");
@@ -36,12 +39,18 @@ const noticeOk = ref(true);
 /** 新增 / 覆盖表单；`overwriteConfirming` 只在「这个别名已经存在」时开二次确认。 */
 const alias = ref("");
 const target = ref("");
-const submitting = ref(false);
 const overwriteConfirming = ref(false);
 
 /** 正在二次确认删除的那条（`null` = 没有弹窗）。 */
 const removeTarget = ref<AdminApiAliasItem | null>(null);
-const removeBusy = ref(false);
+
+function fail(text: string): void {
+  error.value = text;
+}
+
+const { pending: loading, run: runLoad } = useTask(fail);
+const { pending: submitting, run: runSave } = useTask(fail);
+const { pending: removeBusy, run: runRemove } = useTask(fail);
 
 /** 类型码 → 人话；服务端将来加了新类型也不会显示成空白。 */
 const KIND_LABELS: Record<string, string> = {
@@ -80,16 +89,10 @@ async function load(): Promise<void> {
   if (!allowed.value) {
     return;
   }
-  loading.value = true;
-  try {
-    const response = await adminApi.aliases();
-    aliases.value = response.aliases;
+  await runLoad(async () => {
+    aliases.value = (await adminApi.aliases()).aliases;
     error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
+  });
 }
 
 onMounted(load);
@@ -107,23 +110,24 @@ function submit(): void {
   void save();
 }
 
-/** 保存：成功后用返回的 `aliases` **整体替换**表格（不用再拉一次）。 */
+/**
+ * 写操作的回执带着**整张新表**：直接替换，不用再拉一次。
+ * 删除时不管有没有删掉（`ok=false` = 本来就不存在），也都以它为准。
+ */
+function applyResult(result: AdminApiAliasResult): void {
+  notice.value = result.message;
+  noticeOk.value = result.ok;
+  aliases.value = result.aliases;
+  error.value = "";
+}
+
 async function save(): Promise<void> {
-  submitting.value = true;
-  try {
-    const response = await adminApi.setAlias(alias.value.trim(), target.value.trim());
-    notice.value = response.message;
-    noticeOk.value = response.ok;
-    aliases.value = response.aliases;
-    error.value = "";
+  await runSave(async () => {
+    applyResult(await adminApi.setAlias(alias.value.trim(), target.value.trim()));
     overwriteConfirming.value = false;
     alias.value = "";
     target.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    submitting.value = false;
-  }
+  });
 }
 
 function openRemove(entry: AdminApiAliasItem): void {
@@ -136,20 +140,10 @@ async function confirmRemove(): Promise<void> {
   if (entry === null) {
     return;
   }
-  removeBusy.value = true;
-  try {
-    const response = await adminApi.removeAlias(entry.alias);
-    notice.value = response.message;
-    noticeOk.value = response.ok;
-    // 删除后不管有没有删掉（`ok=false` = 本来就不存在），都以后端返回的整表为准
-    aliases.value = response.aliases;
-    error.value = "";
+  await runRemove(async () => {
+    applyResult(await adminApi.removeAlias(entry.alias));
     removeTarget.value = null;
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    removeBusy.value = false;
-  }
+  });
 }
 </script>
 
