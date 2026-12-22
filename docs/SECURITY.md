@@ -9,10 +9,11 @@
 | 方式 | 频率 | 入口 | 结果落点 |
 |---|---|---|---|
 | 自动 | 每周一 03:17 UTC | GitHub Actions **安全审计**（`.github/workflows/security-audit.yml`） | 失败自动开 / 更新 issue（标题含「依赖审计失败」），完整报告存 artifact |
-| 手动 | 发版前、升级依赖后、收到漏洞通告时 | `pnpm check:audit` | 本地终端输出 |
+| 手动 | 发版前、升级依赖后、收到漏洞通告时 | `pnpm check:audit`、`pnpm check:audit:web` | 本地终端输出 |
 | 人工 | 每季度 | 第 5 节的检查清单 | 勾选结果记进 issue / PR 描述 |
 
-`pnpm check:audit` = `pnpm audit --audit-level=high`：**只有 high / critical 算失败**；
+`pnpm check:audit` 审根目录，`pnpm check:audit:web` 审管理后台网页（`web/` 有自己的锁文件），
+都用 `--audit-level=high`：**只有 high / critical 算失败**；
 `moderate` 及以下不阻塞，但要记进当次 issue，攒到批量升级一起处理。
 
 ## 2. 处置流程（发现漏洞后）
@@ -53,7 +54,7 @@ high 一周内处置或记例外。
 
 | 检查项 | 频率 | 怎么做 | 通过判据 |
 |---|---|---|---|
-| 依赖漏洞 | 每周 + 发版前 | `pnpm check:audit` | 无 high / critical，或已在第 6 节记例外 |
+| 依赖漏洞 | 每周 + 发版前 | `pnpm check:audit`、`pnpm check:audit:web` | 无 high / critical，或已在第 6 节记例外 |
 | 仓库无凭证泄漏 | 每次提交 | `test/privacyGuard.test.ts` + 人工扫 `git diff` | 无 token、无真实标识（openid / 群号 / QQ号 / 学号） |
 | 外部输入校验 | 涉及外部输入的改动 | 单测覆盖非法值分支 | 非法值被拒绝且**不改库**（例如规则字段解析） |
 | 权限校验 | 新增指令 / 回调 | 单测 + 真机 | 服务端校验（客户端限制不算），越权返回「权限不足」 |
