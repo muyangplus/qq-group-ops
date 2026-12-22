@@ -531,7 +531,7 @@ CD 每次只传**两个文件**，标记最后落地：
 机器人每个扫描周期扫一次 `incoming/`，看到标记才动手：
 **sha256 校验**（防半传）→ 解到 `data/incoming/<版本>/` → 用 `distFingerprint()` 与包内
 `build-info.json` **自证** → **先私信超管一张「发现新版本」卡**（含计划时刻 +「取消自动应用 /
-立即应用并重启」两个按钮）→ 等宽限期（`deployRestartDelayMinutes`，默认 **10 分钟**）→
+立即应用」两个按钮）→ 等宽限期（`deployRestartDelayMinutes`，默认 **10 分钟**）→
 **整目录替换** `dist/` `web/dist/` `scripts/`（`data/`、`.env`、`logs/` **绝不碰**）→
 走既有「自检 → respawn」重启。
 成功写 `data/deploy-state.json` 与 `data/deploy-receipt.json`，把包归档到 `data/packages/`
@@ -539,7 +539,7 @@ CD 每次只传**两个文件**，标记最后落地：
 **运行中的机器人不受影响**。
 「取消」= **放弃这份投递**：产物一个字节都不动，`incoming/` 里那两个文件改名
 `*.cancelled-<ts>` 留证（所以它不会自己生效，也不会在下次重启进程后又冒出来）—— 想上线就重新发布一次；
-也可以点「立即应用并重启」跳过宽限期。
+也可以点「立即应用」跳过宽限期。
 
 ### 首次安装，或服务器上还没有安装器的老版本
 
@@ -570,7 +570,7 @@ sha256sum incoming/deploy-<版本>.tgz
 grep -o '"sha256":[^,]*' incoming/deploy-<版本>.json
 
 # ③ 剩下的交给机器人：下个扫描周期（scanIntervalMs，默认 1 分钟）它会校验并私信超管
-#    「发现新版本 · 计划 N 分钟后自动应用并重启」；想马上上线就点卡上的「立即应用并重启」，
+#    「发现新版本 · 计划 N 分钟后自动应用并重启」；想马上上线就点卡上的「立即应用」，
 #    想先不上就点「取消自动应用」（这份投递会被放弃，两个文件改名 *.cancelled-<ts> 留证）。
 #    想立刻看结果：
 tail -f logs/qq-group-ops.log | grep -i deploy
