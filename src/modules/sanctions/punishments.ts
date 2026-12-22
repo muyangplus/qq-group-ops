@@ -201,7 +201,21 @@ export class PunishmentService {
     if (record.status === "released") {
       return { ok: false, text: `处罚 ${label(record)} 已经解除过了。`, record };
     }
-    const undone = await this.undo(record);
+    const { undone, unmuteError } = await this.undo(record);
+    if (unmuteError !== undefined && !muteMayBeGone(record, this.now())) {
+      // 官方没解禁成功：记录保持「生效中」，可以重试；已撤销的黑名单如实记下
+      const kept =
+        record.actions.blacklist === ""
+          ? record
+          : this.update(record, { actions: { ...record.actions, blacklist: "" } });
+      return {
+        ok: false,
+        text:
+          `解除禁言失败：${unmuteError}。处罚 ${label(kept)} 仍在生效，请稍后重试，或在群里手动解除禁言。` +
+          (undone.length > 0 ? `（已完成：${undone.join("、")}）` : ""),
+        record: kept,
+      };
+    }
     const updated = this.update(record, {
       actions: { ...record.actions, muted: false, blacklist: "" },
       status: "released",
@@ -214,24 +228,32 @@ export class PunishmentService {
         (undone.length > 0 ? `：${undone.join("、")}` : "") +
         (record.actions.recalled || record.actions.kicked
           ? "（已撤回的消息与已移出的成员无法恢复）"
-          : "。"),
+          : "。") +
+        (unmuteError !== undefined
+          ? "官方解禁没有成功；当事人如仍在群里且被禁言，需要管理员手动解除。"
+          : ""),
       record: updated,
     };
   }
 
-  /** 逐项撤销能撤销的动作，返回撤销成功的那些。 */
-  private async undo(record: PunishmentRecord): Promise<string[]> {
+  /** 逐项撤销能撤销的动作：返回撤销成功的那些，以及官方解禁失败的原因。 */
+  private async undo(
+    record: PunishmentRecord,
+  ): Promise<{ undone: string[]; unmuteError: string | undefined }> {
     const { groupId, userId, actions } = record;
     const undone: string[] = [];
+    let unmuteError: string | undefined;
     if (actions.muted) {
       try {
         await this.api.muteGroupMember(groupId, userId, 0);
         undone.push("解除禁言");
       } catch (error) {
-        // 与 MessageGuard 一致：单个官方动作失败只记日志，不阻塞其余动作
+        // 单个官方动作失败不阻塞其余动作，由 `release` 决定能不能算「已解除」
+        unmuteError = formatError(error);
         log.warn("punishment action failed", {
           action: "unmute",
-          error: formatError(error),
+          recordId: record.recordId,
+          error: unmuteError,
         });
       }
     }
@@ -244,7 +266,7 @@ export class PunishmentService {
         undone.push("解除全局黑名单");
       }
     }
-    return undone;
+    return { undone, unmuteError };
   }
 
   /** 卡片动作：修改禁言时长（`seconds<=0` = 解除禁言）。 */
@@ -456,6 +478,21 @@ export class PunishmentService {
       createdAt: this.now(),
     });
   }
+}
+
+/**
+ * 官方解禁失败时，禁言是否本来就可能已经不存在：当时没禁成功、当事人已被移出群、或禁言已到期。
+ *
+ * 这几种情况重试也不会成功，不能让记录永远解除不掉；`detail` 是执行明细，如 `recall+mute_failed`。
+ */
+function muteMayBeGone(record: PunishmentRecord, now: Date): boolean {
+  const steps = record.detail.split("+");
+  const { kicked, muteDurationSeconds } = record.actions;
+  return (
+    steps.includes("mute_failed") ||
+    (kicked && !steps.includes("remove_failed")) ||
+    record.updatedAt.getTime() + muteDurationSeconds * 1000 <= now.getTime()
+  );
 }
 
 function label(record: PunishmentRecord): string {

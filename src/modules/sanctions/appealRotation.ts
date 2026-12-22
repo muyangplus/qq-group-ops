@@ -25,6 +25,8 @@ export type AppealForward =
  */
 export class AppealRotation {
   private readonly assignments = new Map<string, AppealAssignment>();
+  /** 每条申诉已经派给过谁（判断是否轮完一圈）。 */
+  private readonly assigned = new Map<string, Set<string>>();
   /** 每个群的下一个值班起点（让多条申诉轮流落在不同人身上）。 */
   private readonly groupCursor = new Map<string, number>();
 
@@ -41,6 +43,7 @@ export class AppealRotation {
   /** 清掉已处理申诉的值班记录（避免内存无限增长）。 */
   public release(appealId: string): void {
     this.assignments.delete(appealId);
+    this.assigned.delete(appealId);
   }
 
   /** 首次派单：按群内游标取一位，游标前进。 */
@@ -57,7 +60,7 @@ export class AppealRotation {
     return this.assign(appealId, moderators[cursor % moderators.length]!, 1);
   }
 
-  /** 超时则转给当前值班人的下一位；轮到列表末尾就不再转派，等有人处理。 */
+  /** 超时则转给当前值班人之后、还没派过的下一位（到末尾绕回开头）；都派过就不再转，等有人处理。 */
   public forwardIfStale(
     groupId: string,
     appealId: string,
@@ -76,7 +79,11 @@ export class AppealRotation {
       return { kind: "none" };
     }
     // 当前值班人已不在列表里时 indexOf 为 -1，正好从第一位开始
-    const next = moderators[moderators.indexOf(current.holderId) + 1];
+    const start = moderators.indexOf(current.holderId) + 1;
+    const assigned = this.assigned.get(appealId);
+    const next = [...moderators.slice(start), ...moderators.slice(0, start)].find(
+      (userId) => !assigned?.has(userId),
+    );
     if (next === undefined) {
       this.assign(appealId, current.holderId, current.attempt);
       return { kind: "exhausted", attempts: current.attempt };
@@ -94,6 +101,8 @@ export class AppealRotation {
   ): AppealAssignment {
     const assignment = { holderId, attempt, assignedAt: this.now() };
     this.assignments.set(appealId, assignment);
+    const assigned = this.assigned.get(appealId) ?? new Set<string>();
+    this.assigned.set(appealId, assigned.add(holderId));
     return assignment;
   }
 }
