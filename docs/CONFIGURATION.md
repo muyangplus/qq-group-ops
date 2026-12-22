@@ -251,6 +251,8 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `joinSyncIntervalMs` | `600000` | 入群申请**对账**周期（毫秒，默认 10 分钟）；`0` = 关闭（只在 `/sync` 时对账） |
 | `scheduledAnnounceEnabled` | 关 | 定时发言**总开关**（见 `/announce` 一节） |
 | `scheduledAnnounceHourlyLimit` | `6` | 定时发言**每群每小时上限**；`0` = 不限制 |
+| `dbBackupIntervalHours` | `24` | SQLite **定时备份**的间隔（小时，最大 720）；`0` = 关闭。PostgreSQL 不由机器人备份。见 [OPERATIONS.md](./OPERATIONS.md)「备份与恢复（SQLite）」 |
+| `dbBackupKeep` | `7` | 定时备份保留最近几份（1–365） |
 | `adminApiSessionTtlMinutes` | `720` | 管理后台会话滑动过期（分钟） |
 | `adminApiTokenTtlMinutes` | `10` | 管理后台一次性登录令牌有效期（分钟） |
 | `adminApiRateLimitPerMinute` | `60` | 管理后台每会话每分钟请求上限；`0` = 不限 |

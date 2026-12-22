@@ -189,7 +189,7 @@ export function delKeywordCard(
     return denied;
   }
   const keywords = [...ctx.configStore.get(targetGroupId).keywords];
-  if (serial < 0 || serial >= keywords.length) {
+  if (!Number.isInteger(serial) || serial < 0 || serial >= keywords.length) {
     return ruleDeniedCard(
       targetGroupId,
       "该关键词已不存在，可能已被其它操作删除。",

@@ -268,25 +268,46 @@ function findMentions(compact: Compact): Mention[] {
   for (const match of text.matchAll(SERIAL_LAST)) {
     const digitsStart = match.index + match[1]!.length;
     const serial = leadingSerial(compact, digitsStart, match[2]!);
-    if (serial === undefined) {
+    // 「计科 23-1」：班号只写一位，前面没补 0
+    const isShort =
+      serial === undefined &&
+      isSplitShortSerial(compact, digitsStart, match[2]!);
+    if (serial === undefined && !isShort) {
       continue;
     }
-    const short = serial.length === 6 ? serial.slice(2) : serial;
-    let end = digitsStart + serial.length;
+    // 「专业：材料化学 班级：2211」：字段名不是专业名的一部分
+    const words = match[1]!.replace(/(?<=.)(?:专业|班级|班号)+$/u, "");
+    const written = serial ?? match[2]!.slice(0, 3);
+    const short = written.length === 6 ? written.slice(2) : written;
+    let end = digitsStart + written.length;
     if (text[end] === "班") {
       end += 1;
     }
     add({
       start: match.index,
       end,
-      words: match[1]!.replace(/专业$/u, ""),
+      words,
       wordsStart: match.index,
-      serial: short,
+      ...(isShort ? {} : { serial: short }),
       year: short.slice(0, 2),
       number: Number(short.slice(2)),
     });
   }
   return mentions;
+}
+
+/** 两位年级、分隔、一位班号（`23-1`），后面没有连着别的数字。 */
+function isSplitShortSerial(
+  { boundary }: Compact,
+  start: number,
+  digits: string,
+): boolean {
+  return (
+    digits.length >= 3 &&
+    !boundary[start + 1] &&
+    boundary[start + 2] === true &&
+    (digits.length === 3 || boundary[start + 3] === true)
+  );
 }
 
 /**
@@ -694,12 +715,12 @@ function escapeRegExp(text: string): string {
 
 const CHINESE_DIGITS = "一二三四五六七八九";
 
-/** 全角转半角、小写，并把「十一班」这类中文班号换成数字。 */
+/** 全角转半角、小写，并把「十一班」这类中文班号换成数字（「张三班级」的「三」不是班号）。 */
 function normalize(text: string): string {
   return text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/(十)?([一二三四五六七八九])?班/gu, (whole, ten, unit) => {
+    .replace(/(十)?([一二三四五六七八九])?班(?!级)/gu, (whole, ten, unit) => {
       if (!ten && !unit) {
         return whole;
       }

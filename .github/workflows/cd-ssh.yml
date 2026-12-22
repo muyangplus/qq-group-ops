@@ -100,7 +100,7 @@ jobs:
           if [ "$FORCE_FULL_GATE" = "true" ]; then
             echo "full_gate=true：手动强制全套门禁"
           elif answer="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${SHA}&status=success&per_page=1" --jq '.total_count' 2>&1)"; then
-            if [ "$answer" = "1" ]; then
+            if [ "$answer" -ge 1 ]; then
               green="true"
             fi
           else
@@ -155,6 +155,8 @@ jobs:
       # 构建自证（ADR-0065）：把版本 / commit / dist 指纹钉进产物，机器人侧解包后据此自证。
       # 关键：`distFingerprint()` **跳过 build-info.json 自己**，所以先写文件、指纹里不含它。
       - name: 生成 dist/build-info.json（构建自证）
+        env:
+          DEPLOY_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           set -eu
           node -e '
@@ -177,7 +179,7 @@ jobs:
             }
             const info = {
               version: JSON.parse(readFileSync("package.json", "utf8")).version,
-              commit: process.env.GITHUB_SHA || "",
+              commit: process.env.DEPLOY_SHA || "",
               builtAt: new Date().toISOString(),
               distFingerprint: hash.digest("hex"),
             };
@@ -186,12 +188,14 @@ jobs:
           '
 
       - name: 记录部署来源（审计线索）
+        env:
+          DEPLOY_SHA: ${{ steps.commit.outputs.sha }}
         run: |
           {
             echo "### 部署来源"
             echo ""
             echo "- ref: \`${DEPLOY_REF}\`"
-            echo "- commit: \`${GITHUB_SHA}\`"
+            echo "- commit: \`${DEPLOY_SHA}\`"
             echo "- 触发: ${GITHUB_EVENT_NAME}"
             echo "- 执行者: ${GITHUB_ACTOR}"
           } >> "$GITHUB_STEP_SUMMARY"

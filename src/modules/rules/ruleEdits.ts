@@ -34,12 +34,12 @@ export interface RuleEdit {
 }
 
 /** 逐条增删的列表字段（例外词 / 正则 / 白名单）。 */
-export type RuleListField = 
+export type RuleListField =
   | "keywordExceptions"
   | "regexRules"
   | "userWhitelist";
 
-const RULE_LIST_FIELDS: Record<string, RuleListField> = {
+const RULE_LIST_FIELDS = new Map<string, RuleListField>(Object.entries({
   exception: "keywordExceptions",
   exceptions: "keywordExceptions",
   keywordexceptions: "keywordExceptions",
@@ -52,12 +52,12 @@ const RULE_LIST_FIELDS: Record<string, RuleListField> = {
   userwhitelist: "userWhitelist",
   白名单: "userWhitelist",
   用户白名单: "userWhitelist",
-};
+} as const));
 
 const KEYWORD_FIELDS = ["keyword", "keywords", "关键词"];
 
 export function listFieldOf(field: string): RuleListField | undefined {
-  return RULE_LIST_FIELDS[normalize(field)];
+  return RULE_LIST_FIELDS.get(normalize(field));
 }
 
 /** 整组替换某个列表字段的覆盖。 */

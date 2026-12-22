@@ -49,7 +49,7 @@ export function isHandledEventType(eventType: string): boolean {
 }
 
 /**
- * **每次都要回调**的事件类型（不按类型去重）：机器人入群 / 被移出群、好友增删、群成员加入。
+ * **每次都要回调**的事件类型（不按类型去重）：机器人入群 / 被移出群、好友增删、群成员加入、机器人权限变化。
  *
  * 这些是「变动」——每次发生都要通知订阅者；其余未处理类型（平台 bug、未支持能力）
  * 保持「每类型只通知一次」，否则一个刷屏事件会把私信打爆。
@@ -63,6 +63,11 @@ export const REPEATING_EVENT_TYPES = new Set([
   "FRIEND_DEL",
   "C2C_FRIEND_ADD",
   "C2C_FRIEND_DEL",
+  // 机器人自己的权限变化：每次都影响群管能不能用
+  "GROUP_MEMBER_ROLE_CHANGE",
+  "GROUP_BOT_PERMISSION_CHANGE",
+  "GROUP_BOT_RECV_SCOPE_CHANGE",
+  "GROUP_BOT_PROACTIVE_MSG_CHANGE",
 ]);
 
 /**

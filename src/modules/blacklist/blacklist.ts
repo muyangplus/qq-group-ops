@@ -192,7 +192,6 @@ export class BlacklistService {
       detail: entry.reason,
     });
 
-    const scopeLabel = scope === "global" ? "全局" : `群 ${groupId}`;
     log.info("blacklist entry added", {
       scope,
       groupId,
@@ -208,7 +207,12 @@ export class BlacklistService {
       kicked,
       officialOk,
       detail:
-        `已加入黑名单（${scopeLabel}）：${kicked.length > 0 ? `已踢出 ${kicked.length} 个群` : "当前不在任何绑定群"}` +
+        `已加入${scope === "global" ? "全局" : "本群"}黑名单` +
+        (input.kick === false
+          ? ""
+          : kicked.length > 0
+            ? `，已移出 ${kicked.length} 个群`
+            : "，没有移出群（可能已不在群里，或机器人没有权限）") +
         (scope === "group"
           ? officialOk
             ? "；官方群拉黑成功"
@@ -222,6 +226,7 @@ export class BlacklistService {
     scope: BlacklistScope,
     groupId: string | undefined,
     userId: string,
+    actorId: string,
   ): Promise<boolean> {
     const targetGroupId = scope === "global" ? "" : (groupId ?? "");
     const key = keyOf({ scope, groupId: targetGroupId, userId });
@@ -237,6 +242,13 @@ export class BlacklistService {
     if (scope === "group" && targetGroupId.length > 0) {
       await this.updateOfficial(targetGroupId, userId, false);
     }
+    this.audit({
+      groupId: targetGroupId,
+      actorId,
+      targetUserId: userId,
+      action: `blacklist:remove:${scope}`,
+      detail: "",
+    });
     log.info("blacklist entry removed", { scope, groupId: targetGroupId, userId });
     return true;
   }

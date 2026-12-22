@@ -3,7 +3,7 @@
 import type { UserProfileField } from "./userProfiles.js";
 
 /** `/profile set` 的字段别名。 */
-export const PROFILE_FIELD_ALIASES: Record<string, UserProfileField> = {
+export const PROFILE_FIELD_ALIASES = new Map<string, UserProfileField>(Object.entries({
   name: "name",
   姓名: "name",
   名字: "name",
@@ -17,7 +17,7 @@ export const PROFILE_FIELD_ALIASES: Record<string, UserProfileField> = {
   学院: "college",
   year: "year",
   年级: "year",
-};
+} as const));
 
 /** 回执里显示的中文字段名。 */
 export const PROFILE_FIELD_LABELS: Record<UserProfileField, string> = {

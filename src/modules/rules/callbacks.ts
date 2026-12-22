@@ -108,7 +108,7 @@ const ACTIONS: ReadonlyMap<string, ActionHandler> = new Map<
       ? delKeywordCard(
           ctx,
           target,
-          Number.parseInt(serial ?? "0", 10),
+          Number(serial || Number.NaN),
           pageOf(page),
           userId,
           groupId,

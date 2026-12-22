@@ -39,7 +39,7 @@ export function renderConfigCard(view: CardView, input: ActivityCardInput): Rich
       [
         ...CAPACITY_PRESETS.map((value) => capacityButton(activity, value)),
         // 需要自由数值的动作 = 指令按钮（点击预填，用户补参数）
-        commandButton("capacity-custom", "自定", `/activity set ${code} capacity `),
+        commandButton("capacity-custom", "自定", `/activity set ${code} capacity `, { fillOnly: true }),
       ],
       [
         activityButton("college", "学院限制", "college", code, "allow", 1),
@@ -48,7 +48,7 @@ export function renderConfigCard(view: CardView, input: ActivityCardInput): Rich
       ],
       [
         activityButton("closeAt-clear", "不限截止", "set", code, "closeAt", "clear"),
-        commandButton("closeAt-custom", "自定义", `/activity set ${code} closeAt `),
+        commandButton("closeAt-custom", "自定义", `/activity set ${code} closeAt `, { fillOnly: true }),
         activityButton("bindGroups", "绑定群", "bindings", code),
       ],
       [
@@ -152,7 +152,7 @@ export function renderBindGroupsCard(
   const lines = [
     `**活动**：${code} ${escapeCardText(activity.title)}`,
     `**绑定群**：${groups.length} 个 · 第 ${page} / ${pageCount} 页`,
-    "绑定群会收到发布卡片与满员广播；归属群：",
+    "绑定群会收到发布卡片与满员广播。",
     "",
     ...(items.length === 0
       ? ["（还没有绑定群，点下方「绑定群」补一个）"]
@@ -171,7 +171,7 @@ export function renderBindGroupsCard(
     }),
   );
   const paging = pagingButtons({ page, pageCount }, (id, label, target) =>
-    activityButton(id, label, "bind", code, target),
+    activityButton(id, label, "bindings", code, target),
   );
   return renderCard({
     title: `绑定群 ${code}`,
@@ -179,7 +179,7 @@ export function renderBindGroupsCard(
     rows: [
       unbindRow,
       [
-        commandButton("bind", "绑定群", `/activity bind ${code} `),
+        commandButton("bind", "绑定群", `/activity bind ${code} `, { fillOnly: true }),
         activityButton("back", "返回配置", "config", code),
       ],
       paging,

@@ -292,8 +292,7 @@ export class ScheduledAnnouncementService {
   /** 「立即发送」：手工触发一次（同样计入每小时上限，防止拿来刷频）。 */
   public async sendNow(
     id: string,
-    // 审计按任务负责人记，不按点按钮的人记；参数保留是因为两个入口都传
-    _actorId: string,
+    actorId: string,
   ): Promise<{ ok: boolean; detail: string }> {
     const task = this.store.find(id);
     if (!task) {
@@ -304,7 +303,7 @@ export class ScheduledAnnouncementService {
     if (limited !== undefined) {
       return { ok: false, detail: limited };
     }
-    const { ok } = await this.fire(task, "手动发送", now);
+    const { ok } = await this.fire(task, "手动发送", now, actorId);
     return { ok, detail: ok ? "已发送" : "没有发出去（原因见私信与日志）" };
   }
 
@@ -400,10 +399,14 @@ export class ScheduledAnnouncementService {
     task: ScheduledAnnouncement,
     trigger: "到点发送" | "手动发送",
     at: Date,
+    actorId = ownerOf(task),
   ): Promise<{ ok: boolean; degraded: boolean }> {
     const outcome = await this.delivery.send(task);
-    // 先记「这一分钟处理过了」：失败也不重试（下一轮不是同一个触发时刻）
-    this.store.markFired(task.id, minuteKeyOf(at));
+    // 先记「这一分钟处理过了」：失败也不重试（下一轮不是同一个触发时刻）。
+    // 手动发送不记，否则同一分钟到点的那条会被当成已经发过
+    if (trigger === "到点发送") {
+      this.store.markFired(task.id, minuteKeyOf(at));
+    }
     this.store.recordFire(task.groupId, task.id, at);
     const fields = {
       taskId: task.id,
@@ -411,7 +414,7 @@ export class ScheduledAnnouncementService {
       detail: outcome.detail,
     };
     if (!outcome.ok) {
-      this.auditFire(task, AuditStatus.Rejected, `${trigger}失败：${outcome.detail}`);
+      this.auditFire(task, actorId, AuditStatus.Rejected, `${trigger}失败：${outcome.detail}`);
       log.warn("scheduled announcement failed", fields);
       // 只私信配置者（群里不留失败痕迹，免得像机器人抽风）
       await this.delivery.notifyFailure(
@@ -423,6 +426,7 @@ export class ScheduledAnnouncementService {
     const detail = outcome.detail.length > 0 ? `（${outcome.detail}）` : "";
     this.auditFire(
       task,
+      actorId,
       AuditStatus.Executed,
       `${trigger}：${outcome.mode}${detail}`,
     );
@@ -436,10 +440,11 @@ export class ScheduledAnnouncementService {
 
   private auditFire(
     task: ScheduledAnnouncement,
+    actorId: string,
     status: AuditStatus,
     reason: string,
   ): void {
-    this.appendAudit(ownerOf(task), task.groupId, "announce_fire", status, reason);
+    this.appendAudit(actorId, task.groupId, "announce_fire", status, reason);
   }
 
   private appendAudit(

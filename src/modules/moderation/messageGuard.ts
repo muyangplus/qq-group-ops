@@ -13,6 +13,7 @@ import { AuditLogStore } from "../audit/audit.js";
 import type { BlacklistService } from "../blacklist/blacklist.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { GroupConfigStore } from "../rules/groupConfig.js";
+import { formatDuration } from "../../kernel/duration.js";
 import type { PunishmentService } from "../sanctions/punishments.js";
 import {
   MessageJudge,
@@ -229,7 +230,7 @@ function appealButton(userId: string, punishmentCode: string): CardButton {
 function describePlan(plan: ModerationPlan): string {
   const parts = [
     ...(plan.recall ? ["撤回消息"] : []),
-    ...(plan.mute ? [`禁言 ${plan.muteDurationSeconds} 秒`] : []),
+    ...(plan.mute ? [`禁言 ${formatDuration(plan.muteDurationSeconds)}`] : []),
     ...(plan.kick ? ["移出群"] : []),
     ...(plan.blacklist ? ["拉黑（本群）"] : []),
   ];

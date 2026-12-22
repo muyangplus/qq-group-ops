@@ -41,12 +41,8 @@ export interface SignupRequest {
 /** 报名操作的结果，以及它有没有走私信。 */
 export interface SignupReply {
   card: CardResult;
-  /**
-   * - `none`：没走私信，`card` 要直接回在原处；
-   * - `delivered`：已私信送达，原处不再发言；
-   * - `attempted`：尝试过私信但不确认送达（活动不存在这类早期失败）。
-   */
-  dm: "none" | "delivered" | "attempted";
+  /** `none`：`card` 要直接回在原处；`delivered`：已私信送达，原处不再发言。 */
+  dm: "none" | "delivered";
 }
 
 /** 指令路径：走过私信的结果标 `silent`，由发送层跳过群回复。 */
@@ -71,9 +67,12 @@ export async function joinActivity(
   }
   if (!ctx.userProfiles) {
     const reason = "个人资料服务未启用，无法校验报名资格。";
-    return request.groupId === undefined
-      ? replyHere(renderResult({ title: "报名未通过", lines: [reason] }, false))
-      : dmEarlyFailure(ctx, userId, reason);
+    return replyPrivately(
+      ctx,
+      request,
+      renderCard({ title: "报名未通过", lines: [reason] }),
+      false,
+    );
   }
 
   let profile: UserProfile;
@@ -320,7 +319,9 @@ async function sendReceipt(
   if (!sender) {
     return false;
   }
-  const sent = await sender.sendToUser(userId, card);
+  const sent = await sender
+    .sendToUser(userId, card)
+    .catch((error: unknown) => ({ ok: false, detail: formatError(error) }));
   if (sent.ok) {
     log.info("activity receipt DM delivered", { userId });
   } else {
@@ -342,25 +343,20 @@ function dmFailedCard(userId: string): CardResult {
 
 function replyNotFound(
   ctx: EnabledContext,
-  { groupId, userId, code }: SignupRequest,
+  request: SignupRequest,
 ): Promise<SignupReply> | SignupReply {
+  const { groupId, code } = request;
   return groupId === undefined
     ? replyHere(activityNotFoundCard(code))
-    : dmEarlyFailure(ctx, userId, `活动不存在：${code ?? "（空短码）"}`);
-}
-
-/** 还没走到报名就失败（活动不存在 / 资料服务缺失）：尽力私信，不确认送达。 */
-async function dmEarlyFailure(
-  ctx: EnabledContext,
-  userId: string,
-  reason: string,
-): Promise<SignupReply> {
-  const card = renderCard({
-    title: "活动操作",
-    lines: [`**结果**：${escapeCardText(reason)}`],
-  });
-  await ctx.helpers.cardSender()?.sendToUser(userId, card).catch(() => undefined);
-  return { card: cardResult(card, false), dm: "attempted" };
+    : replyPrivately(
+        ctx,
+        request,
+        renderCard({
+          title: "活动操作",
+          lines: [`**结果**：${escapeCardText(`活动不存在：${code || "（空短码）"}`)}`],
+        }),
+        false,
+      );
 }
 
 /** 报名未通过：原因可能包含班级 / 学院等个人资料，**绝不**回到群里。 */
@@ -381,9 +377,5 @@ async function replyJoinFailure(
       [{ ...viewButton("info", "查看详情", "activity", "info", code), style: 1 }],
     ],
   });
-  if (request.groupId === undefined) {
-    // 既有行为：私聊里除了原地回复，还会另外私信一张同样的卡
-    await ctx.helpers.cardSender()?.sendToUser(request.userId, card);
-  }
   return replyPrivately(ctx, request, card, false);
 }

@@ -97,6 +97,12 @@ describe("ClassAliasService", () => {
     expect(service.get("环工2214")?.target).toBe("材化2211");
   });
 
+  it("短别名不会再命中刚换上去的规范名", () => {
+    service.set("环工2214", "环境类2214");
+    service.set("环境", "材化2211");
+    expect(service.expand("环工2214 张三")).toBe("环境类2214 张三");
+  });
+
   it("expands aliases in text (longest first, whitespace-insensitive)", () => {
     service.set("环工", "材化2211");
     service.set("环工2214", "环境类2214");

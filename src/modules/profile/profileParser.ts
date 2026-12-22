@@ -45,7 +45,7 @@ export interface ProfileParseOptions {
   aliases?: ClassAliasService | undefined;
 }
 
-const FIELD_KEYS: Record<string, ProfileFieldKey> = {
+const FIELD_KEYS = new Map<string, ProfileFieldKey>(Object.entries({
   name: "name",
   姓名: "name",
   名字: "name",
@@ -60,7 +60,7 @@ const FIELD_KEYS: Record<string, ProfileFieldKey> = {
   学院: "college",
   year: "year",
   年级: "year",
-};
+} as const));
 
 /** 常用分隔符：空格、`-`、`+`、`/`、`,`、`、`、`|`、`;`，以及中英文括号。 */
 const SEPARATORS = /[\s\-+/,、|;；,，.。:：()（）【】\[\]]+/u;
@@ -91,7 +91,7 @@ export function parseProfileInput(
 
   // 1) 显式 `字段=值`（优先级最高，可用于消歧）
   for (const match of [...working.matchAll(/([\p{L}_]+)\s*[=＝:：]\s*([^\s=＝:：]+)/gu)]) {
-    const key = FIELD_KEYS[(match[1] ?? "").toLowerCase()];
+    const key = FIELD_KEYS.get((match[1] ?? "").toLowerCase());
     const value = (match[2] ?? "").trim();
     if (!key || value.length === 0) {
       continue;

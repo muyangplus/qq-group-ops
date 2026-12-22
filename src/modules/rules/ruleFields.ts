@@ -65,7 +65,7 @@ export function normalizeRulePanel(panel: string | undefined): RulePanelId {
 /** 每张子卡的字段白名单：`resetPage` 只允许清这些字段，防止伪造按钮清掉别的。 */
 export const RULE_PANEL_FIELDS: Record<RulePanelId, readonly RuleField[]> = {
   toggle: ["wordFilterEnabled", "joinAuditEnabled", "exportEnabled"],
-  decision: ["joinDecision"],
+  decision: ["joinDecision", "joinRequireClass", "joinRequireName"],
   punish: ["punishActions", "muteDurationSeconds"],
   keyword: ["keywords", "keywordExceptions"],
   regex: ["regexRules", "userWhitelist"],

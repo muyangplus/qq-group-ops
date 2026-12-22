@@ -210,10 +210,8 @@ async function main(): Promise<void> {
     return;
   }
 
-  const tasks = createPeriodicTasks(runtime, {
-    watcher: deployWatcher,
-    installer: deployInstaller,
-  });
+  const deployment = { watcher: deployWatcher, installer: deployInstaller };
+  const tasks = createPeriodicTasks(runtime, deployment, settings.databaseTarget);
   scheduler = tasks;
 
   const gateway = createEventGateway(settings, runtime);
