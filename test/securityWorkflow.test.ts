@@ -24,8 +24,21 @@ describe("security audit workflow", () => {
     expect(workflow).toContain("set -o pipefail");
   });
 
+  it("根目录与 web/ 都审：任一份没过都算失败，且两份都审完", () => {
+    expect(workflow).toContain(
+      "pnpm check:audit 2>&1 | tee audit-report.txt || status=1",
+    );
+    expect(workflow).toContain(
+      "pnpm check:audit:web 2>&1 | tee -a audit-report.txt || status=1",
+    );
+    expect(workflow).toContain('exit "$status"');
+  });
+
   it("check:audit 只把 high / critical 当失败", () => {
     expect(pkg.scripts["check:audit"]).toBe("pnpm audit --audit-level=high");
+    expect(pkg.scripts["check:audit:web"]).toBe(
+      "pnpm --dir web audit --audit-level=high",
+    );
   });
 
   it("发现漏洞时自动开 issue", () => {

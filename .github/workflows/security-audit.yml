@@ -35,12 +35,16 @@ jobs:
 
       # 审计失败不直接让 job 红，先留报告，再决定开 issue
       # （必须 pipefail：否则管道退出码取的是 tee，审计永远「通过」）
+      # 网页（web/）有自己的锁文件，单独审一次；前一份没过也要审完后一份，报告才完整
       - name: 依赖漏洞审计
         id: audit
         continue-on-error: true
         run: |
           set -o pipefail
-          pnpm check:audit 2>&1 | tee audit-report.txt
+          status=0
+          pnpm check:audit 2>&1 | tee audit-report.txt || status=1
+          pnpm check:audit:web 2>&1 | tee -a audit-report.txt || status=1
+          exit "$status"
 
       - name: 失败或超时都保留报告
         if: always()
@@ -58,7 +62,7 @@ jobs:
           set -eu
           title="依赖审计失败：pnpm audit 发现 high/critical 漏洞"
           {
-            echo "每周自动审计（\`security-audit.yml\`）未通过：\`pnpm check:audit\` 发现 high / critical 级漏洞。"
+            echo "每周自动审计（\`security-audit.yml\`）未通过：\`pnpm check:audit\` 或 \`pnpm check:audit:web\` 发现 high / critical 级漏洞。"
             echo
             echo '```'
             cat audit-report.txt
@@ -77,4 +81,4 @@ jobs:
 
       - name: 审计通过
         if: steps.audit.outcome == 'success'
-        run: echo "pnpm audit --audit-level=high 通过，无需处理。"
+        run: echo "根目录与 web/ 的 pnpm audit --audit-level=high 都通过，无需处理。"

@@ -12,7 +12,7 @@
 | 单文件测试 | `node node_modules/vitest/vitest.mjs run --configLoader runner test/xxx.test.ts` |
 | 构建 + 启动 | `pnpm build && pnpm start`（`dist/` 不会自动更新） |
 | 班级索引 | `pnpm class:index`（读 `data/class.json`，输出 JSON + SQLite） |
-| 依赖漏洞审计 | `pnpm check:audit`（`pnpm audit --audit-level=high`；每周 CI 也自动跑，处置流程见 [SECURITY.md](./SECURITY.md)） |
+| 依赖漏洞审计 | `pnpm check:audit`、`pnpm check:audit:web`（`pnpm audit --audit-level=high`；每周 CI 也自动跑，处置流程见 [SECURITY.md](./SECURITY.md)） |
 | 管理后台网页（首次） | `pnpm web:install`（只装 `web/` 自己那套依赖，根 `pnpm install` 不受影响） |
 | 管理后台网页开发 | `pnpm web:dev`（默认 http://127.0.0.1:5173，`/api`、`/auth`、`/healthz` 代理到 `ADMIN_API_PROXY`，默认 127.0.0.1:8787） |
 | 管理后台网页检查 / 构建 | `pnpm web:typecheck`（`vue-tsc`）、`pnpm web:build`（类型检查 + `vite build`，产物 `web/dist`，**不进 `dist/`**） |

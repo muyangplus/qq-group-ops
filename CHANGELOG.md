@@ -11,6 +11,8 @@
 
 - **升级有安全漏洞的依赖**：`fastify` 5.12.7、`pg` 8.23.1，以及它们用到的 `fast-uri`、`semver`；
   开发与测试用的 `vite`、`source-map-js`、`vitest`、`typescript` 一并升级。
+- **升级管理后台网页里有安全漏洞的开发依赖**：`vite`、`jsdom`、`@vue/test-utils` 等，网页构建产物不变。
+  每周依赖审计现在也检查 `web/`，本地用 `pnpm check:audit:web`。
 
 ## [1.0.0] - 2026-12-22
 
