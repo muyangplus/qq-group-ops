@@ -6,6 +6,14 @@ import { query } from "@/api/query";
 
 export type AdminApiActivityAction = "open" | "close" | "cancel";
 
+/** 改状态时要不要对外发消息；不传就只改状态。 */
+export interface AdminApiActivityStatusOptions {
+  /** 只对 `open` 有效：往发布群发活动卡片。 */
+  sendCards?: boolean;
+  /** 只对 `cancel` 有效：私信已报名和候补的人。 */
+  notify?: boolean;
+}
+
 export interface AdminApiActivityItem {
   activityId: string;
   code: string;
@@ -15,6 +23,8 @@ export interface AdminApiActivityItem {
   status: string;
   capacity?: number;
   registered: number;
+  /** 候补人数。 */
+  waitlisted?: number;
   createdAt: string;
   /** 报名截止时间（ISO）；未设置时缺省。 */
   closeAt?: string;
@@ -91,8 +101,7 @@ export const activitiesApi = {
   setActivityStatus: (
     code: string,
     action: AdminApiActivityAction,
-    /** 只对 `open` 有效：`sendCards` 为 true 时往发布群发活动卡片。 */
-    options?: { sendCards: boolean },
+    options?: AdminApiActivityStatusOptions,
   ): Promise<AdminApiActivityResult> =>
     api.post<AdminApiActivityResult>(
       `/api/activities/${encodeURIComponent(code)}/${action}`,

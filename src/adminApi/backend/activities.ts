@@ -23,8 +23,18 @@ const log = getLogger("admin-api");
 const STATUS_MESSAGES: Record<AdminApiActivityAction, string> = {
   open: "已开放报名，没有往群里发卡片。",
   close: "已结束报名。",
-  cancel: "已取消活动。",
+  cancel: "已取消活动，没有通知报名的人。",
 };
+
+/** 取消并选了通知时的回执；`count` 为 undefined 表示通知服务没启用。 */
+function cancelMessage(count: number | undefined): string {
+  if (count === undefined) {
+    return "已取消活动，但通知功能没有启用，没有私信报名的人。";
+  }
+  return count === 0
+    ? "已取消活动，没有人报名，不用通知。"
+    : `已取消活动，正在私信 ${count} 名已报名和候补的人。`;
+}
 
 export function createActivitiesBackend(
   ctx: AdminApiBackendContext,
@@ -54,6 +64,7 @@ export function createActivitiesBackend(
     return activityItemOf(activity, {
       code: activity.code,
       registered: deps.activity.countRegistrations(activityId),
+      waitlisted: deps.activity.listWaitlist(activityId).length,
       boundGroupIds: deps.activity.listBoundGroups(activityId),
       entities,
     });
@@ -113,6 +124,13 @@ export function createActivitiesBackend(
               "这个进程不能往群里发卡片（只读巡检模式）。可以改选「只开放，不发卡片」。",
             )
           : undefined;
+      const notifyCancelled =
+        action === "cancel" && options?.notify
+          ? requireService(
+              deps.notifyActivityCancelled,
+              "这个进程不能发私信（只读巡检模式）。可以改选「只取消，不通知」。",
+            )
+          : undefined;
       const updated =
         action === "open"
           ? deps.activity.openActivity(activity.activityId)
@@ -130,10 +148,15 @@ export function createActivitiesBackend(
         actorId,
         action,
         sendCards: send !== undefined,
+        notify: notifyCancelled !== undefined,
       });
       const outcome = send
         ? await announce(updated, actorId, send)
-        : { message: STATUS_MESSAGES[action] };
+        : {
+            message: notifyCancelled
+              ? cancelMessage(notifyCancelled(updated.activityId))
+              : STATUS_MESSAGES[action],
+          };
       return {
         activityId: updated.activityId,
         code: updated.code,
@@ -325,6 +348,7 @@ export function activityItemOf(
   extra: {
     code: string;
     registered: number;
+    waitlisted: number;
     boundGroupIds: readonly string[];
     entities: AdminApiEntities;
   },
@@ -339,6 +363,7 @@ export function activityItemOf(
     mentionAll: activity.mentionAll,
     ...(activity.capacity !== undefined ? { capacity: activity.capacity } : {}),
     registered: extra.registered,
+    waitlisted: extra.waitlisted,
     createdAt: activity.createdAt.toISOString(),
     group: entities.group(activity.groupId),
     boundGroups: extra.boundGroupIds.map((groupId) => entities.group(groupId)),

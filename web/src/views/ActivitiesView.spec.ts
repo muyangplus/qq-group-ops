@@ -207,12 +207,13 @@ describe("ActivitiesView", () => {
 
   it("取消活动要先确认，确认后才发请求", async () => {
     signIn(130);
+    let people: Record<string, number> = {};
     const fetch = stubFetch((call: StubbedCall) => {
       if (call.path.startsWith("/api/activities/fields")) {
         return { body: { fields: FIELDS } };
       }
       return call.method === "GET"
-        ? { body: { total: 1, page: 1, pageSize: 20, items: [activityItem(20)] } }
+        ? { body: { total: 1, page: 1, pageSize: 20, items: [{ ...activityItem(20), ...people }] } }
         : { body: { result: { status: "cancelled", message: "活动已取消" } } };
     });
     const wrapper = await mountView();
@@ -227,9 +228,26 @@ describe("ActivitiesView", () => {
     await click("取消活动");
     expect(fetch.calls.some((call) => call.method !== "GET")).toBe(false);
     await click("确认取消活动");
-    const writes = fetch.calls.filter((call) => call.method !== "GET");
-    expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ path: "/api/activities/ACT001/cancel", csrf: true });
+    const writes = (): StubbedCall[] =>
+      fetch.calls.filter((call) => call.method !== "GET");
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0]).toMatchObject({
+      path: "/api/activities/ACT001/cancel",
+      body: { notify: false },
+      csrf: true,
+    });
+
+    // 有人报名：写明通知人数（含候补），默认通知，也可以不通知
+    people = { registered: 3, waitlisted: 2 };
+    await click("刷新");
+    await click("取消活动");
+    expect(wrapper.text()).toContain("私信通知 5 人");
+    await click("取消活动并通知");
+    expect(writes()[1]).toMatchObject({ body: { notify: true } });
+    await click("取消活动");
+    await wrapper.findAll('input[type="radio"]')[1]!.setValue();
+    await click("只取消活动");
+    expect(writes()[2]).toMatchObject({ body: { notify: false } });
     fetch.restore();
   });
 

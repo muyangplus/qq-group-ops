@@ -123,6 +123,31 @@ describe("runtime 仓储装配完整性", () => {
       expect(loud.delivery?.failed.map((group) => group.officialId)).toEqual(["g2"]);
       expect(loud.message).toContain("已发到：654321");
       expect(loud.message).toContain("没有发成功");
+
+      // 取消：选了才私信已报名 + 候补的人
+      const { activityNotifications } = runtime.commandService.context;
+      const notify = vi.spyOn(activityNotifications!, "notifyParticipants");
+      const withPeople = (title: string) => {
+        const code = create(title);
+        const { activityId } = activity!.findByCode(code)!;
+        activity!.updateActivity(activityId, { capacity: 1 });
+        activity!.openActivity(activityId);
+        for (const userId of ["u1", "u2"]) {
+          activity!.joinActivity({ activityId, userId, name: userId });
+        }
+        return code;
+      };
+      const silent = await backend.setActivityStatus(withPeople("丙"), "cancel", "root", {});
+      expect(silent.message).toContain("没有通知");
+      expect(notify).not.toHaveBeenCalled();
+      const told = await backend.setActivityStatus(withPeople("丁"), "cancel", "root", {
+        notify: true,
+      });
+      expect(told).toMatchObject({ status: "cancelled" });
+      expect(told.message).toContain("2 名");
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "cancelled", userIds: ["u1", "u2"] }),
+      );
     } finally {
       vi.unstubAllEnvs();
     }

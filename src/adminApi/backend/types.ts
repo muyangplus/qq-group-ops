@@ -85,6 +85,12 @@ export interface AdminApiBackendDeps {
         operatorId: string,
       ) => Promise<ActivityAnnouncement | undefined>)
     | undefined;
+  /**
+   * 私信已报名和候补的人「活动已取消」，与指令「取消活动」同一条路径；返回要通知的人数。
+   *
+   * 没有通知服务时返回 undefined；只读巡检进程不装配。
+   */
+  notifyActivityCancelled?: ((activityId: string) => number | undefined) | undefined;
   /** 登录令牌仓储（`/api/status` 的 `activeTokens`）；内存模式为 undefined。 */
   adminTokens?: AdminTokenRepository | undefined;
   /**

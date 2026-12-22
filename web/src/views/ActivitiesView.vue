@@ -6,6 +6,7 @@ import {
   type AdminApiActivityAction,
   type AdminApiActivityItem,
   type AdminApiActivitySettingField,
+  type AdminApiActivityStatusOptions,
 } from "@/api/admin";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
@@ -127,7 +128,7 @@ async function saveField(item: AdminApiActivityItem): Promise<void> {
 async function setStatus(
   item: AdminApiActivityItem,
   action: AdminApiActivityAction,
-  options?: { sendCards: boolean },
+  options?: AdminApiActivityStatusOptions,
 ): Promise<void> {
   await runOnRow(item, async () => {
     const result = await adminApi.setActivityStatus(item.code, action, options);
@@ -142,9 +143,16 @@ const cancelTarget = ref<AdminApiActivityItem | null>(null);
 const openTarget = ref<AdminApiActivityItem | null>(null);
 /** 开放报名时要不要把卡片发到发布群；每次打开确认框都从「发」开始。 */
 const sendCards = ref(true);
+/** 取消活动时要不要私信报名的人；每次打开确认框都从「通知」开始。 */
+const notifyCancel = ref(true);
+/** 取消时会通知到的人数：已报名 + 候补。 */
+const cancelAudience = computed(
+  () => (cancelTarget.value?.registered ?? 0) + (cancelTarget.value?.waitlisted ?? 0),
+);
 
 function changeStatus(item: AdminApiActivityItem, action: AdminApiActivityAction): void {
   if (action === "cancel") {
+    notifyCancel.value = true;
     cancelTarget.value = item;
     return;
   }
@@ -166,7 +174,9 @@ async function confirmOpen(): Promise<void> {
 async function confirmCancel(): Promise<void> {
   const item = cancelTarget.value;
   if (item !== null) {
-    await setStatus(item, "cancel");
+    await setStatus(item, "cancel", {
+      notify: notifyCancel.value && cancelAudience.value > 0,
+    });
   }
 }
 
@@ -362,13 +372,38 @@ async function createActivity(): Promise<void> {
       danger
       :busy="cancelTarget !== null && busyCode === cancelTarget.code"
       :error="error"
-      confirm-text="确认取消活动"
+      :confirm-text="
+        cancelAudience === 0 ? '确认取消活动' : notifyCancel ? '取消活动并通知' : '只取消活动'
+      "
       @close="cancelTarget = null"
       @confirm="confirmCancel"
     >
-      <p v-if="cancelTarget">
-        「{{ cancelTarget.title }}」现在有 {{ cancelTarget.registered }} 人报名，取消后不能再报名。
-      </p>
+      <template v-if="cancelTarget">
+        <p>
+          「{{ cancelTarget.title }}」现在有 {{ cancelTarget.registered }} 人报名<template
+            v-if="cancelTarget.waitlisted"
+            >、{{ cancelTarget.waitlisted }} 人候补</template
+          >，取消后不能再报名。
+        </p>
+        <template v-if="cancelAudience > 0">
+          <label class="choice">
+            <input v-model="notifyCancel" type="radio" name="activity-cancel-notify" :value="true" />
+            <span>
+              <strong>取消，并私信通知 {{ cancelAudience }} 人</strong>
+              <span class="choice-note">
+                给已报名和候补的人发「活动已取消」。同一个活动每人只通知一次。
+              </span>
+            </span>
+          </label>
+          <label class="choice">
+            <input v-model="notifyCancel" type="radio" name="activity-cancel-notify" :value="false" />
+            <span>
+              <strong>只取消，不通知</strong>
+              <span class="choice-note">报名的人不会收到消息。</span>
+            </span>
+          </label>
+        </template>
+      </template>
     </ModalDialog>
   </section>
 </template>

@@ -109,22 +109,27 @@ export function registerActivityRoutes(
     return { ok: true, ...result };
   });
 
-  /** 状态：`open | close | cancel`；`open` 可带 `{ sendCards: true }`，同时往发布群发卡片。 */
+  /** 状态：`open | close | cancel`；`open` 可带 `{ sendCards: true }`，同时往发布群发卡片；`cancel` 可带 `{ notify: true }`，私信报名的人。 */
   app.post("/api/activities/:code/:action", async (request) => {
     const writers = ctx.writers();
     const { code, action } = paramsOf<"code" | "action">(request);
     if (!isActivityAction(action)) {
       throw badRequest("动作只能是 open / close / cancel。");
     }
-    const { sendCards } = bodyOf(request);
-    if (sendCards !== undefined && typeof sendCards !== "boolean") {
-      throw badRequest("sendCards 只能是 true 或 false。");
+    const { sendCards, notify } = bodyOf(request);
+    for (const [name, value] of Object.entries({ sendCards, notify })) {
+      if (value !== undefined && typeof value !== "boolean") {
+        throw badRequest(`${name} 只能是 true 或 false。`);
+      }
     }
     const result = await writers.setActivityStatus(
       code,
       action,
       ctx.actorOf(request),
-      { sendCards: action === "open" && sendCards === true },
+      {
+        sendCards: action === "open" && sendCards === true,
+        notify: action === "cancel" && notify === true,
+      },
     );
     return { ok: true, ...result };
   });
