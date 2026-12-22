@@ -4,7 +4,7 @@ import type { IncomingMessage } from "../../kernel/models.js";
 import type { BlacklistService } from "../blacklist/blacklist.js";
 import type { ModerationPlan } from "./messageVerdict.js";
 
-/** 处置：按计划依次执行 撤回 → 禁言 → 踢出 → 拉黑 → 警告。 */
+/** 处置：按计划依次执行 撤回 → 禁言 → 撤回同一波更早的消息 → 踢出 → 拉黑 → 警告。 */
 
 const log = getLogger("message-guard");
 
@@ -28,6 +28,7 @@ export class PlanExecutor {
     { groupId, userId, messageId }: IncomingMessage,
     sendWarning: () => Promise<void>,
   ): Promise<ExecutionResult> {
+    const earlier = plan.earlierMessageIds ?? [];
     const steps: Array<[boolean, string, () => Promise<unknown>]> = [
       [
         plan.recall,
@@ -39,6 +40,11 @@ export class PlanExecutor {
         "mute",
         () =>
           this.api.muteGroupMember(groupId, userId, plan.muteDurationSeconds),
+      ],
+      [
+        plan.recall && earlier.length > 0,
+        "recall_earlier",
+        () => this.recallAll(groupId, earlier),
       ],
       [plan.kick, "remove", () => this.api.removeGroupMember(groupId, userId)],
       [plan.blacklist, "blacklist", () => this.addToBlacklist(groupId, userId)],
@@ -54,6 +60,31 @@ export class PlanExecutor {
       executed: details.some((detail) => !detail.endsWith(FAILED_SUFFIX)),
       detail: details.length > 0 ? details.join("+") : "allow",
     };
+  }
+
+  /** 同一波刷屏里更早的消息：逐条撤回，有一条失败不影响其余，都失败才算失败。 */
+  private async recallAll(
+    groupId: string,
+    messageIds: readonly string[],
+  ): Promise<void> {
+    let failure: unknown;
+    let recalled = 0;
+    for (const messageId of messageIds) {
+      try {
+        await this.api.recallGroupMessage(groupId, messageId);
+        recalled += 1;
+      } catch (error) {
+        failure = error;
+      }
+    }
+    log.info("flood messages recalled", {
+      groupId,
+      recalled,
+      total: messageIds.length,
+    });
+    if (recalled === 0) {
+      throw failure;
+    }
   }
 
   /**

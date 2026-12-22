@@ -285,7 +285,8 @@ export function resetRulePageCard(
   }
   const panelId = normalizeRulePanel(panel);
   const allowed: readonly string[] = RULE_PANEL_FIELDS[panelId];
-  const fields = rawFields
+  // 字段多的子卡只写 all，免得按钮数据太长
+  const fields = (rawFields === "all" ? allowed.join(",") : rawFields)
     .split(",")
     .map((field) => field.trim())
     .filter((field): field is RuleField => allowed.includes(field));

@@ -12,7 +12,8 @@ export type RuleControl =
   | "text"
   | "textarea"
   | "list"
-  | "lines";
+  | "lines"
+  | "steps";
 
 export interface RuleFieldDef {
   /** 规范字段名：提交给后端的就是它。 */
@@ -82,15 +83,47 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
   },
   {
     title: "消息审核",
-    hint: "群消息命中关键词或正则后怎么处理。",
+    hint: "群消息命中关键词或正则后怎么处理。禁言时长、警告文案和「不审核的成员」对下面的刷屏、广告也有效。",
     fields: [
-      { field: "wordFilterEnabled", label: "审核群消息", control: "toggle" },
+      { field: "wordFilterEnabled", label: "检查关键词和正则", control: "toggle" },
       { field: "punishActions", label: "命中后", hint: "可以多选；一个都不选就是不处理。", control: "actions", options: PUNISH_ACTIONS },
       { field: "muteDurationSeconds", label: "禁言时长", control: "duration" },
       { field: "warningMessage", label: "警告文案", hint: "清空会改用上一级的文案。", control: "textarea" },
       { field: "keywordExceptions", label: "例外词", hint: "关键词出现在这些词里时不算，例如关键词是「操」，这里填「体操、操场」。", control: "list" },
       { field: "regexRules", label: "正则规则", hint: "一行一条，不区分大小写。", control: "lines" },
       { field: "userWhitelist", label: "不审核的成员", hint: "QQ号或 #短码，用逗号分隔。", control: "list" },
+    ],
+  },
+  {
+    title: "刷屏",
+    hint: "短时间内连着发，或反复发同一句话。需要机器人能收到所有群消息；审核员、群主和 QQ 群管理员不受影响。",
+    fields: [
+      { field: "floodEnabled", label: "处理刷屏", control: "toggle" },
+      { field: "floodMaxMessages", label: "发满多少条算刷屏", hint: "一次发 9 张图算 9 条，建议不低于 10。", control: "number", unit: "条" },
+      { field: "floodWindowSeconds", label: "在多长时间内", control: "number", unit: "秒" },
+      { field: "floodMaxRepeats", label: "同一句话重复多少次", hint: "按 1 分钟内算；填 0 表示不看重复。", control: "number", unit: "次" },
+      { field: "floodActions", label: "刷屏后", hint: "撤回会连同这一波前面的消息一起撤。", control: "actions", options: PUNISH_ACTIONS },
+    ],
+  },
+  {
+    title: "广告",
+    hint: "只看文字、链接和分享卡片，认不出图片里的广告。拿不准的不处理，只在审计里记一条「转人工审核」。",
+    fields: [
+      { field: "blockLinks", label: "拦外部链接", hint: "除了放行的网址，其他链接都算。", control: "toggle" },
+      { field: "blockGroupNumbers", label: "拦群号", hint: "包括加群链接；机器人管的群的群号不算。", control: "toggle" },
+      { field: "blockCards", label: "拦分享卡片", hint: "小程序、名片、图文和视频分享。", control: "toggle" },
+      { field: "allowedHosts", label: "放行的网址", hint: "用逗号分隔，例如 docs.qq.com；子域名一起放行。", control: "list" },
+      { field: "adNewcomerDays", label: "只查进群不满", hint: "填 0 表示查所有人。查不到进群时间的（例如被邀请进群、进群较早）按老成员算，不查。", control: "number", unit: "天" },
+      { field: "adActions", label: "发广告后", control: "actions", options: PUNISH_ACTIONS },
+    ],
+  },
+  {
+    title: "屡犯加重",
+    hint: "对关键词、刷屏、广告都有效。开启后，撤回仍按各自的设置，警告、禁言、移出群改由第几次违规决定，也不会自动拉黑。已解除或申诉通过的不算，一分钟内连续违规算一次。",
+    fields: [
+      { field: "escalationEnabled", label: "按次数加重", control: "toggle" },
+      { field: "escalationDays", label: "统计最近", control: "number", unit: "天" },
+      { field: "escalationSteps", label: "每次怎么处理", hint: "超过最后一档后，一直按最后一档。", control: "steps" },
     ],
   },
   {
@@ -112,10 +145,29 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
   },
 ];
 
+const AD_SWITCHES = ["blockLinks", "blockGroupNumbers", "blockCards"] as const;
+
+/** 开关没开时，下面的细项先不显示。 */
+const SHOWN_WITH: Readonly<Record<string, readonly string[]>> = {
+  floodMaxMessages: ["floodEnabled"],
+  floodWindowSeconds: ["floodEnabled"],
+  floodMaxRepeats: ["floodEnabled"],
+  floodActions: ["floodEnabled"],
+  allowedHosts: AD_SWITCHES,
+  adNewcomerDays: AD_SWITCHES,
+  adActions: AD_SWITCHES,
+  escalationDays: ["escalationEnabled"],
+  escalationSteps: ["escalationEnabled"],
+};
+
 /**
  * 旧开关只在「全部人工审批」时有用：选了别的处理方式就不显示，免得以为它还管事。
  */
 export function isRuleVisible(field: string, textOf: (field: string) => string): boolean {
+  const parents = SHOWN_WITH[field];
+  if (parents) {
+    return parents.some((parent) => textOf(parent) === "on");
+  }
   return field !== "autoApproveJoin" || textOf("joinDecision") === "manual" || textOf("joinDecision") === "";
 }
 
@@ -206,7 +258,7 @@ export function ruleValueToText(def: RuleFieldDef, value: unknown): string {
       .join(",");
   }
   return Array.isArray(value)
-    ? value.join(def.control === "lines" ? "\n" : "，")
+    ? value.join(def.control === "lines" ? "\n" : def.control === "steps" ? "," : "，")
     : String(value);
 }
 
@@ -234,6 +286,11 @@ export function describeRuleText(def: RuleFieldDef, text: string): string {
             .split(",")
             .map((key) => def.options?.find((option) => option.value === key)?.label ?? key)
             .join(" + ");
+    case "steps":
+      return trimmed
+        .split(",")
+        .map((step, at) => `第 ${at + 1} 次${stepText(step)}`)
+        .join("，");
     case "duration":
       return /^\d+$/.test(trimmed) ? durationText(Number(trimmed)) : trimmed || "（空）";
     case "number":
@@ -241,6 +298,13 @@ export function describeRuleText(def: RuleFieldDef, text: string): string {
     default:
       return trimmed === "" ? "（空）" : trimmed;
   }
+}
+
+function stepText(step: string): string {
+  if (step === "warn") {
+    return "只警告";
+  }
+  return step === "kick" ? "移出群" : `禁言 ${durationText(Number(step))}`;
 }
 
 /** 没有对应控件的字段怎么显示：开关说开 / 关，列表用顿号连，空值说「（空）」。 */

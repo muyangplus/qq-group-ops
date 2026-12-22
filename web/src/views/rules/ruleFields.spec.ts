@@ -1,6 +1,14 @@
+import { mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 
-import { describeJoinPolicy, isRuleVisible } from "@/views/rules/ruleFields";
+import EscalationSteps from "@/views/rules/EscalationSteps.vue";
+import {
+  describeJoinPolicy,
+  describeRuleText,
+  isRuleVisible,
+  ruleField,
+  ruleValueToText,
+} from "@/views/rules/ruleFields";
 
 const read =
   (values: Record<string, string>) =>
@@ -40,4 +48,35 @@ it("旧开关只在它起作用时显示", () => {
   expect(isRuleVisible("autoApproveJoin", read({ joinDecision: "manual" }))).toBe(true);
   expect(isRuleVisible("autoApproveJoin", read({ joinDecision: "auto_approve" }))).toBe(false);
   expect(isRuleVisible("joinRequireClass", read({ joinDecision: "auto_approve" }))).toBe(true);
+});
+
+describe("屡犯加重", () => {
+  const def = ruleField("escalationSteps")!;
+
+  it("数组和控件文本互转，确认框里写成人话", () => {
+    const text = ruleValueToText(def, ["warn", "600", "kick"]);
+    expect(text).toBe("warn,600,kick");
+    expect(describeRuleText(def, text)).toBe("第 1 次只警告，第 2 次禁言 10 分钟，第 3 次移出群");
+  });
+
+  it("加一次、改处理、删掉", async () => {
+    const wrapper = mount(EscalationSteps, {
+      props: { id: "steps", disabled: false, modelValue: "warn,600" },
+    });
+    const last = (): unknown => wrapper.emitted("update:modelValue")?.at(-1)?.[0];
+    await wrapper.findAll("button").at(-1)!.trigger("click");
+    expect(last()).toBe("warn,600,86400");
+    await wrapper.findAll("select")[0]!.setValue("kick");
+    expect(last()).toBe("kick,600,86400");
+    await wrapper.get('[aria-label="删掉第 2 次"]').trigger("click");
+    expect(last()).toBe("kick,86400");
+    await wrapper.get("#steps-1").setValue("");
+    expect(last()).toBe("kick,0");
+  });
+});
+
+it("刷屏、广告、加重的细项在开关打开后才显示", () => {
+  expect(isRuleVisible("floodMaxMessages", read({}))).toBe(false);
+  expect(isRuleVisible("floodMaxMessages", read({ floodEnabled: "on" }))).toBe(true);
+  expect(isRuleVisible("allowedHosts", read({ blockCards: "on" }))).toBe(true);
 });

@@ -1,5 +1,6 @@
 import {
   CLEAR_WORDS,
+  MAX_MUTE_DURATION_SECONDS,
   normalize,
   parseDuration,
   parseListItems,
@@ -9,12 +10,16 @@ import { JoinDecisionMode } from "../../kernel/enums.js";
 import type { GroupConfigStore } from "./groupConfig.js";
 import {
   DEFAULT_GROUP_ID,
+  ESCALATION_KICK,
+  ESCALATION_MAX_STEPS,
+  ESCALATION_WARN,
   type GroupConfigOverride,
   PUNISH_ACTION_KEYS,
   PUNISH_ACTION_LABELS,
   type PunishActionKey,
   type PunishActions,
 } from "./groupConfigCore.js";
+import { normalizeAllowedHost } from "./linkHosts.js";
 import { RULE_LIST_MAX_COUNT, RULE_REGEX_MAX_LENGTH } from "./ruleFields.js";
 
 /** `/rules set <字段> <值>` 的取值解析（指令层与管理 API 共用）。 */
@@ -44,6 +49,28 @@ const toggle =
 const list =
   (key: FieldsOf<readonly string[]>, parse = parseListItems): SettingParser =>
   ({ value, cleared }) => ({ [key]: cleared ? [] : parse(value) });
+
+const actions =
+  (key: FieldsOf<PunishActions>): SettingParser =>
+  ({ value }) => ({ [key]: parsePunishActions(value) });
+
+/** 有上下限的整数；`zero` 是 0 的含义，不给就不允许 0。 */
+const integer =
+  (
+    key: FieldsOf<number>,
+    label: string,
+    { min, max, zero }: { min: number; max: number; zero?: string },
+  ): SettingParser =>
+  ({ value }) => {
+    const text = value.trim();
+    const parsed = /^\d+$/u.test(text) ? Number(text) : Number.NaN;
+    if ((parsed >= min && parsed <= max) || (parsed === 0 && zero !== undefined)) {
+      return { [key]: parsed };
+    }
+    throw new Error(
+      `${label}需要 ${min} 到 ${max} 的整数${zero === undefined ? "" : `，或 0（${zero}）`}`,
+    );
+  };
 
 /** 文案类：清空 = 回落到上一级的文案（单群 → 全局，全局 → 内置）。 */
 const message =
@@ -87,7 +114,42 @@ const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
       // §B2 多选：`/rules set punish 警告,撤回,禁言`（中英文动作名都认，`none`/`清空` = 不处理）
       [
         ["punishactions", "punish", "处罚", "违规处理"],
-        ({ value }) => ({ punishActions: parsePunishActions(value) }),
+        actions("punishActions"),
+      ],
+      [["flood", "floodenabled", "刷屏处理"], toggle("floodEnabled")],
+      [
+        ["floodmaxmessages", "刷屏条数"],
+        integer("floodMaxMessages", "刷屏条数", { min: 3, max: 100 }),
+      ],
+      [
+        ["floodwindowseconds", "刷屏时间"],
+        integer("floodWindowSeconds", "刷屏时间（秒）", { min: 3, max: 120 }),
+      ],
+      [
+        ["floodmaxrepeats", "重复次数"],
+        integer("floodMaxRepeats", "重复次数", { min: 2, max: 20, zero: "不检查重复" }),
+      ],
+      [["floodactions", "刷屏后"], actions("floodActions")],
+      [["blocklinks", "拦链接"], toggle("blockLinks")],
+      [["blockgroupnumbers", "拦群号"], toggle("blockGroupNumbers")],
+      [["blockcards", "拦卡片"], toggle("blockCards")],
+      [
+        ["allowedhosts", "allowlinks", "放行网址"],
+        list("allowedHosts", (value) => parseListItems(value).map(normalizeAllowedHost)),
+      ],
+      [
+        ["adnewcomerdays", "新人天数"],
+        integer("adNewcomerDays", "新人天数", { min: 1, max: 365, zero: "所有人" }),
+      ],
+      [["adactions", "广告后"], actions("adActions")],
+      [["escalation", "escalationenabled", "屡犯加重"], toggle("escalationEnabled")],
+      [
+        ["escalationdays", "屡犯天数"],
+        integer("escalationDays", "统计天数", { min: 1, max: 365 }),
+      ],
+      [
+        ["escalationsteps", "屡犯处理"],
+        ({ value }) => ({ escalationSteps: parseEscalationSteps(value) }),
       ],
       [
         ["joindecision", "入群决策"],
@@ -258,6 +320,30 @@ function parsePunishActions(value: string): PunishActions {
     actions[key] = true;
   }
   return actions;
+}
+
+/** 屡犯加重的各档：`警告,600,86400,踢出`；数字是禁言秒数。 */
+function parseEscalationSteps(value: string): string[] {
+  const steps = parseListItems(value).map((item) => {
+    const action = PUNISH_ACTION_ALIASES.get(item.toLowerCase());
+    if (action === "warn") {
+      return ESCALATION_WARN;
+    }
+    if (action === "kick") {
+      return ESCALATION_KICK;
+    }
+    const seconds = /^\d+$/u.test(item) ? Number(item) : 0;
+    if (seconds < 60 || seconds > MAX_MUTE_DURATION_SECONDS) {
+      throw new Error(
+        `屡犯处理「${item}」不对；每一档写 警告、踢出 或禁言秒数（60 到 ${MAX_MUTE_DURATION_SECONDS}）`,
+      );
+    }
+    return String(seconds);
+  });
+  if (steps.length === 0 || steps.length > ESCALATION_MAX_STEPS) {
+    throw new Error(`屡犯处理需要 1 到 ${ESCALATION_MAX_STEPS} 档，例如 警告,600,86400`);
+  }
+  return steps;
 }
 
 function punishActionHelp(): string {

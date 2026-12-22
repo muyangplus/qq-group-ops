@@ -177,6 +177,24 @@ export class JoinAuditService {
     return this.requests.has(requestId);
   }
 
+  /** 这个人最近一次入群申请被通过的时间；被邀请进群、或申请早于保留期的查不到。 */
+  public lastApprovedAt(groupId: string, userId: string): Date | undefined {
+    let latest: Date | undefined;
+    for (const request of this.requests.values()) {
+      const { reviewedAt } = request;
+      if (
+        request.userId === userId &&
+        request.groupId === groupId &&
+        request.status === JoinRequestStatus.Approved &&
+        reviewedAt !== undefined &&
+        (latest === undefined || reviewedAt > latest)
+      ) {
+        latest = reviewedAt;
+      }
+    }
+    return latest;
+  }
+
   public pending(groupId: string): JoinRequest[] {
     return this.listPending().filter((request) => request.groupId === groupId);
   }
