@@ -1,43 +1,38 @@
-import { PlatformLevel, PermissionLevel } from "../../kernel/enums.js";
-import type { BlacklistScope } from "../blacklist/blacklistRepository.js";
-import type { PunishmentRecord } from "./punishmentRepository.js";
-import { renderCard } from "../../bot/cardTemplate.js";
-import type { CardButton } from "../../bot/cardTemplate.js";
-import {
-  buildModerationReceipt,
-  buildMuteOptionsCard,
-  describePunishmentActions,
-  excerptLines,
-} from "./moderationCards.js";
-import type { SanctionsContext } from "./context.js";
+import { extractPageToken } from "../../bot/callbackData.js";
 import {
   cardFromText,
   type CardResult,
   type CommandResult,
-  formatTime,
+  formatError,
   normalize,
   parseDuration,
-  viewButton,
 } from "../../bot/commandKit.js";
+import type { SanctionsContext } from "./context.js";
+import {
+  adjustmentDenial,
+  adjustPunishment,
+  type PunishmentAdjustment,
+} from "./punishActions.js";
+import {
+  muteOptionsCard,
+  PUNISH_USAGE,
+  punishDenial,
+  punishDetailCard,
+  punishListCard,
+  receiptCard,
+} from "./punishCards.js";
 
 /**
- * `/punish` 领域模块（§B7）。
+ * `/punish` 指令与 `cb:punish:*` 按钮（§B7）。
  *
- * 处罚通知是私信卡片，上面的按钮走 `cb:punish:*` 回调；这里同时提供等价的指令入口，
- * 保证「按钮不可用 / 想复制粘贴」时仍能调整处罚。权限：该群审核员及以上。
+ * 处罚通知是私信卡片，按钮走回调；指令是「按钮不可用 / 想复制粘贴」时的等价入口。
+ * 两者翻译成同一种调整动作，权限都是该群审核员及以上。
  */
 
-const PAGE_SIZE = 4;
+const LIST_WORDS = new Set(["", "list", "列表"]);
 
-export const PUNISH_USAGE = [
-  "用法（需要该群审核员及以上权限）：",
-  "  /punish <#处罚短码>                 查看处罚详情与可执行动作",
-  "  /punish list [+页码]                本群最近处罚记录",
-  "  /punish release <#处罚短码> [说明]   解除处罚（解除禁言 / 解除拉黑）",
-  "  /punish mute <#处罚短码> <秒>        修改禁言时长（0 = 解除禁言）",
-  "  /punish kick <#处罚短码>             移出群",
-  "  /punish blacklist <#处罚短码> [全局] [原因]  拉黑（默认本群）",
-].join("\n");
+/** 优先当作动作解析的词：处罚短码恰好与它们相同时，也不当短码看。 */
+const RESERVED_WORDS = new Set(["release", "mute", "kick", "blacklist"]);
 
 /** `/punish ...` 指令入口。 */
 export async function handlePunish(
@@ -48,408 +43,200 @@ export async function handlePunish(
 ): Promise<CommandResult> {
   const punishments = ctx.punishments;
   if (!punishments) {
-    return { ok: false, text: "处罚记录服务未启用。" };
+    return failure("处罚记录服务未启用。");
   }
   const action = normalize(parts[1]);
-  if (!action || action === "list" || action === "列表") {
+  if (LIST_WORDS.has(action)) {
     const targetGroupId = ctx.helpers.resolveTargetGroupId(
       groupId,
       groupId ? undefined : parts[2],
     );
     if (!targetGroupId) {
-      return { ok: false, text: `该指令需要在群内使用，或在私信中提供群号 / #群短码。\n\n${PUNISH_USAGE}` };
+      return failure(
+        `该指令需要在群内使用，或在私信中提供群号 / #群短码。\n\n${PUNISH_USAGE}`,
+      );
     }
-    if (!ctx.permissions.meetsInGroup(userId, targetGroupId, PermissionLevel.Moderator)) {
-      return { ok: false, text: "权限不足：处罚管理需要审核员或以上权限。" };
-    }
-    const pageToken = parts.find((part) => /^\+\d+$/u.test(part));
-    const page = pageToken ? Number.parseInt(pageToken.slice(1), 10) : 1;
-    return punishListCard(ctx, targetGroupId, page, userId);
+    const denied = punishDenial(ctx, targetGroupId, userId);
+    return denied
+      ? failure(denied)
+      : punishListCard(
+          ctx,
+          punishments,
+          targetGroupId,
+          extractPageToken(parts).page,
+        );
   }
 
   // `/punish <#处罚短码>`：直接看详情
-  const direct = punishments.get(parts[1]);
-  if (direct && !["release", "mute", "kick", "blacklist"].includes(action)) {
+  const direct = RESERVED_WORDS.has(action)
+    ? undefined
+    : punishments.get(parts[1]);
+  if (direct) {
     return punishDetailCard(ctx, direct, userId);
   }
 
-  const codeRaw = parts[2];
-  const record = punishments.get(codeRaw);
+  const record = punishments.get(parts[2]);
   if (!record) {
-    return { ok: false, text: `未找到处罚记录：${codeRaw ?? "（缺参数）"}\n\n${PUNISH_USAGE}` };
-  }
-  const denied = requireReviewer(ctx, record, userId);
-  if (denied) {
-    return { ok: false, text: denied };
-  }
-
-  if (action === "release" || action === "解除") {
-    const note = parts.slice(3).join(" ");
-    const result = await punishments.release({ code: record.recordId, actorId: userId, note });
-    if (!result) {
-      return { ok: false, text: "未找到该处罚记录。" };
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已解除处罚");
-    }
-    return receiptResult(ctx, result.record, userId, result.ok ? "已解除处罚" : "解除失败", result.text);
-  }
-
-  if (action === "mute" || action === "禁言") {
-    const secondsRaw = parts[3];
-    if (secondsRaw === undefined) {
-      return { ok: false, text: PUNISH_USAGE };
-    }
-    let seconds: number;
-    try {
-      seconds = parseDuration(secondsRaw);
-    } catch (error) {
-      return { ok: false, text: error instanceof Error ? error.message : String(error) };
-    }
-    const result = await punishments.setMute({ code: record.recordId, seconds, actorId: userId });
-    if (!result) {
-      return { ok: false, text: "未找到该处罚记录。" };
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已调整禁言时长");
-    }
-    return receiptResult(ctx, result.record, userId, "已调整禁言时长", result.text);
-  }
-
-  if (action === "kick" || action === "踢出") {
-    const result = await punishments.kick({ code: record.recordId, actorId: userId });
-    if (!result) {
-      return { ok: false, text: "未找到该处罚记录。" };
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已移出群");
-    }
-    return receiptResult(ctx, result.record, userId, "已移出群", result.text);
-  }
-
-  if (action === "blacklist" || action === "拉黑") {
-    const scope: BlacklistScope =
-      parts[3] === "全局" || parts[3] === "global" ? "global" : "group";
-    if (
-      scope === "global" &&
-      !ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)
-    ) {
-      return { ok: false, text: "权限不足：全局拉黑仅超级管理员可操作。" };
-    }
-    const reason = parts
-      .slice(3 + (parts[3] === "全局" || parts[3] === "global" ? 1 : 0))
-      .join(" ");
-    const result = await punishments.blacklistUser({
-      code: record.recordId,
-      scope,
-      actorId: userId,
-      reason,
-    });
-    if (!result) {
-      return { ok: false, text: "未找到该处罚记录。" };
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已拉黑");
-    }
-    return receiptResult(
-      ctx,
-      result.record,
-      userId,
-      scope === "global" ? "已全局拉黑" : "已拉黑本群",
-      result.text,
+    return failure(
+      `未找到处罚记录：${parts[2] ?? "（缺参数）"}\n\n${PUNISH_USAGE}`,
     );
   }
-
-  return { ok: false, text: PUNISH_USAGE };
-}
-
-/** 处罚详情卡（复用处罚通知卡：正文 + 全部调整按钮）。 */
-export function punishDetailCard(
-  ctx: SanctionsContext,
-  record: PunishmentRecord,
-  viewerId: string,
-): CardResult {
-  const denied = requireReviewer(ctx, record, viewerId);
+  const denied = punishDenial(ctx, record.groupId, userId);
   if (denied) {
-    const card = cardFromText("处罚详情", denied);
-    return { ok: false, text: card.text, rich: card.rich };
+    return failure(denied);
   }
-  const card = ctx.moderationNotifier?.punishmentCard(record, viewerId);
-  if (card) {
-    return { ok: true, text: card.text, rich: card };
+  const parsed = parseAdjustment(action, parts.slice(3));
+  if ("error" in parsed) {
+    return failure(parsed.error);
   }
-  const fallback = renderCard({
-    title: "处罚详情",
-    lines: punishmentDetailLines(ctx, record),
-    rows: [
-      [
-        viewButton("release", "解除处罚", "punish", "release", record.recordId),
-      ],
-    ],
-    footer: [PUNISH_USAGE],
-  });
-  return { ok: true, text: fallback.text, rich: fallback };
+  const globalDenied = adjustmentDenial(ctx, parsed, userId);
+  if (globalDenied) {
+    return failure(globalDenied);
+  }
+  const outcome = await adjustPunishment(
+    ctx,
+    punishments,
+    record,
+    userId,
+    parsed,
+  );
+  if (!outcome) {
+    return failure("未找到该处罚记录。");
+  }
+  const title =
+    parsed.kind === "release" && !outcome.ok ? "解除失败" : outcome.title;
+  return receiptCard(ctx, outcome.record, title, outcome.text);
 }
 
-/** 本群处罚记录列表卡（每页 4 条，点「查看N」进详情）。 */
-export function punishListCard(
-  ctx: SanctionsContext,
-  groupId: string,
-  page: number,
-  viewerId: string,
-  notice?: string,
-): CardResult {
-  const punishments = ctx.punishments;
-  if (!punishments) {
-    return cardFromText("处罚记录", "处罚记录服务未启用。");
+/** 指令动作词 + 短码后面的参数 → 调整动作。 */
+function parseAdjustment(
+  action: string,
+  args: readonly string[],
+): PunishmentAdjustment | { error: string } {
+  switch (action) {
+    case "release":
+    case "解除":
+      return { kind: "release", note: args.join(" ") };
+    case "mute":
+    case "禁言":
+      if (args[0] === undefined) {
+        return { error: PUNISH_USAGE };
+      }
+      try {
+        return { kind: "mute", seconds: parseDuration(args[0]) };
+      } catch (error) {
+        return { error: formatError(error) };
+      }
+    case "kick":
+    case "踢出":
+      return { kind: "kick" };
+    case "blacklist":
+    case "拉黑": {
+      const isGlobal = args[0] === "全局" || args[0] === "global";
+      return {
+        kind: "blacklist",
+        scope: isGlobal ? "global" : "group",
+        reason: args.slice(isGlobal ? 1 : 0).join(" "),
+      };
+    }
+    default:
+      return { error: PUNISH_USAGE };
   }
-  const records = punishments.listByGroup(groupId, Number.MAX_SAFE_INTEGER);
-  const totalPages = Math.max(1, Math.ceil(records.length / PAGE_SIZE));
-  const current = Math.min(Math.max(1, page), totalPages);
-  const slice = records.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const lines = [
-    ...ctx.helpers.renderNotice(notice),
-    `**群**：${ctx.helpers.groupLabel(groupId)}`,
-    `**记录数**：共 ${records.length} 条 · 第 ${current} / ${totalPages} 页`,
-  ];
-  if (slice.length === 0) {
-    lines.push("", "（暂无处罚记录）");
-  } else {
-    lines.push("");
-    slice.forEach((record, index) => {
-      lines.push(
-        `${(current - 1) * PAGE_SIZE + index + 1}. #${record.recordId}` +
-          ` ${ctx.helpers.displayUser(record.userId)}` +
-          ` — ${record.status === "released" ? "已解除" : "生效中"}` +
-          ` @ ${formatTime(record.createdAt)}`,
-      );
-    });
-  }
-  const rows: CardButton[][] = [];
-  if (slice.length > 0) {
-    rows.push(
-      slice.map((record, index) =>
-        viewButton(
-          `view-${index}`,
-          `查看${index + 1}`,
-          "punish",
-          "view",
-          record.recordId,
-        ),
-      ),
-    );
-  }
-  const nav: CardButton[] = [];
-  if (current > 1) {
-    nav.push(viewButton("prev", "上一页", "punish", "list", groupId, current - 1));
-  }
-  if (current < totalPages) {
-    nav.push(viewButton("next", "下一页", "punish", "list", groupId, current + 1));
-  }
-  if (nav.length > 0) {
-    rows.push(nav);
-  }
-  return cardFromText("处罚记录", lines.join("\n"), {
-    rows,
-    footer: ["「查看N」仅对本群审核员及以上可见。", PUNISH_USAGE],
-  });
 }
 
 /**
  * `cb:punish:*` 回调入口。
  *
- * 每次点击都**重新鉴权**（不能信按钮），返回的结果卡会发回点击所在会话（私信卡片就回私信）。
+ * 每次点击都**重新鉴权**（不能信按钮），结果卡发回点击所在会话。
  */
 export async function punishCallbackCard(
   ctx: SanctionsContext,
   action: string,
   args: readonly string[],
   userId: string,
-  replyGroupId?: string,
 ): Promise<CardResult | undefined> {
   const punishments = ctx.punishments;
   if (!punishments) {
-    return cardFromText("处罚记录", "处罚记录服务未启用。");
+    return noticeCard("处罚记录服务未启用。");
   }
   if (action === "list") {
     const [targetGroupId, page] = args;
     if (!targetGroupId) {
       return undefined;
     }
-    if (!ctx.permissions.meetsInGroup(userId, targetGroupId, PermissionLevel.Moderator)) {
-      return cardFromText("处罚记录", "权限不足：处罚管理需要审核员或以上权限。");
-    }
-    return punishListCard(
-      ctx,
-      targetGroupId,
-      Number.parseInt(page ?? "1", 10) || 1,
-      userId,
-    );
+    const denied = punishDenial(ctx, targetGroupId, userId);
+    return denied
+      ? noticeCard(denied)
+      : punishListCard(
+          ctx,
+          punishments,
+          targetGroupId,
+          Number.parseInt(page ?? "1", 10) || 1,
+        );
   }
 
-  const code = args[0];
+  const [code, option] = args;
   const record = punishments.get(code);
   if (!record) {
-    return cardFromText("处罚记录", `未找到处罚记录：#${code ?? ""}`);
+    return noticeCard(`未找到处罚记录：#${code ?? ""}`);
   }
-  const denied = requireReviewer(ctx, record, userId);
+  const denied = punishDenial(ctx, record.groupId, userId);
   if (denied) {
-    return cardFromText("处罚记录", denied);
+    return noticeCard(denied);
   }
-
   if (action === "view") {
     return punishDetailCard(ctx, record, userId);
   }
   if (action === "mute") {
-    const notifier = ctx.moderationNotifier;
-    const card = buildMuteOptionsCard({
-      recordId: record.recordId,
-      userLabel: notifier?.userLabelOf(record.userId) ?? record.userId,
-      groupLabel: notifier?.groupLabelOf(record.groupId) ?? record.groupId,
-      currentSeconds: record.actions.muteDurationSeconds,
-      recipientId: userId,
-      withButtons: notifier?.keyboardAvailable ?? true,
-    });
-    return { ok: true, text: card.text, rich: card };
+    return muteOptionsCard(ctx, record);
   }
-  if (action === "setmute") {
-    const seconds = Number.parseInt(args[1] ?? "", 10);
-    if (!Number.isFinite(seconds) || seconds < 0) {
-      return undefined;
-    }
-    const result = await punishments.setMute({
-      code: record.recordId,
-      seconds,
-      actorId: userId,
-    });
-    if (!result) {
-      return undefined;
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已调整禁言时长");
-    }
-    return receiptResult(ctx, result.record, userId, "已调整禁言时长", result.text);
+  const adjustment = callbackAdjustment(action, option);
+  if (!adjustment) {
+    return undefined;
   }
-  if (action === "release") {
-    const result = await punishments.release({
-      code: record.recordId,
-      actorId: userId,
-    });
-    if (!result) {
-      return undefined;
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已解除处罚");
-    }
-    return receiptResult(ctx, result.record, userId, "已解除处罚", result.text);
+  const globalDenied = adjustmentDenial(ctx, adjustment, userId);
+  if (globalDenied) {
+    return noticeCard(globalDenied);
   }
-  if (action === "kick") {
-    const result = await punishments.kick({
-      code: record.recordId,
-      actorId: userId,
-    });
-    if (!result) {
-      return undefined;
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已移出群");
-    }
-    return receiptResult(ctx, result.record, userId, "已移出群", result.text);
-  }
-  if (action === "blacklist") {
-    const scope: BlacklistScope = args[1] === "global" ? "global" : "group";
-    if (
-      scope === "global" &&
-      !ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)
-    ) {
-      return cardFromText("处罚记录", "权限不足：全局拉黑仅超级管理员可操作。");
-    }
-    const result = await punishments.blacklistUser({
-      code: record.recordId,
-      scope,
-      actorId: userId,
-    });
-    if (!result) {
-      return undefined;
-    }
-    if (result.ok) {
-      await acceptAppeals(ctx, record.recordId, userId, "已拉黑");
-    }
-    return receiptResult(
-      ctx,
-      result.record,
-      userId,
-      scope === "global" ? "已全局拉黑" : "已拉黑本群",
-      result.text,
-    );
-  }
-  void replyGroupId;
-  return undefined;
+  const outcome = await adjustPunishment(
+    ctx,
+    punishments,
+    record,
+    userId,
+    adjustment,
+  );
+  return (
+    outcome && receiptCard(ctx, outcome.record, outcome.title, outcome.text)
+  );
 }
 
-/** 审核员及以上才能调整处罚。 */
-function requireReviewer(
-  ctx: SanctionsContext,
-  record: PunishmentRecord,
-  userId: string,
-): string | undefined {
-  return ctx.permissions.meetsInGroup(userId, record.groupId, PermissionLevel.Moderator)
-    ? undefined
-    : "权限不足：处罚管理需要审核员或以上权限。";
+function callbackAdjustment(
+  action: string,
+  option: string | undefined,
+): PunishmentAdjustment | undefined {
+  switch (action) {
+    case "release":
+      return { kind: "release" };
+    case "setmute": {
+      const seconds = Number.parseInt(option ?? "", 10);
+      return seconds >= 0 ? { kind: "mute", seconds } : undefined;
+    }
+    case "kick":
+      return { kind: "kick" };
+    case "blacklist":
+      return {
+        kind: "blacklist",
+        scope: option === "global" ? "global" : "group",
+      };
+    default:
+      return undefined;
+  }
 }
 
-/** 调整处罚后把该处罚下的待处理申诉标记为已处理。 */
-async function acceptAppeals(
-  ctx: SanctionsContext,
-  punishmentId: string,
-  reviewerId: string,
-  note: string,
-): Promise<void> {
-  await ctx.appeals?.acceptByPunishment({ punishmentId, reviewerId, note });
+function noticeCard(text: string): CardResult {
+  return cardFromText("处罚记录", text);
 }
 
-function receiptResult(
-  ctx: SanctionsContext,
-  record: PunishmentRecord,
-  recipientId: string,
-  title: string,
-  text: string,
-): CardResult {
-  const notifier = ctx.moderationNotifier;
-  const card =
-    notifier?.keyboardAvailable === false
-      ? buildModerationReceipt({
-          title,
-          lines: [text, ...punishmentDetailLines(ctx, record)],
-          recordId: record.recordId,
-          recipientId,
-          withButtons: false,
-        })
-      : buildModerationReceipt({
-          title,
-          lines: [text, ...punishmentDetailLines(ctx, record)],
-          recordId: record.recordId,
-          recipientId,
-          withButtons: true,
-        });
-  return { ok: true, text: card.text, rich: card };
-}
-
-function punishmentDetailLines(
-  ctx: SanctionsContext,
-  record: PunishmentRecord,
-): string[] {
-  const notifier = ctx.moderationNotifier;
-  return [
-    // §B7：原文固定放在标题下第一段（引用段落）
-    ...excerptLines(record.messageExcerpt),
-    `**记录**：#${record.recordId}`,
-    `**群**：${notifier?.groupLabelOf(record.groupId) ?? ctx.helpers.groupLabel(record.groupId)}`,
-    `**当事人**：${notifier?.userLabelOf(record.userId) ?? ctx.helpers.displayUser(record.userId)}`,
-    `**命中规则**：${record.ruleReason || "（关键词）"}`,
-    `**动作**：${describePunishmentActions(record.actions)}`,
-    `**状态**：${record.status === "released" ? "已解除" : "生效中"}`,
-    ...(record.detail ? [`**执行结果**：${record.detail}`] : []),
-    `**时间**：${formatTime(record.createdAt)}`,
-  ];
+function failure(text: string): CommandResult {
+  return { ok: false, text };
 }
