@@ -928,7 +928,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /activity set #A7K2Q9 remindAt 03-04 20:00   # 定时提醒：到点在所有绑定群广播一次（clear 取消）
 /activity set #A7K2Q9 waitlistPromotion auto # 递补方式（默认 manual = 管理员手动释放名额）
 /activity set #A7K2Q9 notifyCreator on       # 有人报名时私信通知发起人
-/activity set #A7K2Q9 mentionAll on          # 开放报名时提示操作者手动 @全体（机器人无法 @全体）
+/activity set #A7K2Q9 mentionAll on          # 开放报名时 @全体成员（要先打开总开关）
 /activity set #A7K2Q9 allowYears 22,23       # 年级白名单（学号前两位）
 /activity set #A7K2Q9 allowColleges 环境      # 学院白名单
 /activity set #A7K2Q9 denyColleges 化学       # 学院黑名单
@@ -955,7 +955,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 | `link <url>` / `link <说明=url>` | 追加链接（可多次）；`links clear` 清空 |
 | `closeAt <MM-DD HH:mm\|YYYY-MM-DD HH:mm>` | 报名截止时间；`clear` 取消（懒校验，到期即拒绝报名） |
 | `waitlistPromotion auto\|manual` | 递补方式：自动递补 / 手动释放名额（**默认 manual**） |
-| `mentionAll on\|off` | 开放报名时是否提示操作者手动 @全体（机器人**无法** @全体成员） |
+| `mentionAll on\|off` | 开放报名时 @ 一次全体成员。每群每天 1 次，只在操作者是群管理员的群里 @；要平台超管先打开总开关 `mentionEveryoneEnabled` |
 | `notifyCreator on\|off` | 有人报名时是否私信通知活动发起人 |
 | `allowColleges` / `denyColleges` | 学院白名单 / 黑名单（逗号、顿号或空格分隔） |
 | `allowYears` / `denyYears` | 年级白名单 / 黑名单（22、23…；`2022` 也接受） |
@@ -1034,7 +1034,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 
 - 订阅入口只在**卡片上**：`/notify` 面板的「活动通知 本群 / 全部」开关，或活动卡上的「订阅」按钮
   （老指令 `/activity subscribe` 已删除）→ 该群发布新活动时私信你一张活动卡；
-- 通知**只发给订阅者与当事人**，不群发、也**不假装能 @全体成员**（真机实测 8 种写法都不生效）；
+- 通知**只发给订阅者与当事人**，不群发；
 - 去重：`activity_notifications` 的 `(活动, 用户, 类型)` 主键 → 同一活动同一类型只打扰一次（重启也不重复）；
 - 封顶：每人每天最多 `activityNotifyDailyLimit` 条（默认 `3`，`0` = 不限制），超限只记日志；
   这是为了不把官方主动私信额度（单用户每天 1000 条、单关系 20 qpm）打满。
@@ -1048,7 +1048,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 | 群内取消报名 | **不发任何消息** | 回执（manual 模式含「待释放名额 +1」）；被递补者收到「你已递补成功（当前 Y/Z）」 |
 | 私信里 `/activity join\|quit` | — | 原地回复（同上，可含完整信息） |
 | 私信发送失败（唯一例外） | `<@!申请人>` + 「私信发送失败，请先私聊机器人再试」（**不含任何结果**） | — |
-| 发布活动 | 成员卡（发到**所有绑定群**） | 操作者回执（各群发送结果 + 「机器人无法 @全体成员，如需通知全群请手动 @ 一条」+ 重发/关停入口） |
+| 发布活动 | 成员卡（发到**所有绑定群**） | 操作者回执（各群发送结果、哪些群 @ 了全体或为什么没有、重发 / 关停入口） |
 | 满员广播 | 「活动已满 X/X」卡（每个绑定群一次） | — |
 | 订阅推送 | 不发 | 给**订阅者**私信活动卡 |
 | 活动变更 / 取消 | 不发 | 给**已报名 + 候补**私信 |
@@ -1125,6 +1125,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /announce set <编号> btn=查看 /activity       # 加按钮（最多 5 个；btn=clear 清空）
 /announce set <编号> ref=on                  # 发送时引用回复上一条机器人消息（尽力而为）
 /announce set <编号> image=clear             # 去掉图片（加图片要在管理后台上传）
+/announce set <编号> atall=on                # 到点时 @全体成员（每群每天 1 次，要先打开总开关）
 /announce on|off <编号>                      # 启用 / 停用
 /announce show <编号>                        # 预览（含**后五次执行时间**与即将发出的内容）
 /announce send <编号>                        # 立即发一条试试（真实发送，计入每小时上限）
@@ -1143,6 +1144,8 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
   发送时引用回复上一条机器人消息（`ref=on`，要 5 分钟内有机器人消息才带得上，带不上就普通发送）；
 - **图片**：在管理后台「定时发言」页上传，png 或 jpg，最大 5 MB，两种形态都能带。
   图片单独成一条、先于正文发出，合起来算一次；图片发不出去时正文照发，并私信配置者；
+- **@全体成员**：默认关，总开关是 `/config` 的 `mentionEveryoneEnabled`。纯文本形态 @ 和正文在同一条；
+  卡片形态先单发一条「@全体 + 标题」再发卡片。当天已经 @ 过、机器人没有权限时正文照发；试发不会 @；
 - **幂等**：同一任务**同一分钟只发一次**；进程重启**不重发**、停过的时间点**不补发**；
 - **上限与失败**：每群每小时最多 6 条（热改，防手滑写成 `* * * * *`）；超限与发送失败都
   **只私信配置者**，群里不留痕迹；审计记 `announce_*`，actor 是**当初配置这条任务的人**；
@@ -1383,13 +1386,14 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 
 ### @ 效果（`/testat`）
 
-在群里执行：`/testat` 发 3 条测试消息；`/testat all` 再发 8 条 @全体候选写法，会打扰全群。真机实测结论：
+在群里执行：`/testat` 发 3 条测试消息；`/testat all` 再 @ 一次全体成员，会打扰全群，每群每天只能 1 次；`/testat all card` 改用 Markdown 发。真机实测结论：
 
 | 写法 | 结果 |
 |---|---|
 | Markdown 卡片里的 `<@!openid>`（首行、正文中间） | ✅ 生效，项目里所有 @ 都用这种 |
 | 纯文本消息里的 `<@!openid>` | ❌ 不生效 |
-| @全体成员（8 种写法） | ❌ 全部不生效，需要通知全群时只能由管理员手动 @ |
+| @全体成员（旧的 8 种写法） | ❌ 全部不生效 |
+| @全体成员（官方新写法 `<qqbot-at-everyone />`） | 还没在真实群里试过，步骤见 ACCEPTANCE 的 J78 |
 
 官方文档写「内嵌格式只在 `content` 生效」，群聊实测相反，以实测为准。
 
