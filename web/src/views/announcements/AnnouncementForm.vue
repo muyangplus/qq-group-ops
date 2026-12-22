@@ -145,6 +145,12 @@ defineExpose({ focus });
   gap: 14px;
 }
 
+#announcement-image {
+  width: 100%;
+  max-width: 320px;
+  min-width: 0;
+}
+
 .preview {
   max-width: min(100%, 320px);
   max-height: 240px;
