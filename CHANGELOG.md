@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
 ### 新增
 
 - **管理后台显示 QQ 昵称和头像**（ADR-0080）：入群申请、申诉等出现人的地方显示头像和昵称，号码仍在旁边。
@@ -1828,7 +1830,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.2...v1.0.0
 [0.30.2]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.0...v0.30.1
