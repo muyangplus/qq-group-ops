@@ -24,6 +24,7 @@ export const HOT_SETTING_KEYS = [
   "joinSyncIntervalMs",
   "scheduledAnnounceEnabled",
   "scheduledAnnounceHourlyLimit",
+  "mentionEveryoneEnabled",
   "dbBackupIntervalHours",
   "dbBackupKeep",
   "digestHour",
@@ -172,6 +173,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   intSetting("scheduledAnnounceHourlyLimit", "SCHEDULED_ANNOUNCE_HOURLY_LIMIT", "定时发言每小时上限", "发言上限", "条", 0, 100, (value) =>
     value === 0 ? "不限制" : `每群每小时 ${value} 条`,
   ),
+  boolSetting("mentionEveryoneEnabled", "MENTION_EVERYONE_ENABLED", "@全体成员总开关", "@全体"),
   {
     key: "activityStatsFontUrl",
     envKey: "ACTIVITY_STATS_FONT_URL",

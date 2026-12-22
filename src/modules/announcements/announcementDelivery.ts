@@ -1,6 +1,10 @@
 import { getLogger } from "../../kernel/logger.js";
 import type { RichMessage, RichSendResult } from "../../bot/richMessages.js";
 import { DEFAULT_PASSIVE_REPLY_WINDOW_MS } from "../../infra/qq/passiveReplyQuota.js";
+import type {
+  EveryoneMentionResult,
+  EveryoneMentionService,
+} from "../notifications/everyoneMention.js";
 import type { AnnouncementImageStore } from "./announcementImages.js";
 import type { ScheduledAnnouncement } from "./announcementModel.js";
 import { renderAnnouncementMessage } from "./announcementRender.js";
@@ -27,6 +31,7 @@ export interface AnnouncementSender {
 export interface AnnouncementDeliveryOptions {
   sender: AnnouncementSender | undefined;
   images: AnnouncementImageStore | undefined;
+  everyoneMention: EveryoneMentionService | undefined;
   now: () => Date;
   groupLabel: (groupId: string) => string;
 }
@@ -34,6 +39,8 @@ export interface AnnouncementDeliveryOptions {
 export interface AnnouncementDeliveryResult extends RichSendResult {
   /** 图片没发出去的原因；正文照发，所以不算整条失败。 */
   imageError?: string | undefined;
+  /** 开了 @全体 时的结果；正文照发，所以不影响整条的成败。 */
+  mention?: EveryoneMentionResult | undefined;
 }
 
 /** 把一条定时发言送进群（含「引用回复」的尽力而为），以及失败时私信配置者。 */
@@ -45,14 +52,42 @@ export class AnnouncementDelivery {
 
   public async send(
     task: ScheduledAnnouncement,
+    options: { mentionAll: boolean },
   ): Promise<AnnouncementDeliveryResult> {
     const { sender } = this.options;
     if (!sender) {
       return { ok: false, detail: "发送通道未装配", mode: "none" };
     }
     const imageError = await this.sendImage(sender, task);
-    const result = await this.sendText(sender, task);
-    return imageError === undefined ? result : { ...result, imageError };
+    const mention =
+      options.mentionAll && task.content.mentionAll
+        ? await this.mentionEveryone(task)
+        : undefined;
+    const result =
+      task.content.mode === "text" && mention && !needsPlainText(mention)
+        ? sentWithMention(mention)
+        : await this.sendText(sender, task);
+    return {
+      ...result,
+      ...(imageError === undefined ? {} : { imageError }),
+      ...(mention ? { mention } : {}),
+    };
+  }
+
+  /**
+   * 纯文本形态：@ 和正文在同一条里；卡片形态：先单发一条「@全体 + 标题」，再发卡片。
+   * 卡片里不放 @ 标签：平台要是因为它拒收，会被误判成「这个群不支持按钮」。
+   */
+  private async mentionEveryone({
+    groupId,
+    content,
+  }: ScheduledAnnouncement): Promise<EveryoneMentionResult> {
+    return (
+      (await this.options.everyoneMention?.send(
+        groupId,
+        content.mode === "text" ? content.text : content.title,
+      )) ?? { status: "skipped", reason: "@全体 未装配" }
+    );
   }
 
   /** 每次都重新上传：官方返回的 `file_info` 有有效期，存下来到点可能已经失效。 */
@@ -134,6 +169,22 @@ export class AnnouncementDelivery {
     }
     return entry.id;
   }
+}
+
+/** 纯文本形态下，@ 没发出去（且确定没发）才要再发一遍不带 @ 的正文。 */
+function needsPlainText({ status }: EveryoneMentionResult): boolean {
+  return status === "skipped" || status === "failed";
+}
+
+function sentWithMention(mention: EveryoneMentionResult): RichSendResult {
+  return mention.status === "sent"
+    ? { ok: true, detail: "", mode: "text", messageId: mention.messageId }
+    : {
+        ok: false,
+        detail: `${mention.reason}（没等到响应，可能已经发出，没有重发）`,
+        mode: "none",
+        outcomeUnknown: true,
+      };
 }
 
 /** 对这条任务负责的人：最后改的人，没改过就是创建者。 */

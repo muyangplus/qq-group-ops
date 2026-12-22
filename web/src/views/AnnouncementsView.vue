@@ -251,6 +251,7 @@ async function confirmSend(): Promise<void> {
         v-model:draft="draft"
         :editing="editingId !== ''"
         :busy="busy"
+        :mention-allowed="view.mentionEveryoneEnabled"
         @submit="submit"
         @cancel="resetForm"
       />
@@ -284,6 +285,7 @@ async function confirmSend(): Promise<void> {
         <template v-if="sendTarget && !sendTarget.enabled">
           这条现在是停用的，试发不会把它打开。
         </template>
+        <template v-if="sendTarget?.mentionAll">试发不会 @全体成员，到点才会。</template>
       </p>
     </ModalDialog>
   </section>

@@ -76,6 +76,15 @@ describe("runtime 仓储装配完整性", () => {
     expect(listed.text).toContain("早上好");
   });
 
+  it("真实装配下 @全体 的总开关默认关，打开后 /announce 与活动都接得上", async () => {
+    const { commandService, platform } = createPersistentRuntime(new FakeQueryable());
+    const { everyoneMention } = commandService.context;
+
+    expect(await everyoneMention?.send("g1", "大家好")).toMatchObject({ status: "skipped" });
+    await platform.set("mentionEveryoneEnabled", "on", "root");
+    expect(await everyoneMention?.send("g1", "大家好")).toMatchObject({ status: "sent" });
+  });
+
   it("真实装配下群投票能发起、点按钮能计票", async () => {
     const runtime = createPersistentRuntime(new FakeQueryable());
     runtime.identityMap.bindUser("root", "10001");

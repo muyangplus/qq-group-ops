@@ -149,6 +149,7 @@ describe("loadSettings", () => {
       "joinSyncIntervalMs",
       "scheduledAnnounceEnabled",
       "scheduledAnnounceHourlyLimit",
+      "mentionEveryoneEnabled",
       "dbBackupIntervalHours",
       "dbBackupKeep",
       "digestHour",

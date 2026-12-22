@@ -9,6 +9,7 @@ export interface AnnouncementDraft {
   text: string;
   quote: string;
   reference: boolean;
+  mentionAll: boolean;
   /** 按钮每行一个：`按钮文字 指令`（最多 5 个）。 */
   buttonsText: string;
   image: DraftImage;
@@ -52,6 +53,7 @@ export function emptyDraft(): AnnouncementDraft {
     text: "",
     quote: "",
     reference: false,
+    mentionAll: false,
     buttonsText: "",
     image: { url: "" },
   };
@@ -66,6 +68,7 @@ export function draftFromItem(item: AdminApiAnnouncementItem): AnnouncementDraft
     text: item.text,
     quote: item.quote ?? "",
     reference: item.reference,
+    mentionAll: item.mentionAll,
     buttonsText: item.buttons
       .map((button) => `${button.label} ${button.command}`)
       .join("\n"),
@@ -120,6 +123,7 @@ export function draftToRequest(
       text: draft.text,
       ...(quote.length > 0 ? { quote } : {}),
       reference: draft.reference,
+      mentionAll: draft.mentionAll,
       buttons,
     },
   };

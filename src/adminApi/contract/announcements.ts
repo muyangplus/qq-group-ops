@@ -25,6 +25,8 @@ export interface AdminApiAnnouncementItem {
   buttons: Array<{ label: string; command: string; reply: boolean }>;
   /** 随发言一起发的图片；`file` 每次更换都会变。 */
   image?: { file: string; bytes: number } | undefined;
+  /** 到点时 @全体成员。 */
+  mentionAll: boolean;
   /** 发送时是否尽力引用回复上一条机器人消息。 */
   reference: boolean;
   /** **后五次执行时间**（本地时区 `YYYY-MM-DD HH:mm`）—— 与 `/announce show` 同一口径。 */
@@ -45,6 +47,8 @@ export interface AdminApiAnnouncementsView {
   enabled: boolean;
   /** 每群每小时上限（热配置；`0` = 不限）。 */
   hourlyLimit: number;
+  /** @全体成员的总开关（热配置）；关着时 `mentionAll` 不生效。 */
+  mentionEveryoneEnabled: boolean;
 }
 
 /** 定时发言写回执（增 / 改 / 启停 / 删 / 试发都用它）。 */

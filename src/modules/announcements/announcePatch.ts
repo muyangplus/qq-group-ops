@@ -33,6 +33,7 @@ const FIELD_PARSERS: ReadonlyMap<string, FieldParser> = new Map(
       [["ref", "引用回复"], parseReference],
       [["btn", "按钮"], parseButtons],
       [["image", "图片"], parseImage],
+      [["atall", "mentionall", "@全体"], parseMentionAll],
     ] satisfies [string[], FieldParser][]
   ).flatMap(([names, parser]) =>
     names.map((name): [string, FieldParser] => [name, parser]),
@@ -48,7 +49,7 @@ export function toPatch(
   const parser = FIELD_PARSERS.get(field);
   if (!parser) {
     return fail(
-      `不认识的字段「${field}」。可用：cron / text / title / quote / mode / ref / btn / image` +
+      `不认识的字段「${field}」。可用：cron / text / title / quote / mode / ref / btn / image / atall` +
         `（例：/announce set 1 cron=0 9 * * *）`,
     );
   }
@@ -78,6 +79,16 @@ function parseReference(value: string): PatchResult {
     return content({ reference: false });
   }
   return fail("引用回复要写 on / off。");
+}
+
+function parseMentionAll(value: string): PatchResult {
+  const word = value.toLowerCase();
+  if (TOGGLE_ON.has(word)) {
+    return content({ mentionAll: true });
+  }
+  return TOGGLE_OFF.has(word)
+    ? content({ mentionAll: false })
+    : fail("@全体 要写 on / off。");
 }
 
 /** 指令里收不到图片文件，只能去掉。 */

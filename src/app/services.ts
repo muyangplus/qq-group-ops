@@ -33,6 +33,7 @@ import { JoinRuleEvaluator } from "../modules/join/joinRules.js";
 import { MemberChangeService } from "../modules/join/memberChanges.js";
 import { MessageGuardService } from "../modules/moderation/messageGuard.js";
 import { RuleEngine } from "../modules/moderation/ruleEngine.js";
+import { EveryoneMentionService } from "../modules/notifications/everyoneMention.js";
 import { NotificationService } from "../modules/notifications/notifications.js";
 import { NotifyTopicLevelStore } from "../modules/notifications/notifyTopics.js";
 import { DataMigrationService } from "../modules/ops/dataMigration.js";
@@ -184,6 +185,12 @@ export function createServices(
     repositories.groupSettings,
     writeQueue,
   );
+  const everyoneMention = new EveryoneMentionService({
+    sender: richMessages,
+    enabled: () => platform.get("mentionEveryoneEnabled"),
+    repository: repositories.groupSettings,
+    queue: writeQueue,
+  });
   // 定时发言（TODO §5「已发版」；口径 ADR-0062）：每群一套任务，存群配置 KV（老库免迁移）；
   // 总开关与每小时上限都是热配置，读时取值 —— 关掉总开关只是不触发，任务本身不丢。
   const announcementStore = new ScheduledAnnouncementStore(
@@ -194,6 +201,7 @@ export function createServices(
     store: announcementStore,
     sender: richMessages,
     images: new AnnouncementImageStore(),
+    everyoneMention,
     audit: auditLog,
     hourlyLimit: () => platform.get("scheduledAnnounceHourlyLimit"),
     groupLabel: (groupId) => display.group(groupId),
@@ -396,6 +404,7 @@ export function createServices(
     joinSync,
     notifyTopics,
     announcementStore,
+    everyoneMention,
     scheduledAnnouncements,
     polls,
     restart,

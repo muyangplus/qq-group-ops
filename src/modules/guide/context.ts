@@ -4,6 +4,7 @@ import type { PrivateFaqService } from "../faq/faqService.js";
 import type { DisplayNameService } from "../identity/displayNames.js";
 import type { IdentityMapService } from "../identity/identityMap.js";
 import type { JoinAuditService } from "../join/joinAudit.js";
+import type { EveryoneMentionService } from "../notifications/everyoneMention.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { GroupConfigStore } from "../rules/groupConfig.js";
 import type { GroupMessageModeRegistry } from "../rules/groupMessageMode.js";
@@ -19,6 +20,7 @@ export interface GuideContext {
   readonly identityMap: IdentityMapService | undefined;
   readonly display: DisplayNameService | undefined;
   readonly richMessages: RichMessageSender | undefined;
+  readonly everyoneMention: EveryoneMentionService | undefined;
   /** 有问答时私信菜单里才出现「常见问答」。 */
   readonly privateFaq: PrivateFaqService | undefined;
   /** 活动列表卡（菜单的「活动」入口），由活动模块提供。 */

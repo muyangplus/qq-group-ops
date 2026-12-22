@@ -163,7 +163,7 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     kind: "toggle",
     aliases: ["mentionall", "提醒全体"],
     clearable: false,
-    hint: "开放报名时是否 @全体成员；开 / 关",
+    hint: "开放报名时 @全体成员（每群每天 1 次，要先打开总开关）；开 / 关",
     notifiesParticipants: false,
   },
   {

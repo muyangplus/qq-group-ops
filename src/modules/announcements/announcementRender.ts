@@ -118,6 +118,9 @@ function settingLines(options: AnnouncementPreviewOptions): string[] {
   if (buttons.length > 0) {
     lines.push(`**按钮**：${buttons.map(describeButton).join("、")}`);
   }
+  if (content.mentionAll) {
+    lines.push("**@全体成员**：到点发送时 @（每群每天 1 次，要先打开总开关）");
+  }
   if (content.reference) {
     lines.push("**引用回复**：尽力而为（5 分钟内本群有机器人消息才带得上）");
   }

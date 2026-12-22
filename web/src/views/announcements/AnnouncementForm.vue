@@ -8,6 +8,8 @@ defineProps<{
   /** 正在改已有的一条（否则是新建）。 */
   editing: boolean;
   busy: boolean;
+  /** @全体成员的总开关开着没有。 */
+  mentionAllowed: boolean;
 }>();
 
 const draft = defineModel<AnnouncementDraft>("draft", { required: true });
@@ -118,6 +120,14 @@ defineExpose({ focus });
         <input id="announcement-reference" v-model="draft.reference" type="checkbox" />
         引用机器人的上一条消息（5 分钟内发过才引用得上）
       </label>
+
+      <label class="checkbox">
+        <input id="announcement-mention-all" v-model="draft.mentionAll" type="checkbox" />
+        到点时 @全体成员（每群每天 1 次，机器人要是群管理员）
+      </label>
+      <p v-if="draft.mentionAll && !mentionAllowed" id="announcement-mention-off" class="warning">
+        @全体成员的总开关还关着，到点只发正文。平台超管试通后可以在「配置」页打开。
+      </p>
 
       <div class="actions">
         <button type="submit" :disabled="busy">

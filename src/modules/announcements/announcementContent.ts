@@ -12,6 +12,9 @@ import {
   type ScheduledAnnouncement,
 } from "./announcementModel.js";
 
+/** 手写官方标签会绕过总开关和每天 1 次的限制。 */
+const EVERYONE_TAG_PATTERN = /<\s*qqbot-at-everyone/iu;
+
 /** 按钮文字上限（卡片标准硬约束）。 */
 const BUTTON_LABEL_MAX = 10;
 
@@ -36,7 +39,10 @@ export function normalizeAnnouncementContent(
     lengthError("正文", text, ANNOUNCEMENT_TEXT_MAX) ??
     lengthError("卡片标题", title, ANNOUNCEMENT_TITLE_MAX) ??
     lengthError("引用块", quote, ANNOUNCEMENT_QUOTE_MAX) ??
-    buttonsError(buttons);
+    buttonsError(buttons) ??
+    ([title, text, quote].some((part) => EVERYONE_TAG_PATTERN.test(part))
+      ? "正文里不能直接写 @全体 的代码，请打开「@全体成员」"
+      : undefined);
   if (error !== undefined) {
     return { ok: false, error };
   }
@@ -55,6 +61,7 @@ export function normalizeAnnouncementContent(
       ...(quote.length > 0 ? { quote } : {}),
       buttons,
       ...(input.image ? { image: input.image } : {}),
+      mentionAll: input.mentionAll === true,
       reference,
     },
   };
@@ -72,6 +79,7 @@ export function mergeAnnouncementContent(
     quote: patch.quote ?? current.quote,
     buttons: patch.buttons ?? current.buttons,
     reference: patch.reference ?? current.reference,
+    mentionAll: patch.mentionAll ?? current.mentionAll,
     image: patch.image === undefined ? current.image : patch.image,
   });
 }
@@ -129,6 +137,7 @@ export function describeContent(content: AnnouncementContent): string {
     ...(content.image ? ["图片"] : []),
     ...(content.quote !== undefined ? ["引用块"] : []),
     ...(content.buttons.length > 0 ? [`${content.buttons.length} 个按钮`] : []),
+    ...(content.mentionAll ? ["@全体"] : []),
     ...(content.reference ? ["引用回复"] : []),
   ].join("、");
 }
@@ -161,6 +170,9 @@ export function describeUpdate(
   }
   if (before.content.image?.file !== after.content.image?.file) {
     changes.push(after.content.image ? "图片" : "去掉图片");
+  }
+  if (before.content.mentionAll !== after.content.mentionAll) {
+    changes.push(after.content.mentionAll ? "开 @全体" : "关 @全体");
   }
   if (before.content.reference !== after.content.reference) {
     changes.push(after.content.reference ? "开引用回复" : "关引用回复");

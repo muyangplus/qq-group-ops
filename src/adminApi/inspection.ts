@@ -106,6 +106,7 @@ export function createInspection(
           entities,
           enabled: platform.get("scheduledAnnounceEnabled"),
           hourlyLimit: platform.get("scheduledAnnounceHourlyLimit"),
+          mentionEveryoneEnabled: platform.get("mentionEveryoneEnabled"),
         });
       },
       activities: () => activitiesOf(repositories, entities),

@@ -170,8 +170,9 @@ export class RichMessageSender {
     } catch (error) {
       return {
         ok: false,
-        detail: error instanceof Error ? error.message : String(error),
+        detail: describeError(error).text,
         mode: "none",
+        ...(isUnknownOutcomeError(error) ? { outcomeUnknown: true } : {}),
       };
     }
   }

@@ -40,7 +40,7 @@ export function registerAnnouncementRoutes(
   });
 
   /**
-   * 新建：`{ group, cron, text, mode?, title?, quote?, buttons?, reference? }`。
+   * 新建：`{ group, cron, text, mode?, title?, quote?, buttons?, reference?, mentionAll? }`。
    *
    * **默认停用** —— 与 `/announce add` 一致，先确认「要发什么 / 什么时候发」再启用。
    */
@@ -189,11 +189,15 @@ function parseAnnouncementContent(
     }
     content[field] = value;
   }
-  if (body.reference !== undefined) {
-    if (typeof body.reference !== "boolean") {
-      throw badRequest("reference 要是 true / false。");
+  for (const field of ["reference", "mentionAll"] as const) {
+    const value = body[field];
+    if (value === undefined) {
+      continue;
     }
-    content.reference = body.reference;
+    if (typeof value !== "boolean") {
+      throw badRequest(`${field} 要是 true / false。`);
+    }
+    content[field] = value;
   }
   if (body.buttons !== undefined) {
     content.buttons = parseButtons(body.buttons);

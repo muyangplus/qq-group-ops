@@ -1,5 +1,6 @@
+import { PermissionLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
-import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
+import { escapeCardText, renderCard, singleLine } from "../../bot/cardTemplate.js";
 import { formatError } from "../../bot/commandKit.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import type { Activity, ActivityWaitlistEntry } from "./activity.js";
@@ -61,6 +62,46 @@ export async function sendMemberCardToGroups(
     }
   }
   return delivery;
+}
+
+/** 发布时各群 @全体 的结果；没提醒到的带原因。 */
+export interface EveryoneMentionReport {
+  mentioned: string[];
+  missed: Array<{ groupId: string; reason: string }>;
+}
+
+/**
+ * 发布后在发到了卡片的群里各 @ 一次全体（活动开了「提醒@全体」才做）。
+ *
+ * 操作者要是**那个群**的群管理员：活动能绑到别的群，在自己群有权限不等于能打扰别的群。
+ */
+export async function mentionEveryoneForActivity(
+  ctx: EnabledContext,
+  activity: Activity,
+  operatorId: string,
+  groupIds: readonly string[],
+): Promise<EveryoneMentionReport> {
+  const report: EveryoneMentionReport = { mentioned: [], missed: [] };
+  // 标题是别人填的，去掉尖括号免得拼出平台标签
+  const title = singleLine(activity.title).replace(/[<>]/gu, "");
+  for (const groupId of groupIds) {
+    const result = ctx.permissions.meetsInGroup(
+      operatorId,
+      groupId,
+      PermissionLevel.GroupAdmin,
+    )
+      ? await ctx.everyoneMention?.send(
+          groupId,
+          `活动「${title}」开放报名了，点上面的卡片报名。`,
+        )
+      : { status: "skipped" as const, reason: "你不是这个群的群管理员" };
+    if (result?.status === "sent") {
+      report.mentioned.push(groupId);
+    } else {
+      report.missed.push({ groupId, reason: result?.reason ?? "@全体 未装配" });
+    }
+  }
+  return report;
 }
 
 /** 新活动：私信**所有绑定群**的订阅者。 */

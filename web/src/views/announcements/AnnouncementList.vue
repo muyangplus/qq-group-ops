@@ -27,6 +27,9 @@ function shapeOf(item: AdminApiAnnouncementItem): string {
   if (item.buttons.length > 0) {
     parts.push(`${item.buttons.length} 个按钮`);
   }
+  if (item.mentionAll) {
+    parts.push("@全体");
+  }
   if (item.reference) {
     parts.push("引用回复");
   }
