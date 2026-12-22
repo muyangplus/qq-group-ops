@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 
 import { adminApi, type AdminApiPendingItem } from "@/api/admin";
 import GroupSelect from "@/components/GroupSelect.vue";
@@ -22,6 +22,7 @@ import {
   MODERATOR_LEVEL,
   useSessionStore,
 } from "@/stores/session";
+import JoinBatch from "@/views/pending/JoinBatch.vue";
 import JoinActions from "@/views/pending/JoinActions.vue";
 import JoinDecision from "@/views/pending/JoinDecision.vue";
 
@@ -32,7 +33,8 @@ import JoinDecision from "@/views/pending/JoinDecision.vue";
  * - **列表**：服务端按「本群审核员 120 起」裁剪，前端再按群过滤；平台超管拿全量；
  * - **通过 / 拒绝**：要本群**群管理员 130**，前端据此禁用按钮（服务端仍会 403）；
  * - **同步官方队列**：`POST /api/join/sync` 是群维度的幂等写，本群 120 起，前端据此禁用；
- * - 两个动作都**二次确认**（`JoinDecision`，与工作台共用）。
+ * - 两个动作都**二次确认**（`JoinDecision`，与工作台共用）；
+ * - 勾选多条可以一次处理（`JoinBatch`），逐条提交、逐条显示结果。
  */
 
 const session = useSessionStore();
@@ -43,7 +45,7 @@ const groupFilter = ref(useScopeStore().initial(groupIds.value, ""));
 
 const { items, page, totalPages, loading, error, load, search, goto } =
   usePagedList<AdminApiPendingItem>({
-    pageSize: 20,
+    pageSize: 50,
     fetch: (paging) => adminApi.pending({ ...paging, group: groupFilter.value }),
   });
 
@@ -81,6 +83,33 @@ function reject(item: AdminApiPendingItem): void {
     decision.value?.reject(item);
   }
 }
+
+/** 勾选的申请：只能勾当前页里自己能处理的，处理完或翻页后自动去掉。 */
+const picked = ref(new Set<string>());
+const pickable = computed(() => items.value.filter(canDecide));
+const pickedItems = computed(() =>
+  pickable.value.filter((item) => picked.value.has(item.requestId)),
+);
+const allPicked = computed(
+  () => pickable.value.length > 0 && pickedItems.value.length === pickable.value.length,
+);
+watch(pickable, () => {
+  picked.value = new Set(pickedItems.value.map((item) => item.requestId));
+});
+
+function toggle(item: AdminApiPendingItem): void {
+  const next = new Set(picked.value);
+  if (!next.delete(item.requestId)) {
+    next.add(item.requestId);
+  }
+  picked.value = next;
+}
+
+function toggleAll(): void {
+  picked.value = new Set(allPicked.value ? [] : pickable.value.map((item) => item.requestId));
+}
+
+const batch = useTemplateRef<InstanceType<typeof JoinBatch>>("batch");
 
 async function onDone(message: string): Promise<void> {
   notice.value = message;
@@ -165,6 +194,9 @@ async function sync(): Promise<void> {
       <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
       <template #help>
         <p>查看需要本群审核员（120），通过或拒绝需要本群群管理员（130）。</p>
+        <p>
+          勾选多条后可以一起通过或拒绝，会先确认，再逐条提交并显示每条的结果。没成功的留在列表里，可以再试。
+        </p>
         <p>「从 QQ 同步」会拉一次最新的申请：选了群只同步那个群，没选就把你管的群都同步一遍。</p>
         <p>
           资料里的学号只显示头尾几位；完整学号只在活动的完整名单里导出（需要群管理员，会记入审计）。
@@ -177,14 +209,44 @@ async function sync(): Promise<void> {
     <div v-if="items.length === 0 && !error" class="panel">
       <PageFeedback :loading="loading" empty empty-text="没有待审批的申请。" />
     </div>
+    <div v-if="pickable.length > 1" class="filters picks" role="group" aria-label="批量处理">
+      <label class="checkbox">
+        <input
+          type="checkbox"
+          :checked="allPicked"
+          :indeterminate="pickedItems.length > 0 && !allPicked"
+          @change="toggleAll"
+        />
+        全选{{ totalPages > 1 ? "本页" : "" }}（{{ pickable.length }} 条）
+      </label>
+      <template v-if="pickedItems.length > 0">
+        <button type="button" class="link danger" @click="batch?.reject(pickedItems)">
+          拒绝 {{ pickedItems.length }} 条
+        </button>
+        <button type="button" @click="batch?.approve(pickedItems)">
+          通过 {{ pickedItems.length }} 条
+        </button>
+      </template>
+    </div>
     <QueueBoard
-      v-else-if="items.length > 0"
+      v-if="items.length > 0"
       :items="items"
       :key-of="(item) => item.requestId"
       label="入群申请"
       @accept="approve"
       @reject="reject"
     >
+      <template v-if="pickable.length > 1" #pick="{ item }">
+        <label class="pick" :title="canDecide(item) ? '' : '需要该群的群管理员（130）'">
+          <input
+            type="checkbox"
+            :checked="picked.has(item.requestId)"
+            :disabled="!canDecide(item)"
+            :aria-label="`选择 ${item.profile?.name || entityLabel(item.applicant, item.userId)} 的申请`"
+            @change="toggle(item)"
+          />
+        </label>
+      </template>
       <template #who="{ item, large }">
         <PersonLine
           :user-id="item.userId"
@@ -230,5 +292,35 @@ async function sync(): Promise<void> {
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
 
     <JoinDecision ref="decision" :error="error" @done="onDone" @failed="fail" />
+    <JoinBatch ref="batch" @done="onDone" />
   </section>
 </template>
+
+<style scoped>
+.picks {
+  position: sticky;
+  z-index: 5;
+  top: 60px; /* 让开吸顶的标题行 */
+  align-items: center;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+@media (max-width: 640px) {
+  .picks {
+    top: 8px;
+  }
+}
+
+/* 手指点得准：点按范围比框本身大一圈 */
+.pick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0 -6px 0 -9px;
+}
+</style>

@@ -1,5 +1,6 @@
 ﻿import { describe, expect, it } from "vitest";
 
+import { QQOfficialAPIError } from "../src/infra/qq/qqOfficialError.js";
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
@@ -139,6 +140,26 @@ describe("createAdminApiBackend：入群审批", () => {
     await expect(backend.approveJoin("r1", "boss")).rejects.toMatchObject({
       statusCode: 409,
     });
+  });
+
+  it("QQ 没接受 / 限流 / 没回应 → 424 并写明原因，申请仍待审批", async () => {
+    const { api, joinAudit, backend } = harness();
+    joinAudit.submit("g1", "u1", "想加入", "r1");
+    const cases: Array<[Error, string]> = [
+      [new QQOfficialAPIError(400, "机器人不是群管理员"), "QQ 没有接受这次操作：机器人不是群管理员"],
+      [new QQOfficialAPIError(429, "too many requests"), "QQ 限制了操作频率"],
+      [Object.assign(new Error("x"), { name: "TimeoutError" }), "没等到 QQ 的回应"],
+    ];
+    for (const [error, text] of cases) {
+      api.approveJoinRequest = async () => {
+        throw error;
+      };
+      await expect(backend.approveJoin("r1", "boss")).rejects.toMatchObject({
+        statusCode: 424,
+        message: expect.stringContaining(text),
+      });
+      expect(joinAudit.get("r1").status).toBe(JoinRequestStatus.Pending);
+    }
   });
 
   it("不存在 → 404；已经被处理过 → 409", async () => {

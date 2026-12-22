@@ -8,8 +8,8 @@
 export class AdminApiRequestError extends Error {
   public constructor(
     /** 直接返回给调用方的 HTTP 状态码。 */
-    public readonly statusCode: 400 | 403 | 404 | 409 | 503,
-    /** 机器可读的错误码（`forbidden` / `bad_request` / `not_found` / `conflict` / `unavailable`）。 */
+    public readonly statusCode: 400 | 403 | 404 | 409 | 424 | 503,
+    /** 机器可读的错误码（`forbidden` / `bad_request` / `not_found` / `conflict` / `qq_rejected` / `unavailable`）。 */
     public readonly errorCode: string,
     message: string,
   ) {
@@ -36,6 +36,15 @@ export function notFound(message: string): AdminApiRequestError {
 /** 状态冲突（409）：例如别人已经处理过这条申请。 */
 export function conflict(message: string): AdminApiRequestError {
   return new AdminApiRequestError(409, "conflict", message);
+}
+
+/**
+ * QQ 那边没办成（424）：原因要让操作的人看到。
+ *
+ * 不用 502：反向代理可能把 5xx 换成自己的错误页，原因就丢了。
+ */
+export function qqRejected(message: string): AdminApiRequestError {
+  return new AdminApiRequestError(424, "qq_rejected", message);
 }
 
 /** 本进程没有这项能力（503）：例如只读巡检进程里没有内存态配置存储。 */

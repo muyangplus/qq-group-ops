@@ -11,6 +11,7 @@ import { createLookupModule } from "../modules/lookup/index.js";
 import { createNotificationsModule } from "../modules/notifications/index.js";
 import { createOpsModule } from "../modules/ops/index.js";
 import { createPermissionsModule } from "../modules/permissions/index.js";
+import { createPollsModule } from "../modules/polls/index.js";
 import { createPrivacyModule } from "../modules/privacy/index.js";
 import { createProfileModule } from "../modules/profile/index.js";
 import { createRulesModule } from "../modules/rules/index.js";
@@ -34,6 +35,7 @@ export function createModules(ctx: AppContext): BotModule[] {
     createSanctionsModule(ctx),
     createActivityModule(ctx),
     createAnnouncementsModule(ctx),
+    createPollsModule(ctx),
     createPrivacyModule(ctx),
     createOpsModule(ctx),
     createGuideModule(ctx),

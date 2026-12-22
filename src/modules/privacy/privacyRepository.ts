@@ -28,6 +28,7 @@ export interface PrivacyCounts {
   activitySubscriptions: number;
   activityNotifications: number;
   menuDeliveries: number;
+  pollVotes: number;
   adminTokens: number;
 }
 
@@ -137,6 +138,12 @@ const STEPS: readonly PrivacyStep[] = [
     assignments: "user_id = $1",
   },
   {
+    key: "pollVotes",
+    label: "群投票选票",
+    where: "user_id = {{user}}",
+    assignments: "user_id = $1",
+  },
+  {
     key: "adminTokens",
     label: "管理 API 登录令牌",
     where: "user_id = {{user}}",
@@ -212,6 +219,10 @@ const TABLES: Record<PrivacyTargetKey, { table: string; select: string }> = {
   menuDeliveries: {
     table: "menu_deliveries",
     select: "SELECT user_id, pushed_at FROM menu_deliveries",
+  },
+  pollVotes: {
+    table: "poll_votes",
+    select: "SELECT poll_code, user_id, option_index, voted_at FROM poll_votes",
   },
   adminTokens: {
     table: "admin_api_tokens",
@@ -356,6 +367,7 @@ export function emptyCounts(): PrivacyCounts {
     activitySubscriptions: 0,
     activityNotifications: 0,
     menuDeliveries: 0,
+    pollVotes: 0,
     adminTokens: 0,
   };
 }

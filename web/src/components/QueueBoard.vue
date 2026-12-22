@@ -11,7 +11,7 @@ import { look } from "@/lib/theme";
  * - 黑白双栏：左边列表、右边详情，可以全程用键盘；手机上放不下两栏，改成一列。
  *
  * 内容由插槽给，两种摆法用的是同一份：`who`（人、群、时间）、`text`（理由）、
- * `extra`（补充信息）、`actions`（按钮）、`facts`（完整 ID 等细节，写成 dt / dd）。
+ * `pick`（可选，勾选框，用来一次处理多条）、`extra`（补充信息）、`actions`（按钮）、`facts`（完整 ID 等细节，写成 dt / dd）。
  */
 const props = defineProps<{
   items: T[];
@@ -81,7 +81,8 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 <template>
   <div v-if="split" class="queue-board split panel">
     <ul ref="list" :aria-label="label">
-      <li v-for="(item, at) in items" :key="keyOf(item)">
+      <li v-for="(item, at) in items" :key="keyOf(item)" :class="{ pickable: $slots['pick'] }">
+        <slot name="pick" :item="item" />
         <button
           type="button"
           class="bare entry"
@@ -113,7 +114,11 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 
   <ul v-else class="queue-board cards-grid" :aria-label="label">
     <li v-for="item in items" :key="keyOf(item)" class="panel request">
-      <slot name="who" :item="item" :large="false" />
+      <div v-if="$slots['pick']" class="flex items-center gap-3">
+        <slot name="pick" :item="item" />
+        <div class="min-w-0 flex-1"><slot name="who" :item="item" :large="false" /></div>
+      </div>
+      <slot v-else name="who" :item="item" :large="false" />
       <p class="say"><slot name="text" :item="item" /></p>
       <slot name="extra" :item="item" />
       <div class="do">
@@ -165,6 +170,23 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 .split > ul {
   min-height: 100%;
   border-right: 1px solid var(--line);
+}
+
+/* 勾选框在行按钮外面：点它只勾选，不切换右边的详情 */
+.pickable {
+  position: relative;
+}
+
+.pickable > :deep(.pick) {
+  position: absolute;
+  z-index: 1;
+  top: 13px;
+  left: 10px;
+}
+
+.pickable > .entry,
+.pickable > .entry:hover {
+  padding-left: 52px;
 }
 
 .entry,

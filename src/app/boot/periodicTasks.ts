@@ -45,6 +45,7 @@ export function createPeriodicTasks(
     runtime.punishments,
     runtime.appeals,
     runtime.publicProfiles,
+    runtime.polls,
   );
 
   // C3 活动定时提醒：每轮扫描 `activity_settings.remindAt`，到点在所有绑定群广播一次
@@ -180,6 +181,14 @@ export function createPeriodicTasks(
       notSilenced() && runtime.platform.get("scheduledAnnounceEnabled"),
     run: async () => {
       await runtime.scheduledAnnouncements.runOnce();
+    },
+  });
+  // 群投票：到期自动结束并公布结果；静默期间不发，恢复后补上
+  scheduler.register({
+    name: "poll-deadline",
+    enabled: () => notSilenced() && runtime.health.isAvailable("poll"),
+    run: async () => {
+      await runtime.polls.runOnce();
     },
   });
   return scheduler;
