@@ -1,6 +1,7 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
 import type { CardResult } from "../../bot/commandKit.js";
 import type { RulesContext } from "./context.js";
+import { DEFAULT_GROUP_ID } from "./groupConfigCore.js";
 import {
   clearKeywordsCard,
   clearRuleListCard,
@@ -140,7 +141,10 @@ const ACTIONS: ReadonlyMap<string, ActionHandler> = new Map<
 
 /** 其余动作（`view` 与旧按钮）都打开规则概览。 */
 const openOverview: ActionHandler = (ctx, args, { userId, groupId }) =>
-  rulesCard(ctx, groupId, userId, ["rules", ...args]);
+  args[0] === DEFAULT_GROUP_ID
+    ? rulesCard(ctx, groupId, userId, ["rules", "all"])
+    : // 按钮带的是内部群 id：直接当目标用，没绑过群号的群反查不出来
+      rulesCard(ctx, groupId ?? args[0], userId, ["rules", ...args]);
 
 /**
  * 按钮回调（`cb:rules:<action>[:args]`）。

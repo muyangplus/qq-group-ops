@@ -16,6 +16,7 @@ export const ANNOUNCE_USAGE = [
   "  /announce show <编号>                    预览（含**后五次执行时间**）",
   "  /announce send <编号>                    立即发一条试试（计入每小时上限）",
   "  /announce del <编号>                     删除",
+  "  /announce <群号|#群短码> <动作> …          私信里指定群（只管一个群时可省略）",
   "",
   `每个群最多 ${MAX_ANNOUNCEMENTS_PER_GROUP} 条；正文最多 300 字；按钮文字最多 10 字、` +
     `每个按钮要带一条指令。`,

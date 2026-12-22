@@ -116,7 +116,8 @@ describe("CommandService · misc", () => {
   });
 
   it("requires group_openid for group commands in private", async () => {
-    const missing = await service.handle(undefined, "root", "/pending");
+    // 没有任何够权限的群时才要求写群号（ADR-0076）
+    const missing = await service.handle(undefined, "member", "/pending");
     expect(missing.ok).toBe(false);
     expect(missing.text).toContain("群号");
 

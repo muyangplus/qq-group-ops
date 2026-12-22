@@ -1,9 +1,11 @@
 import { renderCard } from "../../bot/cardTemplate.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import {
   type CardResult,
   type CommandResult,
   viewButton,
 } from "../../bot/commandKit.js";
+import { PermissionLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { JoinContext } from "./context.js";
 import { DEFAULT_REJECT_REASON } from "./joinRequestCard.js";
@@ -40,7 +42,29 @@ export function handlePending(
   userId: string,
   parts: readonly string[],
 ): CommandResult {
-  return pendingCard(ctx, groupId, userId, parts);
+  const countOf = (target: string): number =>
+    ctx.joinAudit.pending(target).length;
+  const scope = resolveGroupScope(ctx.helpers, {
+    groupId,
+    userId,
+    args: parts.slice(1),
+    level: PermissionLevel.Moderator,
+    title: "待审批入群申请",
+    command: "/pending",
+    intro: (groups) =>
+      `**待审批**：共 ${groups.reduce((sum, id) => sum + countOf(id), 0)} 条`,
+    summary: (target) => `${countOf(target)} 条`,
+    weight: countOf,
+  });
+  if (scope.kind === "card") {
+    return scope.card;
+  }
+  return pendingCard(
+    ctx,
+    scope.kind === "group" ? scope.groupId : groupId,
+    userId,
+    parts,
+  );
 }
 
 export function handleApprove(

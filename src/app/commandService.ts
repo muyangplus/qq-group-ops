@@ -24,6 +24,7 @@ import {
   displayUser,
   displayUsers,
 } from "../modules/identity/displayHelpers.js";
+import { DEFAULT_GROUP_ID } from "../modules/rules/groupConfigCore.js";
 import {
   resolveRequestId,
   resolveTargetGroupId,
@@ -140,6 +141,19 @@ export class CommandService {
     this.options.activityCards?.setActivityExtras(extras);
   }
 
+  /** 机器人知道的全部群（与管理后台的群列表同一口径，外加有待审批申请的群）。 */
+  private knownGroups(): string[] {
+    const { permissions, identityMap, configStore, joinAudit } = this.options;
+    const groups = new Set([
+      ...permissions.listGrantedGroups(),
+      ...(identityMap?.listGroups() ?? []).map((group) => group.officialId),
+      ...configStore.listOverrideSummaries().map((row) => row.groupId),
+      ...joinAudit.listPending().map((request) => request.groupId),
+    ]);
+    groups.delete(DEFAULT_GROUP_ID);
+    return [...groups].sort();
+  }
+
   private cardSender(): RichMessageSender | undefined {
     const { cardSender, richMessages, notifications } = this.options;
     return cardSender ?? richMessages ?? notifications?.richMessageSender;
@@ -160,6 +174,10 @@ export class CommandService {
       displayRequest: (requestId) => displayRequest(lookup, requestId),
       displayUsers: (ids) => displayUsers(lookup, ids),
       groupLabel: (groupId) => displayGroup(lookup, groupId),
+      manageableGroups: (userId, level) =>
+        this.knownGroups().filter((groupId) =>
+          options.permissions.meetsInGroup(userId, groupId, level),
+        ),
       resolveTargetGroupId: (groupId, raw) =>
         resolveTargetGroupId(lookup, groupId, raw),
       resolveUserId: (raw) => resolveUserId(lookup, raw),

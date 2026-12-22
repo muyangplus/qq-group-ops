@@ -218,8 +218,8 @@ describe("CommandService · perm", () => {
     expect(result.text).toContain("全局");
   });
 
-  it("keeps asking for a group id when /rules is used in private without super admin", async () => {
-    const result = await service.handle(undefined, "admin", "/rules");
+  it("keeps asking for a group id when /rules is used in private by someone who manages no group", async () => {
+    const result = await service.handle(undefined, "member", "/rules");
     expect(result.ok).toBe(false);
     expect(result.text).toContain("#群短码");
   });

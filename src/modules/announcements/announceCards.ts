@@ -20,6 +20,8 @@ export interface AnnounceDeps {
   /** 定时发言总开关（`/config`）。 */
   readonly globalEnabled: boolean;
   readonly displayGroup: (groupId: string) => string;
+  /** 按钮里的指令前缀：群里是 `/announce`，私信里带上群号。 */
+  readonly command: string;
 }
 
 /** 单条任务的预览卡：形态 / 时间表 / 状态 / **后五次执行时间** + 常用动作按钮。 */
@@ -36,13 +38,13 @@ export function previewCard(
   });
   const rows: CardButton[][] = [
     [
-      actionButton("announce-on", "启用", `/announce on ${index}`),
-      actionButton("announce-off", "停用", `/announce off ${index}`),
-      actionButton("announce-send", "试发", `/announce send ${index}`),
+      actionButton("announce-on", "启用", `${deps.command} on ${index}`),
+      actionButton("announce-off", "停用", `${deps.command} off ${index}`),
+      actionButton("announce-send", "试发", `${deps.command} send ${index}`),
     ],
     [
-      actionButton("announce-del", "删除", `/announce del ${index}`),
-      viewButton("announce-list", "列表", "cmd", "run", "/announce"),
+      actionButton("announce-del", "删除", `${deps.command} del ${index}`),
+      viewButton("announce-list", "列表", "cmd", "run", deps.command),
       viewButton("help", "帮助", "help", "topic", "announce"),
     ],
   ];
@@ -62,7 +64,7 @@ export function listCard(deps: AnnounceDeps, groupId: string): CardResult {
       rows: [
         [
           viewButton("help", "帮助", "help", "topic", "announce"),
-          viewButton("announce-add", "新建提示", "cmd", "run", "/announce add "),
+          viewButton("announce-add", "新建提示", "cmd", "run", `${deps.command} add `),
         ],
       ],
     });
@@ -75,14 +77,14 @@ export function listCard(deps: AnnounceDeps, groupId: string): CardResult {
   }
   lines.push(
     "",
-    `用 /announce show <编号> 看后 ${ANNOUNCEMENT_NEXT_TIMES} 次执行时间与完整预览；` +
-      `/announce on <编号> 启用（新建的任务默认停用）。`,
+    `用 ${deps.command} show <编号> 看后 ${ANNOUNCEMENT_NEXT_TIMES} 次执行时间与完整预览；` +
+      `${deps.command} on <编号> 启用（新建的任务默认停用）。`,
   );
   return cardFromText("定时发言", lines.join("\n"), {
     rows: [
       [
         viewButton("announce-help", "用法", "help", "topic", "announce"),
-        viewButton("announce-refresh", "刷新", "cmd", "run", "/announce"),
+        viewButton("announce-refresh", "刷新", "cmd", "run", deps.command),
       ],
     ],
   });

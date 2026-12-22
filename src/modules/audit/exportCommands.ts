@@ -1,5 +1,6 @@
 import { PermissionLevel } from "../../kernel/enums.js";
 import type { AuditContext } from "./context.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import {
   cardFromText,
   clampLimit,
@@ -28,14 +29,32 @@ export async function handleExport(
   userId: string,
   parts: readonly string[],
 ): Promise<CommandResult> {
-  const action = normalize(parts[1]);
+  // 目前只有审核日志一种导出，私信裸发 `/export` 就当它
+  const action =
+    groupId === undefined && parts.length === 1 ? "audit" : normalize(parts[1]);
   if (action !== "audit" && action !== "审计" && action !== "日志") {
     return { ok: false, text: EXPORT_USAGE };
   }
-  const targetGroupId = ctx.helpers.resolveTargetGroupId(
+  const scope = resolveGroupScope(ctx.helpers, {
     groupId,
-    groupId ? undefined : parts[2],
-  );
+    userId,
+    args: parts.slice(2),
+    level: PermissionLevel.GroupAdmin,
+    title: "审核日志导出",
+    command: "/export audit",
+    intro: () => "请选择要导出审核日志的群：",
+    summary: (target) => `${ctx.auditLog.findByGroup(target).length} 条记录`,
+  });
+  if (scope.kind === "card") {
+    return scope.card;
+  }
+  const targetGroupId =
+    scope.kind === "group"
+      ? scope.groupId
+      : ctx.helpers.resolveTargetGroupId(
+          groupId,
+          groupId ? undefined : parts[2],
+        );
   if (!targetGroupId) {
     return {
       ok: false,

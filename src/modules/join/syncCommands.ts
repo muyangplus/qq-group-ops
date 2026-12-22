@@ -1,10 +1,12 @@
 import { escapeCardText } from "../../bot/cardTemplate.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import {
   cardFromText,
   type CardResult,
   type CommandResult,
   formatError,
 } from "../../bot/commandKit.js";
+import { PermissionLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { JoinContext } from "./context.js";
 import type { JoinRequest } from "./joinAudit.js";
@@ -29,7 +31,22 @@ export async function handleSync(
   userId: string,
   parts: readonly string[],
 ): Promise<CommandResult> {
-  const targetGroupId = ctx.helpers.resolveTargetGroupId(groupId, parts[1]);
+  const scope = resolveGroupScope(ctx.helpers, {
+    groupId,
+    userId,
+    args: parts.slice(1),
+    level: PermissionLevel.Moderator,
+    title: "同步官方申请",
+    command: "/sync",
+    intro: () => "请选择要同步的群：",
+  });
+  if (scope.kind === "card") {
+    return scope.card;
+  }
+  const targetGroupId =
+    scope.kind === "group"
+      ? scope.groupId
+      : ctx.helpers.resolveTargetGroupId(groupId, parts[1]);
   if (!targetGroupId) {
     return failureCard(
       "同步官方申请",

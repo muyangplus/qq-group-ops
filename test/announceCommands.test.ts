@@ -98,10 +98,54 @@ describe("/announce 指令", () => {
     expect(ours.text).toContain("还没有定时发言");
   });
 
-  it("私聊里如实说明这是分群功能", async () => {
-    const result = await service.handle(undefined, "admin", "/announce");
+  it("私聊里没有够权限的群时，如实说明这是分群功能", async () => {
+    const result = await service.handle(undefined, "member", "/announce");
     expect(result.ok).toBe(false);
     expect(result.text).toContain("分群");
+  });
+
+  it("私聊里只管一个群：直接用那个群，按钮指令带上群号", async () => {
+    const list = await service.handle(undefined, "admin", "/announce");
+    expect(list.ok).toBe(true);
+    expect(list.text).toContain("还没有定时发言");
+
+    const created = await service.handle(
+      undefined,
+      "admin",
+      "/announce add 0 9 * * * 早",
+    );
+    expect(created.ok).toBe(true);
+    const enableCommand = (result: typeof created) =>
+      result.rich?.keyboard?.content.rows
+        .flatMap((row) => row.buttons)
+        .find((button) => button.id === "announce-on")?.action.data;
+    expect(enableCommand(created)).toBe("/announce 654321 on 1");
+    const inGroup = await service.handle("g1", "admin", "/announce show 1");
+    expect(enableCommand(inGroup)).toBe("/announce on 1");
+  });
+
+  it("私聊里管多个群：先选群；写了群号就按那个群执行", async () => {
+    const picker = await service.handle(undefined, "root", "/announce on 1");
+    expect(picker.ok).toBe(false);
+    expect(picker.text).toContain("654321");
+    expect(picker.text).toContain("654322");
+
+    const created = await service.handle(
+      undefined,
+      "root",
+      "/announce 654322 add 0 9 * * * 早",
+    );
+    expect(created.ok).toBe(true);
+    expect((await service.handle("g2", "admin2", "/announce")).text).toContain("#1");
+    expect((await service.handle("g1", "admin", "/announce")).text).toContain(
+      "还没有定时发言",
+    );
+  });
+
+  it("私聊里写别的群：照样校验那个群的权限", async () => {
+    const denied = await service.handle(undefined, "admin", "/announce 654322");
+    expect(denied.ok).toBe(false);
+    expect(denied.text).toContain("权限不足");
   });
 
   it("新增：默认停用，回执带后五次执行时间（本地时区）", async () => {

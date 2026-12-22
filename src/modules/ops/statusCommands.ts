@@ -5,6 +5,7 @@ import {
   type CardResult,
   type CommandResult,
 } from "../../bot/commandKit.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
 import { PermissionLevel } from "../../kernel/enums.js";
@@ -161,5 +162,34 @@ export function handleStatus(
   if (PROCESS_ARGS.has((parts[1] ?? "").trim().toLowerCase())) {
     return processCard(ctx, userId);
   }
-  return statusCard(ctx, groupId, userId, parts);
+  const scope = resolveGroupScope(ctx.helpers, {
+    groupId,
+    userId,
+    args: parts.slice(1),
+    level: PermissionLevel.Moderator,
+    title: "运行状态",
+    command: "/status",
+    intro: () => processSummaryLine(),
+    summary: (target) => groupSummary(ctx, target),
+    extraButtons: isSuperAdmin(ctx, userId) ? [procButton("进程")] : [],
+  });
+  if (scope.kind === "card") {
+    return scope.card;
+  }
+  return statusCard(
+    ctx,
+    scope.kind === "group" ? scope.groupId : groupId,
+    userId,
+    parts,
+  );
+}
+
+/** 汇总卡里每个群的一行摘要。 */
+function groupSummary(ctx: OpsContext, groupId: string): string {
+  const config = ctx.configStore.get(groupId);
+  return [
+    `机器人${onOff(config.enabled)}`,
+    `入群审核${onOff(config.joinAuditEnabled)}`,
+    `待审批 ${ctx.joinAudit.pending(groupId).length} 条`,
+  ].join(" · ");
 }
