@@ -1,5 +1,6 @@
 import { getLogger } from "../../kernel/logger.js";
 import type { QQEvent } from "../../kernel/events.js";
+import { readGroupMessageExtras } from "./groupMessageContent.js";
 import { parseJoinVerifyInfo } from "./joinVerifyInfo.js";
 
 const log = getLogger("qq-official-event-mapper");
@@ -193,7 +194,11 @@ function mapGroupMessage(data: unknown, mentionedByEventType = false): QQEvent |
   }
   const groupId = asString(data.group_openid);
   const messageId = asString(data.id);
-  const rawContent = asString(data.content);
+  const { cards, forwardedTexts } = readGroupMessageExtras(data);
+  // 分享卡片可能不带正文
+  const rawContent =
+    asString(data.content) ??
+    (cards.length > 0 || forwardedTexts.length > 0 ? "" : undefined);
   const author = isRecord(data.author) ? data.author : undefined;
   const userId =
     asString(author?.member_openid) ??
@@ -221,7 +226,12 @@ function mapGroupMessage(data: unknown, mentionedByEventType = false): QQEvent |
   // 它们会被 `stripBotMention` 当作机器人提及剥掉、剩下空内容，进而被当成「空 @机器人」
   // 回一张常用菜单——群里有人 @全体 时机器人就抢答。这里短路掉：
   // 不回复、不送关键词审核、不写审计、不处罚（没有正文可审）。
-  if (content.length === 0 && isAtAllBroadcast(rawContent)) {
+  if (
+    content.length === 0 &&
+    cards.length === 0 &&
+    forwardedTexts.length === 0 &&
+    isAtAllBroadcast(rawContent)
+  ) {
     log.info("mention probe: skipped at-all mention", describeContentShape(rawContent, content));
     return null;
   }
@@ -237,6 +247,9 @@ function mapGroupMessage(data: unknown, mentionedByEventType = false): QQEvent |
     // ⚠️ 与「只剥了不可见字符」区分开：图片消息的正文可能只有一个零宽空格，
     // 那种情况 `content` 也会变短，但它**不是** @（用 `stripLeadingNoise` 做对照）。
     mentioned: mentionedByEventType || content !== stripLeadingNoise(rawContent),
+    ...sendingContext(data, author),
+    ...(cards.length > 0 ? { cards } : {}),
+    ...(forwardedTexts.length > 0 ? { forwardedTexts } : {}),
   };
 }
 
@@ -386,6 +399,21 @@ function escapePreview(content: string, max = 16): string {
       return char;
     })
     .join("");
+}
+
+/** 什么时候发的、是不是群主 / 管理员 / 其他机器人发的；官方没给就不写。 */
+function sendingContext(
+  data: Record<string, unknown>,
+  author: Record<string, unknown> | undefined,
+): { sentAt?: Date; fromStaff?: boolean } {
+  const sentAt = new Date(asString(data.timestamp) ?? Number.NaN);
+  const role = asString(author?.member_role)?.toLowerCase();
+  return {
+    ...(Number.isNaN(sentAt.getTime()) ? {} : { sentAt }),
+    ...(role === "owner" || role === "admin" || author?.bot === true
+      ? { fromStaff: true }
+      : {}),
+  };
 }
 
 /** 发言人的昵称与头像；群里没有昵称时用群名片。 */

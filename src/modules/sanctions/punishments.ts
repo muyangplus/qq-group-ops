@@ -140,6 +140,27 @@ export class PunishmentService {
       .slice(0, limit);
   }
 
+  /**
+   * 机器人自动处理过的违规时间，用来数屡犯。
+   *
+   * 已解除（含申诉通过）的不算：那是误判或已经原谅的。
+   */
+  public offenseTimes(groupId: string, userId: string, since: Date): Date[] {
+    const times: Date[] = [];
+    for (const record of this.records.values()) {
+      if (
+        record.userId === userId &&
+        record.groupId === groupId &&
+        record.actorId === "bot" &&
+        record.status === "active" &&
+        record.createdAt >= since
+      ) {
+        times.push(record.createdAt);
+      }
+    }
+    return times;
+  }
+
   /** 建一条处罚记录（由 `MessageGuardService` 在关键词命中后调用）。 */
   public async create(input: PunishmentCreateInput): Promise<PunishmentRecord> {
     const now = this.now();
@@ -180,13 +201,16 @@ export class PunishmentService {
   public async markExecuted(
     recordId: string,
     detail: string,
+    { notify = true }: { notify?: boolean } = {},
   ): Promise<PunishmentRecord | undefined> {
     const record = this.records.get(recordId);
     if (!record) {
       return undefined;
     }
     const updated = this.update(record, { detail });
-    await this.notify(updated);
+    if (notify) {
+      await this.notify(updated);
+    }
     return updated;
   }
 

@@ -1,3 +1,4 @@
+import { formatDuration } from "../../kernel/duration.js";
 import { JoinDecisionMode } from "../../kernel/enums.js";
 
 /**
@@ -72,6 +73,27 @@ export function describePunishActions(actions: PunishActions): string {
   return labels.join(" + ");
 }
 
+/** 屡犯加重的一档：`warn`、`kick`，或禁言秒数（写成数字）。 */
+export const ESCALATION_WARN = "warn";
+export const ESCALATION_KICK = "kick";
+export const ESCALATION_MAX_STEPS = 6;
+
+/** `第 1 次警告，第 2 次禁言 10 分钟，第 3 次起禁言 1 天`。 */
+export function describeEscalationSteps(steps: readonly string[]): string {
+  return steps
+    .map((step, index) => {
+      const label =
+        step === ESCALATION_WARN
+          ? "警告"
+          : step === ESCALATION_KICK
+            ? "踢出"
+            : `禁言 ${formatDuration(Number(step))}`;
+      const last = index === steps.length - 1 && index > 0;
+      return `第 ${index + 1} 次${last ? "起" : ""}${label}`;
+    })
+    .join("，");
+}
+
 export interface GroupConfig {
   groupId: string;
   enabled?: boolean;
@@ -95,6 +117,29 @@ export interface GroupConfig {
    * 覆盖时是**整组替换**（不是逐位合并），避免"只改一个开关"把别的动作带偏。
    */
   punishActions?: PunishActions;
+  /** 刷屏处理（默认关）。 */
+  floodEnabled?: boolean;
+  /** `floodWindowSeconds` 秒内发满这么多条算刷屏。 */
+  floodMaxMessages?: number;
+  floodWindowSeconds?: number;
+  /** 一分钟内同一句话发满这么多次算刷屏；0 = 不看重复。 */
+  floodMaxRepeats?: number;
+  floodActions?: PunishActions;
+  /** 拦外部链接 / 群号 / 分享卡片（各自独立，默认都关）。 */
+  blockLinks?: boolean;
+  blockGroupNumbers?: boolean;
+  blockCards?: boolean;
+  /** 放行的网址：只存域名，子域名一起放行。 */
+  allowedHosts?: readonly string[];
+  /** 只查进群不满这么多天的人；0 = 所有人。 */
+  adNewcomerDays?: number;
+  adActions?: PunishActions;
+  /** 屡犯加重（默认关）：开启后警告 / 禁言 / 踢出按第几次违规决定。 */
+  escalationEnabled?: boolean;
+  /** 统计最近多少天的违规。 */
+  escalationDays?: number;
+  /** 每一档的处理，按次数排，超过后一直用最后一档。 */
+  escalationSteps?: readonly string[];
   /** 入群申请的决策模式。 */
   joinDecision?: JoinDecisionMode;
   /** 入群答案是否必须包含班级库中的班级。 */
@@ -149,6 +194,20 @@ export const SETTING_FIELDS = [
   "keywordExceptions",
   "regexRules",
   "userWhitelist",
+  "floodEnabled",
+  "floodMaxMessages",
+  "floodWindowSeconds",
+  "floodMaxRepeats",
+  "floodActions",
+  "blockLinks",
+  "blockGroupNumbers",
+  "blockCards",
+  "allowedHosts",
+  "adNewcomerDays",
+  "adActions",
+  "escalationEnabled",
+  "escalationDays",
+  "escalationSteps",
   "joinDecision",
   "joinRequireClass",
   "joinRequireName",
@@ -193,6 +252,21 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
   muteDurationSeconds: 600,
   warningMessage: "请遵守群规，不要发送违规内容。",
   punishActions: { ...DEFAULT_PUNISH_ACTIONS },
+  floodEnabled: false,
+  // QQ 一次能选 9 张图，每张算一条消息：默认要比它多
+  floodMaxMessages: 12,
+  floodWindowSeconds: 10,
+  floodMaxRepeats: 4,
+  floodActions: { ...DEFAULT_PUNISH_ACTIONS, recall: true, mute: true },
+  blockLinks: false,
+  blockGroupNumbers: false,
+  blockCards: false,
+  allowedHosts: [],
+  adNewcomerDays: 0,
+  adActions: { ...DEFAULT_PUNISH_ACTIONS, recall: true },
+  escalationEnabled: false,
+  escalationDays: 30,
+  escalationSteps: [ESCALATION_WARN, "600", "86400"],
   joinDecision: JoinDecisionMode.Manual,
   joinRequireClass: false,
   joinRequireName: false,
@@ -213,10 +287,18 @@ const LIST_FIELDS = [
   "keywordExceptions",
   "regexRules",
   "userWhitelist",
+  "allowedHosts",
   "allowColleges",
   "denyColleges",
   "allowYears",
   "denyYears",
+] as const satisfies readonly (keyof GroupConfigOverride)[];
+
+/** 动作集合类字段：整组替换，无效值当作没设置。 */
+const ACTION_FIELDS = [
+  "punishActions",
+  "floodActions",
+  "adActions",
 ] as const satisfies readonly (keyof GroupConfigOverride)[];
 
 /** 去重、去空白并排序，保证内存态与数据库载入态顺序一致。 */
@@ -238,11 +320,14 @@ export function normalizeLists<T extends GroupConfigOverride>(config: T): T {
 }
 
 export function normalizeOverride(override: GroupConfigOverride): GroupConfigOverride {
-  const punishActions = normalizePunishActions(override.punishActions);
-  return {
-    ...normalizeLists(override),
-    ...(punishActions !== undefined ? { punishActions } : {}),
-  };
+  const result = normalizeLists(override);
+  for (const field of ACTION_FIELDS) {
+    const actions = normalizePunishActions(override[field]);
+    if (actions !== undefined) {
+      result[field] = actions;
+    }
+  }
+  return result;
 }
 
 /** 抽出只包含「已显式设置」字段的对象（用于合并进 EffectiveGroupConfig）。 */
@@ -287,7 +372,10 @@ export const PERSISTED_FIELD_ORDER: readonly (keyof GroupConfigOverride)[] =
   PERSISTED_CONFIG_FIELDS;
 
 export function cloneConfig(config: EffectiveGroupConfig): EffectiveGroupConfig {
-  const clone = { ...config, punishActions: { ...config.punishActions } };
+  const clone = { ...config, escalationSteps: [...config.escalationSteps] };
+  for (const field of ACTION_FIELDS) {
+    clone[field] = { ...config[field] };
+  }
   for (const field of LIST_FIELDS) {
     clone[field] = [...config[field]];
   }
@@ -299,12 +387,14 @@ export function applyOverride(
   base: EffectiveGroupConfig,
   override: GroupConfigOverride,
 ): EffectiveGroupConfig {
-  return {
+  const result: EffectiveGroupConfig = {
     ...base,
-    ...slimOverride(override),
-    punishActions:
-      normalizePunishActions(override.punishActions) ?? base.punishActions,
+    ...(slimOverride(override) as Partial<EffectiveGroupConfig>),
   };
+  for (const field of ACTION_FIELDS) {
+    result[field] = normalizePunishActions(override[field]) ?? base[field];
+  }
+  return result;
 }
 
 /** 本次覆盖里是否包含任一指定字段。 */
@@ -336,14 +426,43 @@ export function applySettingField(
   value: unknown,
 ): boolean {
   switch (key) {
-    case "punishActions": {
+    case "punishActions":
+    case "floodActions":
+    case "adActions": {
       const actions = normalizePunishActions(value);
       if (actions === undefined) {
         return false;
       }
-      target.punishActions = actions;
+      target[key] = actions;
       return true;
     }
+    case "floodMaxMessages":
+    case "floodWindowSeconds":
+    case "floodMaxRepeats":
+    case "adNewcomerDays":
+    case "escalationDays": {
+      if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+        return false;
+      }
+      target[key] = value;
+      return true;
+    }
+    case "escalationSteps": {
+      if (
+        !isStringArray(value) ||
+        value.length === 0 ||
+        !value.every((step) => /^(?:warn|kick|[1-9]\d*)$/u.test(step))
+      ) {
+        return false;
+      }
+      target.escalationSteps = value;
+      return true;
+    }
+    case "floodEnabled":
+    case "blockLinks":
+    case "blockGroupNumbers":
+    case "blockCards":
+    case "escalationEnabled":
     case "joinRequireClass":
     case "joinRequireName":
     case "joinReviewOpinion":
@@ -379,6 +498,7 @@ export function applySettingField(
     case "keywordExceptions":
     case "regexRules":
     case "userWhitelist":
+    case "allowedHosts":
     case "allowColleges":
     case "denyColleges":
     case "allowYears":

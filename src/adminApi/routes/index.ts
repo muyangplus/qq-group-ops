@@ -11,6 +11,7 @@ import { registerNotifyRoutes } from "./notify.js";
 import { registerOpsRoutes } from "./ops.js";
 import { registerPeopleRoutes } from "./people.js";
 import { registerPermissionRoutes } from "./permissions.js";
+import { registerPrivateRoutes } from "./private.js";
 import { registerReportRoutes } from "./reports.js";
 import { registerRuleRoutes } from "./rules.js";
 import { registerSanctionRoutes } from "./sanctions.js";
@@ -43,4 +44,5 @@ export function registerApiRoutes(
   registerActivityRoutes(app, ctx);
   registerAnnouncementRoutes(app, ctx);
   registerAliasRoutes(app, ctx);
+  registerPrivateRoutes(app, ctx);
 }

@@ -6,6 +6,7 @@ import {
 import { formatDuration } from "../../kernel/duration.js";
 import type { RulesContext } from "./context.js";
 import {
+  describeEscalationSteps,
   describePunishActions,
   PUNISH_ACTION_LABELS,
   type PunishActionKey,
@@ -52,6 +53,7 @@ const PANELS: Record<RulePanelId, PanelRenderer> = {
   regex: regexPanel,
   roster: rosterPanel,
   welcome: welcomePanel,
+  guard: guardPanel,
   more: morePanel,
 };
 
@@ -242,6 +244,52 @@ function welcomePanel(ctx: RulesContext, request: RulePanelRequest): CardResult 
       [
         ruleRestoreButton(groupId, "welcome"),
         rulePanelButton(groupId, "more", "返回更多", "back"),
+      ],
+    ],
+  );
+}
+
+/** 子卡：刷屏、广告、屡犯加重的开关；条数、时长等细项在后台或用指令改。 */
+function guardPanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
+  const { groupId } = request;
+  const config = ctx.configStore.get(groupId);
+  const toggle = (
+    label: string,
+    field:
+      | "floodEnabled"
+      | "blockLinks"
+      | "blockGroupNumbers"
+      | "blockCards"
+      | "escalationEnabled",
+  ) =>
+    ruleToggleButton(groupId, {
+      id: field,
+      label,
+      field,
+      panel: "guard",
+      enabled: config[field],
+    });
+  const repeats =
+    config.floodMaxRepeats > 0
+      ? `，或 1 分钟内重复 ${config.floodMaxRepeats} 次`
+      : "";
+  return rulePanelCard(
+    ctx,
+    request,
+    "群规则 · 刷屏广告",
+    [
+      `**刷屏**：${config.floodWindowSeconds} 秒内发满 ${config.floodMaxMessages} 条${repeats} → ${describePunishActions(config.floodActions)}`,
+      `**广告**：${config.adNewcomerDays > 0 ? `只查进群不满 ${config.adNewcomerDays} 天的人` : "查所有成员"} → ${describePunishActions(config.adActions)} · 放行 ${config.allowedHosts.length} 个网址`,
+      `**屡犯加重**：${config.escalationDays} 天内 ${describeEscalationSteps(config.escalationSteps)}`,
+      "审核员、QQ 群管理员和用户白名单不受影响。条数、时长、放行网址在管理后台「群规则」里改。",
+    ],
+    [
+      [toggle("刷屏", "floodEnabled"), toggle("加重", "escalationEnabled")],
+      [toggle("链接", "blockLinks"), toggle("群号", "blockGroupNumbers")],
+      [toggle("卡片", "blockCards")],
+      [
+        ruleRestoreButton(groupId, "guard", { fields: "all" }),
+        ruleBackButton(groupId),
       ],
     ],
   );

@@ -26,6 +26,7 @@ export type RulePanelId =
   | "regex"
   | "roster"
   | "welcome"
+  | "guard"
   | "more";
 
 /** 子卡 ID 的归一化（兼容旧按钮里的 `decision` / `keywords` / `punish` 写法）。 */
@@ -55,6 +56,9 @@ export function normalizeRulePanel(panel: string | undefined): RulePanelId {
     case "welcome":
     case "迎新":
       return "welcome";
+    case "guard":
+    case "刷屏广告":
+      return "guard";
     case "more":
       return "more";
     default:
@@ -80,6 +84,22 @@ export const RULE_PANEL_FIELDS: Record<RulePanelId, readonly RuleField[]> = {
     "rawMessageRetentionDays",
   ],
   welcome: ["welcomeEnabled", "welcomeMessage"],
+  guard: [
+    "floodEnabled",
+    "floodMaxMessages",
+    "floodWindowSeconds",
+    "floodMaxRepeats",
+    "floodActions",
+    "blockLinks",
+    "blockGroupNumbers",
+    "blockCards",
+    "allowedHosts",
+    "adNewcomerDays",
+    "adActions",
+    "escalationEnabled",
+    "escalationDays",
+    "escalationSteps",
+  ],
 };
 
 /** 字段 → 按钮 / 正文里的中文名。 */
@@ -98,6 +118,20 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   muteDurationSeconds: "禁言时长",
   warningMessage: "警告文案",
   punishActions: "违规处理动作",
+  floodEnabled: "刷屏处理",
+  floodMaxMessages: "刷屏条数",
+  floodWindowSeconds: "刷屏时间",
+  floodMaxRepeats: "重复次数",
+  floodActions: "刷屏后",
+  blockLinks: "拦外部链接",
+  blockGroupNumbers: "拦群号",
+  blockCards: "拦分享卡片",
+  allowedHosts: "放行网址",
+  adNewcomerDays: "只查新人",
+  adActions: "发广告后",
+  escalationEnabled: "屡犯加重",
+  escalationDays: "屡犯统计天数",
+  escalationSteps: "屡犯每次的处理",
   joinDecision: "入群决策",
   joinRequireClass: "要求班级",
   joinRequireName: "要求姓名",

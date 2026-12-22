@@ -62,6 +62,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `activity` | ✅ | ✅ | 活动与名单导出 |
 | `announce` | ✅ | ✅ | 定时发言 |
 | `alias` | ✅ | ✅ | 别名表 |
+| `private` | ✅ | ✅ | 私信常见问答 |
 | `settings` | ✅ | ✅ | 热改配置 |
 | `reports` | ✅ | | 报表与导出 |
 | `status` | ✅ | ✅ | 状态、周期任务、健康、模块重试 |
@@ -98,7 +99,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 
 | 端点 | 门槛 |
 |---|---|
-| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases` | 240 |
+| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases`、`/api/private/faqs` | 240 |
 | `GET /api/notify/topics`、`/api/notify/subscriptions`、`/api/rules/overrides` | 240 |
 | `GET /api/rules?group=` | 本群 120；全局规则（`__default__`）240 |
 | `GET /api/pending`、`/api/activities` | 按本群 120 裁剪，看不到的群不返回，不报错 |
@@ -222,6 +223,10 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 
 `GET /api/aliases`、`PUT /api/aliases { alias, target }`、`DELETE /api/aliases/:alias`：班级 / 学院 / 专业别名，类型按班级库自动判断；没有加载班级库时返回 400。
 
+### 私信问答
+
+`GET /api/private/faqs`、`POST /api/private/faqs { question, answer, keywords?, enabled? }`、`PUT /api/private/faqs/:id`（只传要改的字段）、`DELETE /api/private/faqs/:id`，都要 240。写操作返回整份新列表。
+
 ### 活动（E1-d、E1-k）
 
 | 端点 | 说明 |
@@ -244,7 +249,10 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `GET /api/scheduled-announcements?group=` | 列表，附后五次执行时间、总开关状态和每小时上限 |
 | `POST /api/scheduled-announcements` | 新建，字段为 `group`、`cron`、`text`，可选 `mode`、`title`、`quote`、`buttons`、`reference`；默认停用 |
 | `PUT /api/scheduled-announcements/:id` | 只传要改的字段，`enabled` 控制启停 |
-| `DELETE /api/scheduled-announcements/:id` | 删除 |
+| `POST /api/scheduled-announcements/:id/image { data }` | 加图片或换一张，`data` 是 base64；只收 png / jpg，最大 5 MB |
+| `GET /api/scheduled-announcements/:id/image` | 原图，供页面预览 |
+| `DELETE /api/scheduled-announcements/:id/image` | 去掉图片 |
+| `DELETE /api/scheduled-announcements/:id` | 删除，图片一起删 |
 | `POST /api/scheduled-announcements/:id/send` | 立即发一条。**群里真的会收到**，也计入每小时上限 |
 
 ### 通知（E1-i、E1-j、E1-p）

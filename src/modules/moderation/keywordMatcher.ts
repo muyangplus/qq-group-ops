@@ -13,7 +13,7 @@ const WHOLE_NUMBER_MAX_DIGITS = 6;
 const SPLIT_CHECK_MAX_HAN = 3;
 
 /** @ 与表情标记：里面的 openid 和 base64 是乱码，不是成员写的字。 */
-const MARKUP = /<@!?[\w-]+>|<faceType=[^<>]*>/giu;
+export const MARKUP = /<@!?[\w-]+>|<faceType=[^<>]*>/giu;
 /** 链接：带协议，或者是带路径的域名。 */
 const URL = /https?:\/\/[\x21-\x7e]+|(?:[a-z0-9-]+\.)+[a-z]{2,}\/[\x21-\x7e]*/giu;
 

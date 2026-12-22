@@ -3,6 +3,7 @@ import type { ActivityContext } from "../modules/activity/context.js";
 import type { AnnouncementsContext } from "../modules/announcements/context.js";
 import type { AuditContext } from "../modules/audit/context.js";
 import type { BlacklistContext } from "../modules/blacklist/context.js";
+import type { FaqContext } from "../modules/faq/context.js";
 import type { GuideContext } from "../modules/guide/context.js";
 import type {
   IdentityContext,
@@ -42,5 +43,6 @@ export type AppContext = IdentityLookup &
   PollsContext &
   PrivacyContext &
   OpsContext &
+  FaqContext &
   GuideContext &
   AdminApiContext;
