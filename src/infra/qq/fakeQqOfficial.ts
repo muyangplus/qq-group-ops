@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type {
   ApproveJoinRequestOptions,
+  PrivateMenuItem,
   QQOfficialAPI,
   RemoveGroupMemberOptions,
   RichMessageOptions,
@@ -32,6 +33,12 @@ export class FakeQQOfficialAPI implements QQOfficialAPI {
   public readonly interactionResponses: Array<[string, number]> = [];
   /** 置为 true 后 respondInteraction 抛出错误，便于测试回调失败。 */
   public failInteractionResponses = false;
+  /** 当前的私信菜单。 */
+  public privateMenu: PrivateMenuItem[] = [];
+  /** 每次写私信菜单的内容。 */
+  public readonly privateMenuWrites: PrivateMenuItem[][] = [];
+  /** 设了之后写私信菜单抛这个错。 */
+  public privateMenuError: Error | undefined;
   /** 置为 true 后所有单聊消息抛出错误，便于测试推送失败。 */
   public failPrivateMessages = false;
   /** 置为 true 后 Markdown 单聊消息抛出错误（纯文本仍可发送），便于测试降级。 */
@@ -152,6 +159,18 @@ export class FakeQQOfficialAPI implements QQOfficialAPI {
       throw new Error("fake interaction response failure");
     }
     this.interactionResponses.push([interactionId, code]);
+  }
+
+  public async getPrivateMenu(): Promise<PrivateMenuItem[]> {
+    return structuredClone(this.privateMenu);
+  }
+
+  public async setPrivateMenu(items: readonly PrivateMenuItem[]): Promise<void> {
+    if (this.privateMenuError) {
+      throw this.privateMenuError;
+    }
+    this.privateMenu = structuredClone([...items]);
+    this.privateMenuWrites.push(this.privateMenu);
   }
 
   public async approveJoinRequest(

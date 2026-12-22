@@ -196,8 +196,7 @@ async function review(run: () => Promise<unknown>): Promise<void> {
       throw qqRejected("QQ 限制了操作频率，这条还没处理，过一会儿再试。");
     }
     if (error instanceof QQOfficialAPIError) {
-      const detail = error.message.replace(/^QQ official API error \d+: /u, "");
-      throw qqRejected(`QQ 没有接受这次操作：${detail}`);
+      throw qqRejected(`QQ 没有接受这次操作：${error.reason}`);
     }
     if (isUnknownOutcomeError(error)) {
       throw qqRejected("没等到 QQ 的回应，不确定有没有处理成功，请先从 QQ 同步再看。");

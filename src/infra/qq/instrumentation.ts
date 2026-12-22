@@ -6,6 +6,7 @@ import type {
   AsyncTransport,
   HttpResponse,
   JsonValue,
+  PrivateMenuItem,
   QQOfficialAPI,
   RawBody,
   RemoveGroupMemberOptions,
@@ -24,6 +25,8 @@ type QQOfficialMethod =
   | "removeGroupMember"
   | "updateMemberBlacklist"
   | "respondInteraction"
+  | "getPrivateMenu"
+  | "setPrivateMenu"
   | "approveJoinRequest"
   | "getJoinRequests"
   | "uploadGroupImage"
@@ -145,6 +148,17 @@ export function instrumentQQOfficialAPI(
       log.debug("respondInteraction", { interactionId, code });
       await api.respondInteraction(interactionId, code);
       log.debug("respondInteraction ok", { interactionId, code });
+    },
+    getPrivateMenu: async () => {
+      log.debug("getPrivateMenu");
+      const items = await api.getPrivateMenu();
+      log.debug("getPrivateMenu ok", { items: items.length });
+      return items;
+    },
+    setPrivateMenu: async (items: readonly PrivateMenuItem[]) => {
+      log.info("setPrivateMenu", { items: items.length });
+      await api.setPrivateMenu(items);
+      log.info("setPrivateMenu ok", { items: items.length });
     },
     approveJoinRequest: async (
       groupId: string,

@@ -1,3 +1,4 @@
+import { PrivateMenuService } from "../modules/guide/privateMenu.js";
 import type { AppContext } from "./appContext.js";
 import { createAdminApiBackend } from "../adminApi/backend.js";
 import {
@@ -36,6 +37,7 @@ export function createAdminApi(
 ): { link: AdminApiLinkService; host: AdminApiHostSource | undefined } {
   const repositories = dependencies.repositories ?? {};
   const {
+    api,
     writeQueue,
     platform,
     mode,
@@ -143,6 +145,10 @@ export function createAdminApi(
         notifyTopics,
         // P2 写：别名表与 `/alias` 同一份数据
         classAliases,
+        privateMenu: new PrivateMenuService({
+          api,
+          repository: repositories.groupSettings,
+        }),
         // 私信问答：与 `/faq`、私信自动回复同一份数据
         privateFaq,
         // P3 写：权限授予 / 撤销与 `/perm` 同一份数据（QQ号 / #短码 → openid 也要解析）

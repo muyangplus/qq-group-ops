@@ -3,19 +3,29 @@ import { computed, useTemplateRef } from "vue";
 
 import PageHead from "@/components/PageHead.vue";
 import { useSessionStore } from "@/stores/session";
+import MenuPanel from "@/views/private/MenuPanel.vue";
 import FaqPanel from "@/views/private/FaqPanel.vue";
 
 /** 私信（平台超管 240）：成员私聊机器人时看到什么。非超管不发请求。 */
 const session = useSessionStore();
 const allowed = computed(() => session.isSuperAdmin);
+const menuPanel = useTemplateRef<InstanceType<typeof MenuPanel>>("menuPanel");
 const faqPanel = useTemplateRef<InstanceType<typeof FaqPanel>>("faqPanel");
+
+function reload(): void {
+  void menuPanel.value?.load();
+  void faqPanel.value?.load();
+}
 </script>
 
 <template>
   <section>
-    <PageHead title="私信" sub="成员私聊机器人提问时，自动回答常见问题。所有群共用一份。">
-      <button v-if="allowed" type="button" class="link" @click="faqPanel?.load()">刷新</button>
+    <PageHead title="私信" sub="成员私聊机器人时看到的菜单，和自动回答的常见问题。所有群共用一份。">
+      <button v-if="allowed" type="button" class="link" @click="reload">刷新</button>
       <template v-if="allowed" #help>
+        <p>
+          菜单显示在私信输入框上方。点了只是把指令填进输入框，要自己按发送；这是 QQ 的规定。
+        </p>
         <p>
           成员的话和问题一样，或者提到了关键词，就回答那一条。同时提到几条时，关键词更长的优先；
           分不出来就列出来让对方选。
@@ -29,6 +39,9 @@ const faqPanel = useTemplateRef<InstanceType<typeof FaqPanel>>("faqPanel");
     </PageHead>
 
     <p v-if="!allowed" class="panel placeholder">需要平台超管（240）</p>
-    <FaqPanel v-else ref="faqPanel" />
+    <template v-else>
+      <MenuPanel ref="menuPanel" />
+      <FaqPanel ref="faqPanel" />
+    </template>
   </section>
 </template>
