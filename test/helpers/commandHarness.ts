@@ -3,10 +3,10 @@ import { loadSettings } from "../../src/kernel/config.js";
 import { WriteQueue } from "../../src/infra/db/writeQueue.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { CommandService } from "../../src/app/commandService.js";
 import { AppealService } from "../../src/modules/sanctions/appeals.js";
 import { AuditLogStore } from "../../src/modules/audit/audit.js";
-import { BlacklistService } from "../../src/modules/sanctions/blacklist.js";
+import { BlacklistService } from "../../src/modules/blacklist/blacklist.js";
 import { ModerationNotifier } from "../../src/modules/sanctions/moderationNotifier.js";
 import { PunishmentService } from "../../src/modules/sanctions/punishments.js";
 import { ClassAliasService } from "../../src/modules/profile/classAliases.js";
@@ -27,7 +27,7 @@ import { UserProfileService } from "../../src/modules/profile/userProfiles.js";
 import { beforeEach } from "vitest";
 
 /**
- * AdminCommandService 测试共享夹具。
+ * CommandService 测试共享夹具。
  *
  * 用 `export let` + `beforeEach` 的活绑定模式：测试文件 import 这些名字后
  * 每次用例前都会被重新装配，测试体无需改动即可在多个文件间共享同一套装配逻辑。
@@ -42,7 +42,7 @@ export let api: FakeQQOfficialAPI;
 export let joinApproval: JoinApprovalService;
 export let joinSync: JoinRequestSyncService;
 export let notifications: NotificationService;
-export let service: AdminCommandService;
+export let service: CommandService;
 export let shortCodes: ShortCodeService;
 /** `/restart` 钩子的调用记录（每次 beforeEach 清空）。 */
 export const restartRequests: Array<{ requestedBy: string }> = [];
@@ -68,9 +68,9 @@ export function privateText(userId: string): string {
   }
 
   /** 带富消息发送器的服务（`/testat` 需要纯文本通道）。 */
-export function withSender(): AdminCommandService {
+export function withSender(): CommandService {
     shortCodes = new ShortCodeService();
-    return new AdminCommandService({
+    return new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -85,9 +85,9 @@ export function withSender(): AdminCommandService {
   }
 
   /** 带短码展示的服务：生产装配路径（DisplayNameService）的最小替身。 */
-export function withShortCodes(): AdminCommandService {
+export function withShortCodes(): CommandService {
     shortCodes = new ShortCodeService();
-    return new AdminCommandService({
+    return new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -102,7 +102,7 @@ export function withShortCodes(): AdminCommandService {
 
   /** 同时装配短码展示、个人资料与班级别名的替身。 */
 export function withProfiles(): {
-    svc: AdminCommandService;
+    svc: CommandService;
     profiles: UserProfileService;
     aliases: ClassAliasService;
   } {
@@ -127,7 +127,7 @@ export function withProfiles(): {
     profiles.setRoster(roster);
     const aliases = new ClassAliasService();
     aliases.setRoster(roster);
-    const svc = new AdminCommandService({
+    const svc = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -205,7 +205,7 @@ export function scopedShortCodeLabel(
       undefined,
       blacklist,
     );
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,

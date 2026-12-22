@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { BlacklistService } from "../src/modules/sanctions/blacklist.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
 import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
 import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
 import { JoinAuditService } from "../src/modules/join/joinAudit.js";

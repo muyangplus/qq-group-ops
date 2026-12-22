@@ -11,14 +11,14 @@ import {
   NOTIFY_TOPIC_META,
   type NotifyChannel,
 } from "./notifyTopics.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { NotificationsContext } from "./context.js";
 import {
   actionButton,
   cardFromText,
-  viewButton,
   type CardResult,
   type CommandResult,
-} from "../../bot/support.js";
+  viewButton,
+} from "../../bot/commandKit.js";
 
 const log = getLogger("notify-commands");
 
@@ -42,7 +42,7 @@ function channelLabel(channel: NotifyChannel): string {
 }
 
 /** 订阅范围在卡片上的写法。 */
-function scopeLabel(ctx: AdminCommandContext, scope: string): string {
+function scopeLabel(ctx: NotificationsContext, scope: string): string {
   return scope === NOTIFY_SCOPE_ALL
     ? "全部群"
     : `群 ${ctx.helpers.groupLabel(scope)}`;
@@ -59,7 +59,7 @@ export const NOTIFY_PAGE_SIZE = 4;
  * 超管专属话题只对全局超管显示；每页 4 个话题，底部一行翻页/刷新/帮助。
  */
 export function notifyCard(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   groupId: string | undefined,
   userId: string,
   notice?: string,
@@ -118,7 +118,7 @@ export function notifyCard(
 
 /** 一个话题一行：群内话题「本群 / 全部 / 测试」，平台类话题「全部 / 测试」。 */
 function topicRow(
-  notifications: NonNullable<AdminCommandContext["notifications"]>,
+  notifications: NonNullable<NotificationsContext["notifications"]>,
   groupId: string | undefined,
   userId: string,
   topic: NotifyChannel,
@@ -189,7 +189,7 @@ function notifyLevelLabel(level: number): string {
  * 每行两个话题 + 1 行底部，**话题超过一页能放下的数量时分页**（卡片键盘上限 5 行）。
  */
 export function notifyLevelPanel(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   userId: string,
   notice?: string,
   page = 1,
@@ -257,7 +257,7 @@ export function notifyLevelPanel(
 
 /** 回调：恢复默认门槛（超管）。 */
 export function notifyResetLevelsCard(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   userId: string,
   replyGroupId?: string,
 ): CardResult {
@@ -280,7 +280,7 @@ export function notifyResetLevelsCard(
 
 /** `/notify level [话题] [数值]`：看 / 改话题门槛（仅全局超管）。 */
 async function handleNotifyLevel(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   userId: string,
   groupId: string | undefined,
   parts: readonly string[],
@@ -327,7 +327,7 @@ async function handleNotifyLevel(
 
 /** 回调：订阅开关（`cb:notify:set:<频道>:<范围>:<on|off>`）。 */
 export function notifyToggleCard(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   channel: string,
   scope: string,
   enabled: boolean,
@@ -373,7 +373,7 @@ export function notifyToggleCard(
  * 话题门槛判据（`NotificationService.checkTopicReach`），免得「订阅成功但永远收不到」。
  */
 function canSubscribe(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   userId: string,
   channel: NotifyChannel,
   scope: string,
@@ -391,7 +391,7 @@ function canSubscribe(
  * 默认开的话题同时落一行退订墓碑，重启不会被重新种上。
  */
 export function notifyUnsubscribeCard(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   topic: string,
   scope: string,
   userId: string,
@@ -422,7 +422,7 @@ export function notifyUnsubscribeCard(
 
 /** `/notify`：打开统一订阅菜单；`/notify test [频道]` 直接自检某个频道。 */
 export async function handleNotify(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -446,7 +446,7 @@ export async function handleNotify(
 
 /** 回调 / 指令：给自己发一张该频道的测试卡，验证推送通道。 */
 export async function notifyTestCard(
-  ctx: AdminCommandContext,
+  ctx: NotificationsContext,
   channel: NotifyChannel,
   userId: string,
   replyGroupId?: string,

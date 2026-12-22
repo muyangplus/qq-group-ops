@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { JsonEventMapper } from "../src/infra/qq/eventMapper.js";
-import type { QQEvent } from "../src/app/eventRouter.js";
+import type { QQEvent } from "../src/kernel/events.js";
 import {
   WebSocketGateway,
   type WebSocketEventName,

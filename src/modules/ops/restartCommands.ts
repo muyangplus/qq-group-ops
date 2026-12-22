@@ -1,17 +1,17 @@
 import type { KeyboardModal } from "../../infra/qq/qqOfficial.js";
-import { appVersion, formatUptime, runningVersionOf } from "../../kernel/buildInfo.js";
+import { formatUptime, runningVersionOf } from "../../kernel/buildInfo.js";
 import { PlatformLevel } from "../../kernel/enums.js";
 import { STARTUP_CHECK_FILE, readStartupCheckFile } from "./startupCheck.js";
 import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard } from "../../bot/cardTemplate.js";
 import { inlineSummary } from "./restartNotice.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { OpsContext } from "./context.js";
 import {
   cardFromText,
+  type CardResult,
   viewButton,
   viewButtonWithOptions,
-  type CardResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 
 /** 重启前的二次确认弹窗（与「恢复继承」同一套不可逆动作规范）。 */
 export function confirmRestartModal(): KeyboardModal {
@@ -22,7 +22,7 @@ export function confirmRestartModal(): KeyboardModal {
   };
 }
 
-function isSuperAdmin(ctx: AdminCommandContext, userId: string): boolean {
+function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
   return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
 }
 
@@ -42,7 +42,7 @@ function denied(title: string, text: string): CardResult {
  * 而不是把进程杀掉 —— 直接 `node dist/main.js` 起且没有进程管理器时，杀掉就再也起不来了。
  */
 export function restartCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
@@ -91,7 +91,7 @@ export function restartCard(
  * 并私信一张带「强制重启 / 再次检查」的取消卡。传 `force` = 跳过自检（失败卡上的「强制重启」）。
  */
 export function restartNowCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   replyGroupId?: string,
   options: { force?: boolean } = {},
@@ -134,7 +134,7 @@ export function restartNowCard(
 
 /** 回调：`cb:restart:again` —— 只跑一次退出前自检，不重启。 */
 export function restartCheckCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
@@ -208,7 +208,7 @@ export const STARTUP_CHECK_BODY_MAX = 1500;
  * 原文异常长时（例如 degraded 列表很长）只发前 1500 字并提示用别的方式取，避免整条被拒收。
  */
 export function startupCheckCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   options: { file?: string } = {},
 ): CardResult {

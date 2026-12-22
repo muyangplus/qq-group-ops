@@ -1,7 +1,4 @@
-import {
-  SystemScheduler,
-  type Scheduler,
-} from "../infra/qq/reconnectingWebSocketGateway.js";
+import { type Scheduler, SystemScheduler } from "./scheduler.js";
 import type { Provider } from "./provider.js";
 import { valueOf } from "./provider.js";
 import { getLogger } from "./logger.js";

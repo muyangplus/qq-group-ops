@@ -6,7 +6,7 @@ import { getLogger } from "../../kernel/logger.js";
 import type { AuditRecord } from "../../kernel/models.js";
 import { utcNow } from "../../kernel/models.js";
 import { newestFirst } from "../../kernel/ordering.js";
-import type { BlacklistScope } from "./blacklistRepository.js";
+import type { BlacklistScope } from "../blacklist/blacklistRepository.js";
 import type {
   PunishmentActions,
   PunishmentRecord,
@@ -14,9 +14,13 @@ import type {
 } from "./punishmentRepository.js";
 import { WriteQueue } from "../../infra/db/writeQueue.js";
 import type { AuditLog } from "../audit/audit.js";
-import type { BlacklistService } from "./blacklist.js";
+import type { BlacklistService } from "../blacklist/blacklist.js";
 import type { ModerationNotifier } from "./moderationNotifier.js";
-import { randomCode, reserveGlobalCode, seedGlobalCode, SHORT_CODE_LENGTH } from "../identity/shortCodes.js";
+import {
+  reserveGlobalCode,
+  seedGlobalCode,
+  SHORT_CODE_LENGTH,
+} from "../identity/shortCodes.js";
 
 const log = getLogger("punishments");
 

@@ -12,7 +12,7 @@ import { applyActivitySettingValue } from "../src/modules/activity/activitySetti
 import { ActivityExportService } from "../src/modules/activity/activityExport.js";
 import { AppealService } from "../src/modules/sanctions/appeals.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { BlacklistService } from "../src/modules/sanctions/blacklist.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
 import { ClassAliasService } from "../src/modules/profile/classAliases.js";
 import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";

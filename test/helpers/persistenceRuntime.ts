@@ -1,6 +1,6 @@
 import { loadSettings } from "../../src/kernel/config.js";
 import type { Queryable } from "../../src/infra/db/queryable.js";
-import { createRepositories } from "../../src/infra/db/persistence.js";
+import { createRepositories } from "../../src/app/persistence.js";
 import {
   createRuntime,
   toRuntimeRepositories,

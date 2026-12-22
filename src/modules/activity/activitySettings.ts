@@ -1,20 +1,22 @@
 import type { ActivityService } from "./activity.js";
 import type { Activity, UpdateActivityInput } from "./activityCore.js";
 import {
-  ACTIVITY_SET_USAGE,
   CLEAR_WORDS,
   formatError,
   normalize,
-  parseCloseAt,
-  parseLink,
-  parseLinks,
   parseList,
   parsePositiveInt,
   parseToggle,
-  parseYearList,
   TOGGLE_OFF,
   TOGGLE_ON,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
+import {
+  ACTIVITY_SET_USAGE,
+  parseCloseAt,
+  parseLink,
+  parseLinks,
+  parseYearList,
+} from "./activityFormat.js";
 
 /**
  * `/activity set` 与「管理后台改活动字段」的**共享解析层**。

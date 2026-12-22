@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { Scheduler } from "../src/infra/qq/reconnectingWebSocketGateway.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
 import { AuditStatus, JoinRequestStatus } from "../src/kernel/enums.js";
 import { utcNow } from "../src/kernel/models.js";
 import type { AuditRecord } from "../src/kernel/models.js";
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import type { AuditRepository } from "../src/modules/audit/auditRepository.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { BlacklistService } from "../src/modules/sanctions/blacklist.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
 import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 import { PunishmentService } from "../src/modules/sanctions/punishments.js";
 import { RetentionService } from "../src/modules/privacy/retention.js";

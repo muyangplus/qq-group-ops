@@ -1,10 +1,10 @@
 import { PlatformLevel } from "../../kernel/enums.js";
 import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import { cardFromText, viewButton, type CardResult } from "../../bot/support.js";
+import type { OpsContext } from "./context.js";
+import { cardFromText, type CardResult, viewButton } from "../../bot/commandKit.js";
 
-function isSuperAdmin(ctx: AdminCommandContext, userId: string): boolean {
+function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
   return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
 }
 
@@ -44,7 +44,7 @@ function actionRow(): CardButton[] {
 
 /** 回调：`cb:deploy:cancel` —— 取消本次自动重启（或包模式的自动应用）。 */
 export function deployCancelCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
@@ -75,7 +75,7 @@ export function deployCancelCard(
 
 /** 回调：`cb:deploy:now` —— 立即重启加载新版本。 */
 export function deployRestartNowCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   replyGroupId?: string,
 ): CardResult {
@@ -131,7 +131,7 @@ export function deployRestartNowCard(
  * 按钮上已经有官方的二次确认弹窗（`/status proc` 卡片），所以回调进来就直接执行。
  */
 export async function deployRollbackCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): Promise<CardResult> {
   if (!isSuperAdmin(ctx, userId)) {

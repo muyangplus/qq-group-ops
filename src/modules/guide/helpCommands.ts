@@ -3,9 +3,13 @@ import { findHelpTopic, type HelpTopic } from "./helpTopics.js";
 import { resolveMenuAccess } from "./menu.js";
 import { TEST_MENU_PAGE_COUNT } from "./testMenu.js";
 import { PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { GuideContext } from "./context.js";
 import { menuContext } from "./menuCommands.js";
-import { viewButton, type CardResult, type CommandResult } from "../../bot/support.js";
+import {
+  type CardResult,
+  type CommandResult,
+  viewButton,
+} from "../../bot/commandKit.js";
 
 /**
  * `/help` 领域模块：帮助伞形卡、完整指令列表、单个指令主题的详细用法。
@@ -16,7 +20,7 @@ import { viewButton, type CardResult, type CommandResult } from "../../bot/suppo
 
 /** `/help`、`cb:help:home`、`cb:help:list`、`cb:help:topic:<name>` 的渲染入口。 */
 export function helpCard(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
   topicQuery?: string,
@@ -135,7 +139,7 @@ export function helpCard(
 
 /** `/help <指令>` 指令入口（门面 dispatch 调用）。 */
 export function handleHelp(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -160,7 +164,7 @@ function renderHelpTopic(
 
 /** 完整指令列表的纯文本（按查看者权限与绑定状态动态裁剪）。 */
 function buildHelp(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
 ): string {

@@ -1,7 +1,6 @@
-import type { AdminApiLinkService } from "./loginLink.js";
 import { getLogger } from "../kernel/logger.js";
-import type { AdminCommandContext } from "../bot/context.js";
-import { cardFromText, viewButton, type CommandResult } from "../bot/support.js";
+import type { AdminApiContext } from "./commandContext.js";
+import { cardFromText, type CommandResult, viewButton } from "../bot/commandKit.js";
 
 const log = getLogger("admin-commands");
 
@@ -18,7 +17,7 @@ const ADMIN_USAGE = [
  * 令牌只存 sha256、一次性、默认 10 分钟过期；浏览器兑换后才种会话 cookie。
  */
 export async function handleAdmin(
-  ctx: AdminCommandContext,
+  ctx: AdminApiContext,
   groupId: string | undefined,
   operatorId: string,
   parts: readonly string[],

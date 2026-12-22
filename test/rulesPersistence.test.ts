@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { JoinDecisionMode, KeywordPunish } from "../src/kernel/enums.js";
-import { AdminCommandService } from "../src/app/adminCommands.js";
+import { CommandService } from "../src/app/commandService.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import {
   DEFAULT_GROUP_ID,
@@ -28,7 +28,7 @@ describe("rule configuration persistence", () => {
   let configRepo: FakeGroupConfigRepository;
   let settingsRepo: FakeGroupSettingsRepository;
   let configStore: GroupConfigStore;
-  let service: AdminCommandService;
+  let service: CommandService;
   let identityMap: IdentityMapService;
 
   beforeEach(() => {
@@ -51,7 +51,7 @@ describe("rule configuration persistence", () => {
     identityMap.bindUser("root", "10001");
     identityMap.bindUser("admin", "10002");
     identityMap.bindGroup("g1", "654321");
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,

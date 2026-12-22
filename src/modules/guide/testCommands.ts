@@ -3,17 +3,17 @@ import { renderCard } from "../../bot/cardTemplate.js";
 import type { CardButton } from "../../bot/cardTemplate.js";
 import { getLogger } from "../../kernel/logger.js";
 import { TEST_MENU_PAGE_COUNT, buildTestMenuCard } from "./testMenu.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { GuideContext } from "./context.js";
 import {
-  AT_ALL_PROBES,
   actionButton,
   cardFromText,
+  type CardResult,
+  type CommandResult,
   normalize,
   stripMarkdownForText,
   viewButton,
-  type CardResult,
-  type CommandResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
+import { AT_ALL_PROBES } from "./atProbes.js";
 
 const log = getLogger("test-commands");
 
@@ -21,7 +21,7 @@ const log = getLogger("test-commands");
  * `/testmenu` 与 `/testat`：回调翻页试验与「@ 渲染真机自检」（仅全局超级管理员）。
  */
 export function handleTestMenu(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
     userId: string,
     parts: readonly string[],
   ): CommandResult {
@@ -70,7 +70,7 @@ export function handleTestMenu(
    * 最后回一张汇总卡，请操作者回答哪几条真的 @ 到了，据此决定活动发布的 @全体实现方式。
    */
 export async function handleTestAt(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
     groupId: string | undefined,
     userId: string,
     parts: readonly string[],
@@ -184,7 +184,7 @@ export async function handleTestAt(
 
 /** `/test`：自检结果卡 + 常用入口。 */
 export function testCard(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
 ): CardResult {
@@ -231,7 +231,7 @@ export function testCard(
 
 /** `/test` 的指令入口（回调 renderer 也走它）。 */
 export function handleTest(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
 ): CommandResult {

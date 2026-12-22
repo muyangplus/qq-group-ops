@@ -9,22 +9,27 @@ import {
 } from "./groupConfigCore.js";
 import { encodeCallback, extractPageToken } from "../../bot/callbackData.js";
 import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { RulesContext } from "./context.js";
 import {
-  type CardResult,
-  type CommandResult,
   actionButton,
   cardFromText,
+  type CardResult,
+  type CommandResult,
+  formatError,
+  isGlobalTarget,
+  normalize,
+  viewButton,
+  viewButtonWithOptions,
+} from "../../bot/commandKit.js";
+import {
   confirmRuleResetModal,
   formatEffectiveConfig,
-  formatError,
   GLOBAL_RULES_DENIED,
   GLOBAL_RULES_SET_USAGE,
-  isGlobalTarget,
   isRosterField,
-  normalize,
   normalizeRulePanel,
   parseRuleSetting,
+  requireValidRegex,
   rosterModeButton,
   RULE_COLLEGE_PAGE_SIZE,
   RULE_KEYWORD_PAGE_SIZE,
@@ -40,12 +45,8 @@ import {
   ruleToggleButton,
   RuleToggleSpec,
   ruleValueLabel,
-  requireValidRegex,
-  viewButton,
-  viewButtonWithOptions,
-} from "../../bot/support.js";
+} from "./ruleFormat.js";
 import { DEFAULT_GROUP_ID, type GroupConfigOverride } from "./groupConfig.js";
-import { resolveUserId } from "../identity/targetResolvers.js";
 import { PROFILE_ENTRY_YEARS } from "../profile/userProfiles.js";
 
 /**
@@ -71,7 +72,7 @@ const log = getLogger("admin-commands");
  * 运行期行为不变（`__default__` 上不会有群内授权）：只是把「为什么行」写明白。
  */
 export function canManageRules(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   userId: string,
   targetGroupId: string,
 ): boolean {
@@ -89,7 +90,7 @@ export function canManageRules(
  * 所有入口都是回调，点击即出对应子卡。
  */
 export function rulesCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -196,7 +197,7 @@ export function rulesCard(
  * 每张子卡底部是「恢复本页继承」（二次确认，清本页字段的覆盖）与「返回规则」。
  */
 export function rulesPanelCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   panel: string,
   targetGroupId: string,
   userId: string,
@@ -237,7 +238,7 @@ export function rulesPanelCard(
 
 /** 子卡：开关设置（一行 2 个，标签显示当前状态）。 */
 export function rulesTogglePanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   notice?: string,
@@ -262,7 +263,7 @@ export function rulesTogglePanel(
 
 /** 子卡：入群审核（5 个决策枚举 + 要求班级/姓名，`●` 标当前值）。 */
 export function rulesDecisionPanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   notice: string | undefined,
@@ -356,7 +357,7 @@ export function rulesDecisionPanel(
 
 /** 子卡：违规处理（**多选** 警告 / 撤回 / 禁言 / 踢出 / 拉黑 + 禁言时长）。 */
 export function rulesPunishPanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   notice?: string,
@@ -427,7 +428,7 @@ function punishToggleButton(
 
 /** 子卡：关键词（分页逐条删除 + 加词 / 清空）。 */
 export function rulesKeywordPanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   page: number,
@@ -441,7 +442,7 @@ export function rulesKeywordPanel(
   const slice = keywords.slice((current - 1) * pageSize, current * pageSize);
 
   const rows: CardButton[][] = [];
-  for (const [index, keyword] of slice.entries()) {
+  for (const index of slice.keys()) {
     const serial = (current - 1) * pageSize + index;
     rows.push([
       viewButton(
@@ -518,7 +519,7 @@ export function rulesKeywordPanel(
  * 会被平台判 `400 消息内容违规`，整条卡片发不出去；而且词表本来也不该摊给全群看。
  */
 export async function keywordListCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   page = 1,
@@ -583,7 +584,7 @@ export async function keywordListCard(
 
 /** 子卡：正则规则 + 用户白名单（§B1）。 */
 export function rulesRegexPanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   notice?: string,
@@ -637,7 +638,7 @@ export function rulesRegexPanel(
 
 /** 子卡：名单筛选（学院点选 + 年级点选，白/黑名单切换）。 */
 export function rulesRosterPanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   mode: "allow" | "deny",
@@ -756,7 +757,7 @@ export function rulesRosterPanel(
  * 再塞两个按钮就发不出去了。
  */
 export function rulesWelcomePanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   notice?: string,
@@ -799,7 +800,7 @@ export function rulesWelcomePanel(
 
 /** 子卡：更多设置（补齐所有尚未有按钮的字段）。 */
 export function rulesMorePanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   notice?: string,
@@ -859,7 +860,7 @@ export function rulesMorePanel(
 
 /** 通用布尔开关子卡：一行 2 个，正文逐条列出「字段：当前值（继承 / 本群覆盖）」。 */
 export function rulesBoolPanel(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   input: {
   title: string;
   targetGroupId: string;
@@ -911,7 +912,7 @@ export function rulesBoolPanel(
 
 /** 规则子卡的统一外壳：正文行 + 权限已校验后的按钮。 */
 export function rulePanelCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   title: string,
   targetGroupId: string,
   userId: string,
@@ -939,7 +940,7 @@ export function rulePanelCard(
 
 /** 正文里的「字段：当前值（继承全局 / 本群覆盖）」。 */
 export function ruleInheritanceLine(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   field: keyof GroupConfigOverride,
 ): string {
@@ -951,7 +952,7 @@ export function ruleInheritanceLine(
 
 /** 「恢复本页继承」按钮（二次确认，调用 `clearFields`）。 */
 export function ruleRestoreButton(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   panel: string,
   targetGroupId: string,
   fields: readonly (keyof GroupConfigOverride)[],
@@ -975,14 +976,14 @@ export function ruleRestoreButton(
 }
 
 export function ruleBackButton(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string): CardButton {
   return viewButton("back", "返回规则", "rules", "view", targetGroupId);
 }
 
 /** 回调：规则开关/枚举切换（固定动作 → 自动执行并回刷新后的卡片）。 */
 export async function toggleRulesCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   field: string,
   value: string,
@@ -1037,7 +1038,7 @@ export async function toggleRulesCard(
  * 序号是**当前页内**的序号，删除后回到同一页（页尾自动收敛到上一页）。
  */
 export function delKeywordCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   serial: number,
   page: number,
@@ -1075,7 +1076,7 @@ export function delKeywordCard(
 
 /** 回调：清空关键词（二次确认后走 setOverride，保留字段级覆盖语义）。 */
 export function clearKeywordsCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   replyGroupId?: string,
@@ -1100,7 +1101,7 @@ export function clearKeywordsCard(
  * 字段列表由按钮带过来，但仍会按面板白名单过滤，避免按钮伪造清掉别的字段。
  */
 export function resetRulePageCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   panel: string,
   rawFields: string,
@@ -1150,7 +1151,7 @@ export function resetRulePageCard(
  * 目标为全局规则（`__default__`）时由 {@link canManageRules} 走平台超管分支。
  */
 export function resetAllRulesCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   replyGroupId?: string,
@@ -1170,7 +1171,7 @@ export function resetAllRulesCard(
  * §B2 多选：警告 / 撤回 / 禁言 / 踢出 / 拉黑 互相独立，点一下切换该动作并回到同一张子卡。
  */
 export function punishToggleCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   keyRaw: string,
   userId: string,
@@ -1209,7 +1210,7 @@ export function punishToggleCard(
  * `field` 必须是名单类字段；取值按当前列表切换（有则删、无则加）。
  */
 export function rosterToggleCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   field: string,
   mode: "allow" | "deny",
@@ -1261,7 +1262,7 @@ export function rosterToggleCard(
 
 /** 权限不足 / 目标非法时的统一子卡提示（可返回规则概览）。 */
 export function ruleDeniedCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   reason: string,
 ): CardResult {
@@ -1282,7 +1283,7 @@ export function ruleDeniedCard(
  * 底部是「覆盖率总览」（列出 `listOverrideSummaries()`）+ 刷新 + 规则帮助。
  */
 export function globalRulesCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   userId: string, page = 1): CardResult {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
     const card = renderCard({
@@ -1324,7 +1325,7 @@ export function globalRulesCard(
  * 每页 5 个群（§卡片规范 v2），列出该群显式覆盖的字段；没有覆盖的显示「全部继承全局」。
  */
 export function ruleOverridesCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   userId: string, page = 1): CardResult {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
     const card = renderCard({
@@ -1379,7 +1380,7 @@ export function ruleOverridesCard(
 }
 
 export async function handleRules(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1437,7 +1438,7 @@ export async function handleRules(
  * 去重、trim、单条 ≤ {@link RULE_KEYWORD_MAX_LENGTH} 字；目标群解析与 `/rules set` 一致。
  */
 export async function handleRulesKeywordAdd(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1491,7 +1492,7 @@ export async function handleRulesKeywordAdd(
  * 不存在时明确报错，不静默成功。
  */
 export async function handleRulesKeywordDelete(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1541,7 +1542,7 @@ export async function handleRulesKeywordDelete(
  * 全局：`/rules add all keyword <词>`。
  */
 export function resolveRuleTarget(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   parts: readonly string[],
 ): { ok: true; groupId: string; field: string; value: string } | { ok: false; text: string } {
@@ -1586,7 +1587,7 @@ function listFieldOf(field: string): "regexRules" | "userWhitelist" | undefined 
 
 /** `/rules add regex|whitelist`：逐条追加（权限与目标群解析同 `/rules set`）。 */
 export async function handleRulesListAdd(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1627,7 +1628,7 @@ export async function handleRulesListAdd(
       return { ok: false, text: `正则不合法：${formatError(error)}` };
     }
   } else {
-    const resolved = resolveUserId(ctx, raw);
+    const resolved = ctx.helpers.resolveUserId(raw);
     if (!resolved) {
       return { ok: false, text: "请提供 QQ号 / #用户短码 / userId。" };
     }
@@ -1650,7 +1651,7 @@ export async function handleRulesListAdd(
 
 /** `/rules del regex|whitelist`：正则支持按序号或内容删，白名单支持 QQ号 / 短码 / userId。 */
 export async function handleRulesListDelete(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1672,7 +1673,7 @@ export async function handleRulesListDelete(
   const config = ctx.configStore.get(target.groupId);
   const current = [...config[field]];
   const entry =
-    field === "userWhitelist" ? (resolveUserId(ctx, raw) ?? raw) : raw;
+    field === "userWhitelist" ? (ctx.helpers.resolveUserId(raw) ?? raw) : raw;
   let index = current.indexOf(entry);
   if (field === "regexRules" && index < 0) {
     const serial = Number.parseInt(raw, 10);
@@ -1699,7 +1700,7 @@ export async function handleRulesListDelete(
 
 /** 回调：清空正则 / 白名单（`cb:rules:clearList:<群>:<字段>`）。 */
 export function clearRuleListCard(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string,
   rawField: string,
   userId: string,
@@ -1730,7 +1731,7 @@ export function clearRuleListCard(
 }
 
 export function handleGlobalRulesView(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   userId: string): CommandResult {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
     return { ok: false, text: GLOBAL_RULES_DENIED };
@@ -1739,7 +1740,7 @@ export function handleGlobalRulesView(
 }
 
 export async function handleRulesSet(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1790,7 +1791,7 @@ export async function handleRulesSet(
 
 /** 全局规则：仅超级管理员可修改。 */
 export async function handleGlobalRulesSet(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   userId: string,
   args: readonly string[],
 ): Promise<CommandResult> {
@@ -1820,7 +1821,7 @@ export async function handleGlobalRulesSet(
 }
 
 export function formatRules(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   targetGroupId: string): string {
   return formatEffectiveConfig(
     ctx.configStore.get(targetGroupId),
@@ -1829,7 +1830,7 @@ export function formatRules(
 }
 
 export function formatGlobalRules(
-  ctx: AdminCommandContext,
+  ctx: RulesContext,
   ): string {
   return formatEffectiveConfig(
     ctx.configStore.default,

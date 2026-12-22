@@ -1,4 +1,4 @@
-import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { CommandService } from "../../src/app/commandService.js";
 import { IdentityMapService } from "../../src/modules/identity/identityMap.js";
 import { FakeIdentityBindingRepository } from "../helpers/fakeIdentityBindingRepository.js";
 import {
@@ -20,13 +20,13 @@ import {
   withShortCodes,
   withProfiles,
   scopedShortCodeLabel,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · bindWhois（13 个用例）。
+ * CommandService 集成测试 · bindWhois（13 个用例）。
  */
 
-describe("AdminCommandService · bindWhois", () => {
+describe("CommandService · bindWhois", () => {
   it("requires group binding before using group commands", async () => {
     const result = await service.handle("g2", "root", "/status");
     expect(result.ok).toBe(false);
@@ -83,7 +83,7 @@ describe("AdminCommandService · bindWhois", () => {
     const repository = new FakeIdentityBindingRepository();
     const map = new IdentityMapService(repository);
     await map.bindUser("member", "10001");
-    const localService = new AdminCommandService({
+    const localService = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -106,7 +106,7 @@ describe("AdminCommandService · bindWhois", () => {
     const repository = new FakeIdentityBindingRepository();
     const map = new IdentityMapService(repository);
     await map.bindUser("member", "10001");
-    const localService = new AdminCommandService({
+    const localService = new CommandService({
       permissions,
       joinAudit,
       configStore,

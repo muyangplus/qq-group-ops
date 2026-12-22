@@ -5,8 +5,8 @@ import {
   type MenuContext,
 } from "./menu.js";
 import type { RichMessage } from "../../bot/richMessages.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import type { CommandResult } from "../../bot/support.js";
+import type { GuideContext } from "./context.js";
+import type { CommandResult } from "../../bot/commandKit.js";
 
 /**
  * `/menu` 领域模块：主菜单与各层级菜单的渲染入口。
@@ -17,7 +17,7 @@ import type { CommandResult } from "../../bot/support.js";
 
 /** 主菜单（`/menu`、空 `@机器人`、私信首次交互都走它）。 */
 export function mainMenu(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
 ): RichMessage {
@@ -26,7 +26,7 @@ export function mainMenu(
 
 /** 回调 renderer 用：渲染菜单的某一级（`cb:menu:open:<section>`）。 */
 export function menuMessage(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   section: string | undefined,
   groupId: string | undefined,
   userId: string,
@@ -39,7 +39,7 @@ export function menuMessage(
 
 /** 组装菜单上下文（与原门面实现逐字段等价）。 */
 export function menuContext(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
 ): MenuContext {
@@ -66,7 +66,7 @@ export function menuContext(
 
 /** 未知指令：保留原来的报错文案，同时附上菜单入口按钮。 */
 export function unknownCommandResult(
-  ctx: AdminCommandContext,
+  ctx: GuideContext,
   groupId: string | undefined,
   userId: string,
   command: string | undefined,
@@ -76,4 +76,31 @@ export function unknownCommandResult(
     menuContext(ctx, groupId, userId),
   );
   return { ok: false, text: rich.text, rich };
+}
+
+/** `/menu [常用|管理|超管|活动|审核|运营]`：渲染对应层级的交互菜单。 */
+export function handleMenu(
+  ctx: GuideContext,
+  groupId: string | undefined,
+  userId: string,
+  parts: readonly string[],
+): CommandResult {
+  const query = parts[1];
+  const section = findMenuSection(query);
+  if (query !== undefined && section === undefined) {
+    const main = mainMenu(ctx, groupId, userId);
+    return {
+      ok: false,
+      text:
+        `未找到「${query}」菜单。\n` +
+        "用法：/menu [常用|管理|超管|活动|审核|运营]\n\n" +
+        main.text,
+      rich: main,
+    };
+  }
+  const view = buildMenu(
+    section ?? "main",
+    menuContext(ctx, groupId, userId),
+  );
+  return { ok: view.ok, text: view.message.text, rich: view.message };
 }

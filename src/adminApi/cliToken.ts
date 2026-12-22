@@ -1,6 +1,6 @@
 import { loadSettings } from "../kernel/config.js";
 import { loadEnvFile } from "../kernel/env.js";
-import { connectPersistence } from "../infra/db/persistence.js";
+import { connectPersistence } from "../app/persistence.js";
 import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import { loadAdminApiConfig, readAdminApiHotConfig } from "./config.js";
 import { AdminApiLinkService } from "./loginLink.js";

@@ -2,46 +2,12 @@ import { PlatformLevel } from "../../kernel/enums.js";
 import type { MigrationResult } from "../../infra/db/migrate.js";
 import type { HealthRegistry, ModuleKey } from "../../kernel/health.js";
 import { MODULE_LABELS } from "../../kernel/health.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import {
-  cardFromText,
-  viewButton,
-  type CardResult,
-} from "../../bot/support.js";
-
-/**
- * 回调命名空间 → 功能域：模块降级时这些按钮一律拒绝执行（层 2 的四处闸门之一）。
- *
- * 不在这里的命名空间（`status` / `help` / `menu` / `health` / `test*` / `restart` / `deploy` / `migrate`）
- * 是诊断与恢复入口，模块全挂了也得能用。
- */
-export const CALLBACK_MODULES: Readonly<Record<string, ModuleKey>> = {
-  activity: "activity",
-  rules: "config",
-  notify: "notify",
-  pending: "join",
-  approve: "join",
-  reject: "join",
-  sync: "join",
-  punish: "sanction",
-  appeal: "sanction",
-  blacklist: "blacklist",
-  audit: "audit",
-  export: "audit",
-  perm: "permissions",
-  profile: "profile",
-  alias: "alias",
-  bind: "identity",
-  whois: "identity",
-};
-
-export function moduleForCallback(namespace: string): ModuleKey | undefined {
-  return CALLBACK_MODULES[namespace];
-}
+import type { OpsContext } from "./context.js";
+import { cardFromText, type CardResult, viewButton } from "../../bot/commandKit.js";
 
 /** 模块不可用时的统一拒绝卡：说清原因，并给超管一个「重试加载」。 */
 export function moduleUnavailableCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   key: ModuleKey,
 ): CardResult {
@@ -74,7 +40,7 @@ export function moduleUnavailableCard(
 
 /** 回调 `cb:health:retry:<模块>`：重试加载单个模块（仅全局超管）。 */
 export async function moduleRetryCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   key: string,
 ): Promise<CardResult> {

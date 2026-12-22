@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Scheduler } from "../src/infra/qq/reconnectingWebSocketGateway.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
 import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 import { JoinRequestStatus } from "../src/kernel/enums.js";
 import { TickScheduler } from "../src/kernel/tickScheduler.js";

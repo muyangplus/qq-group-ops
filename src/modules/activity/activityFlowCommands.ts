@@ -31,14 +31,9 @@ import {
   activityJoinFailure,
   type ActivityDmOptions,
 } from "./activityCardCommands.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import {
-  type CardResult,
-  mention,
-  formatError,
-  formatGroupList,
-  viewButton,
-} from "../../bot/support.js";
+import type { ActivityContext } from "./context.js";
+import { type CardResult, formatError, viewButton } from "../../bot/commandKit.js";
+import { formatGroupList } from "./activityFormat.js";
 
 /**
  * 活动流程层：发布、满员广播、递补、取消通知、报名与取消报名（含静默私信路径）。
@@ -47,7 +42,7 @@ import {
 const log = getLogger("admin-commands");
 
 export function activityProfiles(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   activityId: string,
 ): Map<string, UserProfile> | undefined {
   const profiles = ctx.userProfiles;
@@ -67,7 +62,7 @@ export function activityProfiles(
 /** 统计降级：管理卡同款文字统计。 */
 
 export async function publishActivity(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode: string | undefined,
   replyGroupId?: string,
@@ -154,7 +149,7 @@ export async function publishActivity(
 
 /** 给**所有绑定群**的订阅者私信新活动卡片（只发给订阅者，不群发）。 */
 
-export async function pushNewActivity(ctx: AdminCommandContext, activity: Activity): Promise<void> {
+export async function pushNewActivity(ctx: ActivityContext, activity: Activity): Promise<void> {
   const notifications = ctx.activityNotifications;
   if (!notifications) {
     return;
@@ -183,7 +178,7 @@ export async function pushNewActivity(ctx: AdminCommandContext, activity: Activi
  * 每个群只发一次（`activity_notifications` 的 `(活动, "group:<群ID>", "full")` 去重），
  * 未装配群发送通道时静默跳过（不报错）。
  */
-export async function announceActivityFull(ctx: AdminCommandContext, activityId: string): Promise<void> {
+export async function announceActivityFull(ctx: ActivityContext, activityId: string): Promise<void> {
   const notifications = ctx.activityNotifications;
   if (!notifications) {
     return;
@@ -229,7 +224,7 @@ export async function announceActivityFull(ctx: AdminCommandContext, activityId:
 /** 递补成功：私信被递补者「你已递补成功（当前 Y/Z）」，**不往群里发**。 */
 
 export async function notifyPromoted(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   activity: Activity,
   entry: ActivityWaitlistEntry,
   total: number,
@@ -265,7 +260,7 @@ export async function notifyPromoted(
 
 /** 取消活动：私信所有已报名 + 候补者。 */
 
-export async function notifyActivityCancelled(ctx: AdminCommandContext, activity: Activity): Promise<void> {
+export async function notifyActivityCancelled(ctx: ActivityContext, activity: Activity): Promise<void> {
   const notifications = ctx.activityNotifications;
   const userIds = participantIds(ctx, activity);
   if (!notifications || userIds.length === 0) {
@@ -296,7 +291,7 @@ export async function notifyActivityCancelled(ctx: AdminCommandContext, activity
 
 /** 活动的当事人（已报名 + 候补，去重）。 */
 
-export function participantIds(ctx: AdminCommandContext, activity: Activity): string[] {
+export function participantIds(ctx: ActivityContext, activity: Activity): string[] {
   const registrations = ctx.activity!.listRegistrations(activity.activityId);
   const waitlist = ctx.activity!.listWaitlist(activity.activityId);
   return [
@@ -323,7 +318,7 @@ export function participantIds(ctx: AdminCommandContext, activity: Activity): st
  * 私聊（命令或回调）是 `dmOnly: false`，原地回复。
  */
 export async function joinActivityCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -426,7 +421,7 @@ export async function joinActivityCard(
  * - §B4：群里操作时**群内静默**，回执只私信本人（连「谁退出了」都不会出现在群里）。
  */
 export async function quitActivityCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],

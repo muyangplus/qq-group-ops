@@ -3,14 +3,14 @@ import { randomUUID } from "node:crypto";
 import { AuditStatus, PlatformLevel } from "../../kernel/enums.js";
 import { CARD_MAX_ROWS } from "../../bot/cardTemplate.js";
 import type { SettingView } from "./platformSettings.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { SettingsContext } from "./context.js";
 import {
   actionButton,
   cardFromText,
-  viewButton,
   type CardResult,
   type CommandResult,
-} from "../../bot/support.js";
+  viewButton,
+} from "../../bot/commandKit.js";
 
 /** 每页可放的项数：每行 2 个「填入指令」按钮，留 1 行翻页 / 返回。 */
 const ITEMS_PER_PAGE = (CARD_MAX_ROWS - 1) * 2;
@@ -26,7 +26,7 @@ function denied(title: string, text: string): CardResult {
 
 /** 权限 / 私信 / 存储三项前置检查；返回拒绝卡表示不能继续。 */
 function guard(
-  ctx: AdminCommandContext,
+  ctx: SettingsContext,
   userId: string,
   groupId: string | undefined,
 ): CardResult | undefined {
@@ -67,7 +67,7 @@ function sourceLabel(view: SettingView): string {
  * 改完**立即生效**，不需要重启。
  */
 export function configPanelCard(
-  ctx: AdminCommandContext,
+  ctx: SettingsContext,
   userId: string,
   page = 1,
   notice?: string,
@@ -136,7 +136,7 @@ export function configPanelCard(
 
 /** `/config`、`/config set <项> <值>`、`/config clear <项>`。 */
 export function handleConfig(
-  ctx: AdminCommandContext,
+  ctx: SettingsContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -173,7 +173,7 @@ export function handleConfig(
 }
 
 async function setSetting(
-  ctx: AdminCommandContext,
+  ctx: SettingsContext,
   userId: string,
   key: string,
   value: string,
@@ -199,7 +199,7 @@ async function setSetting(
 }
 
 async function clearSetting(
-  ctx: AdminCommandContext,
+  ctx: SettingsContext,
   userId: string,
   key: string,
 ): Promise<CommandResult> {
@@ -226,7 +226,7 @@ async function clearSetting(
 
 /** 平台级改动都写审计（不挂在任何群上）。 */
 function writeAudit(
-  ctx: AdminCommandContext,
+  ctx: SettingsContext,
   userId: string,
   action: string,
   reason: string,

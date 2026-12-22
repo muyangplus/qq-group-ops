@@ -15,7 +15,6 @@ import {
 import { basename, dirname, join, resolve, sep } from "node:path";
 
 import {
-  BUILD_INFO_FILE,
   readBuildInfo,
   verifyBuildInfo,
   type BuildInfo,

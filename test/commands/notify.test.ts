@@ -1,17 +1,22 @@
+import { notifyCard } from "../../src/modules/notifications/notifyCommands.js";
+import { notifyResetLevelsCard } from "../../src/modules/notifications/notifyCommands.js";
+import { notifyTestCard } from "../../src/modules/notifications/notifyCommands.js";
+import { notifyToggleCard } from "../../src/modules/notifications/notifyCommands.js";
+import { notifyUnsubscribeCard } from "../../src/modules/notifications/notifyCommands.js";
 import {
   NOTIFY_CHANNELS,
   NOTIFY_SCOPE_ALL,
 } from "../../src/modules/notifications/notifications.js";
 import { describe, expect, it } from "vitest";
-import { api, notifications, service } from "../helpers/adminCommandsHarness.js";
+import { api, notifications, service } from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · **统一通知订阅菜单**（重构后唯一入口）。
+ * CommandService 集成测试 · **统一通知订阅菜单**（重构后唯一入口）。
  *
  * 老的 `/notify on|off|all|<群>`、`/notify punish …`、`/activity subscribe` 已删除，
  * 订阅只通过菜单卡的回调完成（`cb:notify:set:<频道>:<范围>:<on|off>`）。
  */
-describe("AdminCommandService · notify", () => {
+describe("CommandService · notify", () => {
   it("opens one menu covering all three channels", async () => {
     const result = await service.handle("g1", "admin", "/notify");
 
@@ -30,7 +35,7 @@ describe("AdminCommandService · notify", () => {
   });
 
   it("subscribes and unsubscribes a channel for the current group", async () => {
-    const on = await service.notifyToggleCard("join", "g1", true, "admin", "g1");
+    const on = await notifyToggleCard(service.context, "join", "g1", true, "admin", "g1");
 
     expect(on.ok).toBe(true);
     expect(on.rich.markdown).toContain("已开启：入群申请 · 群 654321");
@@ -38,7 +43,7 @@ describe("AdminCommandService · notify", () => {
     expect(on.rich.markdown).not.toContain("操作人：");
     expect(notifications.isSubscribed("admin", "g1", "join")).toBe(true);
 
-    const off = await service.notifyToggleCard("join", "g1", false, "admin", "g1");
+    const off = await notifyToggleCard(service.context, "join", "g1", false, "admin", "g1");
     expect(off.ok).toBe(true);
     expect(off.rich.markdown).toContain("已关闭：入群申请 · 群 654321");
     expect(notifications.isSubscribed("admin", "g1", "join")).toBe(false);
@@ -46,8 +51,7 @@ describe("AdminCommandService · notify", () => {
 
   it("subscribes every channel for all groups", async () => {
     for (const channel of NOTIFY_CHANNELS) {
-      const result = await service.notifyToggleCard(
-        channel,
+      const result = await notifyToggleCard(service.context, channel,
         NOTIFY_SCOPE_ALL,
         true,
         "root",
@@ -62,18 +66,17 @@ describe("AdminCommandService · notify", () => {
 
   it("keeps the per-channel permission gates", async () => {
     // 审核员能订阅处罚与申诉，但订阅不了入群申请
-    const punish = await service.notifyToggleCard("punish", "g1", true, "mod", "g1");
+    const punish = await notifyToggleCard(service.context, "punish", "g1", true, "mod", "g1");
     expect(punish.ok).toBe(true);
     expect(notifications.isSubscribed("mod", "g1", "punish")).toBe(true);
 
-    const join = await service.notifyToggleCard("join", "g1", true, "mod", "g1");
+    const join = await notifyToggleCard(service.context, "join", "g1", true, "mod", "g1");
     expect(join.ok).toBe(false);
     expect(join.rich.markdown).toContain("权限不足");
     expect(notifications.isSubscribed("mod", "g1", "join")).toBe(false);
 
     // 活动通知不限权限（普通成员也能订本群）
-    const activity = await service.notifyToggleCard(
-      "activity",
+    const activity = await notifyToggleCard(service.context, "activity",
       "g1",
       true,
       "member",
@@ -85,8 +88,7 @@ describe("AdminCommandService · notify", () => {
 
   it("requires a bound QQ number for the activity「全部群」subscription", async () => {
     // `stranger` 没有绑定 QQ 号 → 订不了「全部群」（绑定是全局的）
-    const denied = await service.notifyToggleCard(
-      "activity",
+    const denied = await notifyToggleCard(service.context, "activity",
       NOTIFY_SCOPE_ALL,
       true,
       "stranger",
@@ -94,8 +96,7 @@ describe("AdminCommandService · notify", () => {
     expect(denied.ok).toBe(false);
     expect(denied.rich.markdown).toContain("绑定");
 
-    const allowed = await service.notifyToggleCard(
-      "activity",
+    const allowed = await notifyToggleCard(service.context, "activity",
       NOTIFY_SCOPE_ALL,
       true,
       "admin",
@@ -107,7 +108,7 @@ describe("AdminCommandService · notify", () => {
   });
 
   it("sends a per-channel test card", async () => {
-    const result = await service.notifyTestCard("activity", "admin", "g1", "g1");
+    const result = await notifyTestCard(service.context, "activity", "admin", "g1", "g1");
 
     expect(result.ok).toBe(true);
     expect(api.sentPrivateMessages[0]?.userOpenid).toBe("admin");
@@ -128,14 +129,14 @@ describe("AdminCommandService · notify", () => {
     const keyboard = JSON.stringify(first.rich.keyboard);
     expect(keyboard).toContain("cb:notify:view:2");
 
-    const second = service.notifyCard(undefined, "root", undefined, 2);
+    const second = notifyCard(service.context, undefined, "root", undefined, 2);
     expect(second.rich.markdown).toContain("通知中心（2/3）");
     expect(second.rich.markdown).toContain("**机器人退群**");
     expect(second.rich.markdown).toContain("**未定义事件**");
     expect(JSON.stringify(second.rich.keyboard)).toContain("cb:notify:view:3");
 
     // 启动报告是超管专属话题（默认开），排在最后一页
-    const third = service.notifyCard(undefined, "root", undefined, 3);
+    const third = notifyCard(service.context, undefined, "root", undefined, 3);
     expect(third.rich.markdown).toContain("通知中心（3/3）");
     expect(third.rich.markdown).toContain("**启动报告**");
     expect(JSON.stringify(third.rich.keyboard)).toContain("cb:notify:view:2");
@@ -153,10 +154,10 @@ describe("AdminCommandService · notify", () => {
   });
 
   it("推送卡上的「取消订阅此通知」：立刻退订并给「重新订阅」防误点", async () => {
-    await service.notifyToggleCard("join", "g1", true, "admin", "g1");
+    await notifyToggleCard(service.context, "join", "g1", true, "admin", "g1");
     expect(notifications.isSubscribed("admin", "g1", "join")).toBe(true);
 
-    const card = service.notifyUnsubscribeCard("join", "g1", "admin", "g1");
+    const card = notifyUnsubscribeCard(service.context, "join", "g1", "admin", "g1");
     expect(card.ok).toBe(true);
     expect(card.rich.markdown).toContain("已取消：入群申请 · 群 654321");
     expect(notifications.isSubscribed("admin", "g1", "join")).toBe(false);
@@ -164,7 +165,7 @@ describe("AdminCommandService · notify", () => {
       "cb:notify:set:join:g1:on",
     );
 
-    const again = service.notifyUnsubscribeCard("join", "g1", "admin", "g1");
+    const again = notifyUnsubscribeCard(service.context, "join", "g1", "admin", "g1");
     expect(again.rich.markdown).toContain("本来就是关闭的");
   });
 
@@ -193,7 +194,7 @@ describe("AdminCommandService · notify", () => {
     expect(bad.ok).toBe(false);
     expect(bad.text).toContain("门槛必须");
 
-    const restored = service.notifyResetLevelsCard("root");
+    const restored = notifyResetLevelsCard(service.context, "root");
     expect(restored.ok).toBe(true);
     expect(notifications.topicLevel("join")).toBe(130);
   });

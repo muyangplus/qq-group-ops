@@ -3,7 +3,7 @@ import { isRateLimitedError } from "../infra/qq/qqOfficial.js";
 import { PlatformLevel } from "../kernel/enums.js";
 import { getLogger } from "../kernel/logger.js";
 import type { Runtime } from "./runtime.js";
-import type { QQEvent } from "./eventRouter.js";
+import type { QQEvent } from "../kernel/events.js";
 import { withGroupMention } from "../bot/groupMention.js";
 import type { RichMessage } from "../bot/richMessages.js";
 
@@ -177,7 +177,7 @@ async function sendReply(
 /** 首次私信交互时主动推一次主菜单（失败只记日志，不影响指令回复）。 */
 async function pushMainMenu(runtime: Runtime, userId: string): Promise<void> {
   try {
-    const menu = runtime.adminCommands.mainMenu(undefined, userId);
+    const menu = runtime.commandService.mainMenu(undefined, userId);
     const result = await runtime.richMessages.sendToUser(userId, menu);
     if (!result.ok) {
       log.warn("failed to push first private menu", {

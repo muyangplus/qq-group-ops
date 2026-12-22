@@ -13,17 +13,14 @@ import {
 } from "../../bot/cardTemplate.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import type { UserProfile } from "../profile/userProfiles.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { ActivityContext } from "./context.js";
 import {
-  type CardResult,
-  mention,
   actionButton,
-  ACTIVITY_USAGE,
   cardFromText,
-  listGroupOf,
+  type CardResult,
   viewButton,
-} from "../../bot/support.js";
-import { resolveTargetGroupId } from "../identity/targetResolvers.js";
+} from "../../bot/commandKit.js";
+import { ACTIVITY_USAGE, listGroupOf } from "./activityFormat.js";
 
 /**
  * 活动卡片层：成员卡 / 详情卡 / 管理卡 / 配置卡 / 回执与名单卡，以及共享的卡片输入与权限判定。
@@ -52,7 +49,7 @@ const log = getLogger("admin-commands");
  * 纯文本降级给出 `/activity list +<页码>`（`+` 前缀与群号区分）。
  */
 export function activityListCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   targetGroupId: string,
   userId: string,
   page = 1,
@@ -161,7 +158,7 @@ export function activityListCard(
 }
 
 export function activityCardInput(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   activity: Activity,
   userId: string,
   extra: { full?: boolean; page?: number } = {},
@@ -179,7 +176,7 @@ export function activityCardInput(
   };
 }
 
-export function activityCardService(ctx: AdminCommandContext): ActivityCardService {
+export function activityCardService(ctx: ActivityContext): ActivityCardService {
   const cards = ctx.activityCards;
   if (cards) {
     return cards;
@@ -203,14 +200,14 @@ export function activityCardService(ctx: AdminCommandContext): ActivityCardServi
   });
 }
 
-export function isSubscribedTo(ctx: AdminCommandContext, groupId: string, userId: string): boolean {
+export function isSubscribedTo(ctx: ActivityContext, groupId: string, userId: string): boolean {
   if (ctx.activityNotifications) {
     return ctx.activityNotifications.isSubscribed(groupId, userId);
   }
   return ctx.helpers.fallbackSubscriptions.has(`${groupId}\u0000${userId}`);
 }
 
-export function activityManageCard(ctx: AdminCommandContext, userId: string, rawCode?: string): CardResult {
+export function activityManageCard(ctx: ActivityContext, userId: string, rawCode?: string): CardResult {
   const found = requireActivity(ctx, rawCode);
   if (!found.ok) {
     return activityNotFoundCard(ctx, rawCode ?? "");
@@ -230,7 +227,7 @@ export function activityManageCard(ctx: AdminCommandContext, userId: string, raw
 
 /** 配置卡入口（管理者专用）。 */
 
-export function activityConfigCard(ctx: AdminCommandContext, userId: string, rawCode?: string): CardResult {
+export function activityConfigCard(ctx: ActivityContext, userId: string, rawCode?: string): CardResult {
   const found = requireActivity(ctx, rawCode);
   if (!found.ok) {
     return activityNotFoundCard(ctx, rawCode ?? "");
@@ -247,7 +244,7 @@ export function activityConfigCard(ctx: AdminCommandContext, userId: string, raw
 
 /** 活动不存在的统一卡片（回调里短码解析失败也走这里）。 */
 
-export function activityNotFoundCard(ctx: AdminCommandContext, rawCode: string): CardResult {
+export function activityNotFoundCard(ctx: ActivityContext, rawCode: string): CardResult {
   const card = renderCard({
     title: "活动不存在",
     lines: [
@@ -259,7 +256,7 @@ export function activityNotFoundCard(ctx: AdminCommandContext, rawCode: string):
   return { ok: false, text: card.text, rich: card };
 }
 
-export function activityDeniedCard(ctx: AdminCommandContext, reason: string): CardResult {
+export function activityDeniedCard(ctx: ActivityContext, reason: string): CardResult {
   const card = renderCard({
     title: "权限不足",
     lines: [reason],
@@ -270,7 +267,7 @@ export function activityDeniedCard(ctx: AdminCommandContext, reason: string): Ca
 
 /** 活动成员卡（群内展示 / 预览 / 重发）。 */
 
-export function activityMemberCard(ctx: AdminCommandContext, activity: Activity, viewerId: string): RichMessage {
+export function activityMemberCard(ctx: ActivityContext, activity: Activity, viewerId: string): RichMessage {
   return activityCardService(ctx).memberCard(
     activityCardInput(ctx, activity, viewerId),
   );
@@ -278,7 +275,7 @@ export function activityMemberCard(ctx: AdminCommandContext, activity: Activity,
 
 // ------------------------------------------- 活动：回调 renderer（B2）
 
-export function activityInfoCard(ctx: AdminCommandContext, userId: string, rawCode?: string): CardResult {
+export function activityInfoCard(ctx: ActivityContext, userId: string, rawCode?: string): CardResult {
   const found = requireActivity(ctx, rawCode);
   if (!found.ok) {
     return activityNotFoundCard(ctx, rawCode ?? "");
@@ -336,7 +333,7 @@ export function activityInfoCard(ctx: AdminCommandContext, userId: string, rawCo
 /** `cb:activity:bindings:<短码>[:<页码>]`：绑定群子卡（管理者专用）。 */
 
 export function activityBindingsResultCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   activity: Activity,
   notice: string,
@@ -371,7 +368,7 @@ export function activityBindingsResultCard(
  * 解析使用与其它指令相同的 `resolveTargetGroupId`（群号与短码都走身份库），
  * 因此不会把「活动短码」误当成群号（活动短码带 `#` 时先剥离再查群）。
  */
-export function resolveActivityGroupArg(ctx: AdminCommandContext, input: string | undefined): string | undefined {
+export function resolveActivityGroupArg(ctx: ActivityContext, input: string | undefined): string | undefined {
   const trimmed = input?.trim();
   if (!trimmed) {
     return undefined;
@@ -381,7 +378,7 @@ export function resolveActivityGroupArg(ctx: AdminCommandContext, input: string 
 
 /** `cb:activity:preview:<短码>`：把成员卡预览给操作者本人（不发群）。 */
 
-export function activityPreviewCard(ctx: AdminCommandContext, userId: string, rawCode?: string): CardResult {
+export function activityPreviewCard(ctx: ActivityContext, userId: string, rawCode?: string): CardResult {
   const found = requireActivity(ctx, rawCode);
   if (!found.ok) {
     return activityNotFoundCard(ctx, rawCode ?? "");
@@ -396,7 +393,7 @@ export function activityPreviewCard(ctx: AdminCommandContext, userId: string, ra
 }
 
 export function activityStatsFallback(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   activity: Activity,
   replyGroupId?: string,
@@ -420,7 +417,7 @@ export function activityStatsFallback(
 }
 
 export function activityNoticeCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   replyGroupId: string | undefined,
   userId: string,
   body: string,
@@ -435,7 +432,7 @@ export function activityNoticeCard(
 }
 
 export function activityManageNotice(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   activity: Activity,
   replyGroupId: string | undefined,
@@ -472,7 +469,7 @@ export function activityManageNotice(
 /** `cb:activity:set:<短码>:<字段>:<值>`：配置卡上的快捷设置（管理者专用）。 */
 
 export function requireActivity(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   code: string | undefined,
 ): { ok: true; activity: Activity } | { ok: false; text: string } {
   if (!code) {
@@ -485,7 +482,7 @@ export function requireActivity(
   }
 }
 
-export function canManageActivity(ctx: AdminCommandContext, userId: string, activity: Activity): boolean {
+export function canManageActivity(ctx: ActivityContext, userId: string, activity: Activity): boolean {
   return (
     activity.createdBy === userId ||
     ctx.permissions.meetsInGroup(
@@ -503,7 +500,7 @@ export function canManageActivity(ctx: AdminCommandContext, userId: string, acti
  * - 私聊原地回复 / 兜底路径：正文只写结果（不含隐私字段）。
  */
 export function joinReceiptCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   input: {
     title: string;
   body: string;
@@ -543,7 +540,7 @@ export function joinReceiptCard(
  * 私聊点击的回调（`dmGroupId` 为空）本来就不该走静默路径，调用方会原地回复。
  */
 export async function deliverSilentReceipt(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   card: RichMessage,
   userId: string,
   dmGroupId: string | undefined,
@@ -568,7 +565,7 @@ export async function deliverSilentReceipt(
  * `text` / `rich` 只是「不落地到群聊」的容器，`silent: true` 会拦下发送。
  */
 export function silentReceiptResult(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   card: RichMessage,
   commandPath: boolean,
   ok = true,
@@ -584,7 +581,7 @@ export function silentReceiptResult(
  *
  * 正文**不含任何结果字段**（成功 / 候补 / 失败原因都不出现）。
  */
-export function silentFallbackCard(ctx: AdminCommandContext, replyGroupId: string, userId: string): CardResult {
+export function silentFallbackCard(ctx: ActivityContext, replyGroupId: string, userId: string): CardResult {
   const card = renderCard({
     title: "活动",
     lines: [`<@!${userId}>`, "私信发送失败，请先私聊机器人再试"],
@@ -595,7 +592,7 @@ export function silentFallbackCard(ctx: AdminCommandContext, replyGroupId: strin
 /** 静默路径下活动不存在 / 资料服务缺失：只私信，群里不发。 */
 
 export async function dmOnlyFailure(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   silent: boolean,
   userId: string,
   reason: string,
@@ -623,7 +620,7 @@ export async function dmOnlyFailure(
  * （原因可能包含班级/学院等个人资料）。
  */
 export async function activityJoinFailure(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   activity: Activity,
@@ -694,7 +691,7 @@ export async function activityJoinFailure(
  * 静默路径在命令上下文中总是返回带 `silent: true` 的卡片，因此这里只在
  * 调用方误用（例如把回调路径的结果当成指令结果返回）时出现。
  */
-export function activityUnavailableCard(ctx: AdminCommandContext): CardResult {
+export function activityUnavailableCard(ctx: ActivityContext): CardResult {
   const card = renderCard({
     title: "活动",
     lines: ["操作已完成，但结果无法投递，请私聊机器人后重试。"],
@@ -704,7 +701,7 @@ export function activityUnavailableCard(ctx: AdminCommandContext): CardResult {
 
 /** `/activity info <#短码>`：详情卡（回调 `cb:activity:info` 复用）。 */
 
-export function formatActivityList(ctx: AdminCommandContext, groupId: string): string {
+export function formatActivityList(ctx: ActivityContext, groupId: string): string {
   const activities = ctx.activity!.listActivities(groupId);
   if (activities.length === 0) {
     return `群 ${ctx.helpers.displayGroup(groupId)} 还没有活动。\n\n${ACTIVITY_USAGE}`;
@@ -722,7 +719,7 @@ export function formatActivityList(ctx: AdminCommandContext, groupId: string): s
   return lines.join("\n");
 }
 
-export function formatActivityInfo(ctx: AdminCommandContext, activity: Activity): string
+export function formatActivityInfo(ctx: ActivityContext, activity: Activity): string
 {
   const rich = activityCardService(ctx).configCard(
     activityCardInput(ctx, activity, activity.createdBy),

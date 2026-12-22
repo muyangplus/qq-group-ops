@@ -12,7 +12,7 @@ import { loadSettings, type MenuFirstPushMode, type Settings } from "../kernel/c
 import {
   instrumentQQOfficialAPI,
   instrumentTransport,
-} from "../infra/instrumentation.js";
+} from "../infra/qq/instrumentation.js";
 import { getLogger } from "../kernel/logger.js";
 import type { MigrationResult } from "../infra/db/migrate.js";
 import type { ActivityRepository } from "../modules/activity/activityRepository.js";
@@ -23,7 +23,7 @@ import type { ActivityGroupRepository } from "../modules/activity/activityGroupR
 import type { ActivitySubscriptionRepository } from "../modules/activity/activitySubscriptionRepository.js";
 import type { ActivityNotificationRepository } from "../modules/activity/activityNotificationRepository.js";
 import type { AuditRepository } from "../modules/audit/auditRepository.js";
-import type { BlacklistRepository } from "../modules/sanctions/blacklistRepository.js";
+import type { BlacklistRepository } from "../modules/blacklist/blacklistRepository.js";
 import type { PunishmentRepository } from "../modules/sanctions/punishmentRepository.js";
 import type { PrivacyRepository } from "../modules/privacy/privacyRepository.js";
 import type { AdminTokenRepository } from "../adminApi/adminTokenRepository.js";
@@ -43,24 +43,18 @@ import type { ShortCodeRepository } from "../modules/identity/shortCodeRepositor
 import type { UserProfileRepository } from "../modules/profile/userProfileRepository.js";
 import type { ClassAliasRepository } from "../modules/profile/classAliasRepository.js";
 import { WriteQueue } from "../infra/db/writeQueue.js";
-import { pageArg, pageTargets, type ParsedCallback } from "../bot/callbackData.js";
-import {
-  CallbackRouter,
-  type CallbackRenderer,
-} from "../bot/callbackRouter.js";
-import { moduleForCallback } from "../modules/ops/healthCommands.js";
-import type { InteractionEvent } from "./eventRouter.js";
+import { CallbackRouter } from "../bot/callbackRouter.js";
 import { ActivityService } from "../modules/activity/activity.js";
 import { ActivityCardService } from "../modules/activity/activityCards.js";
 import { ActivityExportService } from "../modules/activity/activityExport.js";
 import { ActivityStatsService } from "../modules/activity/activityStats.js";
 import { ActivityNotificationService } from "../modules/activity/activityNotifications.js";
-import { AdminCommandService } from "./adminCommands.js";
-import { isNotifyChannel } from "../modules/notifications/notifyCommands.js";
+import { applyActivitySetting } from "../modules/activity/activityCommands.js";
+import { CommandService } from "./commandService.js";
 import { setDisplayTimeZone } from "../kernel/timeFormat.js";
 import { AppealService } from "../modules/sanctions/appeals.js";
 import { AuditLogStore } from "../modules/audit/audit.js";
-import { BlacklistService } from "../modules/sanctions/blacklist.js";
+import { BlacklistService } from "../modules/blacklist/blacklist.js";
 import { DisplayNameService } from "../modules/identity/displayNames.js";
 import { EventRouter } from "./eventRouter.js";
 import { ExportService } from "../modules/audit/export.js";
@@ -71,7 +65,7 @@ import {
 import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import type { HotSettingKey } from "../modules/settings/platformSettings.js";
 import type { PlatformSettingsRepository } from "../modules/settings/platformSettingsRepository.js";
-import type { RepositorySet } from "../infra/db/persistence.js";
+import type { RepositorySet } from "./persistence.js";
 import { GroupConfigStore, DEFAULT_GROUP_ID } from "../modules/rules/groupConfig.js";
 import { GroupMessageModeRegistry } from "../modules/rules/groupMessageMode.js";
 import { IdentityMapService } from "../modules/identity/identityMap.js";
@@ -80,9 +74,9 @@ import { JoinAuditService } from "../modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../modules/join/joinAuditSync.js";
 import { JoinRuleEvaluator } from "../modules/join/joinRules.js";
 import { MemberRoster } from "../modules/profile/memberRoster.js";
-import { MessageGuardService } from "../modules/rules/messageGuard.js";
+import { MessageGuardService } from "../modules/moderation/messageGuard.js";
 import { ModerationNotifier } from "../modules/sanctions/moderationNotifier.js";
-import { RuleEngine } from "../modules/rules/moderation.js";
+import { RuleEngine } from "../modules/moderation/ruleEngine.js";
 import { NotificationService } from "../modules/notifications/notifications.js";
 import { NotifyTopicLevelStore } from "../modules/notifications/notifyTopics.js";
 import {
@@ -178,7 +172,7 @@ export interface Runtime {
   writeQueue: WriteQueue;
   router: EventRouter;
   /** 管理员指令（gatewayRunner 用它渲染首次私信的主菜单）。 */
-  adminCommands: AdminCommandService;
+  commandService: CommandService;
   /** 富消息发送器（Markdown + 按钮，含被动回复与三级降级）。 */
   richMessages: RichMessageSender;
   /** 个人数据匿名化 / 导出（`/data`，D7）：暴露出来便于诊断「是否装了仓储」（`configured`）。 */
@@ -516,7 +510,7 @@ export function createRuntime(
    * - **统计图片**：`@napi-rs/canvas` 是**可选**依赖（动态 import）。字体系统优先
    *   （Windows 雅黑 / Linux Noto CJK / macOS 苹方），找不到才从
    *   `ACTIVITY_STATS_FONT_URL` 下载并缓存到 `data/fonts/`（gitignored，不随包提交）。
-   *   拿不到依赖或字体只返回 `undefined`，由 `AdminCommandService` 降级为文字统计卡
+   *   拿不到依赖或字体只返回 `undefined`，由 `CommandService` 降级为文字统计卡
    *   —— 统计图是锦上添花，绝不能让启动或活动回调失败。
    * - **CSV 导出**：含学号/班级/学院等隐私字段，只私信给操作者本人。
    */
@@ -594,9 +588,13 @@ export function createRuntime(
         activity,
         activityExport,
         // P2 写：改活动字段复用指令层 `/activity set` 的解析与连带效果（满员广播 / 变更私信）。
-        // `adminCommands` 在本函数后面才创建，所以这里用惰性闭包（端点被调用时它早就绪）。
-        updateActivitySetting: (activityId, field, value) =>
-          adminCommands.updateActivitySetting(activityId, field, value),
+        // `commandService` 在本函数后面才创建，所以这里用惰性闭包（端点被调用时它早就绪）。
+        updateActivitySetting: async (activityId, field, value) => {
+          const target = activity.getActivity(activityId);
+          return target
+            ? applyActivitySetting(commandService.context, target, field, value, true)
+            : { ok: false, text: "活动不存在。" };
+        },
         adminTokens: repositories.adminTokens,
         notificationSubscriptions: repositories.notificationSubscriptions,
         groupSettings: repositories.groupSettings,
@@ -686,7 +684,7 @@ export function createRuntime(
     { key: "announce", load: () => announcementStore.load() },
     { key: "menu", load: () => menuState.load() },
   ]);
-  const adminCommands = new AdminCommandService({
+  const commandService = new CommandService({
     permissions,
     joinAudit,
     configStore,
@@ -721,595 +719,12 @@ export function createRuntime(
     adminApi: adminApiLink,
     health,
     platform,
+    testMenu,
   });
-  // 回调 renderer 表：导航/查看类按钮点击后由此渲染新卡片（见 docs/CARD-STANDARD.md）
-  const callbackRenderers = new Map<string, CallbackRenderer>([
-    [
-      "menu",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        // 活动层级直接用活动列表卡（带分页与操作按钮），其余层级走菜单定义
-        if (parsed.args[0] === "activity" && event.groupId) {
-          return adminCommands.activityListCard(event.groupId, userId, 1).rich;
-        }
-        return adminCommands.menuMessage(parsed.args[0], event.groupId, userId);
-      },
-    ],
-    [
-      "help",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        const topic =
-          parsed.action === "topic"
-            ? parsed.args[0]
-            : parsed.action === "list"
-              ? "all"
-              : undefined;
-        return adminCommands.helpCard(event.groupId, userId, topic).rich;
-      },
-    ],
-    [
-      "deploy",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        if (parsed.action === "cancel") {
-          return adminCommands.deployCancelCard(userId).rich;
-        }
-        if (parsed.action === "now") {
-          return adminCommands.deployRestartNowCard(userId, event.groupId).rich;
-        }
-        if (parsed.action === "rollback") {
-          return (await adminCommands.deployRollbackCard(userId)).rich;
-        }
-        return undefined;
-      },
-    ],
-    [
-      "restart",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        if (parsed.action === "go") {
-          return adminCommands.restartNowCard(userId, event.groupId).rich;
-        }
-        // 自检失败卡上的两个出口：跳过自检 / 只再检查一次
-        if (parsed.action === "force") {
-          return adminCommands.restartNowCard(userId, event.groupId, true).rich;
-        }
-        if (parsed.action === "again") {
-          return adminCommands.restartCheckCard(userId).rich;
-        }
-        // 失败卡上的「自检结果」：把 data/startup-check.json 原文发过来
-        if (parsed.action === "detail") {
-          return adminCommands.startupCheckCard(userId).rich;
-        }
-        return undefined;
-      },
-    ],
-    [
-      "stop",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        // 停机 / 静默（ADR-0070）：`cb:stop:go` / `cb:stop:silence:<spec>` / `cb:stop:resume`
-        if (parsed.action === "go") {
-          return adminCommands.stopGoCard(userId).rich;
-        }
-        if (parsed.action === "silence") {
-          return adminCommands.stopSilenceCallbackCard(userId, parsed.args[0]).rich;
-        }
-        if (parsed.action === "resume") {
-          return adminCommands.stopResumeCard(userId).rich;
-        }
-        return undefined;
-      },
-    ],
-    [
-      "migrate",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        if (parsed.action === "run") {
-          const card = await adminCommands.migrateRunCard(userId, event.groupId);
-          return card.rich;
-        }
-        if (parsed.action === "preview") {
-          const card = await adminCommands.migrateRefreshCard(
-            userId,
-            event.groupId,
-          );
-          return card.rich;
-        }
-        return undefined;
-      },
-    ],
-    [
-      "status",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        // `cb:status:proc` → 进程全套详情（仅全局超管）；`cb:status:view:<群>` → 群状态卡
-        if (parsed.action === "proc") {
-          return adminCommands.processCard(userId).rich;
-        }
-        return adminCommands.statusCard(event.groupId, userId, [
-          "status",
-          ...parsed.args,
-        ]).rich;
-      },
-    ],
-    [
-      "pending",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        if (parsed.action === "approve") {
-          const [targetGroupId, requestId, page] = parsed.args;
-          if (!targetGroupId || !requestId) {
-            return undefined;
-          }
-          const card = await adminCommands.approveCard(
-            targetGroupId,
-            requestId,
-            userId,
-            Number.parseInt(page ?? "1", 10) || 1,
-            event.groupId,
-          );
-          return card.rich;
-        }
-        return adminCommands.pendingCard(event.groupId, userId, [
-          "pending",
-          ...pageTargets(parsed.args),
-          `+${pageArg(parsed.args) ?? 1}`,
-        ]).rich;
-      },
-    ],
-    [
-      "rules",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        // 所有规则回调都在这里重新做权限校验（见 docs/CARD-STANDARD.md §5）：
-        // `toggle` / `resetPage` / `resetAll` / `delKeyword` / `clearKeyword` / `rosterToggle`
-        // 需要群管理员（或超管），`panel` / `all` / `overrides` 至少需要审核员（查看）；
-        // 具体校验在对应方法内部完成，越权返回「权限不足」卡片。
-        if (parsed.action === "toggle") {
-          const [targetGroupId, field, value, panel, page, mode] = parsed.args;
-          if (!targetGroupId || !field || !value) {
-            return undefined;
-          }
-          const card = await adminCommands.toggleRulesCard(
-            targetGroupId,
-            field,
-            value,
-            userId,
-            panel,
-            event.groupId,
-            Number.parseInt(page ?? "1", 10) || 1,
-            mode === "deny" ? "deny" : "allow",
-          );
-          return card.rich;
-        }
-        if (parsed.action === "punishToggle") {
-          const [targetGroupId, key] = parsed.args;
-          if (!targetGroupId || !key) {
-            return undefined;
-          }
-          return adminCommands.punishToggleCard(
-            targetGroupId,
-            key,
-            userId,
-            event.groupId,
-          ).rich;
-        }
-        if (parsed.action === "keywords") {
-          // 词表走私信：群内明文列出违规词会被平台判「消息内容违规」
-          const [targetGroupId, page] = parsed.args;
-          if (!targetGroupId) {
-            return undefined;
-          }
-          const card = await adminCommands.keywordListCard(
-            targetGroupId,
-            userId,
-            Number.parseInt(page ?? "1", 10) || 1,
-            event.groupId,
-          );
-          return card.rich;
-        }
-        if (parsed.action === "panel") {
-          const [targetGroupId, panel, page, mode] = parsed.args;
-          if (!targetGroupId || !panel) {
-            return undefined;
-          }
-          return adminCommands.rulesPanelCard(
-            panel,
-            targetGroupId,
-            userId,
-            undefined,
-            Number.parseInt(page ?? "1", 10) || 1,
-            mode === "deny" ? "deny" : "allow",
-          ).rich;
-        }
-        if (parsed.action === "panelPage") {
-          const [targetGroupId, panel, page, mode] = parsed.args;
-          if (!targetGroupId || !panel) {
-            return undefined;
-          }
-          return adminCommands.rulesPanelCard(
-            panel,
-            targetGroupId,
-            userId,
-            undefined,
-            Number.parseInt(page ?? "1", 10) || 1,
-            mode === "deny" ? "deny" : "allow",
-          ).rich;
-        }
-        if (parsed.action === "delKeyword") {
-          const [targetGroupId, serial, page] = parsed.args;
-          if (!targetGroupId) {
-            return undefined;
-          }
-          return adminCommands.delKeywordCard(
-            targetGroupId,
-            Number.parseInt(serial ?? "0", 10),
-            Number.parseInt(page ?? "1", 10) || 1,
-            userId,
-            event.groupId,
-          ).rich;
-        }
-        if (parsed.action === "clearList") {
-          const [targetGroupId, field] = parsed.args;
-          if (!targetGroupId || !field) {
-            return undefined;
-          }
-          return adminCommands.clearRuleListCard(
-            targetGroupId,
-            field,
-            userId,
-            event.groupId,
-          ).rich;
-        }
-        if (parsed.action === "clearKeyword") {
-          const [targetGroupId] = parsed.args;
-          if (!targetGroupId) {
-            return undefined;
-          }
-          return adminCommands.clearKeywordsCard(
-            targetGroupId,
-            userId,
-            event.groupId,
-          ).rich;
-        }
-        if (parsed.action === "resetPage") {
-          const [targetGroupId, panel, fields, page, mode] = parsed.args;
-          if (!targetGroupId || !panel || !fields) {
-            return undefined;
-          }
-          return adminCommands.resetRulePageCard(
-            targetGroupId,
-            panel,
-            fields,
-            userId,
-            event.groupId,
-            Number.parseInt(page ?? "1", 10) || 1,
-            mode === "deny" ? "deny" : "allow",
-          ).rich;
-        }
-        if (parsed.action === "resetAll") {
-          const [targetGroupId] = parsed.args;
-          if (!targetGroupId) {
-            return undefined;
-          }
-          return adminCommands.resetAllRulesCard(
-            targetGroupId,
-            userId,
-            event.groupId,
-          ).rich;
-        }
-        if (parsed.action === "rosterToggle") {
-          const [targetGroupId, field, mode, option, page] = parsed.args;
-          if (!targetGroupId || !field || !option) {
-            return undefined;
-          }
-          return adminCommands.rosterToggleCard(
-            targetGroupId,
-            field,
-            mode === "deny" ? "deny" : "allow",
-            option,
-            userId,
-            event.groupId,
-            Number.parseInt(page ?? "1", 10) || 1,
-          ).rich;
-        }
-        if (parsed.action === "overrides") {
-          return adminCommands.ruleOverridesCard(
-            userId,
-            Number.parseInt(parsed.args[0] ?? "1", 10) || 1,
-          ).rich;
-        }
-        const parts =
-          parsed.action === "all"
-            ? ["rules", "all"]
-            : ["rules", ...parsed.args];
-        return adminCommands.rulesCard(event.groupId, userId, parts).rich;
-      },
-    ],
-    [
-      "audit",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        const [targetGroupId, limit, page] = parsed.args;
-        if (!targetGroupId) {
-          return undefined;
-        }
-        return adminCommands.auditCard(
-          targetGroupId,
-          userId,
-          Number.parseInt(page ?? "1", 10) || 1,
-          Number.parseInt(limit ?? "20", 10) || 20,
-        ).rich;
-      },
-    ],
-    [
-      "test",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        return adminCommands.testCard(event.groupId, userId).rich;
-      },
-    ],
-    [
-      "sync",
-      async (parsed, event) => {
-        const userId = event.userId;
-        const targetGroupId = parsed.args[0] ?? event.groupId;
-        if (!userId || !targetGroupId) {
-          return undefined;
-        }
-        const card = await adminCommands.syncCard(
-          targetGroupId,
-          userId,
-          event.groupId,
-        );
-        return card.rich;
-      },
-    ],
-    [
-      "notify",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        // 统一订阅菜单：`cb:notify:set:<频道>:<范围>:<on|off>` / `test:<频道>` / `view`
-        if (parsed.action === "set") {
-          const [channel, scope, value] = parsed.args;
-          if (!channel || !scope || (value !== "on" && value !== "off")) {
-            return undefined;
-          }
-          const card = await adminCommands.notifyToggleCard(
-            channel,
-            scope,
-            value === "on",
-            userId,
-            event.groupId,
-          );
-          return card.rich;
-        }
-        if (parsed.action === "test") {
-          const channel = parsed.args[0];
-          if (!channel || !isNotifyChannel(channel)) {
-            return undefined;
-          }
-          const card = await adminCommands.notifyTestCard(
-            channel,
-            userId,
-            event.groupId,
-            event.groupId,
-          );
-          return card.rich;
-        }
-        // 推送卡底部的「取消订阅此通知」：`cb:notify:unsub:<话题>:<范围>`
-        if (parsed.action === "unsub") {
-          const [topic, scope] = parsed.args;
-          if (!topic || !scope) {
-            return undefined;
-          }
-          return adminCommands.notifyUnsubscribeCard(
-            topic,
-            scope,
-            userId,
-            event.groupId,
-          ).rich;
-        }
-        // 话题门槛子卡（仅全局超管）：查看 / 翻页 / 恢复默认
-        if (parsed.action === "level") {
-          return adminCommands.notifyLevelPanel(
-            userId,
-            undefined,
-            pageArg(parsed.args) ?? 1,
-          ).rich;
-        }
-        if (parsed.action === "levelReset") {
-          return adminCommands.notifyResetLevelsCard(userId, event.groupId).rich;
-        }
-        // 其余动作（`view` / 未知）都回到通知中心；`view` 可带页码
-        const page = parsed.action === "view" ? pageArg(parsed.args) : undefined;
-        return adminCommands.notifyCard(event.groupId, userId, undefined, page)
-          .rich;
-      },
-    ],
-    [
-      "blacklist",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        if (parsed.action === "del") {
-          const [scope, targetGroupId, targetUserId, page] = parsed.args;
-          if (!scope || !targetUserId) {
-            return undefined;
-          }
-          const card = await adminCommands.blacklistDeleteCard(
-            scope,
-            targetGroupId ?? "",
-            targetUserId,
-            Number.parseInt(page ?? "1", 10) || 1,
-            userId,
-            event.groupId,
-          );
-          return card.rich;
-        }
-        const [scope, targetGroupId, page] = parsed.args;
-        return adminCommands.blacklistScopeCard(
-          scope ?? "group",
-          targetGroupId ?? event.groupId ?? "",
-          Number.parseInt(page ?? "1", 10) || 1,
-          userId,
-        ).rich;
-      },
-    ],
-    [
-      "punish",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        const card = await adminCommands.punishCallbackCard(
-          parsed.action,
-          parsed.args,
-          userId,
-          event.groupId,
-        );
-        return card?.rich;
-      },
-    ],
-    [
-      "appeal",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        const card = await adminCommands.appealCallbackCard(
-          parsed.action,
-          parsed.args,
-          userId,
-          event.groupId,
-        );
-        return card?.rich;
-      },
-    ],
-    [
-      "activity",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        // 活动回调：join / quit / info / signups / page / config / preview / open /
-        // cancel / release / resend / status / set / bind / unbind / college / year /
-        // subscribe / stats / export 全部由 AdminCommandService 内部再做一次权限校验。
-        //
-        // §B4：群内报名 / 取消报名是**静默**的（结果只私信），此时返回 undefined 表示
-        // 「这个回调不产生群消息」；renderer 返回 undefined 时 CallbackRouter 只回包。
-        const card = await adminCommands.activityCallbackCard(
-          parsed.action,
-          parsed.args,
-          userId,
-          event.groupId,
-        );
-        return card?.rich;
-      },
-    ],
-    [
-      // 通用「运行固定指令」回调：cb:cmd:run:/myperm —— 走与手输完全一样的权限与审计
-      "cmd",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        const command = parsed.args.join(":").trim();
-        if (!command.startsWith("/")) {
-          return undefined;
-        }
-        const result = await adminCommands.handle(event.groupId, userId, command);
-        return result.rich;
-      },
-    ],
-    ["testmenu", (parsed, event) => testMenu.render(parsed, event)],
-    [
-      "config",
-      async (parsed, event) => {
-        const userId = event.userId;
-        if (!userId) {
-          return undefined;
-        }
-        return adminCommands.configPanelCard(userId, pageArg(parsed.args) ?? 1)
-          .rich;
-      },
-    ],
-    [
-      "health",
-      async (parsed, event) => {
-        const userId = event.userId;
-        const key = parsed.args[0];
-        if (!userId || parsed.action !== "retry" || !key) {
-          return undefined;
-        }
-        const card = await adminCommands.moduleRetryCard(userId, key);
-        return card.rich;
-      },
-    ],
-  ]);
-  // 层 2 闸门（回调）：模块降级时对应命名空间的按钮一律拒绝执行
-  const guardedRenderers = new Map<string, CallbackRenderer>(
-    [...callbackRenderers].map(([namespace, renderer]) => [
-      namespace,
-      async (parsed: ParsedCallback, event: InteractionEvent) => {
-        const module = moduleForCallback(namespace);
-        const userId = event.userId;
-        if (module === undefined || !userId || health.isAvailable(module)) {
-          return renderer(parsed, event);
-        }
-        log.warn("callback blocked: module unavailable", { namespace, module });
-        return adminCommands.moduleUnavailableMessage(userId, module);
-      },
-    ]),
-  );
   const interactionHandler = new CallbackRouter({
     api,
     sender: richMessages,
-    renderers: guardedRenderers,
+    renderers: commandService.callbackRenderers(),
   });
   /**
    * 需要在系统里「主动推一下」才生效的热配置项（其余项都是读时取值，改完自然生效）：
@@ -1354,7 +769,7 @@ export function createRuntime(
     classAliases.setRoster(roster);
     joinRules.setAliases(classAliases);
     // 活动卡片的「学院限制 / 年级限制」按钮需要班级库（缺省时对应按钮不生成）
-    adminCommands.setActivityRoster(roster);
+    commandService.setActivityRoster(roster);
     await writeQueue.flush();
   };
   /**
@@ -1414,7 +829,7 @@ export function createRuntime(
     shortCodes,
     display,
     writeQueue,
-    adminCommands,
+    commandService,
     richMessages,
     privacy,
     menuState,
@@ -1437,7 +852,7 @@ export function createRuntime(
       // 门槛判定必须在生产接线里显式传进去 —— 漏传会让「成员也能触发回复」悄悄回来。
       permissions,
       joinAudit,
-      adminCommands,
+      commandService,
       joinApproval,
       notifications,
       interactionHandler,

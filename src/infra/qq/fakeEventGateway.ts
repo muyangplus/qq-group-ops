@@ -1,4 +1,4 @@
-import type { QQEvent } from "../../app/eventRouter.js";
+import type { QQEvent } from "../../kernel/events.js";
 import type { EventGateway, EventHandler } from "./eventGateway.js";
 
 export class FakeEventGateway implements EventGateway {

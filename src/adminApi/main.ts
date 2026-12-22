@@ -4,7 +4,7 @@ import { closeLogging, configureLogging, getLogger } from "../kernel/logger.js";
 import { AuditStatus } from "../kernel/enums.js";
 import { loadSettings } from "../kernel/config.js";
 import { loadEnvFile } from "../kernel/env.js";
-import { connectPersistence } from "../infra/db/persistence.js";
+import { connectPersistence } from "../app/persistence.js";
 import { IdentityMapService } from "../modules/identity/identityMap.js";
 import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import {

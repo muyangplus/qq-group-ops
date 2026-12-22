@@ -4,10 +4,10 @@ import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { AuditStatus, KeywordPunish, ModerationAction } from "../src/kernel/enums.js";
 import { newIncomingMessage } from "../src/kernel/models.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { BlacklistService } from "../src/modules/sanctions/blacklist.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
 import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
-import { MessageGuardService } from "../src/modules/rules/messageGuard.js";
-import { RuleEngine } from "../src/modules/rules/moderation.js";
+import { MessageGuardService } from "../src/modules/moderation/messageGuard.js";
+import { RuleEngine } from "../src/modules/moderation/ruleEngine.js";
 import { PermissionService } from "../src/modules/permissions/permissions.js";
 import { RichMessageSender } from "../src/bot/richMessages.js";
 

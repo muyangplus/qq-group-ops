@@ -1,4 +1,4 @@
-import type { EventGateway, EventHandler } from "./qq/eventGateway.js";
+import type { EventGateway, EventHandler } from "./eventGateway.js";
 import type {
   ApproveJoinRequestOptions,
   AsyncTransport,
@@ -8,9 +8,9 @@ import type {
   RawBody,
   RemoveGroupMemberOptions,
   RichMessageOptions,
-} from "./qq/qqOfficial.js";
-import type { Queryable, QueryResult } from "./db/queryable.js";
-import type { Logger } from "../kernel/logger.js";
+} from "./qqOfficial.js";
+import type { Queryable, QueryResult } from "../db/queryable.js";
+import type { Logger } from "../../kernel/logger.js";
 
 type QQOfficialMethod =
   | "getAccessToken"

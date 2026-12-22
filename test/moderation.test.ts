@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ModerationAction, RiskLevel } from "../src/kernel/enums.js";
-import { RuleEngine } from "../src/modules/rules/moderation.js";
+import { RuleEngine } from "../src/modules/moderation/ruleEngine.js";
 
 describe("RuleEngine", () => {
   it("matches keywords", () => {

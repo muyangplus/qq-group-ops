@@ -1,24 +1,7 @@
+import { type Scheduler, SystemScheduler } from "../../kernel/scheduler.js";
 import type { EventGateway, EventHandler } from "./eventGateway.js";
 import type { EventMapper } from "./eventMapper.js";
-import {
-  WebSocketGateway,
-  type WebSocketFactory,
-} from "./webSocketGateway.js";
-
-export interface Scheduler {
-  setTimeout(callback: () => void, delayMs: number): unknown;
-  clearTimeout(handle: unknown): void;
-}
-
-export class SystemScheduler implements Scheduler {
-  public setTimeout(callback: () => void, delayMs: number): unknown {
-    return globalThis.setTimeout(callback, delayMs);
-  }
-
-  public clearTimeout(handle: unknown): void {
-    globalThis.clearTimeout(handle as ReturnType<typeof setTimeout>);
-  }
-}
+import { type WebSocketFactory, WebSocketGateway } from "./webSocketGateway.js";
 
 export interface ReconnectPolicy {
   maxAttempts: number;

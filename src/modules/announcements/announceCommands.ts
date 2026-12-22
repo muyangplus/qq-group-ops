@@ -1,17 +1,17 @@
 import { PermissionLevel } from "../../kernel/enums.js";
 import { buildKeyboard, type CardButton } from "../../bot/cardTemplate.js";
 import type { RichMessage } from "../../bot/richMessages.js";
-import type { CardResult } from "../../bot/support.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { CardResult } from "../../bot/commandKit.js";
+import type { AnnouncementsContext } from "./context.js";
 import {
   actionButton,
   cardFromText,
+  type CommandResult,
   normalize,
   TOGGLE_OFF,
   TOGGLE_ON,
   viewButton,
-  type CommandResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 import {
   ANNOUNCEMENT_NEXT_TIMES,
   MAX_ANNOUNCEMENT_BUTTONS,
@@ -64,7 +64,7 @@ type AnnouncementLookup =
 
 /** 解析 `<编号>`（列表里的 1-based 序号，够了；也让手输更短）。 */
 function lookup(
-  ctx: AdminCommandContext,
+  ctx: AnnouncementsContext,
   groupId: string,
   raw: string | undefined,
 ): AnnouncementLookup {
@@ -94,7 +94,7 @@ function lookup(
 }
 
 function canConfigure(
-  ctx: AdminCommandContext,
+  ctx: AnnouncementsContext,
   groupId: string | undefined,
   userId: string,
 ): CommandResult | undefined {
@@ -118,7 +118,7 @@ function canConfigure(
 
 /** 单条任务的预览卡：形态 / 时间表 / 状态 / **后五次执行时间** + 常用动作按钮。 */
 function previewCard(
-  ctx: AdminCommandContext,
+  ctx: AnnouncementsContext,
   task: ScheduledAnnouncement,
   index: number,
 ): CardResult {
@@ -149,7 +149,7 @@ function previewCard(
   return { ok: true, text: rich.text, rich: message };
 }
 
-function listCard(ctx: AdminCommandContext, groupId: string): CardResult {
+function listCard(ctx: AnnouncementsContext, groupId: string): CardResult {
   const service = ctx.scheduledAnnouncements!;
   const tasks = service.list(groupId);
   const globalEnabled = ctx.platform?.get("scheduledAnnounceEnabled") ?? true;
@@ -202,7 +202,7 @@ function shortTime(time: Date): string {
 
 /** `/announce`：列表 / 增删改 / 启停 / 预览 / 试发。 */
 export async function handleAnnounce(
-  ctx: AdminCommandContext,
+  ctx: AnnouncementsContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],

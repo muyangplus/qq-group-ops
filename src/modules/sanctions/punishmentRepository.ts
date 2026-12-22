@@ -1,4 +1,4 @@
-import type { BlacklistScope } from "./blacklistRepository.js";
+import type { BlacklistScope } from "../blacklist/blacklistRepository.js";
 import type { Queryable } from "../../infra/db/queryable.js";
 
 /**

@@ -142,7 +142,7 @@ export class NotificationService {
   private readonly push: PushService<NotificationDelivery>;
 
   public constructor(
-    private readonly api: QQOfficialAPI,
+    api: QQOfficialAPI,
     private readonly permissions: PermissionService,
     options: NotificationServiceOptions = {},
   ) {

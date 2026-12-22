@@ -1,3 +1,4 @@
+import { configPanelCard } from "../../src/modules/settings/configCommands.js";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { loadSettings } from "../../src/kernel/config.js";
@@ -5,7 +6,7 @@ import type {
   PlatformSetting,
   PlatformSettingsRepository,
 } from "../../src/modules/settings/platformSettingsRepository.js";
-import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { CommandService } from "../../src/app/commandService.js";
 import { PlatformSettingsStore } from "../../src/modules/settings/platformSettings.js";
 import {
   auditLog,
@@ -15,7 +16,7 @@ import {
   joinAudit,
   joinSync,
   permissions,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 class FakePlatformSettingsRepository implements PlatformSettingsRepository {
   public readonly rows = new Map<string, string>();
@@ -36,16 +37,16 @@ class FakePlatformSettingsRepository implements PlatformSettingsRepository {
 /**
  * P1：`/config` 热改平台配置 —— 只有全局超管、只在私信；改完立即生效，每次改动写审计。
  */
-describe("AdminCommandService · /config", () => {
+describe("CommandService · /config", () => {
   let repository: FakePlatformSettingsRepository;
   let platform: PlatformSettingsStore;
-  let service: AdminCommandService;
+  let service: CommandService;
 
   beforeEach(async () => {
     repository = new FakePlatformSettingsRepository();
     platform = new PlatformSettingsStore(loadSettings({}), repository);
     await platform.load();
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -82,14 +83,14 @@ describe("AdminCommandService · /config", () => {
     // 每项一个「填入指令」按钮
     expect(JSON.stringify(first.rich.keyboard)).toContain("/config set scanIntervalMs ");
 
-    const second = await service.configPanelCard("root", 2);
+    const second = await configPanelCard(service.context, "root", 2);
     expect(second.rich.markdown).toContain("平台配置（2/3）");
     expect(second.rich.markdown).toContain("展示时区");
     // `TZ` 是唯一「默认值真的来自 `.env`」的项：它的来源文案要区分开
     expect(second.rich.markdown).toContain("`.env` 默认");
 
     // 第三页是 0.29.0 新增的管理后台三项（会话 / 令牌 / 限流）
-    const third = await service.configPanelCard("root", 3);
+    const third = await configPanelCard(service.context, "root", 3);
     expect(third.rich.markdown).toContain("平台配置（3/3）");
     expect(third.rich.markdown).toContain("adminApiSessionTtlMinutes");
     expect(third.rich.markdown).toContain("管理后台会话有效期");
@@ -163,7 +164,7 @@ describe("AdminCommandService · /config", () => {
   });
 
   it("没装配平台配置存储时明确拒绝", async () => {
-    const bare = new AdminCommandService({
+    const bare = new CommandService({
       permissions,
       joinAudit,
       configStore,

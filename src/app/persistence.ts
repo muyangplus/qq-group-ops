@@ -1,112 +1,112 @@
-import type { Settings } from "../../kernel/config.js";
-import { getLogger } from "../../kernel/logger.js";
+import type { Settings } from "../kernel/config.js";
+import { getLogger } from "../kernel/logger.js";
 import {
   SqlActivityDetailsRepository,
   type ActivityDetailsRepository,
-} from "../../modules/activity/activityDetailsRepository.js";
+} from "../modules/activity/activityDetailsRepository.js";
 import {
   SqlActivityGroupRepository,
   type ActivityGroupRepository,
-} from "../../modules/activity/activityGroupRepository.js";
+} from "../modules/activity/activityGroupRepository.js";
 import {
   SqlActivityRepository,
   type ActivityRepository,
-} from "../../modules/activity/activityRepository.js";
+} from "../modules/activity/activityRepository.js";
 import {
   SqlActivitySettingsRepository,
   type ActivitySettingsRepository,
-} from "../../modules/activity/activitySettingsRepository.js";
+} from "../modules/activity/activitySettingsRepository.js";
 import {
   SqlActivitySubscriptionRepository,
   type ActivitySubscriptionRepository,
-} from "../../modules/activity/activitySubscriptionRepository.js";
+} from "../modules/activity/activitySubscriptionRepository.js";
 import {
   SqlActivityNotificationRepository,
   type ActivityNotificationRepository,
-} from "../../modules/activity/activityNotificationRepository.js";
+} from "../modules/activity/activityNotificationRepository.js";
 import {
   SqlActivityWaitlistRepository,
   type ActivityWaitlistRepository,
-} from "../../modules/activity/activityWaitlistRepository.js";
+} from "../modules/activity/activityWaitlistRepository.js";
 import {
   SqlAuditRepository,
   type AuditRepository,
-} from "../../modules/audit/auditRepository.js";
+} from "../modules/audit/auditRepository.js";
 import {
   SqlBlacklistRepository,
   type BlacklistRepository,
-} from "../../modules/sanctions/blacklistRepository.js";
+} from "../modules/blacklist/blacklistRepository.js";
 import {
   SqlPunishmentRepository,
   type PunishmentRepository,
-} from "../../modules/sanctions/punishmentRepository.js";
+} from "../modules/sanctions/punishmentRepository.js";
 import {
   SqlAppealRepository,
   type AppealRepository,
-} from "../../modules/sanctions/appealRepository.js";
+} from "../modules/sanctions/appealRepository.js";
 import {
   SqlGroupConfigRepository,
   type GroupConfigRepository,
-} from "../../modules/rules/groupConfigRepository.js";
+} from "../modules/rules/groupConfigRepository.js";
 import {
   SqlGroupSettingsRepository,
   type GroupSettingsRepository,
-} from "../../modules/rules/groupSettingsRepository.js";
+} from "../modules/rules/groupSettingsRepository.js";
 import {
   SqlPlatformSettingsRepository,
   type PlatformSettingsRepository,
-} from "../../modules/settings/platformSettingsRepository.js";
+} from "../modules/settings/platformSettingsRepository.js";
 import {
   SqlPrivacyRepository,
   type PrivacyRepository,
-} from "../../modules/privacy/privacyRepository.js";
+} from "../modules/privacy/privacyRepository.js";
 import {
   SqlAdminTokenRepository,
   type AdminTokenRepository,
-} from "../../adminApi/adminTokenRepository.js";
+} from "../adminApi/adminTokenRepository.js";
 import {
   SqlGroupMessageModeRepository,
   type GroupMessageModeRepository,
-} from "../../modules/rules/groupMessageModeRepository.js";
+} from "../modules/rules/groupMessageModeRepository.js";
 import {
   SqlIdentityBindingRepository,
   type IdentityBindingRepository,
-} from "../../modules/identity/identityBindingRepository.js";
+} from "../modules/identity/identityBindingRepository.js";
 import {
   SqlJoinRequestRepository,
   type JoinRequestRepository,
-} from "../../modules/join/joinRequestRepository.js";
+} from "../modules/join/joinRequestRepository.js";
 import {
   SqlMenuDeliveryRepository,
   type MenuDeliveryRepository,
-} from "../../modules/guide/menuDeliveryRepository.js";
-import { migrate, type MigrationResult } from "./migrate.js";
+} from "../modules/guide/menuDeliveryRepository.js";
+import { migrate, type MigrationResult } from "../infra/db/migrate.js";
 import {
   SqlNotificationDeliveryRepository,
   SqlNotificationSubscriptionRepository,
   type NotificationDeliveryRepository,
   type NotificationSubscriptionRepository,
-} from "../../modules/notifications/notificationRepository.js";
+} from "../modules/notifications/notificationRepository.js";
 import {
   SqlPermissionRepository,
   type PermissionRepository,
-} from "../../modules/permissions/permissionRepository.js";
-import { PgQueryable, type PgPoolLike } from "./pgQueryable.js";
-import type { Queryable } from "./queryable.js";
+} from "../modules/permissions/permissionRepository.js";
+import { PgQueryable, type PgPoolLike } from "../infra/db/pgQueryable.js";
+import type { Queryable } from "../infra/db/queryable.js";
 import {
   SqlShortCodeRepository,
   type ShortCodeRepository,
-} from "../../modules/identity/shortCodeRepository.js";
+} from "../modules/identity/shortCodeRepository.js";
 import {
   SqlUserProfileRepository,
   type UserProfileRepository,
-} from "../../modules/profile/userProfileRepository.js";
+} from "../modules/profile/userProfileRepository.js";
 import {
   SqlClassAliasRepository,
   type ClassAliasRepository,
-} from "../../modules/profile/classAliasRepository.js";
-import { openSqliteDatabase } from "./sqliteDatabase.js";
-import { SqliteQueryable } from "./sqliteQueryable.js";
+} from "../modules/profile/classAliasRepository.js";
+import { openSqliteDatabase } from "../infra/db/sqliteDatabase.js";
+import { SqliteQueryable } from "../infra/db/sqliteQueryable.js";
 
 const log = getLogger("persistence");
 

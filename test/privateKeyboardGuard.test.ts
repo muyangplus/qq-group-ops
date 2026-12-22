@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 const ALLOWED_FILES = new Set([
   "src/infra/qq/qqOfficialPayload.ts",
   "src/infra/qq/qqOfficialTypes.ts",
-  "src/modules/rules/messageGuard.ts",
+  "src/modules/moderation/messageGuard.ts",
 ]);
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));

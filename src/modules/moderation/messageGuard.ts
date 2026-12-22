@@ -17,12 +17,12 @@ import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard, singleLine } from "../../bot/cardTemplate.js";
 import type { AuditLog } from "../audit/audit.js";
 import { AuditLogStore } from "../audit/audit.js";
-import type { EffectiveGroupConfig } from "./groupConfig.js";
-import { GroupConfigStore } from "./groupConfig.js";
-import { RuleEngine } from "./moderation.js";
+import type { EffectiveGroupConfig } from "../rules/groupConfig.js";
+import { GroupConfigStore } from "../rules/groupConfig.js";
+import { RuleEngine } from "./ruleEngine.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { PunishmentService } from "../sanctions/punishments.js";
-import type { BlacklistService } from "../sanctions/blacklist.js";
+import type { BlacklistService } from "../blacklist/blacklist.js";
 import type { RichMessageSender } from "../../bot/richMessages.js";
 
 const log = getLogger("message-guard");

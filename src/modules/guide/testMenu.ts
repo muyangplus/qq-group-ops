@@ -2,7 +2,7 @@ import { PlatformLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import { pageArg, pageCallback, parseCallback, type ParsedCallback } from "../../bot/callbackData.js";
 import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
-import type { InteractionEvent } from "../../app/eventRouter.js";
+import type { InteractionEvent } from "../../kernel/events.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 

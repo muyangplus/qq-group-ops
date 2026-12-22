@@ -1,17 +1,16 @@
 import { PlatformLevel } from "../../kernel/enums.js";
 import { renderCard } from "../../bot/cardTemplate.js";
 import { EXPIRY_ACTOR_ID } from "../join/joinAudit.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { LookupContext } from "./context.js";
 import {
-  WHOIS_MENTION_HINT,
-  WHOIS_USAGE,
+  type CardResult,
+  type CommandResult,
   formatTime,
   normalize,
   parseMentionTarget,
   viewButton,
-  type CardResult,
-  type CommandResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
+import { WHOIS_MENTION_HINT, WHOIS_USAGE } from "./whoisUsage.js";
 
 /**
  * `/whois` 领域模块：映射查询与「QQ ↔ 个人资料」查询（仅全局超级管理员）。
@@ -19,7 +18,7 @@ import {
  * 消息落点：结果**只走私信**（群内静默），细节见 `whoisCard`。
  */
 export function handleWhois(
-  ctx: AdminCommandContext,
+  ctx: LookupContext,
     groupId: string | undefined,
     userId: string,
     parts: readonly string[],
@@ -155,7 +154,7 @@ export function handleWhois(
 
   /** 用户类映射的统一输出（群内 @ / 短码 / QQ号 都用它）。 */
 export function userMapping(
-  ctx: AdminCommandContext,
+  ctx: LookupContext,
   userId: string,
   label = "用户",
 ): CommandResult {
@@ -178,7 +177,7 @@ export function userMapping(
    * 之所以连「未找到映射」也走私信：查询失败本身就会泄露信息（某个 QQ号 / 短码是否存在）。
    */
 export async function whoisCard(
-  ctx: AdminCommandContext,
+  ctx: LookupContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -228,7 +227,7 @@ export async function whoisCard(
 
   /** 把 `@`（官方 at 段）/ QQ号 / userId / `#短码` 解析成 userId（仅用户类）。 */
 export function resolveWhoisTargetUserId(
-  ctx: AdminCommandContext,
+  ctx: LookupContext,
   target: string,
 ): string | undefined {
     const mentioned = parseMentionTarget(target);
@@ -244,7 +243,7 @@ export function resolveWhoisTargetUserId(
 
   /** `/whois profile <@某人|QQ号|userId|#短码>`：QQ↔userId↔短码 + 个人资料（仅超级管理员）。 */
 export function handleWhoisProfile(
-  ctx: AdminCommandContext,
+  ctx: LookupContext,
   parts: readonly string[],
 ): CommandResult {
     const target = parts[0]?.trim();

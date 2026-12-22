@@ -174,12 +174,6 @@ export function buildKeyboard(
   };
 }
 
-function hasButtons(
-  rows: readonly (readonly CardButton[])[] | undefined,
-): boolean {
-  return (rows ?? []).some((row) => row.length > 0);
-}
-
 /**
  * 在卡片键盘底部追加一行按钮（投递侧用，例如推送卡上的「取消订阅此通知」）。
  *

@@ -6,16 +6,14 @@ import {
   PRIVACY_TARGETS,
   type PrivacyCounts,
 } from "./privacyRepository.js";
-import { renderCard } from "../../bot/cardTemplate.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { PrivacyContext } from "./context.js";
 import {
   actionButton,
   cardFromText,
-  viewButton,
   type CardResult,
   type CommandResult,
-} from "../../bot/support.js";
-import { resolveUserId } from "../identity/targetResolvers.js";
+  viewButton,
+} from "../../bot/commandKit.js";
 
 const log = getLogger("admin-commands");
 
@@ -39,7 +37,7 @@ const DATA_USAGE = [
  * 卡上「确认匿名化」发送 `/data anonymize …` 才真正执行——理由随指令文本走，直接进审计。
  */
 export async function handleData(
-  ctx: AdminCommandContext,
+  ctx: PrivacyContext,
   groupId: string | undefined,
   operatorId: string,
   parts: readonly string[],
@@ -53,7 +51,7 @@ export async function handleData(
     return guard;
   }
   const privacy = ctx.privacy!;
-  const targetUserId = resolveUserId(ctx, rawTarget)!;
+  const targetUserId = ctx.helpers.resolveUserId(rawTarget)!;
 
   if (["delete", "删除", "preview", "预览"].includes(action)) {
     const plan = await privacy.plan(targetUserId);
@@ -129,7 +127,7 @@ export async function handleData(
 
 /** 前置检查：功能已装配 + 只在私信 + 全局超管。 */
 function dataGuard(
-  ctx: AdminCommandContext,
+  ctx: PrivacyContext,
   groupId: string | undefined,
   operatorId: string,
   action: string,
@@ -156,13 +154,13 @@ function dataGuard(
   if (action.length === 0 || rawTarget === undefined) {
     return dataUsageCard(ctx);
   }
-  if (resolveUserId(ctx, rawTarget) === undefined) {
+  if (ctx.helpers.resolveUserId(rawTarget) === undefined) {
     return dataUsageCard(ctx);
   }
   return undefined;
 }
 
-function dataUsageCard(_ctx: AdminCommandContext): CardResult {
+function dataUsageCard(_ctx: PrivacyContext): CardResult {
   const card = cardFromText("个人数据", DATA_USAGE, {
     rows: [[viewButton("help", "指令帮助", "help", "home")]],
   });
@@ -171,7 +169,7 @@ function dataUsageCard(_ctx: AdminCommandContext): CardResult {
 
 /** 预览卡：只读列出待匿名化条数；确认按钮发送 `/data anonymize …`。 */
 function dataPreviewCard(
-  ctx: AdminCommandContext,
+  ctx: PrivacyContext,
   targetUserId: string,
   counts: PrivacyCounts,
   total: number,

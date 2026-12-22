@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { loadSettings } from "../src/kernel/config.js";
 import type { PlatformSettingsRepository } from "../src/modules/settings/platformSettingsRepository.js";
-import type { Scheduler } from "../src/infra/qq/reconnectingWebSocketGateway.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
 import type { AuditLogStore } from "../src/modules/audit/audit.js";
 import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
 import { RetentionService } from "../src/modules/privacy/retention.js";

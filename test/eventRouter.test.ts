@@ -2,15 +2,15 @@ import { describe, expect, it, beforeEach } from "vitest";
 
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { ModerationAction } from "../src/kernel/enums.js";
-import { AdminCommandService } from "../src/app/adminCommands.js";
+import { CommandService } from "../src/app/commandService.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import { EventRouter } from "../src/app/eventRouter.js";
 import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
 import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
 import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../src/modules/join/joinAuditSync.js";
-import { MessageGuardService } from "../src/modules/rules/messageGuard.js";
-import { RuleEngine } from "../src/modules/rules/moderation.js";
+import { MessageGuardService } from "../src/modules/moderation/messageGuard.js";
+import { RuleEngine } from "../src/modules/moderation/ruleEngine.js";
 import { NotificationService } from "../src/modules/notifications/notifications.js";
 import { PermissionService } from "../src/modules/permissions/permissions.js";
 
@@ -43,7 +43,7 @@ describe("EventRouter", () => {
     const joinSync = new JoinRequestSyncService(api, joinAudit, {
       minIntervalMs: 0,
     });
-    const adminCommands = new AdminCommandService({
+    const commandService = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -56,7 +56,7 @@ describe("EventRouter", () => {
       messageGuard,
       permissions,
       joinAudit,
-      adminCommands,
+      commandService,
       joinApproval,
       notifications,
     );

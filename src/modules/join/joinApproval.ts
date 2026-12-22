@@ -1,7 +1,7 @@
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
 import { JoinDecisionMode, JoinRequestStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
-import type { BlacklistService } from "../sanctions/blacklist.js";
+import type { BlacklistService } from "../blacklist/blacklist.js";
 import type { GroupConfigStore } from "../rules/groupConfig.js";
 import type { JoinRuleEvaluator } from "./joinRules.js";
 import type { JoinAuditService, JoinRequest } from "./joinAudit.js";

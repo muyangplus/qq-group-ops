@@ -1,7 +1,7 @@
 import type { QQOfficialAPI } from "../infra/qq/qqOfficial.js";
 import { getLogger } from "../kernel/logger.js";
 import { parseCallback, type ParsedCallback } from "./callbackData.js";
-import type { InteractionEvent, InteractionHandler } from "../app/eventRouter.js";
+import type { InteractionEvent, InteractionHandler } from "../kernel/events.js";
 import { withGroupMention } from "./groupMention.js";
 import type { RichMessage, RichMessageSender } from "./richMessages.js";
 

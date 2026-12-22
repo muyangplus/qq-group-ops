@@ -1,3 +1,5 @@
+import { rulesPanelCard } from "../../src/modules/rules/ruleCommands.js";
+import { toggleRulesCard } from "../../src/modules/rules/ruleCommands.js";
 import {
   describe,
   expect,
@@ -6,13 +8,13 @@ import {
 import {
   configStore,
   service,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · rules（12 个用例）。
+ * CommandService 集成测试 · rules（12 个用例）。
  */
 
-describe("AdminCommandService · rules", () => {
+describe("CommandService · rules", () => {
   it("shows rules", async () => {
     const result = await service.handle("g1", "mod", "/rules");
     expect(result.ok).toBe(true);
@@ -245,7 +247,7 @@ describe("AdminCommandService · rules", () => {
     expect(overview.rich?.markdown).toContain("**禁言时长**");
 
     // 开关子卡：一行 2 个，点击即切换
-    const switches = service.rulesPanelCard("toggle", "g1", "admin");
+    const switches = rulesPanelCard(service.context, "toggle", "g1", "admin");
     const switchButtons = (switches.rich.keyboard?.content.rows ?? []).flatMap(
       (row) => row.buttons,
     );
@@ -255,7 +257,7 @@ describe("AdminCommandService · rules", () => {
     expect((switches.rich.keyboard?.content.rows ?? [])[0]?.buttons).toHaveLength(2);
 
     // 决策子卡：枚举当前值带 ● 标记
-    const decision = service.rulesPanelCard("decision", "g1", "admin");
+    const decision = rulesPanelCard(service.context, "decision", "g1", "admin");
     const decisionButtons = (decision.rich.keyboard?.content.rows ?? []).flatMap(
       (row) => row.buttons,
     );
@@ -271,8 +273,7 @@ describe("AdminCommandService · rules", () => {
   });
 
   it("toggles rules via callback with operator feedback", async () => {
-    const result = await service.toggleRulesCard(
-      "g1",
+    const result = await toggleRulesCard(service.context, "g1",
       "wordFilterEnabled",
       "off",
       "admin",
@@ -319,7 +320,7 @@ describe("AdminCommandService · rules", () => {
   });
 
   it("lists the retention entry on the 更多设置 panel", () => {
-    const panel = service.rulesPanelCard("more", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "more", "g1", "admin");
     const labels = (panel.rich.keyboard?.content.rows ?? [])
       .flatMap((row) => row.buttons)
       .map((button) => button.label);

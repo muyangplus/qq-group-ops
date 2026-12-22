@@ -1,39 +1,30 @@
-import { PermissionLevel } from "../../kernel/enums.js";
 import { extractPageToken } from "../../bot/callbackData.js";
 import {
+  type CardButton,
   escapeCardText,
   quoteCardLines,
   renderCard,
-  type CardButton,
 } from "../../bot/cardTemplate.js";
-import { getLogger } from "../../kernel/logger.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import type { JoinRequest } from "./joinAudit.js";
-import { DEFAULT_REJECT_REASON } from "./joinRequestCard.js";
 import {
   actionButton,
   cardFromText,
-  clampLimit,
-  formatError,
-  formatTime,
-  viewButton,
   type CardResult,
   type CommandResult,
-} from "../../bot/support.js";
-import { resolveRequestId } from "../identity/targetResolvers.js";
+  formatError,
+  viewButton,
+} from "../../bot/commandKit.js";
+import type { JoinContext } from "./context.js";
+import { PermissionLevel } from "../../kernel/enums.js";
+import { getLogger } from "../../kernel/logger.js";
+import type { JoinRequest } from "./joinAudit.js";
+import { DEFAULT_REJECT_REASON } from "./joinRequestCard.js";
 
-/**
- * 审核域：待审批列表、通过 / 拒绝、官方同步、审计记录。
- *
- * 门面 `AdminCommandService` 保留同名公开方法（薄包装）；
- * 深链回调（`cb:pending:*` / `cb:sync:run` / `cb:audit:page`）仍由门面转调这里，
- * 业务逻辑集中在子模块，便于独立测试与复用。
- */
+/** 入群申请审批：`/pending`、`/approve`、`/reject` 与官方同步卡。 */
 
 const log = getLogger("admin-commands");
 
 export function resolveReviewTarget(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   groupId: string | undefined,
   parts: readonly string[],
 ): {
@@ -44,13 +35,13 @@ export function resolveReviewTarget(
   if (groupId) {
     return {
       targetGroupId: groupId,
-      requestId: resolveRequestId(ctx, parts[1]),
+      requestId: ctx.helpers.resolveRequestId(parts[1]),
       reasonParts: parts.slice(2),
     };
   }
   // 统一简化：短码全局唯一，`#申请短码` 自己就能定位到申请所属群，
   // 私信里**不需要**再写一遍 `<群号|#群短码>`（老写法已删除）。
-  const requestId = resolveRequestId(ctx, parts[1]);
+  const requestId = ctx.helpers.resolveRequestId(parts[1]);
   let targetGroupId: string | undefined;
   if (requestId) {
     try {
@@ -75,7 +66,7 @@ function isAlreadyHandledError(error: unknown): boolean {
 }
 
 export function pendingCard(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -216,7 +207,7 @@ export function pendingCard(
 }
 
 export async function approveCard(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   targetGroupId: string,
   requestId: string,
   userId: string,
@@ -264,73 +255,8 @@ export async function approveCard(
   );
 }
 
-export function auditCard(
-  ctx: AdminCommandContext,
-  targetGroupId: string,
-  userId: string,
-  page = 1,
-  limit = 20,
-): CardResult {
-  if (!ctx.permissions.meetsInGroup(userId, targetGroupId, PermissionLevel.Moderator)) {
-    const card = renderCard({
-      title: "权限不足",
-      lines: ["需要审核员或以上权限。"],
-      rows: [[viewButton("help", "指令帮助", "help", "home")]],
-    });
-    return { ok: false, text: card.text, rich: card };
-  }
-  const groupLabel = ctx.helpers.displayGroup(targetGroupId);
-  const size = limit > 0 ? limit : 20;
-  // 最新的记录在前
-  const all = ctx.auditLog.findByGroup(targetGroupId).slice().reverse();
-  if (all.length === 0) {
-    return cardFromText("审计记录", `群 ${groupLabel}：暂无审计记录。`, {
-      rows: [
-        [viewButton("refresh", "刷新", "audit", "page", targetGroupId, size, 1)],
-      ],
-      footer: [`本群：${groupLabel}`],
-    });
-  }
-  const pageCount = Math.max(1, Math.ceil(all.length / size));
-  const current = Math.min(Math.max(page, 1), pageCount);
-  const slice = all.slice((current - 1) * size, current * size);
-  const lines = [
-    `**群**：${groupLabel}`,
-    `**审计记录**：共 ${all.length} 条 · 第 ${current} / ${pageCount} 页（每页 ${size}）`,
-  ];
-  for (const record of slice) {
-    const target = record.targetUserId
-      ? ` → ${ctx.helpers.displayUser(record.targetUserId)}`
-      : "";
-    lines.push(
-      `${formatTime(record.createdAt)} ${record.action} ${record.status}${
-        record.actorId ? ` by ${ctx.helpers.displayUser(record.actorId)}` : ""
-      }${target}`,
-    );
-  }
-  const paging: CardButton[] = [];
-  if (current > 1) {
-    paging.push(
-      viewButton("prev", "上一页", "audit", "page", targetGroupId, size, current - 1),
-    );
-  }
-  if (current < pageCount) {
-    paging.push(
-      viewButton("next", "下一页", "audit", "page", targetGroupId, size, current + 1),
-    );
-  }
-  paging.push(
-    viewButton("refresh", "刷新", "audit", "page", targetGroupId, size, current),
-  );
-  const footer: string[] = [`本群：${groupLabel}`];
-  return cardFromText("审计记录", lines.join("\n"), {
-    rows: [paging],
-    footer,
-  });
-}
-
 export async function syncCard(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   targetGroupId: string,
   userId: string,
   replyGroupId?: string,
@@ -393,7 +319,7 @@ export async function syncCard(
 }
 
 export function approvalResultCard(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   targetGroupId: string,
   userId: string,
   message: string,
@@ -420,7 +346,7 @@ export function approvalResultCard(
 }
 
 export async function notifyPending(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   groupId: string,
   requests: readonly JoinRequest[],
 ): Promise<void> {
@@ -446,7 +372,7 @@ export async function notifyPending(
 }
 
 export function handlePending(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -455,7 +381,7 @@ export function handlePending(
 }
 
 export async function handleApprove(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -510,7 +436,7 @@ export async function handleApprove(
 }
 
 export async function handleReject(
-  ctx: AdminCommandContext,
+  ctx: JoinContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -571,27 +497,4 @@ export async function handleReject(
     true,
     groupId,
   );
-}
-
-export function handleAudit(
-  ctx: AdminCommandContext,
-  groupId: string | undefined,
-  userId: string,
-  parts: readonly string[],
-): CommandResult {
-  const { page, rest } = extractPageToken(parts);
-  const targetGroupId = ctx.helpers.resolveTargetGroupId(groupId, rest[0]);
-  if (!targetGroupId) {
-    const card = renderCard({
-      title: "审计记录",
-      lines: [
-        "该指令需要在群内使用，或在私信中提供群号 / #群短码。",
-        "用法：/audit [群号|#群短码] [每页数量] [+页码]",
-      ],
-      rows: [[viewButton("help", "指令帮助", "help", "home")]],
-    });
-    return { ok: false, text: card.text, rich: card };
-  }
-  const limit = clampLimit(groupId !== undefined ? rest[0] : rest[1]);
-  return auditCard(ctx, targetGroupId, userId, page, limit);
 }

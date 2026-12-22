@@ -1,7 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { getLogger } from "../../kernel/logger.js";
 import type { OfficialEventMapper } from "./qqOfficialEventMapper.js";
-import type { QQEvent } from "../../app/eventRouter.js";
+import type { QQEvent } from "../../kernel/events.js";
 import type { EventGateway, EventHandler } from "./eventGateway.js";
 import {
   deriveWebhookKeyPair,

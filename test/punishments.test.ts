@@ -4,7 +4,7 @@ import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { AppealService } from "../src/modules/sanctions/appeals.js";
 import { AppealWatcher } from "../src/modules/sanctions/appealWatcher.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { BlacklistService } from "../src/modules/sanctions/blacklist.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
 import { buildAppealGuideCard } from "../src/modules/sanctions/moderationCards.js";
 import { ModerationNotifier } from "../src/modules/sanctions/moderationNotifier.js";
 import { NotificationService, NOTIFY_SCOPE_ALL } from "../src/modules/notifications/notifications.js";

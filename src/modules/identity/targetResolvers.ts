@@ -1,4 +1,4 @@
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { IdentityLookup } from "./context.js";
 
 /**
  * 目标参数解析（R1 拆分）：把用户输入的 `QQ号 / openid / #短码` 解析成内部 id。
@@ -8,7 +8,7 @@ import type { AdminCommandContext } from "../../bot/context.js";
 
 /** 用户参数：`#用户短码` 优先，否则按 QQ号 / userId 解析。 */
 export function resolveUserId(
-  ctx: AdminCommandContext,
+  ctx: IdentityLookup,
   input: string | undefined,
 ): string | undefined {
   const trimmed = input?.trim();
@@ -25,7 +25,7 @@ export function resolveUserId(
 
 /** 群参数：群内直接用当前群；私聊按 `#群短码` → 绑定群号 → group_openid 解析。 */
 export function resolveTargetGroupId(
-  ctx: AdminCommandContext,
+  ctx: IdentityLookup,
   groupId: string | undefined,
   input: string | undefined,
 ): string | undefined {
@@ -48,7 +48,7 @@ export function resolveTargetGroupId(
 
 /** 申请参数：`#短码`（推荐）或完整 join_request_id。 */
 export function resolveRequestId(
-  ctx: AdminCommandContext,
+  ctx: IdentityLookup,
   input: string | undefined,
 ): string | undefined {
   const trimmed = input?.trim();

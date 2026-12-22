@@ -1,8 +1,5 @@
 import { ActivityStatus } from "../../kernel/enums.js";
-import type {
-  Activity,
-  ActivityService,
-} from "./activity.js";
+import type { Activity } from "./activity.js";
 import {
   ActivityStatsLike,
   ActivityExportLike,
@@ -11,7 +8,6 @@ import {
   COLLEGE_PAGE_SIZE,
   BIND_GROUP_PAGE_SIZE,
   ActivityCardInput,
-  code,
   codeOf,
   callbackButton,
   commandButton,

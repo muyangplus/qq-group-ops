@@ -1,182 +1,16 @@
-import type { CardResult, CommandResult } from "../../bot/support.js";
-import { aliasCard } from "../profile/aliasCommands.js";
-import { whoisCard } from "../identity/whoisCommands.js";
-import { handleProfile } from "../profile/profileCommands.js";
-import { handleTestAt, handleTestMenu } from "../guide/testCommands.js";
-import {
-  handleNotify,
-  notifyCard,
-  notifyTestCard,
-  notifyToggleCard,
-} from "../notifications/notifyCommands.js";
-import type { AdminCommandContext, CommandHelpers } from "../../bot/context.js";
-import {
-  ActivityStatus,
-  PermissionLevel,
-  PlatformLevel,
-} from "../../kernel/enums.js";
+import type { CardResult, CommandResult } from "../../bot/commandKit.js";
+import type { OpsContext } from "./context.js";
+import { PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
 import { distFingerprint, formatBytes, formatUptime, onDiskVersion, processStartedAt, runningBuildInfo, runningVersionOf } from "../../kernel/buildInfo.js";
 import { moduleStatusLines } from "./healthCommands.js";
 import { formatDisplayTime } from "../../kernel/timeFormat.js";
-import type { KeyboardModal } from "../../infra/qq/qqOfficial.js";
-import { encodeCallback, extractPageToken, pageCallback } from "../../bot/callbackData.js";
-import {
-  escapeCardText,
-  quoteCardLines,
-  renderCard,
-  type CardButton,
-  type CardButtonStyle,
-} from "../../bot/cardTemplate.js";
-import {
-  JoinDecisionMode,
-  type JoinDecisionMode as JoinDecisionModeType,
-} from "../../kernel/enums.js";
-import { getLogger } from "../../kernel/logger.js";
-import type { AuditLog } from "../audit/audit.js";
-import { ActivityCardService } from "../activity/activityCards.js";
-import type {
-  ActivityCardInput,
-  ActivityExportLike,
-  ActivityStatsLike,
-} from "../activity/activityCards.js";
-import { code as activityCode, formatCloseAt } from "../activity/activityCards.js";
-import { ActivityRuleError } from "../activity/activity.js";
-import type {
-  Activity,
-  ActivityLink,
-  ActivityRegistration,
-  ActivityService,
-  ActivityWaitlistEntry,
-} from "../activity/activity.js";
-import type { ActivityNotificationService } from "../activity/activityNotifications.js";
-import type { DisplayNameService } from "../identity/displayNames.js";
-import type { MemberRoster } from "../profile/memberRoster.js";
-import {
-  DEFAULT_GROUP_ID,
-  type EffectiveGroupConfig,
-  type GroupConfigOverride,
-  type GroupConfigStore,
-} from "../rules/groupConfig.js";
-import { findHelpTopic, type HelpTopic } from "../guide/helpTopics.js";
-/** 关键词单条上限（与卡片标准一致：太长会挤爆按钮）。 */
-const RULE_KEYWORD_MAX_LENGTH = 50;
-import {
-  buildMenu,
-  buildUnknownCommandMenu,
-  findMenuSection,
-  resolveMenuAccess,
-  type MenuContext,
-} from "../guide/menu.js";
-import type { RichMessage, RichMessageSender } from "../../bot/richMessages.js";
-import { buildTestMenuCard, TEST_MENU_PAGE_COUNT } from "../guide/testMenu.js";
-import type { JoinRuleEvaluator } from "../join/joinRules.js";
-import type { GroupMessageModeRegistry } from "../rules/groupMessageMode.js";
-import type { IdentityMapService } from "../identity/identityMap.js";
-import type { JoinApprovalService } from "../join/joinApproval.js";
-import { EXPIRY_ACTOR_ID, type JoinAuditService, type JoinRequest } from "../join/joinAudit.js";
-import type { JoinRequestSyncService } from "../join/joinAuditSync.js";
-import {
-  CLASS_ALIAS_KIND_LABELS,
-  type ClassAliasService,
-} from "../profile/classAliases.js";
-import { NOTIFY_SCOPE_ALL, type NotificationService } from "../notifications/notifications.js";
+import { encodeCallback } from "../../bot/callbackData.js";
+import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
 import { readRollbackNotice } from "./distSnapshot.js";
 import { readRestartFailure } from "./restartNotice.js";
 import { describeStopUntil } from "./stop.js";
-import type { PermissionService } from "../permissions/permissions.js";
-import { formatParseNotes, parseProfileInput } from "../profile/profileParser.js";
-import {
-  normalizeYear,
-  PROFILE_ENTRY_YEARS,
-  UserProfileError,
-  yearFromStudentId,
-  type UserProfile,
-  type UserProfileField,
-  type UserProfileService,
-} from "../profile/userProfiles.js";
 
-import {
-  actionButton,
-  ACTIVITY_NOTIFY_FIELDS,
-  ACTIVITY_SET_USAGE,
-  ACTIVITY_USAGE,
-  ALIAS_USAGE,
-  AT_ALL_PROBES,
-  bindingFailureText,
-  cardFromText,
-  clampLimit,
-  CLEAR_WORDS,
-  confirmRuleResetModal,
-  DEFAULT_AUDIT_LIMIT,
-  formatEffectiveConfig,
-  formatError,
-  formatGroupList,
-  formatList,
-  formatTime,
-  GLOBAL_RULES_DENIED,
-  GLOBAL_RULES_SET_USAGE,
-  GLOBAL_TARGETS,
-  GROUP_SUPER_ROLES,
-  indentBlock,
-  isAllScope,
-  isGlobalTarget,
-  isRosterField,
-  isToggleOn,
-  isToggleValue,
-  listGroupOf,
-  MAX_AUDIT_LIMIT,
-  MAX_MUTE_DURATION_SECONDS,
-  normalize,
-  normalizeRulePanel,
-  NOTIFY_ALL_WORDS,
-  NOTIFY_PERMISSION_DENIED,
-  NOTIFY_USAGE,
-  parseCloseAt,
-  parseDuration,
-  parseJoinDecision,
-  parsePunishActions,
-  parseLink,
-  parseLinks,
-  parseList,
-  parseListItems,
-  parseMentionTarget,
-  parsePositiveInt,
-  parseRuleSetting,
-  parseSignupPage,
-  parseToggle,
-  parseYearList,
-  PERM_USAGE,
-  PROFILE_FIELD_ALIASES,
-  PROFILE_FIELD_LABELS,
-  PROFILE_USAGE,
-  requireValidRegex,
-  rosterModeButton,
-  RULE_COLLEGE_PAGE_SIZE,
-  RULE_FIELD_LABELS,
-  RULE_FIELD_SHORT_LABELS,
-  RULE_FIELDS_HELP,
-  RULE_KEYWORD_PAGE_SIZE,
-  RULE_PANEL_FIELDS,
-  ruleChoiceButton,
-  ruleDeleteLabel,
-  ruleFieldLabel,
-  ruleFieldShortLabel,
-  RulePanelId,
-  RULES_ADD_USAGE,
-  RULES_DEL_USAGE,
-  RULES_SET_USAGE,
-  ruleToggleButton,
-  RuleToggleSpec,
-  stripMarkdownForText,
-  TOGGLE_OFF,
-  TOGGLE_ON,
-  viewButton,
-  viewButtonWithOptions,
-  WHOIS_MENTION_HINT,
-  WHOIS_USAGE,
-} from "../../bot/support.js";
-
-const log = getLogger("status-commands");
+import { actionButton, cardFromText, viewButton } from "../../bot/commandKit.js";
 
 /**
  * `/status` 状态总览卡（群 / 用户 / 待审批 / 全量消息模式 + 刷新与入口按钮），
@@ -205,7 +39,7 @@ function databaseLabel(
 }
 
 type DiagnosticsSettings = NonNullable<
-  AdminCommandContext["diagnostics"]
+  OpsContext["diagnostics"]
 >["settings"];
 
 /** 运行模式：与 `runtime.mode` 同一判据（有凭据 = official）。 */
@@ -261,7 +95,7 @@ function retentionLabel(days: number, zeroLabel: string): string {
 }
 
 /** 群状态卡底部那行精简进程信息（细节进 `/status proc`）。 */
-export function processSummaryLine(ctx: AdminCommandContext): string {
+export function processSummaryLine(ctx: OpsContext): string {
   const parts = [
     // 用**启动时固化**的运行版本，不用现读磁盘的版本：部署替换 `dist/` 之后两者会不一样
     // （真机反馈「版本上下不一致」），而那行说的是「这个进程跑的是哪一版」。
@@ -298,7 +132,7 @@ function describeRollbackCheck(check: unknown): string {
 }
 
 /** 进程全套详情（`/status proc`，仅全局超管）。 */
-function processDetailLines(ctx: AdminCommandContext): string[] {
+function processDetailLines(ctx: OpsContext): string[] {
   const mem = process.memoryUsage();
   // **三个版本来源分开写清楚**（真机反馈「版本上下不一致」）：它们的含义完全不同，
   // 混在一个 `**版本**` 里就会自相矛盾 ——
@@ -430,7 +264,7 @@ function processDetailLines(ctx: AdminCommandContext): string[] {
 
 /** `/status proc`：进程全套详情（仅全局超管）。 */
 export function processCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): CardResult {
   if (
@@ -480,7 +314,7 @@ function rollbackButton(targetVersion: string, currentVersion: string): CardButt
 }
 
 export function statusCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
     groupId: string | undefined,
     userId: string,
     parts: readonly string[],
@@ -543,7 +377,7 @@ export function statusCard(
 
 /** `/status` 的指令入口（回调 renderer 也走它）。 */
 export function handleStatus(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
