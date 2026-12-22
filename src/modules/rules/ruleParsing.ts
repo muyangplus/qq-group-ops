@@ -207,7 +207,7 @@ export function parseRegexRules(value: string): string[] {
 
 const PUNISH_NOTHING_WORDS = ["none", "off", "无", "不处理", "清空"];
 
-const PUNISH_ACTION_ALIASES: Record<string, PunishActionKey> = {
+const PUNISH_ACTION_ALIASES = new Map<string, PunishActionKey>(Object.entries({
   warn: "warn",
   warning: "warn",
   警告: "warn",
@@ -224,7 +224,7 @@ const PUNISH_ACTION_ALIASES: Record<string, PunishActionKey> = {
   black: "blacklist",
   拉黑: "blacklist",
   黑名单: "blacklist",
-};
+} as const));
 
 /**
  * 解析违规处理动作（§B2 多选）：`警告,撤回,禁言` / `warn recall mute` / `警告、撤回` 都认。
@@ -249,7 +249,7 @@ function parsePunishActions(value: string): PunishActions {
   }
   const tokens = raw.split(/[\s,，、|/]+/u).filter((token) => token.length > 0);
   for (const token of tokens) {
-    const key = PUNISH_ACTION_ALIASES[token];
+    const key = PUNISH_ACTION_ALIASES.get(token);
     if (!key) {
       throw new Error(
         `未知的违规处理动作「${token}」；可选：${punishActionHelp()}`,
@@ -264,7 +264,7 @@ function punishActionHelp(): string {
   return PUNISH_ACTION_KEYS.map((key) => PUNISH_ACTION_LABELS[key]).join("/");
 }
 
-const JOIN_DECISION_ALIASES: Record<string, JoinDecisionMode> = {
+const JOIN_DECISION_ALIASES = new Map<string, JoinDecisionMode>(Object.entries({
   manual: JoinDecisionMode.Manual,
   人工: JoinDecisionMode.Manual,
   人工审核: JoinDecisionMode.Manual,
@@ -277,10 +277,10 @@ const JOIN_DECISION_ALIASES: Record<string, JoinDecisionMode> = {
   命中拒绝: JoinDecisionMode.RejectOnMatch,
   reject_on_mismatch: JoinDecisionMode.RejectOnMismatch,
   未命中拒绝: JoinDecisionMode.RejectOnMismatch,
-};
+}));
 
 function parseJoinDecision(value: string): JoinDecisionMode {
-  const parsed = JOIN_DECISION_ALIASES[value.trim().toLowerCase()];
+  const parsed = JOIN_DECISION_ALIASES.get(value.trim().toLowerCase());
   if (!parsed) {
     throw new Error(
       "入群决策需要 manual / auto_approve / approve_on_match / reject_on_match / reject_on_mismatch",

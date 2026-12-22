@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { formatError } from "../../bot/commandKit.js";
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
+import { formatDuration } from "../../kernel/duration.js";
 import { AuditStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import { utcNow } from "../../kernel/models.js";
@@ -202,7 +203,7 @@ export class PunishmentService {
     if (record.status === "released") {
       return { ok: false, text: `处罚 ${label(record)} 已经解除过了。`, record };
     }
-    const { undone, unmuteError } = await this.undo(record);
+    const { undone, unmuteError } = await this.undo(record, input.actorId);
     if (unmuteError !== undefined && !muteMayBeGone(record, this.now())) {
       // 官方没解禁成功：记录保持「生效中」，可以重试；已撤销的黑名单如实记下
       const kept =
@@ -240,6 +241,7 @@ export class PunishmentService {
   /** 逐项撤销能撤销的动作：返回撤销成功的那些，以及官方解禁失败的原因。 */
   private async undo(
     record: PunishmentRecord,
+    actorId: string,
   ): Promise<{ undone: string[]; unmuteError: string | undefined }> {
     const { groupId, userId, actions } = record;
     const undone: string[] = [];
@@ -259,11 +261,11 @@ export class PunishmentService {
       }
     }
     if (actions.blacklist === "group") {
-      if (await this.blacklist.remove("group", groupId, userId)) {
+      if (await this.blacklist.remove("group", groupId, userId, actorId)) {
         undone.push("解除本群黑名单");
       }
     } else if (actions.blacklist === "global") {
-      if (await this.blacklist.remove("global", "", userId)) {
+      if (await this.blacklist.remove("global", "", userId, actorId)) {
         undone.push("解除全局黑名单");
       }
     }
@@ -302,7 +304,7 @@ export class PunishmentService {
       ok: true,
       text:
         input.seconds > 0
-          ? `已把处罚 ${label(updated)} 的禁言时长改为 ${input.seconds} 秒。`
+          ? `已把处罚 ${label(updated)} 的禁言时长改为 ${formatDuration(input.seconds)}。`
           : `已解除处罚 ${label(updated)} 的禁言。`,
       record: updated,
     };
@@ -358,11 +360,15 @@ export class PunishmentService {
       source: "card",
     });
     const updated = this.update(record, {
-      actions: { ...record.actions, blacklist: input.scope, kicked: true },
+      actions: {
+        ...record.actions,
+        blacklist: input.scope,
+        kicked: record.actions.kicked || added.kicked.includes(record.groupId),
+      },
     });
     return {
       ok: true,
-      text: `已${input.scope === "global" ? "全局拉黑" : "拉黑本群"}处罚 ${label(updated)} 的当事人。${added.detail}`,
+      text: `处罚 ${label(updated)} 的当事人${added.detail}。`,
       record: updated,
     };
   }

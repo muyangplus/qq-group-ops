@@ -78,6 +78,7 @@ async function deliverStatsImage(
       activity,
       ctx.activity.listRegistrations(activityId),
       registeredProfiles(ctx, activityId),
+      ctx.activity.listWaitlist(activityId).length,
     );
     if (!image) {
       return false;

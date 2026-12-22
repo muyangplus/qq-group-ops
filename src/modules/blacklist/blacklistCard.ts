@@ -127,8 +127,8 @@ export function blacklistCard(
       ),
       pageButton("refresh", "刷新", target, page),
     ],
-    slice.map((entry, index) =>
-      viewButton(
+    slice.map((entry, index) => ({
+      ...viewButton(
         `del-${index}`,
         `解除${index + 1}`,
         "blacklist",
@@ -138,7 +138,12 @@ export function blacklistCard(
         entry.userId,
         page,
       ),
-    ),
+      modal: {
+        content: `确认解除第 ${offset + index + 1} 条黑名单？`,
+        confirmText: "解除",
+        cancelText: "取消",
+      },
+    })),
     [
       ...(page > 1 ? [pageButton("prev", "上一页", target, page - 1)] : []),
       ...(page < totalPages
@@ -148,7 +153,7 @@ export function blacklistCard(
   ];
   return cardFromText(TITLE, lines.join("\n"), {
     rows: rows.filter((row) => row.length > 0),
-    footer: ["解除按钮带二次确认。", BLACKLIST_USAGE],
+    footer: [BLACKLIST_USAGE],
   });
 }
 

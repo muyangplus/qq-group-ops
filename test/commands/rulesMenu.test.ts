@@ -287,6 +287,30 @@ describe("rule menu refactor (§C)", async () => {
     expect(reset.rich.markdown).toContain("已恢复本页继承");
   });
 
+  it("「恢复本页继承」也会恢复要求班级和要求姓名", async () => {
+    configStore.setOverride({ groupId: "g1", joinRequireClass: false, joinRequireName: false });
+    const restore = buttonsOf(
+      rulesPanelCard(service.context, "decision", "g1", "admin"),
+    ).find((button) => button.id === "reset-decision");
+    const [, , , , panel, fields] = String(restore?.action.data).split(":");
+    resetRulePageCard(service.context, "g1", String(panel), String(fields), "admin");
+    expect(configStore.overriddenFields("g1").size).toBe(0);
+  });
+
+  it("删除关键词的序号不是数字时不删任何东西", async () => {
+    const result = delKeywordCard(service.context, "g1", Number.NaN, 1, "admin", "g1");
+    expect(result.ok).toBe(false);
+    expect(configStore.get("g1").keywords).toEqual(["广告"]);
+  });
+
+  it("私信里 `/rules keyword <群号>` 打开那个群，规则名是内置属性名时不出错", async () => {
+    const card = await service.handle(undefined, "admin", "/rules keyword 654321");
+    expect(card.text).toContain("关键词");
+    expect(card.text).toContain("1 条");
+    const odd = await service.handle("g1", "admin", "/rules set constructor 1");
+    expect(odd.ok).toBe(false);
+  });
+
   it("resets every override from the overview", async () => {
     configStore.setOverride({ groupId: "g1", wordFilterEnabled: false, keywords: ["刷屏"] });
 

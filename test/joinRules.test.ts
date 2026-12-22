@@ -407,4 +407,15 @@ describe("JoinRuleEvaluator", () => {
       expect(result.rejectReason).toBe(reason);
     });
   });
+
+  it("配了名单但班级库没加载时，全自动也转人工", () => {
+    const result = new JoinRuleEvaluator().evaluate("材化2211 张三", {
+      requireClass: false,
+      requireName: false,
+      opinionEnabled: true,
+      mode: "auto_approve",
+      allowYears: ["22"],
+    });
+    expect(result.action).toBe("manual");
+  });
 });

@@ -1,3 +1,4 @@
+import { notificationsCallbacks } from "../../src/modules/notifications/callbacks.js";
 import { notifyCard } from "../../src/modules/notifications/notifyCommands.js";
 import { notifyResetLevelsCard } from "../../src/modules/notifications/notifyCommands.js";
 import { notifyTestCard } from "../../src/modules/notifications/notifyCommands.js";
@@ -173,6 +174,16 @@ describe("CommandService · notify", () => {
     const denied = await service.handle("g1", "admin", "/notify level");
     expect(denied.ok).toBe(false);
     expect(denied.text).toContain("只有全局超管");
+
+    // 旧卡片上的按钮谁都能点，回调里同样要查权限
+    const [callback] = notificationsCallbacks(service.context);
+    const clicked = await callback?.render({
+      action: "level",
+      args: [],
+      userId: "admin",
+      groupId: "g1",
+    });
+    expect(clicked?.markdown).toContain("权限不足");
 
     const card = await service.handle("g1", "root", "/notify level");
     expect(card.ok).toBe(true);

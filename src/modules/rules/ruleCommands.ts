@@ -152,9 +152,9 @@ function handleKeywordPage(
   if (groupId) {
     return rulesPanelCard(ctx, "keyword", groupId, userId, undefined, pageOf(args));
   }
-  // 私信里允许 `<群号|#群短码>` 前缀；纯页码（如 `+2`）不算群参数
+  // 私信里允许 `<群号|#群短码>` 前缀；页码（`+2`、`2`）不算群参数，群号至少 5 位
   const [target] = args;
-  if (target === undefined || /^\+?\d+$/u.test(target)) {
+  if (target === undefined || /^(?:\+\d+|\d{1,4})$/u.test(target)) {
     return rulesCard(ctx, groupId, userId, parts);
   }
   const targetGroupId = ctx.helpers.resolveTargetGroupId(undefined, target);
