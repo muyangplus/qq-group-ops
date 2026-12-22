@@ -31,6 +31,19 @@ export function excerptLines(excerpt: string): string[] {
   return ["**原文**：", `> ${escapeCardText(text)}`, ""];
 }
 
+/**
+ * 「命中规则」行。规则说明里带着关键词 / 正则原文，群里不能出现（会被平台判「消息内容违规」），
+ * 群内只提示去私信看；同一张卡在群里也不要带 {@link excerptLines}。
+ */
+export function ruleLine(
+  { recordId, ruleReason }: { recordId: string; ruleReason: string },
+  inGroup: boolean,
+): string {
+  return inGroup
+    ? `**命中规则**：群内不显示，请私聊机器人发送 /punish #${recordId} 查看`
+    : `**命中规则**：${escapeCardText(ruleReason) || "（关键词）"}`;
+}
+
 /** 处罚动作的中文描述（卡片正文用）。 */
 export function describePunishmentActions(actions: PunishmentActions): string {
   const parts: string[] = [];

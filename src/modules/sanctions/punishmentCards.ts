@@ -9,6 +9,7 @@ import {
   customMuteFooter,
   describePunishmentActions,
   excerptLines,
+  ruleLine,
   formatDuration,
   punishButton,
   punishmentRows,
@@ -45,20 +46,23 @@ export interface PunishmentCardInput {
   withButtons: boolean;
   /** 该接收者是否有全局黑名单权限（全局超管）。 */
   canBlacklistGlobal: boolean;
+  /** 卡片会发到群里：不带命中的规则与消息原文。 */
+  inGroup?: boolean;
 }
 
 /** 处罚通知卡（推送给订阅了「处罚通知」的审核员及以上成员，也用作处罚详情）。 */
 export function buildPunishmentNoticeCard(
   input: PunishmentCardInput,
 ): RichMessage {
+  const inGroup = input.inGroup ?? false;
   return renderCard({
     title: "处罚通知",
     lines: [
-      ...excerptLines(input.messageExcerpt),
+      ...(inGroup ? [] : excerptLines(input.messageExcerpt)),
       `**群**：${escapeCardText(input.groupLabel)}`,
       `**当事人**：${escapeCardText(input.userLabel)}`,
       `**处罚记录**：#${input.recordId}`,
-      `**命中规则**：${escapeCardText(input.ruleReason) || "（关键词）"}`,
+      ruleLine(input, inGroup),
       `**执行动作**：${describePunishmentActions(input.actions)}`,
       ...(input.detail ? [`**执行结果**：${escapeCardText(input.detail)}`] : []),
       "",

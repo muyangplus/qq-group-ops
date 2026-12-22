@@ -14,8 +14,8 @@ export const sanctionsCallbacks = (
   {
     namespace: "punish",
     health: "sanction",
-    render: async ({ action, args, userId }) => {
-      const card = await punishCallbackCard(ctx, action, args, userId);
+    render: async ({ action, args, userId, groupId }) => {
+      const card = await punishCallbackCard(ctx, action, args, userId, groupId);
       return card?.rich;
     },
   },
