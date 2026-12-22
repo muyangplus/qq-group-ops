@@ -26,6 +26,7 @@ export const HOT_SETTING_KEYS = [
   "scheduledAnnounceHourlyLimit",
   "dbBackupIntervalHours",
   "dbBackupKeep",
+  "digestHour",
   "activityStatsFontUrl",
   "displayTimezone",
   "adminApiSessionTtlMinutes",
@@ -212,6 +213,9 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     value === 0 ? "关闭" : `每 ${value} 小时一份`,
   ),
   intSetting("dbBackupKeep", "DB_BACKUP_KEEP", "数据库备份保留份数", "备份份数", "份", 1, 365),
+  intSetting("digestHour", "DIGEST_HOUR", "每日 / 每周小结的发送时间", "小结时间", "点", 0, 23, (value) =>
+    `${value}:00`,
+  ),
   intSetting(
     "adminApiSessionTtlMinutes",
     "ADMIN_API_SESSION_TTL_MINUTES",

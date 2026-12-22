@@ -41,6 +41,7 @@ const MODULE_ORDER = [
   "moderation",
   "activity",
   "announcements",
+  "digest",
   "polls",
   "privacy",
   "lookup",

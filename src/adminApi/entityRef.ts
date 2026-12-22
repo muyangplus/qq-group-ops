@@ -1,3 +1,4 @@
+import { NOTIFY_SCOPE_ALL } from "../modules/notifications/notifications.js";
 import {
   SHORT_CODE_PREFIX,
   type ShortCodeKind,
@@ -102,7 +103,11 @@ export function createAdminApiEntities(
         ...(avatarUrl !== undefined ? { avatarUrl } : {}),
       };
     },
-    group: (groupId) => build("group", groupId, source.groupNumberOf?.(groupId)),
+    group: (groupId) =>
+      // 小结按「全部群」合成一张卡，投递记录里没有具体的群
+      groupId === NOTIFY_SCOPE_ALL
+        ? { kind: "group", officialId: groupId, label: "全部群" }
+        : build("group", groupId, source.groupNumberOf?.(groupId)),
     request: (requestId) => build("request", requestId, undefined),
   };
 }
