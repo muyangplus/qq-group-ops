@@ -52,8 +52,9 @@ export function swapTargets(root: string, unpackDir: string, targets = DEPLOY_TA
       if (hadPrev) {
         renameSync(live, backup);
       }
-      renameSync(staged, live);
+      // 先登记再移入：移入失败（例如 `data/` 单独挂载 → `EXDEV`）时，这一项的旧目录也要换回来
       done.push({ target, hadPrev });
+      renameSync(staged, live);
     }
     // 参考文件（依赖清单 / `.env.example`）：存在才刷新，不动替换面
     for (const extra of DEPLOY_REFERENCE_FILES) {
