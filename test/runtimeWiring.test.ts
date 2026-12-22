@@ -93,6 +93,24 @@ describe("runtime 仓储装配完整性", () => {
     );
   });
 
+  it("启动时接事件不排在首轮周期任务后面；停机处理先于两者装好", () => {
+    // 背景：首轮入群对账要等 QQ 接口（线上约 0.7 秒），排在前面时这段时间的回调全部落空。
+    const source = readFileSync(
+      fileURLToPath(new URL("../src/main.ts", import.meta.url)),
+      "utf8",
+    );
+    const parallel = source.slice(source.indexOf("await Promise.all(["));
+    expect(parallel).toContain("startGateway(runtime, gateway)");
+    expect(parallel).toContain("tasks.runOnce()");
+    expect(source).not.toContain("await tasks.runOnce()");
+    expect(source.indexOf('process.once("SIGTERM"')).toBeLessThan(
+      source.indexOf("startGateway(runtime, gateway)"),
+    );
+    expect(source.indexOf("await gateway.stop()")).toBeLessThan(
+      source.indexOf("await drainBackgroundTasks()"),
+    );
+  });
+
   /**
    * 包模式与逐文件模式合流（ADR-0065 后续修正）：安装器也走「先提醒 → 等宽限期 → 应用」，
    * 两条来源合成一个控制面（`/deploy cancel`、`/deploy now`、卡片按钮、后台「状态」页都只认它）。
