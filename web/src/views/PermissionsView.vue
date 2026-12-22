@@ -10,7 +10,9 @@ import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import { useTask } from "@/composables/useTask";
+import { entityLabel } from "@/lib/entity";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -146,31 +148,28 @@ async function confirm(): Promise<void> {
 </script>
 
 <template>
-  <section class="card">
-    <h1>权限</h1>
-    <p class="hint">
-      门槛：平台超管（240）—— 改的是判定权限的那张表，所以只有这一档、每条都写审计。
-      与机器人里的 <code>/perm</code> 同一份数据；不能撤销自己的全局超管
-      （点一下就没人能改回来了），更不能撤掉最后一个超管。
-    </p>
+  <section>
+    <PageHead title="权限" sub="谁是超管、群管理员和审核员。每次修改都会记入审计。">
+      <template v-if="allowed">
+        <GroupSelect
+          id="perm-group"
+          v-model="groupFilter"
+          :remember="false"
+          :group-ids="grantedGroups"
+          empty-label="只看全局超管"
+          @change="load"
+        />
+        <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      </template>
+      <template v-if="allowed" #help>
+        <p>和机器人里 <code>/perm</code> 改的是同一份，只有平台超管（240）能改。</p>
+        <p>不能撤销自己的全局超管，也不能撤掉最后一个超管，免得没人能改回来。</p>
+      </template>
+    </PageHead>
 
-    <p v-if="!allowed" class="hint">需要平台超管（240）才能看这个页面。</p>
+    <p v-if="!allowed" class="panel placeholder">需要平台超管（240）才能看这个页面。</p>
 
     <template v-else>
-      <div class="toolbar">
-        <span class="field">
-          <label for="perm-group">群</label>
-          <GroupSelect
-            id="perm-group"
-            v-model="groupFilter"
-            :group-ids="grantedGroups"
-            empty-label="（只看全局超管）"
-            @change="load"
-          />
-        </span>
-        <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
-      </div>
-
       <PageFeedback
         :error="error"
         :notice="notice"
@@ -178,78 +177,66 @@ async function confirm(): Promise<void> {
         :empty="view === null"
       />
 
-      <h2 class="section-title">授予 / 撤销</h2>
-      <div class="toolbar">
-        <span class="field">
-          <label for="perm-role">角色</label>
-          <select id="perm-role" v-model="role">
-            <option v-for="option in ROLE_OPTIONS" :key="option.role" :value="option.role">
-              {{ option.label }}
-            </option>
-          </select>
-        </span>
-        <span class="field">
-          <label for="perm-target">目标</label>
-          <input
-            id="perm-target"
-            v-model="target"
-            placeholder="openid 或 QQ号"
-            title="与 /perm 一样接受 openid / 已绑定的 QQ号"
-          />
-        </span>
-        <button type="button" :disabled="saving" @click="ask('grant')">授予</button>
-        <button type="button" class="danger" :disabled="saving" @click="ask('revoke')">
-          撤销
-        </button>
-        <span class="hint">
-          {{ needsGroup ? `范围：${scopeLabel}` : "范围：全局（不需要群）" }}
-        </span>
+      <section class="panel pad">
+        <h2 class="panel-title">授予或撤销</h2>
+        <div class="filters change">
+          <span class="field grow">
+            <label for="perm-target">谁</label>
+            <input id="perm-target" v-model="target" placeholder="QQ号或 openid" />
+          </span>
+          <span class="field">
+            <label for="perm-role">角色</label>
+            <select id="perm-role" v-model="role">
+              <option v-for="option in ROLE_OPTIONS" :key="option.role" :value="option.role">
+                {{ option.label }}
+              </option>
+            </select>
+          </span>
+          <button type="button" :disabled="saving" @click="ask('grant')">授予</button>
+          <button type="button" class="link danger" :disabled="saving" @click="ask('revoke')">
+            撤销
+          </button>
+        </div>
+        <p class="muted-text">
+          <template v-if="!needsGroup">对所有群生效。</template>
+          <template v-else-if="groupFilter">只对群 {{ scopeLabel }} 生效。</template>
+          <template v-else>群里的角色要先在右上角选一个群。</template>
+        </p>
+      </section>
+
+      <div v-if="view" class="panel pad">
+        <dl class="roles">
+          <dt>全局超级管理员</dt>
+          <dd>
+            <ul class="chips members">
+              <li v-for="member in roleListOf('super')?.members ?? []" :key="member.userId">
+                <EntityLabel :entity="member.user" :fallback="member.userId" />
+              </li>
+            </ul>
+          </dd>
+          <template v-if="view.group">
+            <template v-for="list in view.group.roles" :key="list.role">
+              <dt>
+                {{ list.roleLabel }}
+                <span class="muted-text">群 {{ entityLabel(view.group.group, groupFilter) }}</span>
+              </dt>
+              <dd>
+                <span v-if="list.members.length === 0" class="hint">没有人</span>
+                <ul v-else class="chips members">
+                  <li v-for="member in list.members" :key="member.userId">
+                    <EntityLabel :entity="member.user" :fallback="member.userId" />
+                  </li>
+                </ul>
+              </dd>
+            </template>
+          </template>
+        </dl>
       </div>
-
-      <template v-if="view">
-        <h2 class="section-title">全局超级管理员</h2>
-        <ul class="chips">
-          <li v-for="member in roleListOf('super')?.members ?? []" :key="member.userId">
-            <EntityLabel :entity="member.user" :fallback="member.userId" />
-          </li>
-        </ul>
-
-        <template v-if="view.group">
-          <h2 class="section-title">
-            群内角色（<EntityLabel :entity="view.group.group" :fallback="groupFilter" />）
-          </h2>
-          <div class="table-wrap">
-            <table class="table cards">
-              <thead>
-                <tr>
-                  <th>角色</th>
-                  <th>成员</th>
-                  <th>人数</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="list in view.group.roles" :key="list.role">
-                  <td data-label="角色">{{ list.roleLabel }}</td>
-                  <td data-label="成员">
-                    <span v-if="list.members.length === 0" class="hint">（没有人）</span>
-                    <ul v-else class="chips members">
-                      <li v-for="member in list.members" :key="member.userId">
-                        <EntityLabel :entity="member.user" :fallback="member.userId" />
-                      </li>
-                    </ul>
-                  </td>
-                  <td data-label="人数">{{ list.members.length }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </template>
-      </template>
     </template>
 
     <ModalDialog
       :open="pending !== null"
-      title="确认改权限？"
+      :title="pending?.action === 'revoke' ? '撤销这个角色？' : '授予这个角色？'"
       :confirm-text="pending?.action === 'revoke' ? '确认撤销' : '确认授予'"
       :danger="pending?.action === 'revoke'"
       :busy="saving"
@@ -262,11 +249,47 @@ async function confirm(): Promise<void> {
 </template>
 
 <style scoped>
-.chips {
-  gap: 6px 20px;
+.change {
+  margin: 10px 0 8px;
+}
+
+.grow {
+  flex: 0 1 320px;
+}
+
+.roles {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 16px 20px;
+  margin: 0;
+}
+
+.roles dt {
+  font-weight: 600;
+}
+
+.roles dt .muted-text {
+  display: block;
+  font-weight: 400;
+}
+
+.roles dd {
+  margin: 0;
 }
 
 .members {
+  gap: 6px 20px;
   margin: 0;
+}
+
+@media (max-width: 860px) {
+  .roles {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .roles dd {
+    margin-bottom: 12px;
+  }
 }
 </style>

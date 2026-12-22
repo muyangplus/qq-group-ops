@@ -29,6 +29,26 @@ export function formatDateTime(value: string | number | undefined): string {
   );
 }
 
+/** 多久之前：`刚刚` / `5 分钟前` / `3 小时前` / `2 天前`；超过 30 天给日期。 */
+export function formatAgo(value: string, now = Date.now()): string {
+  const at = new Date(value).getTime();
+  if (Number.isNaN(at)) {
+    return value;
+  }
+  const minutes = Math.floor((now - at) / 60_000);
+  if (minutes < 1) {
+    return "刚刚";
+  }
+  if (minutes < 60) {
+    return `${minutes} 分钟前`;
+  }
+  if (minutes < 1440) {
+    return `${Math.floor(minutes / 60)} 小时前`;
+  }
+  const days = Math.floor(minutes / 1440);
+  return days <= 30 ? `${days} 天前` : formatDateTime(value).slice(0, 10);
+}
+
 /** 毫秒 → `1 天 2 小时 3 分钟`（为 0 的天 / 小时不出，分钟总是出）。 */
 export function formatUptime(ms: number): string {
   const seconds = Math.floor(ms / 1000);

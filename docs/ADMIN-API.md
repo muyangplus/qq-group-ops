@@ -128,7 +128,7 @@
    （校验未用过 + 未过期 → 立刻写 `used_at`）；顺手清过期行；
 4. 兑换与登出：`POST /auth/token { token }`（校验 + 种会话 cookie）、`POST /auth/logout`、
    `GET /auth/me`（返回 `userId`、到期时间、权限画像 `permissions`，以及**登录账号的展示信息
-   `user`**：`AdminApiEntityRef`，顶栏据此显示 QQ号 / 短码而不是把 32 位 openid 摊在页头）；
+   `user`**：`AdminApiEntityRef`，侧栏据此显示 QQ号 / 短码而不是把 32 位 openid 摊在页头）；
    会话默认 12 小时滑动过期；
 5. 限流：兑换端点按 IP 滑窗（默认 10 次/分钟），会话级全站限流默认 60 req/min；
 6. CSRF：写操作必须带 `X-Admin-Request: 1`；CORS 默认关闭；
@@ -398,7 +398,7 @@
 ### E1-o 运维写：降级模块「重试加载」（P1 收尾）
 
 > 背景：模块降级（`HealthRegistry`）时后台**看得到却按不了** —— 想恢复必须回聊天窗口，
-> 在 `/status proc` 的降级卡上点「重试加载」。这条把那个按钮搬进「状态」页，与机器人**同一入口**。
+> 在 `/status proc` 的降级卡上点「重试加载」。这条把那个按钮搬进「运行状态」页，与机器人**同一入口**。
 
 62. `POST /api/health/modules/:key/retry`（**平台超管 240**）：重试加载一个模块，
     与机器人 `/status proc` 的「重试加载」按钮**同一个领域入口**（`HealthRegistry.retry` →
@@ -452,7 +452,7 @@
 ### E1-r 登录令牌：查看 + 立即吊销（收尾批次）
 
 > 背景：`/admin login` 签发的是**一次性**登录链接（默认 10 分钟 TTL），发错人只能等它过期。
-> 这条让平台超管在「状态」页看到「谁手上还有没用的链接」并立刻作废。
+> 这条让平台超管在「运行状态」页看到「谁手上还有没用的链接」并立刻作废。
 
 68. `GET /api/tokens`（**平台超管 240**）：`{ total, items, machine }` ——
     `items` 按**成员聚合**（`user` 展示信息、`count` 张数、`createdAt` 最早签发、`expiresAt` 最晚到期，
@@ -487,10 +487,9 @@
     - 回执新增 `changes`：`[{ field, label, before, after }]`，按**生效值**算的 旧值 → 新值
       （与界面清单/审计同一份口径）；
     - 门槛与单字段一致：本群群管理员 130，全局（`__default__`）平台超管 240；
-73. 规则页接上这两件事：顶部「覆盖率总览」（超管可见、只读）与「一次改多项」——
-    把改动攒进清单（同名字段只留最后一次）→ 确认框逐项列 diff → 一次提交。
-    清单里的「旧值」按**你填的字段名**在当前配置里查；填别名（`warning` → `warningMessage`）时
-    以提交后回执里的 diff 为准（界面已写明这一点）。
+73. 群规则页接上这两件事：底部「哪些群单独改过规则」（超管可见、只读）与「一次改多项」——
+    直接在表单里改，底部保存条显示改了几项 → 「检查并保存」的确认框逐项列 diff → 一次提交。
+    提交失败时改动还在；切到别的群再回来，没保存的改动也还在。
 
 ### E1-t 定时发言（P0，2026-10-03 提出）
 
@@ -544,7 +543,7 @@
     - 只读巡检模式（`pnpm admin:api`）没有安装器 → **503** 并说明去机器人进程那口操作；
     - 审计：`admin_api:deploy_rollback`（成功 `executed`、失败与「没得回滚」`rejected`，
       理由里带 `vX → vY`）；权限被拒仍是 `admin_api:denied`；
-81. **前端入口**：后台「状态」页的「部署」小节（`web/src/views/status/DeployRollback.vue`）读
+81. **前端入口**：后台「运行状态」页的「部署」小节（`web/src/views/status/DeployRollback.vue`）读
     `GET /api/health` 的 `deploy: { appliedVersion, rollbackVersion? }`：有 `rollbackVersion`
     才渲染「回滚到 vX」按钮（**二次确认弹窗**后发 POST，成功刷新健康表）；
     没有就不渲染。
@@ -645,7 +644,7 @@
     这一项补上会话保持 —— 路由守卫首次导航问 `/auth/me`，没会话就带 `?redirect=<原地址>`
     去登录页（`?token=` 一起带过）；任何一个 API 拿到 401（cookie 过期 / 换过会话密钥 /
     机器人重启）都由 `api/client.ts` 的 `onUnauthorized` 送回登录页并标 `?expired=1`，
-    登录页据此说明「是过期，不是令牌错」；登录成功回跳原地址；顶栏显示会话剩余时间。
+    登录页据此说明「是过期，不是令牌错」；登录成功回跳原地址；侧栏显示会话剩余时间。
     `/auth/me` 的 401 用 `silent401` 豁免：那是「我还没登录」的正常分支，
     否则会和路由守卫互相打断；
 27. **E2-c 页面**（✅ 已完成）：五个页面都接上了真实端点 ——
@@ -686,7 +685,7 @@
     两种方式都同源（会话 cookie 是 `SameSite=Strict`，跨源会把登录态吃掉）。
     本地开发用 `pnpm web:dev`（自带代理），想在本机看构建产物用 `pnpm --dir web run preview`。
 33. **E2-f 展示层与配置页**（✅ 已完成）：
-    - **展示口径（全站，含登录账号）**：列表、选择器与**顶栏 / 概览页的登录账号**一律
+    - **展示口径（全站，含登录账号）**：列表、选择器与**侧栏 / 工作台的登录账号**一律
       **优先出绑定号（QQ号 / 群号），其次短码，完整官方长码只出现在「详情」里**。
       服务端把这份信息算成 `AdminApiEntityRef`（`kind` / `officialId` / `label` / `externalId` /
       `shortCode`），挂在 `/api/audit`、`/api/pending`、`/api/rules`、`/api/activities` 的每一项上、

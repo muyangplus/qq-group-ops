@@ -1,13 +1,14 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { describe, expect, it } from "vitest";
 import { createRouter, createWebHistory } from "vue-router";
 
 import { useSessionStore } from "@/stores/session";
+import { stubFetch } from "@/test/fetch";
 import DashboardView from "@/views/DashboardView.vue";
 
 /**
- * 概览页（E2-c / E2-f）：登录账号与「能审批的群」都走展示口径 ——
+ * 工作台：登录账号与「能审批的群」都走展示口径 ——
  * 正文出 QQ号 / 群号，完整 openid / group_openid 收进「详情」。
  */
 const USER_REF = {
@@ -37,14 +38,11 @@ function mountView(): ReturnType<typeof mount> {
   };
   const router = createRouter({
     history: createWebHistory(),
-    routes: [
-      { path: "/", name: "dashboard", component: { template: "<div />" } },
-      { path: "/pending", name: "pending", component: { template: "<div />" } },
-      { path: "/audit", name: "audit", component: { template: "<div />" } },
-      { path: "/rules", name: "rules", component: { template: "<div />" } },
-      { path: "/activities", name: "activities", component: { template: "<div />" } },
-      { path: "/status", name: "status", component: { template: "<div />" } },
-    ],
+    routes: ["dashboard", "pending", "appeals", "activities", "status"].map((name) => ({
+      path: `/${name}`,
+      name,
+      component: { template: "<div />" },
+    })),
   });
   return mount(DashboardView, { global: { plugins: [router] } });
 }
@@ -69,5 +67,44 @@ describe("DashboardView 展示口径", () => {
     expect(groups.text()).toContain("50001");
     expect(groups.get(".entity-label").text()).toBe("50001");
     expect(groups.get(".entity-details").text()).toContain(GROUP_REF.officialId);
+  });
+
+  it("等着处理的申请和申诉直接列出来；一块拉不到不影响另一块", async () => {
+    const fetch = stubFetch((call) => {
+      if (call.path.startsWith("/api/pending")) {
+        return {
+          body: {
+            total: 7,
+            page: 1,
+            pageSize: 5,
+            items: [
+              {
+                requestId: "r1",
+                userId: "u1",
+                groupId: GROUP_REF.officialId,
+                applicant: { kind: "user", officialId: "u1", label: "20002" },
+                group: GROUP_REF,
+                reason: "计科2301 张三",
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          },
+        };
+      }
+      if (call.path.startsWith("/api/appeals")) {
+        return { status: 500, body: { error: "internal", message: "申诉读取失败" } };
+      }
+      return { body: { total: 0, page: 1, pageSize: 5, items: [] } };
+    });
+    const wrapper = mountView();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("20002");
+    expect(wrapper.text()).toContain("计科2301 张三");
+    expect(wrapper.get(".count").text()).toBe("7");
+    expect(wrapper.get(".error").text()).toContain("申诉读取失败");
+    // 不是平台超管：平台状态不请求
+    expect(fetch.calls.some((call) => call.path === "/api/health")).toBe(false);
+    fetch.restore();
   });
 });

@@ -48,39 +48,123 @@ async function submit(): Promise<void> {
 </script>
 
 <template>
-  <section class="card narrow">
-    <h1>登录管理后台</h1>
-    <p v-if="expired" class="error">
-      会话已过期或被撤销（cookie 过期 / 机器人重启 / 换过会话密钥），请重新登录。
-    </p>
-    <p class="hint">
-      在机器人私信里发送 <code>/admin login</code>（或服务器上执行
-      <code>pnpm admin:token --user=&lt;openid&gt;</code>）拿一次性令牌：
-      默认 10 分钟内有效、只能用一次。
-    </p>
+  <section class="login">
+    <div class="login-board">
+      <p class="login-name">QQ 群管后台</p>
+      <p>处理入群申请和申诉，管理处罚、活动与群规则。</p>
+    </div>
+    <div class="login-form">
+      <h1>登录</h1>
+      <p v-if="expired" class="error">
+        登录已失效（到期、机器人重启或密钥更换），请重新登录。
+      </p>
+      <ol>
+        <li>私信机器人发送 <code>/admin login</code>。</li>
+        <li>点它回的链接就能登录；点不动时，把里面的令牌粘到下面。</li>
+      </ol>
 
-    <form class="stack" @submit.prevent="submit">
-      <label for="token">一次性令牌</label>
-      <input
-        id="token"
-        v-model="token"
-        type="password"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="粘贴令牌"
-      />
-      <button type="submit" :disabled="!canSubmit">
-        {{ submitting ? "兑换中…" : "登录" }}
-      </button>
-    </form>
+      <form @submit.prevent="submit">
+        <label for="token">一次性令牌</label>
+        <input
+          id="token"
+          v-model="token"
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="粘贴令牌"
+        />
+        <button type="submit" :disabled="!canSubmit">
+          {{ submitting ? "登录中…" : "登录" }}
+        </button>
+      </form>
 
-    <!-- 也包括「连不上后台」：那时会话读不出来，会被带到这一页 -->
-    <p v-if="session.error && !submitting" class="error" role="alert">
-      {{ session.error }}
-    </p>
-    <p class="hint">
-      令牌只用一次。页面刷新不会丢会话（cookie 是 HttpOnly 的，默认滑动 12 小时）；
-      换掉 <code>ADMIN_API_SESSION_SECRET</code> 或重启机器人即全部失效。
-    </p>
+      <!-- 也包括「连不上后台」：那时会话读不出来，会被带到这一页 -->
+      <p v-if="session.error && !submitting" class="error" role="alert">
+        {{ session.error }}
+      </p>
+      <p class="muted-text">
+        令牌只能用一次，默认 10 分钟内有效。登录后一直在用就不会掉线，闲置 12 小时需要重新登录。
+      </p>
+      <p class="muted-text">
+        能登录服务器的人也可以执行 <code>pnpm admin:token --user=&lt;openid&gt;</code> 拿令牌。
+      </p>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.login {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  min-height: 100vh;
+}
+
+.login-board {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 48px;
+  background: var(--board);
+  color: var(--chalk-dim);
+}
+
+.login-name {
+  color: var(--chalk);
+  font-size: 30px;
+  font-weight: 600;
+}
+
+.login-form {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 32px 24px;
+}
+
+.login-form h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.login-form ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.login-form form {
+  display: grid;
+  gap: 8px;
+}
+
+.login-form form button {
+  margin-top: 6px;
+}
+
+.login-form p.error {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .login {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: max-content 1fr;
+  }
+
+  .login-board {
+    padding: 28px 24px;
+  }
+
+  .login-name {
+    font-size: 22px;
+  }
+
+  .login-form {
+    align-content: start;
+  }
+}
+</style>

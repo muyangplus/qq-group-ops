@@ -18,3 +18,9 @@ export function levelLabel(level: number): string {
   }
   return String(level);
 }
+
+/** 下拉里给的档位；现在的值不在里面（机器人里填过别的数）也要能显示出来。 */
+export function levelOptions(current: number): number[] {
+  const known = [-1, 110, 120, 130, 140, 210, 220, 230, 240];
+  return known.includes(current) ? known : [...known, current].sort((a, b) => a - b);
+}

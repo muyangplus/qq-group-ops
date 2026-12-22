@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 
 import { adminApi } from "@/api/admin";
+import AppIcon from "@/components/AppIcon.vue";
 import { useTask } from "@/composables/useTask";
 import { skipText, splitWords } from "@/views/rules/ruleFields";
 import type { RulesPage } from "@/views/rules/useRulesPage";
@@ -55,59 +56,93 @@ watch(
 </script>
 
 <template>
-  <template v-if="page.view">
-    <h2 class="section-title">关键词管理</h2>
-    <p class="hint">
-      关键词命中后按 <code>warning</code> / <code>mute</code> / <code>wordFilter</code> 等字段的动作处理。
-      增删是<b>逐条</b>的：保存时自动 <code>trim</code>、去重、按字典序排列，单条最长 50 字；
-      <b>已存在 / 不存在的词不会被静默忽略</b>，会作为「跳过」连原因一起列出来。
-      门槛与改规则一致（本群群管理员 130；全局要平台超管 240）。
-    </p>
-    <p v-if="keywords.length === 0" class="hint">（未配置）</p>
+  <div v-if="page.view" class="keywords">
+    <div class="keywords-head">
+      <h3>关键词</h3>
+      <span class="hint">{{ keywords.length }} 个；加、删立即生效，不用另外保存</span>
+    </div>
+    <p v-if="keywords.length === 0" class="hint">还没有关键词。</p>
     <ul v-else class="chips">
-      <li v-for="word in keywords" :key="word" class="chip-with-action">
-        <code>{{ word }}</code>
+      <li v-for="word in keywords" :key="word" class="chip">
+        {{ word }}
         <!-- 单个词直接删：删不存在的词后端会如实报「不存在」，不会假装成功 -->
         <button
           type="button"
-          class="chip"
+          :aria-label="`删除关键词「${word}」`"
           :disabled="busy || !page.canWrite"
-          :title="page.canWrite ? `删除关键词「${word}」` : page.writeDisabledReason"
+          :title="page.canWrite ? `删除「${word}」` : page.writeDisabledReason"
           @click="change('remove', [word])"
         >
-          删
+          <AppIcon name="close" />
         </button>
       </li>
     </ul>
 
-    <div class="toolbar">
+    <form class="keywords-add" @submit.prevent="change('add', splitWords(input))">
       <input
         v-model="input"
         type="text"
-        placeholder="加词：一个或多个（逗号 / 顿号 / 空格分隔）"
+        aria-label="要加的关键词"
+        placeholder="可一次加多个，用逗号、顿号或空格隔开"
         :disabled="busy || !page.canWrite"
       />
       <button
-        type="button"
+        type="submit"
+        class="link"
         :disabled="busy || !page.canWrite || splitWords(input).length === 0"
-        :title="
-          !page.canWrite
-            ? page.writeDisabledReason
-            : splitWords(input).length === 0
-              ? '先填要加的词（可用逗号 / 顿号 / 空格分隔多个）'
-              : '加词（可批量）'
-        "
-        @click="change('add', splitWords(input))"
+        :title="page.canWrite ? '' : page.writeDisabledReason"
       >
-        加词
+        添加
       </button>
-    </div>
-    <p v-if="!page.canWrite" class="hint">{{ page.writeDisabledReason }}；服务端仍会再判一次权限。</p>
+    </form>
     <p v-if="result" class="ok">
       {{ result.message }}
       <span v-if="result.skipped.length > 0" class="error">
-        · 跳过 {{ result.skipped.length }} 个（{{ skipText(result.skipped) }}）
+        跳过 {{ result.skipped.length }} 个（{{ skipText(result.skipped) }}）
       </span>
     </p>
-  </template>
+  </div>
 </template>
+
+<style scoped>
+.keywords {
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.keywords-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.keywords h3 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.keywords-add {
+  display: flex;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.keywords-add input {
+  flex: 1;
+  min-width: 0;
+}
+
+.keywords p.ok {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .keywords {
+    padding: 14px;
+  }
+}
+</style>

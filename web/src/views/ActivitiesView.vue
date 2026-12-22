@@ -9,10 +9,14 @@ import {
 } from "@/api/admin";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
+import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
+import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { useTask } from "@/composables/useTask";
+import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import ActivityRow from "@/views/activities/ActivityRow.vue";
 import { emptyRowDraft, type ActivityRowDraft } from "@/views/activities/rowDraft";
@@ -29,7 +33,14 @@ const { groupIds, groupsAt } = useGroupScope();
 /** 只有本群群管理员（130）才能新建活动 / 改发布群，下拉里只列这些群。 */
 const manageGroups = computed(() => groupsAt(GROUP_ADMIN_LEVEL));
 
-const groupFilter = ref("");
+const STATUS_OPTIONS = [
+  { value: "", label: "全部" },
+  { value: "draft", label: "草稿" },
+  { value: "open", label: "报名中" },
+  { value: "closed", label: "已结束" },
+  { value: "cancelled", label: "已取消" },
+];
+const groupFilter = ref(useScopeStore().initial(groupIds.value, ""));
 const statusFilter = ref("");
 /** 每行还没提交的输入；key 是活动短码。 */
 const drafts = ref<Record<string, ActivityRowDraft>>({});
@@ -118,8 +129,27 @@ async function setStatus(
 ): Promise<void> {
   await runOnRow(item, async () => {
     const result = await adminApi.setActivityStatus(item.code, action);
+    cancelTarget.value = null;
     return `${result.message}（${item.title}）`;
   });
+}
+
+/** 取消会影响已报名的人，先确认；开放 / 结束随时能改回来，直接做。 */
+const cancelTarget = ref<AdminApiActivityItem | null>(null);
+
+function changeStatus(item: AdminApiActivityItem, action: AdminApiActivityAction): void {
+  if (action === "cancel") {
+    cancelTarget.value = item;
+    return;
+  }
+  void setStatus(item, action);
+}
+
+async function confirmCancel(): Promise<void> {
+  const item = cancelTarget.value;
+  if (item !== null) {
+    await setStatus(item, "cancel");
+  }
 }
 
 /** 该行还能绑哪些群：只列自己管得动、且当前没绑过的群。 */
@@ -171,104 +201,131 @@ async function createActivity(): Promise<void> {
 </script>
 
 <template>
-  <section class="card">
-    <h1>活动</h1>
+  <section>
+    <PageHead title="活动" sub="建活动、开关报名、导出名单。新建的是草稿，开放报名时才会发到群里。">
+      <GroupSelect
+        id="activity-group"
+        v-model="groupFilter"
+        :group-ids="groupIds"
+        empty-label="全部群"
+        @change="search"
+      />
+      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <template #help>
+        <p>查看需要本群审核员（120），新建和修改需要本群群管理员（130）。</p>
+        <p>
+          改活动内容和在机器人里发 <code>/activity set &lt;短码&gt; &lt;字段&gt; &lt;值&gt;</code>
+          写法一样，清空某一项写 <code>clear</code>。改完会私信已报名和候补的人；
+          名额改小到已满时，还会在群里发一次「活动已满」。
+        </p>
+        <p>名单默认不含学号、班级、学院；完整名单含这些信息，两种导出都会记入审计。</p>
+      </template>
+    </PageHead>
 
-    <div class="toolbar">
-      <span class="field">
-        <label for="activity-group">群</label>
-        <GroupSelect
-          id="activity-group"
-          v-model="groupFilter"
-          :group-ids="groupIds"
-          empty-label="（我够权限的全部群）"
-          @change="search"
-        />
-      </span>
-      <span class="field">
-        <label for="activity-status">状态</label>
-        <select id="activity-status" v-model="statusFilter" @change="search">
-          <option value="">（全部）</option>
-          <option value="draft">草稿</option>
-          <option value="open">报名中</option>
-          <option value="closed">已结束</option>
-          <option value="cancelled">已取消</option>
-        </select>
-      </span>
-      <button type="button" class="link" :disabled="loading" @click="load">
-        刷新
-      </button>
-      <span class="hint">共 {{ total }} 条</span>
-    </div>
-
-    <PageFeedback
-      :error="error"
-      :notice="notice"
-    />
+    <PageFeedback :error="error" :notice="notice" />
 
     <!-- 新建活动：只建草稿（不广播），服务端自动绑定创建群 -->
-    <h2 class="section-title">新建活动（草稿）</h2>
-    <div class="toolbar">
-      <span class="field">
-        <label for="activity-new-group">归属群</label>
-        <GroupSelect
-          id="activity-new-group"
-          v-model="newGroup"
-          :disabled="manageGroups.length === 0"
-          :group-ids="manageGroups"
-          empty-label="（选择归属群）"
-        />
-      </span>
-      <span class="field">
-        <label for="activity-new-title">标题</label>
-        <input
-          id="activity-new-title"
-          v-model="newTitle"
-          maxlength="60"
-          placeholder="例如：周三晚自习"
-        />
-      </span>
-      <button
-        type="button"
-        :disabled="creating || !newGroup || newTitle.trim().length === 0"
-        @click="createActivity"
-      >
-        新建活动
-      </button>
-      <span class="hint">
-        新建后是「草稿」，不会往群里发卡；开放报名才会广播。需要本群群管理员（130）。
-      </span>
+    <section class="panel pad">
+      <h2 class="panel-title">新建活动</h2>
+      <div class="filters create">
+        <span class="field">
+          <label for="activity-new-group">归属群</label>
+          <GroupSelect
+            id="activity-new-group"
+            v-model="newGroup"
+            aria-label="归属群"
+            :remember="false"
+            :disabled="manageGroups.length === 0"
+            :group-ids="manageGroups"
+            empty-label="选择群"
+          />
+        </span>
+        <span class="field grow">
+          <label for="activity-new-title">标题</label>
+          <input
+            id="activity-new-title"
+            v-model="newTitle"
+            maxlength="60"
+            placeholder="例如：周三晚自习"
+            @keyup.enter="createActivity"
+          />
+        </span>
+        <button
+          type="button"
+          :disabled="creating || !newGroup || newTitle.trim().length === 0"
+          @click="createActivity"
+        >
+          新建活动
+        </button>
+      </div>
+      <p v-if="manageGroups.length === 0" class="muted-text">
+        新建活动需要群管理员（130），你名下没有这样的群。
+      </p>
+    </section>
+
+    <div class="filters list-filters">
+      <SegmentTabs
+        v-model="statusFilter"
+        label="状态"
+        :options="STATUS_OPTIONS"
+        @change="search"
+      />
+      <span class="total">共 {{ total }} 个</span>
     </div>
 
-    <p class="hint">
-      每行的「改字段」与机器人里的 <code>/activity set &lt;短码&gt; &lt;字段&gt; &lt;值&gt;</code>
-      同一套写法（支持中文别名；清空写 <code>clear</code>）：改完会私信已报名 / 候补者，
-      名额调小到已满还会在发布群广播一次「活动已满」。
-    </p>
-
-    <PageFeedback
-      :loading="loading"
-      :empty="items.length === 0 && !error"
-      empty-text="没有活动。"
-    />
-
-    <ul class="list">
-      <li v-for="item in items" :key="item.activityId">
-        <ActivityRow
-          v-model:draft="drafts[item.code]!"
-          :item="item"
-          :can-manage="canManage(item.groupId)"
-          :busy="busyCode === item.code"
-          :setting-fields="settingFields"
-          :bindable-groups="bindableGroups(item)"
-          @status="(action) => setStatus(item, action)"
-          @save-field="saveField(item)"
-          @bind="bindGroup(item)"
-          @unbind="(groupId) => unbindGroup(item, groupId)"
-        />
-      </li>
-    </ul>
+    <div class="panel">
+      <PageFeedback
+        :loading="loading"
+        :empty="items.length === 0"
+        :empty-text="error ? '活动没有加载出来。' : '没有符合条件的活动。'"
+      />
+      <ul v-if="items.length > 0" class="queue">
+        <li v-for="item in items" :key="item.activityId">
+          <ActivityRow
+            v-model:draft="drafts[item.code]!"
+            :item="item"
+            :can-manage="canManage(item.groupId)"
+            :busy="busyCode === item.code"
+            :setting-fields="settingFields"
+            :bindable-groups="bindableGroups(item)"
+            @status="(action) => changeStatus(item, action)"
+            @save-field="saveField(item)"
+            @bind="bindGroup(item)"
+            @unbind="(groupId) => unbindGroup(item, groupId)"
+          />
+        </li>
+      </ul>
+    </div>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
+
+    <ModalDialog
+      :open="cancelTarget !== null"
+      title="取消这个活动？"
+      danger
+      :busy="cancelTarget !== null && busyCode === cancelTarget.code"
+      :error="error"
+      confirm-text="确认取消活动"
+      @close="cancelTarget = null"
+      @confirm="confirmCancel"
+    >
+      <p v-if="cancelTarget">
+        「{{ cancelTarget.title }}」现在有 {{ cancelTarget.registered }} 人报名，取消后不能再报名。
+      </p>
+    </ModalDialog>
   </section>
 </template>
+
+<style scoped>
+.create {
+  margin: 10px 0 0;
+}
+
+.grow {
+  flex: 1 1 220px;
+}
+
+.list-filters {
+  margin-top: 20px;
+}
+</style>

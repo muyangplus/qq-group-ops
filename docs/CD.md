@@ -200,7 +200,7 @@ Dependabot 每周会给 npm 依赖与 GitHub Actions 开分组 PR（`.github/dep
 **首选：机器人自己回滚**（ADR-0065）—— `data/packages/` 里保留着最近 **3 个**应用成功的包，
 回滚 = **重新应用上一个包**（同一安装器、同一套 sha / 指纹自证、同一套整目录替换与重启）：
 
-1. 机器人里 `/status proc`（平台超管）→ 点「回滚上一版」；或管理后台「状态」页 → 点「回滚到 vX」；
+1. 机器人里 `/status proc`（平台超管）→ 点「回滚上一版」；或管理后台「运行状态」页 → 点「回滚到 vX」；
 2. 也可以走 API：`POST /api/deploy/rollback`（平台超管 240，scope `write:deploy`），
    回执写 `vX → vY`；
 3. 回滚会作废 `ftp-sync-state-*.json`，所以**下一轮 CD 自动全量**（一次性，不是每次都全量）。

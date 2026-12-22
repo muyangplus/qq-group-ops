@@ -15,15 +15,15 @@ import LoginView from "@/views/LoginView.vue";
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", name: "dashboard", meta: { title: "概览" }, component: () => import("@/views/DashboardView.vue") },
-    { path: "/pending", name: "pending", meta: { title: "待审批" }, component: () => import("@/views/PendingView.vue") },
+    { path: "/", name: "dashboard", meta: { title: "工作台" }, component: () => import("@/views/DashboardView.vue") },
+    { path: "/pending", name: "pending", meta: { title: "入群审批" }, component: () => import("@/views/PendingView.vue") },
     { path: "/audit", name: "audit", meta: { title: "审计" }, component: () => import("@/views/AuditView.vue") },
     { path: "/punishments", name: "punishments", meta: { title: "处罚" }, component: () => import("@/views/PunishmentsView.vue") },
     { path: "/blacklist", name: "blacklist", meta: { title: "黑名单" }, component: () => import("@/views/BlacklistView.vue") },
     { path: "/appeals", name: "appeals", meta: { title: "申诉" }, component: () => import("@/views/AppealsView.vue") },
-    { path: "/deliveries", name: "deliveries", meta: { title: "投递" }, component: () => import("@/views/DeliveriesView.vue") },
+    { path: "/deliveries", name: "deliveries", meta: { title: "投递记录" }, component: () => import("@/views/DeliveriesView.vue") },
     { path: "/notify", name: "notify", meta: { title: "通知" }, component: () => import("@/views/NotifyView.vue") },
-    { path: "/rules", name: "rules", meta: { title: "规则" }, component: () => import("@/views/RulesView.vue") },
+    { path: "/rules", name: "rules", meta: { title: "群规则" }, component: () => import("@/views/RulesView.vue") },
     // 别名表是平台级数据（只给平台超管 240）：入口在超管那组导航里
     { path: "/aliases", name: "aliases", meta: { title: "别名" }, component: () => import("@/views/AliasesView.vue") },
     { path: "/activities", name: "activities", meta: { title: "活动" }, component: () => import("@/views/ActivitiesView.vue") },
@@ -35,7 +35,7 @@ export const router = createRouter({
     { path: "/permissions", name: "permissions", meta: { title: "权限" }, component: () => import("@/views/PermissionsView.vue") },
     // 身份映射（P3）：只读展示，写（/bind user|groupid）刻意不搬
     { path: "/identities", name: "identities", meta: { title: "身份" }, component: () => import("@/views/IdentitiesView.vue") },
-    { path: "/status", name: "status", meta: { title: "状态" }, component: () => import("@/views/StatusView.vue") },
+    { path: "/status", name: "status", meta: { title: "运行状态" }, component: () => import("@/views/StatusView.vue") },
     { path: "/settings", name: "settings", meta: { title: "配置" }, component: () => import("@/views/SettingsView.vue") },
     { path: "/login", name: "login", meta: { title: "登录" }, component: LoginView },
     { path: "/:pathMatch(.*)*", name: "not-found", redirect: "/" },
@@ -74,7 +74,7 @@ router.onError((_error, to) => {
 router.afterEach((to) => {
   const title = to.meta["title"];
   document.title =
-    typeof title === "string" ? `${title} · qq-group-ops` : "qq-group-ops 管理后台";
+    typeof title === "string" ? `${title} · QQ 群管后台` : "QQ 群管后台";
 });
 
 /**

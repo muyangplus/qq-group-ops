@@ -107,7 +107,7 @@ describe("AuditView", () => {
     const titles = wrapper
       .findAll("a.link")
       .map((link) => link.attributes("title") ?? "");
-    expect(titles[0]).toContain("不含上面的时间 / 对象 / 状态筛选");
+    expect(titles[0]).toContain("不含下面的时间 / 对象 / 状态筛选");
     // 导出仍是「同源下载链接」，且只带群 / 脱敏参数
     const hrefs = wrapper.findAll("a.link").map((link) => link.attributes("href"));
     expect(hrefs[0]).toBe("/api/audit/export.csv");

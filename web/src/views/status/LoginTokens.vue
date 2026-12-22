@@ -43,68 +43,59 @@ async function confirmRevoke(): Promise<void> {
 </script>
 
 <template>
-  <h2 class="section-title">登录令牌</h2>
-  <p class="hint">
-    <code>/admin login</code> 发出去的链接是<b>一次性</b>的（默认 10 分钟过期）。
-    这里能看到<b>谁手上还有没用的链接</b>（按成员聚合，不显示任何哈希），发错人时立刻吊销 ——
-    <b>已经登录的会话是签名 cookie，不受影响</b>。<code>.env</code> 里的机器令牌只报把数与 scope，
-    要吊销得登服务器改 <code>ADMIN_API_TOKENS</code>。
+  <h2 class="section-title">没用过的登录链接</h2>
+  <p class="section-sub">
+    私信 <code>/admin login</code> 拿到的链接只能用一次，默认 10 分钟过期。发错人了就在这里吊销，<b>已经登录的人不受影响</b>。
   </p>
-  <p v-if="notice" :class="notice.ok ? 'hint' : 'error'">
-    {{ notice.text }}
-  </p>
-  <p v-if="tokens.items.length === 0" class="hint">
-    现在没有人手上留着未用的登录链接（共 {{ tokens.total }} 张）。
-  </p>
-  <div v-else class="table-wrap">
+  <p v-if="notice" :class="notice.ok ? 'ok' : 'error'" role="status">{{ notice.text }}</p>
+  <p v-if="tokens.items.length === 0" class="panel placeholder">现在没有没用过的登录链接。</p>
+  <div v-else class="table-wrap fold">
     <table id="admin-tokens" class="table cards">
       <thead>
         <tr>
           <th>成员</th>
-          <th>未用令牌</th>
-          <th>最早签发</th>
+          <th>数量</th>
+          <th>最早发出</th>
           <th>最晚到期</th>
-          <th>操作</th>
+          <th class="end">操作</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="item in tokens.items" :key="item.userId">
-          <td data-label="成员"><EntityLabel :entity="item.user" :fallback="item.userId" /></td>
-          <td data-label="未用令牌">{{ item.count }} 张</td>
-          <td data-label="最早签发" class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
+          <td data-label="成员">
+            <EntityLabel class="strong" :entity="item.user" :fallback="item.userId" />
+          </td>
+          <td data-label="数量">{{ item.count }} 张</td>
+          <td data-label="最早发出" class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
           <td data-label="最晚到期" class="nowrap">{{ formatDateTime(item.expiresAt) }}</td>
-          <td data-label="操作">
-            <button
-              type="button"
-              class="link"
-              :disabled="busy"
-              @click="target = item"
-            >
-              吊销
-            </button>
+          <td class="ops">
+            <div class="row-actions">
+              <button type="button" class="link danger" :disabled="busy" @click="target = item">
+                吊销
+              </button>
+            </div>
           </td>
         </tr>
       </tbody>
     </table>
   </div>
 
-  <h3 class="sub-title">配置里的机器令牌（<code>ADMIN_API_TOKENS</code>）</h3>
-  <p v-if="tokens.machine.length === 0" class="hint">
-    没有配置机器令牌（<code>ADMIN_API_TOKENS</code> 未设置）。
+  <h2 class="section-title">给程序用的令牌</h2>
+  <p class="section-sub">
+    写在服务器的 <code>ADMIN_API_TOKENS</code> 里，要吊销得登服务器改。这里只显示权限范围和到期时间。
   </p>
-  <div v-else class="table-wrap">
+  <p v-if="tokens.machine.length === 0" class="panel placeholder">没有配置。</p>
+  <div v-else class="table-wrap fold">
     <table id="admin-machine-tokens" class="table cards">
       <thead>
         <tr>
-          <th>#</th>
-          <th>scope</th>
+          <th>权限范围</th>
           <th>到期</th>
         </tr>
       </thead>
       <tbody>
         <tr v-for="(machine, index) in tokens.machine" :key="index">
-          <td data-label="#">{{ index + 1 }}</td>
-          <td data-label="scope"><code>{{ machine.scopes.join(" ") }}</code></td>
+          <td data-label="权限范围"><code>{{ machine.scopes.join(" ") }}</code></td>
           <td data-label="到期" class="nowrap">
             {{ machine.expiresAt ? formatDateTime(machine.expiresAt) : "不过期" }}
           </td>
@@ -116,22 +107,17 @@ async function confirmRevoke(): Promise<void> {
   <!-- 吊销登录令牌：只作用在未兑换的链接上，改完不能撤销，所以先确认 -->
   <ModalDialog
     :open="target !== null"
-    title="确认吊销登录令牌？"
+    title="吊销登录链接？"
     confirm-text="确认吊销"
+    danger
     :busy="busy"
     @confirm="confirmRevoke"
     @close="target = null"
   >
-    <p>
-      会让该成员手上<b>所有还没用过的登录链接立刻失效</b>（发错人的补救，不用等 10 分钟 TTL）；
-      <b>已经登录的会话不受影响</b>。
+    <p v-if="target">
+      <EntityLabel class="strong" :entity="target.user" :fallback="target.userId" :details="false" />
+      手上 {{ target.count }} 张没用过的登录链接会<b>立刻失效</b>。
     </p>
-    <p v-if="target" class="hint">
-      <EntityLabel
-        :entity="target.user"
-        :fallback="target.userId"
-      />
-      · {{ target.count }} 张
-    </p>
+    <p>如果对方已经登录，不会被踢下线。</p>
   </ModalDialog>
 </template>

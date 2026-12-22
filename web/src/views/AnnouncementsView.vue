@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, useTemplateRef } from "vue";
 
 import {
   adminApi,
@@ -10,12 +10,13 @@ import {
 import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
+import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL } from "@/stores/session";
-import AnnouncementDetailDialog from "@/views/announcements/AnnouncementDetailDialog.vue";
 import AnnouncementForm from "@/views/announcements/AnnouncementForm.vue";
-import AnnouncementTable from "@/views/announcements/AnnouncementTable.vue";
+import AnnouncementList from "@/views/announcements/AnnouncementList.vue";
 import {
   draftFromItem,
   draftToRequest,
@@ -36,12 +37,20 @@ import {
  */
 const { groupsAt } = useGroupScope();
 const manageableGroups = computed(() => groupsAt(GROUP_ADMIN_LEVEL));
-const groupFilter = ref(manageableGroups.value[0] ?? "");
+const groupFilter = ref(
+  useScopeStore().initial(manageableGroups.value, manageableGroups.value[0] ?? ""),
+);
 
 const view = ref<AdminApiAnnouncementsView | null>(null);
 const error = ref("");
 /** 写操作的回执；失败原因也走这里（`error` 只留给列表加载失败）。 */
 const notice = ref("");
+const noticeOk = ref(true);
+
+function report(text: string, ok: boolean): void {
+  notice.value = text;
+  noticeOk.value = ok;
+}
 
 const { pending: loading, run: runLoad } = useTask((text) => {
   error.value = text;
@@ -68,18 +77,19 @@ function switchGroup(): void {
 }
 
 const { pending: busy, run: runWrite } = useTask((text) => {
-  notice.value = text;
+  report(text, false);
 });
 
 /** 增 / 改 / 启停 / 删都会带回整份新列表：直接替换，不再拉一次。 */
 function applyResult(result: AdminApiAnnouncementResult): void {
   view.value = result.announcements;
-  notice.value = result.message;
+  report(result.message, true);
 }
 
 // —— 表单：`editingId` 有值 = 在改这一条（否则是新建）
 const editingId = ref("");
 const draft = ref(emptyDraft());
+const form = useTemplateRef<InstanceType<typeof AnnouncementForm>>("form");
 
 function resetForm(): void {
   editingId.value = "";
@@ -89,14 +99,14 @@ function resetForm(): void {
 function startEdit(item: AdminApiAnnouncementItem): void {
   editingId.value = item.id;
   draft.value = draftFromItem(item);
-  const index = (view.value?.items ?? []).findIndex((row) => row.id === item.id);
-  notice.value = `正在修改 #${index + 1}：改完点「保存修改」。`;
+  notice.value = "";
+  form.value?.focus();
 }
 
 async function submit(): Promise<void> {
   const request = draftToRequest(draft.value);
   if (typeof request === "string") {
-    notice.value = request;
+    report(request, false);
     return;
   }
   const { cron, content } = request;
@@ -121,7 +131,6 @@ async function toggle(item: AdminApiAnnouncementItem): Promise<void> {
 
 const deleteTarget = ref<AdminApiAnnouncementItem | null>(null);
 const sendTarget = ref<AdminApiAnnouncementItem | null>(null);
-const detailTarget = ref<AdminApiAnnouncementItem | null>(null);
 
 async function confirmRemove(): Promise<void> {
   const target = deleteTarget.value;
@@ -143,58 +152,61 @@ async function confirmSend(): Promise<void> {
     return;
   }
   await runWrite(async () => {
-    notice.value = (await adminApi.sendAnnouncement(target.id)).message;
+    report((await adminApi.sendAnnouncement(target.id)).message, true);
   });
   sendTarget.value = null;
 }
 </script>
 
 <template>
-  <section class="card">
-    <h1>定时发言</h1>
-    <p class="hint">
-      机器人按 cron 在本群定时发言（<b>默认关闭</b>：新建出来是停用状态，要显式「启用」）。
-      时间表是标准 5 段 <code>分 时 日 月 周</code>（本地时区），支持 <code>*</code>、
-      区间 <code>1-5</code>、步长 <code>0-59/10</code>、列表 <code>8,20</code>；
-      表格里会给<b>后五次执行时间</b>，写错了一眼就能看出来。形态选「卡片」时可以用引用块与按钮，
-      按钮点击后等于发送对应指令（与手输同一条权限路径）。同一任务同一分钟只发一次，
-      重启不重发、错过的时间点也不补发；发送失败只私信配置者，群里不留痕迹。
-    </p>
-
-    <div class="toolbar">
-      <span class="field">
-        <label for="announcement-group">群</label>
-        <GroupSelect
-          id="announcement-group"
-          v-model="groupFilter"
-          :group-ids="manageableGroups"
-          @change="switchGroup"
-        />
-      </span>
+  <section>
+    <PageHead title="定时发言" sub="让机器人按时间表在群里发言。新建的默认停用，启用后才会发。">
+      <GroupSelect
+        id="announcement-group"
+        v-model="groupFilter"
+        :group-ids="manageableGroups"
+        @change="switchGroup"
+      />
       <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
-      <span v-if="view" class="hint">共 {{ view.total }} 条</span>
-    </div>
+      <template #help>
+        <p>
+          时间表是 5 段 cron：<code>分 时 日 月 周</code>，按服务器所在时区算。支持
+          <code>*</code>、区间 <code>1-5</code>、步长 <code>0-59/10</code>、列表
+          <code>8,20</code>。列表里会给出接下来五次的发送时间，写错了一眼就能看出来。
+        </p>
+        <p>选「卡片」才能用引用块和按钮；点按钮等于发送对应指令，权限和手动输入一样。</p>
+        <p>
+          同一条同一分钟只发一次，重启不重发，错过的也不补发。发送失败只私信配置的人，群里不会显示。
+        </p>
+        <p v-if="view">
+          每群每小时最多 {{ view.hourlyLimit === 0 ? "不限" : `${view.hourlyLimit} 条` }}。
+        </p>
+      </template>
+    </PageHead>
 
     <PageFeedback
       :error="error"
       :loading="loading"
       :empty="view === null"
     />
-    <p v-if="notice" id="announcement-notice" class="hint">{{ notice }}</p>
-    <p v-if="view && !view.enabled" id="announcement-switch-off" class="warning">
-      平台总开关（配置页「定时发言总开关」，或私信 <code>/config set
-      scheduledAnnounceEnabled on</code>）现在是<b>关</b>的：下面这些任务都不会触发。
+    <p
+      v-if="notice"
+      id="announcement-notice"
+      :class="noticeOk ? 'ok' : 'error'"
+      role="status"
+    >
+      {{ notice }}
     </p>
-    <p v-if="view" class="hint">
-      每群每小时最多 {{ view.hourlyLimit === 0 ? "不限" : `${view.hourlyLimit} 条` }}
-      （防手滑把 cron 写成 <code>* * * * *</code>）。
+    <p v-if="view && !view.enabled" id="announcement-switch-off" class="warning">
+      定时发言的总开关现在是<b>关</b>的，下面这些都不会触发。平台超管可以在「配置」页打开，或私信机器人
+      <code>/config set scheduledAnnounceEnabled on</code>。
     </p>
 
     <template v-if="view">
-      <p v-if="view.items.length === 0" class="placeholder">
-        这个群还没有定时发言，用下面的表单新建一条。
+      <p v-if="view.items.length === 0" class="panel placeholder">
+        这个群还没有定时发言，在下面新建一条。
       </p>
-      <AnnouncementTable
+      <AnnouncementList
         v-else
         :items="view.items"
         :busy="busy"
@@ -202,10 +214,10 @@ async function confirmSend(): Promise<void> {
         @edit="startEdit"
         @send="(item) => (sendTarget = item)"
         @remove="(item) => (deleteTarget = item)"
-        @detail="(item) => (detailTarget = item)"
       />
 
       <AnnouncementForm
+        ref="form"
         v-model:draft="draft"
         :editing="editingId !== ''"
         :busy="busy"
@@ -216,7 +228,7 @@ async function confirmSend(): Promise<void> {
 
     <ModalDialog
       :open="deleteTarget !== null"
-      title="确认删除这条定时发言？"
+      title="删除这条定时发言？"
       confirm-text="确认删除"
       danger
       :busy="busy"
@@ -224,27 +236,25 @@ async function confirmSend(): Promise<void> {
       @confirm="confirmRemove"
     >
       <p>
-        删除后不能再恢复：<code>{{ deleteTarget?.cron }}</code>
-        {{ deleteTarget?.text }}
+        <code>{{ deleteTarget?.cron }}</code> {{ deleteTarget?.text }}
       </p>
+      <p>删除后不能恢复。只是暂时不发的话，点「停用」就行。</p>
     </ModalDialog>
 
     <ModalDialog
       :open="sendTarget !== null"
-      title="确认现在试发一条？"
+      title="现在往群里发一条？"
       confirm-text="确认试发"
       :busy="busy"
       @close="sendTarget = null"
       @confirm="confirmSend"
     >
       <p>
-        这会在<b>群里真实发出</b>一条（不是预览），并且同样计入每小时上限。
+        会<b>真的发到群里</b>，不是预览，也算进每小时上限。
         <template v-if="sendTarget && !sendTarget.enabled">
-          这条任务本身还是停用状态，试发不会把它打开。
+          这条现在是停用的，试发不会把它打开。
         </template>
       </p>
     </ModalDialog>
-
-    <AnnouncementDetailDialog :item="detailTarget" @close="detailTarget = null" />
   </section>
 </template>

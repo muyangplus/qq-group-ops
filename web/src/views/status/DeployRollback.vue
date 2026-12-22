@@ -41,36 +41,34 @@ async function confirmRollback(): Promise<void> {
 </script>
 
 <template>
-  <h3 class="sub-title">部署</h3>
+  <h2 class="panel-title">部署</h2>
   <dl class="facts">
-    <dt>当前生效版本</dt>
+    <dt>当前版本</dt>
     <dd>
-      <code>{{ deploy?.appliedVersion || "—" }}</code>
-      <span v-if="!deploy" class="hint">
-        （没有部署状态：本进程没装配包安装器）
-      </span>
+      <template v-if="deploy">{{ deploy.appliedVersion ? `v${deploy.appliedVersion}` : "—" }}</template>
+      <span v-else class="hint">没有部署状态（没装配包安装器）</span>
     </dd>
-    <dt>回滚</dt>
-    <dd>
-      <template v-if="deploy?.rollbackVersion">
-        <button type="button" class="link" :disabled="busy" @click="confirming = true">
-          回滚到 v{{ deploy?.rollbackVersion }}
+    <template v-if="deploy">
+      <dt>回滚</dt>
+      <dd>
+        <button
+          v-if="deploy.rollbackVersion"
+          type="button"
+          class="link"
+          :disabled="busy"
+          @click="confirming = true"
+        >
+          回滚到 v{{ deploy.rollbackVersion }}
         </button>
-        <span class="hint">
-          重新应用 <code>data/packages/</code> 里的上一个包（同一套指纹自证），
-          改完要重启才生效。
-        </span>
-      </template>
-      <span v-else-if="deploy" class="hint">
-        没有可回滚的上一个包（<code>data/packages/</code> 为空或 <code>deploy-state.json</code> 里没有上一版）。
-      </span>
-      <span v-else>—</span>
-    </dd>
+        <span v-else class="hint">没有可回滚的上一个包</span>
+      </dd>
+    </template>
   </dl>
   <p
     v-if="notice"
     id="deploy-rollback-notice"
-    :class="notice.ok ? 'hint' : 'error'"
+    :class="notice.ok ? 'ok' : 'error'"
+    role="status"
   >
     {{ notice.text }}
   </p>
@@ -84,15 +82,10 @@ async function confirmRollback(): Promise<void> {
     @confirm="confirmRollback"
     @close="confirming = false"
   >
-    <p>
-      会重新应用 <code>data/packages/</code> 里的上一个包（同一套 sha / 指纹自证 + 整目录替换），
-      然后<b>重启机器人</b>加载它 —— 当前版本会被换下去，期间机器人约几秒不可用。
+    <p v-if="deploy?.rollbackVersion">
+      v{{ deploy.appliedVersion }} 换回 <b>v{{ deploy.rollbackVersion }}</b>。
     </p>
-    <p v-if="deploy?.rollbackVersion" class="hint">
-      v{{ deploy?.appliedVersion }} → v{{ deploy?.rollbackVersion }}
-    </p>
-    <p class="hint">
-      回滚会作废 FTP 同步状态，所以下一轮 CD 会自动全量上传（一次性，不是每次都全量）。
-    </p>
+    <p>会重新安装服务器上存着的上一个包，然后<b>重启机器人</b>，中间有几秒用不了。</p>
+    <p>下一次自动部署会重新上传全部文件，只此一次。</p>
   </ModalDialog>
 </template>

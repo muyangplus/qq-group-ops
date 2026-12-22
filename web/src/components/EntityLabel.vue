@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useTemplateRef } from "vue";
 
 import type { AdminApiEntityRef } from "@/api/admin";
+import { useFloating } from "@/composables/useFloating";
 import { entityDetailRows, entityLabel } from "@/lib/entity";
 
 /**
@@ -40,14 +41,20 @@ const showDetails = computed(
     props.details &&
     (rows.value.length > 1 || rows.value[0]?.value !== label.value),
 );
+
+/** 「详情」浮在旁边展开，不把所在的行撑高。 */
+const { onToggle } = useFloating(
+  useTemplateRef<HTMLDetailsElement>("fold"),
+  useTemplateRef<HTMLElement>("panel"),
+);
 </script>
 
 <template>
   <span class="entity">
     <span class="entity-label">{{ prefix }}{{ label }}</span>
-    <details v-if="showDetails" class="entity-details">
+    <details v-if="showDetails" ref="fold" class="entity-details" @toggle="onToggle">
       <summary>详情</summary>
-      <dl>
+      <dl ref="panel" class="pop-panel">
         <template v-for="row in rows" :key="row.label">
           <dt>{{ row.label }}</dt>
           <dd :class="{ mono: row.mono }">{{ row.value || "—" }}</dd>

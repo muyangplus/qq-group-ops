@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatAgo,
   formatBytes,
   formatCadence,
   formatDateTime,
@@ -35,5 +36,17 @@ describe("展示层格式化", () => {
     expect(formatCadence(7_200_000, 60_000)).toBe("2 小时");
     expect(formatCadence(300_000, 60_000)).toBe("5 分钟");
     expect(formatCadence(1_500, 60_000)).toBe("2 秒");
+  });
+
+  it("多久以前：一个月以外给日期", () => {
+    const now = new Date(2026, 9, 3, 12, 0, 0).getTime();
+    const ago = (ms: number): string => formatAgo(new Date(now - ms).toISOString(), now);
+
+    expect(ago(20_000)).toBe("刚刚");
+    expect(ago(5 * 60_000)).toBe("5 分钟前");
+    expect(ago(3 * 3_600_000)).toBe("3 小时前");
+    expect(ago(2 * 86_400_000)).toBe("2 天前");
+    expect(ago(40 * 86_400_000)).toBe("2026-08-24");
+    expect(formatAgo("不是时间", now)).toBe("不是时间");
   });
 });

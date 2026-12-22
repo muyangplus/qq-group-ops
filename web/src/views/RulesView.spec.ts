@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { describe, expect, it } from "vitest";
 
@@ -9,7 +9,7 @@ import RulesView from "@/views/RulesView.vue";
 /**
  * 规则页的收尾批次 E：
  * - 覆盖率总览（平台超管 240，只读）：哪些群覆盖了哪些字段；
- * - 一次改多项：攒清单 → 确认框里逐项 diff → **一次 PUT**（服务端先全校验再落库）。
+ * - 一次改多项：在表单里改 → 确认框里逐项 diff → **一次 PUT**（服务端先全校验再落库）。
  */
 function signIn(platformLevel: number): void {
   setActivePinia(createPinia());
@@ -39,7 +39,7 @@ const RULES = {
   group: { kind: "group" as const, officialId: "g1", label: "50001" },
   override: { warningMessage: "旧文案" },
   settings: [],
-  effective: { warningMessage: "旧文案", keywords: [] },
+  effective: { warningMessage: "旧文案", muteDurationSeconds: 300, keywords: [] },
 };
 
 const OVERRIDES = {
@@ -66,7 +66,7 @@ function stubRules(): ReturnType<typeof stubFetch> {
         body: {
           groupId: "g1",
           locale: "group",
-          fields: ["warningMessage", "keywords"],
+          fields: ["warningMessage", "muteDurationSeconds"],
           changes: [
             {
               field: "warningMessage",
@@ -75,10 +75,10 @@ function stubRules(): ReturnType<typeof stubFetch> {
               after: "新文案",
             },
             {
-              field: "keywords",
-              label: "关键词",
-              before: "（未设置）",
-              after: "刷屏",
+              field: "muteDurationSeconds",
+              label: "禁言时长",
+              before: "300",
+              after: "600",
             },
           ],
           message: "已更新群规则。",
@@ -87,6 +87,14 @@ function stubRules(): ReturnType<typeof stubFetch> {
     }
     return { body: RULES };
   });
+}
+
+async function click(wrapper: VueWrapper, label: string): Promise<void> {
+  await wrapper
+    .findAll("button")
+    .find((button) => button.text() === label)!
+    .trigger("click");
+  await flushPromises();
 }
 
 describe("RulesView", () => {
@@ -116,56 +124,59 @@ describe("RulesView", () => {
     const wrapper = mount(RulesView);
     await flushPromises();
 
-    // 第一项：改警告语（用**规范字段名**，清单里就能显示当前值）
-    await wrapper.get("#rule-field").setValue("warningMessage");
-    await wrapper.get("#rule-value").setValue("新文案");
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "加入清单")!
-      .trigger("click");
-    // 第二项：加关键词
-    await wrapper.get("#rule-field").setValue("keywords");
-    await wrapper.get("#rule-value").setValue("刷屏");
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "加入清单")!
-      .trigger("click");
+    // 直接在表单里改两项；没动过之前没有保存条
+    expect(wrapper.find("#rule-save-bar").exists()).toBe(false);
+    await wrapper.get("#rule-warningMessage").setValue("新文案");
+    await wrapper.get("#rule-muteDurationSeconds").setValue("600");
 
-    const list = wrapper.get("#rule-batch");
-    expect(list.findAll("tbody tr")).toHaveLength(2);
-    // 清单里就给「旧值 → 新值」（旧值取当前生效值）
-    expect(list.text()).toContain("旧文案");
-    expect(list.text()).toContain("新文案");
+    const bar = wrapper.get("#rule-save-bar");
+    expect(bar.text()).toContain("改了 2 项");
     // 还没提交：没有 PUT
     expect(fetch.calls.some((call) => call.method === "PUT")).toBe(false);
 
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "提交 2 项")!
-      .trigger("click");
-    await flushPromises();
-    // 确认框里逐项列 diff
-    expect(wrapper.text()).toContain("确认一次改多项？");
-    await wrapper
-      .findAll("button")
-      .find((button) => button.text() === "确认提交多项")!
-      .trigger("click");
-    await flushPromises();
+    await click(wrapper, "检查并保存");
+    // 确认框里逐项列「旧值 → 新值」（旧值取当前生效值），这时仍然没有 PUT
+    const diff = wrapper.get("#rule-diff");
+    expect(diff.findAll("dt")).toHaveLength(2);
+    expect(diff.text()).toContain("旧文案");
+    expect(diff.text()).toContain("新文案");
+    expect(fetch.calls.some((call) => call.method === "PUT")).toBe(false);
+    await click(wrapper, "确认保存");
 
+    expect(fetch.calls.filter((call) => call.method === "PUT")).toHaveLength(1);
     const put = fetch.calls.find((call) => call.method === "PUT");
     expect(put?.path).toBe("/api/rules");
     expect(put?.csrf).toBe(true);
     expect(put?.body).toEqual({
       group: "g1",
       updates: [
+        { field: "muteDurationSeconds", value: "600" },
         { field: "warningMessage", value: "新文案" },
-        { field: "keywords", value: "刷屏" },
       ],
     });
-    // 回执用服务端算的 diff；清单清空
+    // 回执用服务端算的 diff；草稿清空
     expect(wrapper.text()).toContain("已更新群规则");
-    expect(wrapper.text()).toContain("警告语 旧文案 → 新文案");
-    expect(wrapper.find("#rule-batch").exists()).toBe(false);
+    expect(wrapper.text()).toContain("警告语：旧文案 → 新文案");
+    expect(wrapper.find("#rule-save-bar").exists()).toBe(false);
+    fetch.restore();
+  });
+
+  it("改回原值不算改动；放弃后回到原值", async () => {
+    signIn(130);
+    const fetch = stubRules();
+    const wrapper = mount(RulesView);
+    await flushPromises();
+    const field = wrapper.get("#rule-warningMessage");
+
+    await field.setValue("新文案");
+    await field.setValue("旧文案");
+    expect(wrapper.find("#rule-save-bar").exists()).toBe(false);
+
+    await field.setValue("新文案");
+    await click(wrapper, "放弃");
+    expect((field.element as HTMLInputElement).value).toBe("旧文案");
+    expect(wrapper.find("#rule-save-bar").exists()).toBe(false);
+    expect(fetch.calls.some((call) => call.method === "PUT")).toBe(false);
     fetch.restore();
   });
 

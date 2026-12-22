@@ -64,83 +64,81 @@ async function confirmAdd(): Promise<void> {
 </script>
 
 <template>
-  <h2 class="section-title">加入黑名单</h2>
-  <div class="toolbar">
-    <span class="field">
-      <label for="blacklist-target">目标</label>
-      <input
-        id="blacklist-target"
-        v-model="target"
-        type="text"
-        placeholder="QQ号 / #短码 / openid"
-      />
-    </span>
-    <span class="field">
-      <label for="blacklist-reason">理由</label>
-      <input
-        id="blacklist-reason"
-        v-model="reason"
-        type="text"
-        maxlength="120"
-        placeholder="可选"
-      />
-    </span>
-    <span class="field">
-      <label for="blacklist-scope">范围</label>
-      <select id="blacklist-scope" v-model="scope">
-        <option value="group">
-          本群{{ groupId === "" ? "" : `（${session.groupLabelIn(groupId)}）` }}
-        </option>
-        <!-- 全局拉黑要平台超管 240：非超管连选项都不出现（服务端仍会 403） -->
-        <option v-if="session.isSuperAdmin" value="global">
-          全局（所有已绑定群）
-        </option>
-      </select>
-    </span>
-    <button
-      type="button"
-      :disabled="
-        target.trim() === '' || (scope === 'group' && groupId === '')
-      "
-      :title="
-        target.trim() === ''
-          ? '先填目标（QQ号 / #短码 / openid）'
-          : scope === 'group' && groupId === ''
-            ? '先选一个群：本群黑名单是群维度的'
-            : '加入黑名单（提交前确认）'
-      "
-      @click="openAdd"
-    >
-      加入黑名单
-    </button>
-  </div>
+  <section class="panel pad">
+    <h2 class="panel-title">加入黑名单</h2>
+    <div class="filters add">
+      <span class="field">
+        <label for="blacklist-target">谁</label>
+        <input
+          id="blacklist-target"
+          v-model="target"
+          type="text"
+          placeholder="QQ号、#短码或 openid"
+        />
+      </span>
+      <span class="field grow">
+        <label for="blacklist-reason">理由（可不填）</label>
+        <input id="blacklist-reason" v-model="reason" type="text" maxlength="120" />
+      </span>
+      <span class="field">
+        <label for="blacklist-scope">范围</label>
+        <select id="blacklist-scope" v-model="scope">
+          <option value="group">
+            只在{{ groupId === "" ? "本群" : `群 ${session.groupLabelIn(groupId)}` }}
+          </option>
+          <!-- 全局拉黑要平台超管 240：非超管连选项都不出现（服务端仍会 403） -->
+          <option v-if="session.isSuperAdmin" value="global">所有已绑定群</option>
+        </select>
+      </span>
+      <button
+        type="button"
+        class="danger"
+        :disabled="
+          target.trim() === '' || (scope === 'group' && groupId === '')
+        "
+        :title="
+          target.trim() === ''
+            ? '先填要拉黑谁'
+            : scope === 'group' && groupId === ''
+              ? '先选一个群'
+              : ''
+        "
+        @click="openAdd"
+      >
+        加入黑名单
+      </button>
+    </div>
+  </section>
 
   <!-- 加入：提交前说清「会踢人」，全局那份额外警告影响面 -->
   <ModalDialog
     :open="confirming"
-    :title="scope === 'global' ? '加入全局黑名单？' : '加入本群黑名单？'"
+    :title="scope === 'global' ? '在所有群拉黑？' : '在本群拉黑？'"
     :busy="busy"
     :error="error"
-    :danger="scope === 'global'"
+    danger
     :confirm-text="scope === 'global' ? '确认全局拉黑' : '确认拉黑'"
     @close="confirming = false"
     @confirm="confirmAdd"
   >
-    <p class="hint">
-      目标 <code>{{ target.trim() }}</code> · 范围
-      {{
-        scope === "global"
-          ? "全局（所有已绑定群）"
-          : `本群 ${groupId === "" ? "" : session.groupLabelIn(groupId)}`
-      }}
+    <p v-if="scope === 'global'">
+      会把 <b>{{ target.trim() }}</b> 从<b>所有已绑定群</b>移出，并禁止再进。
     </p>
-    <p v-if="scope === 'global'" class="hint">
-      会影响<b>所有已绑定群</b>，并把人从所有群移出；<b>不可逆</b>。
-      只有平台超管能操作。
+    <p v-else>
+      会把 <b>{{ target.trim() }}</b> 移出群
+      {{ groupId === "" ? "" : session.groupLabelIn(groupId) }}，并禁止再进；其他群不受影响。
     </p>
-    <p v-else class="hint">
-      会把人移出本群并加入本群黑名单（<b>不可逆</b>）；本群黑名单只影响该群。
-    </p>
-    <p v-if="reason.trim()" class="hint">理由：{{ reason.trim() }}</p>
+    <p>移出群<b>不可逆</b>：之后解除拉黑，也不会自动把人拉回来。</p>
+    <p v-if="reason.trim()" class="muted-text">理由：{{ reason.trim() }}</p>
   </ModalDialog>
 </template>
+
+<style scoped>
+.add {
+  margin: 10px 0 0;
+}
+
+.grow {
+  flex: 1 1 200px;
+}
+</style>
