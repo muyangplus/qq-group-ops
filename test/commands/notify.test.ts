@@ -33,11 +33,6 @@ describe("CommandService · notify", () => {
     expect(keyboard).toContain("cb:notify:set:activity:g1:on");
     expect(keyboard).toContain(`cb:notify:set:join:${NOTIFY_SCOPE_ALL}:on`);
     expect(keyboard).toContain("cb:notify:test:activity");
-
-    // 第二页只剩每周小结，没有超管专属话题
-    const second = notifyCard(service.context, "g1", "admin", undefined, 2);
-    expect(second.rich.markdown).toContain("**每周小结**");
-    expect(second.rich.markdown).not.toContain("机器人");
   });
 
   it("subscribes and unsubscribes a channel for the current group", async () => {
@@ -158,6 +153,12 @@ describe("CommandService · notify", () => {
     const keyboard = JSON.stringify(result.rich.keyboard);
     expect(keyboard).toContain("cb:notify:set:join:g1:on");
     expect(keyboard).toContain("cb:notify:test:activity");
+
+    // 第二页只剩每周小结，没有超管专属话题
+    const second = notifyCard(service.context, "g1", "admin", undefined, 2);
+    expect(second.rich.markdown).toContain("**每周小结**");
+    expect(second.rich.markdown).not.toContain("启动报告");
+    expect(second.rich.markdown).not.toContain("机器人入群");
   });
 
   it("推送卡上的「取消订阅此通知」：立刻退订并给「重新订阅」防误点", async () => {
