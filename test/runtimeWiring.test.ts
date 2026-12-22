@@ -49,6 +49,31 @@ describe("runtime 仓储装配完整性", () => {
     }
   });
 
+  /** 0.30.2 漏接了这三项，真机上只会回「没装配」；其余服务漏传由 runtime.ts 的类型检查拦住。 */
+  it("指令层接上定时发言、活动统计图和名单导出", () => {
+    const { context } = createPersistentRuntime(new FakeQueryable()).commandService;
+
+    expect(context.scheduledAnnouncements).toBeDefined();
+    expect(context.helpers.statsService()?.canSend).toBe(true);
+    expect(context.helpers.exportService()).toBeDefined();
+  });
+
+  it("真实装配下 /announce 能建能查", async () => {
+    const { commandService, identityMap } = createPersistentRuntime(new FakeQueryable());
+    identityMap.bindUser("root", "10001");
+    identityMap.bindGroup("g1", "654321");
+
+    const added = await commandService.handle(
+      "g1",
+      "root",
+      "/announce add 0 9 * * * 早上好",
+    );
+    const listed = await commandService.handle("g1", "root", "/announce");
+
+    expect(added).toMatchObject({ ok: true });
+    expect(listed.text).toContain("早上好");
+  });
+
   it("假模式退出前必须先关管理 API 监听口，再关数据库", () => {
     // 背景：假模式（没有 QQ 凭据）在 main.ts 里 `return` 之前会 flush + close 数据库。
     // 管理 API 监听口是在那之前起的 —— 如果先关库、后关（或漏关）监听口，
