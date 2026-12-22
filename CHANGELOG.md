@@ -7,7 +7,10 @@
 
 ## [Unreleased]
 
-（暂无未发布改动）
+### 修复
+
+- **升级有安全漏洞的依赖**：`fastify` 5.12.7、`pg` 8.23.1，以及它们用到的 `fast-uri`、`semver`；
+  开发与测试用的 `vite`、`source-map-js`、`vitest`、`typescript` 一并升级。
 
 ## [1.0.0] - 2026-12-22
 
