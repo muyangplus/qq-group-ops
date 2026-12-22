@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 import { getLogger } from "../../kernel/logger.js";
+import { readJsonRecord } from "./jsonFile.js";
 
 const log = getLogger("stop");
 
@@ -101,14 +102,10 @@ export function describeStopUntil(state: StopState): string {
 
 function readStopState(file: string): StopState | undefined {
   try {
-    if (!existsSync(file)) {
+    const record = readJsonRecord(file);
+    if (!record) {
       return undefined;
     }
-    const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-      return undefined;
-    }
-    const record = parsed as Record<string, unknown>;
     const kind = record.kind;
     if (kind !== "silence" && kind !== "stopped") {
       return undefined;
