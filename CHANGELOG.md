@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.2.1] - 2026-12-22
+
 ### 修复
 
 - **拦广告误判**：放行的网址后面紧跟英文标点或括号（如 `(https://bilibili.com)`）会被当成别的网址处罚；
@@ -1925,7 +1929,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.2...v1.0.0
