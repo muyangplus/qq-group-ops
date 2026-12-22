@@ -91,7 +91,7 @@ function exportUrl(code: string, full: boolean): string {
         type="button"
         :class="{ link: item.status !== 'draft' }"
         :disabled="!canManage || busy"
-        :title="canManage ? '开放报名，并发到发布群' : '需要本群群管理员（130）'"
+        :title="canManage ? '先确认要不要把卡片发到群里' : '需要本群群管理员（130）'"
         @click="emit('status', 'open')"
       >
         {{ item.status === "draft" ? "开放报名" : "重新开放" }}

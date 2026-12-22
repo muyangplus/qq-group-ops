@@ -16,6 +16,7 @@ import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { useTask } from "@/composables/useTask";
+import { entityLabel } from "@/lib/entity";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import ActivityRow from "@/views/activities/ActivityRow.vue";
@@ -126,23 +127,40 @@ async function saveField(item: AdminApiActivityItem): Promise<void> {
 async function setStatus(
   item: AdminApiActivityItem,
   action: AdminApiActivityAction,
+  options?: { sendCards: boolean },
 ): Promise<void> {
   await runOnRow(item, async () => {
-    const result = await adminApi.setActivityStatus(item.code, action);
+    const result = await adminApi.setActivityStatus(item.code, action, options);
     cancelTarget.value = null;
+    openTarget.value = null;
     return `${result.message}（${item.title}）`;
   });
 }
 
-/** 取消会影响已报名的人，先确认；开放 / 结束随时能改回来，直接做。 */
+/** 取消会影响已报名的人、开放会往群里发消息，都先确认；结束随时能改回来，直接做。 */
 const cancelTarget = ref<AdminApiActivityItem | null>(null);
+const openTarget = ref<AdminApiActivityItem | null>(null);
+/** 开放报名时要不要把卡片发到发布群；每次打开确认框都从「发」开始。 */
+const sendCards = ref(true);
 
 function changeStatus(item: AdminApiActivityItem, action: AdminApiActivityAction): void {
   if (action === "cancel") {
     cancelTarget.value = item;
     return;
   }
+  if (action === "open") {
+    sendCards.value = true;
+    openTarget.value = item;
+    return;
+  }
   void setStatus(item, action);
+}
+
+async function confirmOpen(): Promise<void> {
+  const item = openTarget.value;
+  if (item !== null) {
+    await setStatus(item, "open", { sendCards: sendCards.value });
+  }
 }
 
 async function confirmCancel(): Promise<void> {
@@ -202,7 +220,7 @@ async function createActivity(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="活动" sub="建活动、开关报名、导出名单。新建的是草稿，开放报名时才会发到群里。">
+    <PageHead title="活动" sub="建活动、开关报名、导出名单。新建的是草稿，开放报名时可以把卡片发到群里。">
       <GroupSelect
         id="activity-group"
         v-model="groupFilter"
@@ -304,6 +322,41 @@ async function createActivity(): Promise<void> {
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
 
     <ModalDialog
+      :open="openTarget !== null"
+      title="开放报名？"
+      :busy="openTarget !== null && busyCode === openTarget.code"
+      :error="error"
+      :confirm-text="sendCards ? '开放并发卡片' : '只开放报名'"
+      @close="openTarget = null"
+      @confirm="confirmOpen"
+    >
+      <template v-if="openTarget">
+        <p>「{{ openTarget.title }}」开放后，成员就可以报名。</p>
+        <label class="choice">
+          <input v-model="sendCards" type="radio" name="activity-open-cards" :value="true" />
+          <span>
+            <strong>开放，并把活动卡片发到 {{ openTarget.boundGroups.length }} 个群</strong>
+            <span class="choice-note">
+              {{ openTarget.boundGroups.map((group) => entityLabel(group, group.officialId)).join("、") }}
+            </span>
+            <span class="choice-note">
+              订阅了这些群活动通知的人还会收到私信。<template v-if="openTarget.mentionAll"
+                >这个活动设了提醒全体：@全体的总开关开着时，还会在这些群里 @全体成员，每群每天最多 1 次。</template
+              >
+            </span>
+          </span>
+        </label>
+        <label class="choice">
+          <input v-model="sendCards" type="radio" name="activity-open-cards" :value="false" />
+          <span>
+            <strong>只开放，不发卡片</strong>
+            <span class="choice-note">群里和私信都不会收到消息。</span>
+          </span>
+        </label>
+      </template>
+    </ModalDialog>
+
+    <ModalDialog
       :open="cancelTarget !== null"
       title="取消这个活动？"
       danger
@@ -321,6 +374,23 @@ async function createActivity(): Promise<void> {
 </template>
 
 <style scoped>
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.choice > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.choice-note {
+  display: block;
+  margin-top: 2px;
+}
+
 .create {
   margin: 10px 0 0;
 }

@@ -85,6 +85,49 @@ describe("runtime 仓储装配完整性", () => {
     expect(await everyoneMention?.send("g1", "大家好")).toMatchObject({ status: "sent" });
   });
 
+  it("真实装配下后台开放报名：选了才往绑定群发卡片，结果写明每个群", async () => {
+    vi.stubEnv("ADMIN_API_ENABLED", "true");
+    vi.stubEnv("ADMIN_API_SESSION_SECRET", "wiring-test-session-secret-abcdefghijklmnop");
+    try {
+      const runtime = createPersistentRuntime(new FakeQueryable());
+      const { activity, helpers } = runtime.commandService.context;
+      const backend = runtime.adminApiHost!.backend;
+      runtime.identityMap.bindGroup("g1", "654321");
+      const sent: string[] = [];
+      vi.spyOn(helpers.cardSender()!, "sendToGroup").mockImplementation(
+        async (groupId) => {
+          sent.push(groupId);
+          return groupId === "g2"
+            ? { ok: false, mode: "text", detail: "被禁言" }
+            : { ok: true, mode: "text" };
+        },
+      );
+      const create = (title: string) => {
+        const created = activity!.createActivity({ groupId: "g1", title, createdBy: "root" });
+        activity!.bindGroup(created.activityId, "g2");
+        return created.code;
+      };
+
+      const quiet = await backend.setActivityStatus(create("甲"), "open", "root", {
+        sendCards: false,
+      });
+      expect(quiet).toMatchObject({ status: "open" });
+      expect(quiet.delivery).toBeUndefined();
+      expect(sent).toEqual([]);
+
+      const loud = await backend.setActivityStatus(create("乙"), "open", "root", {
+        sendCards: true,
+      });
+      expect(sent.sort()).toEqual(["g1", "g2"]);
+      expect(loud.delivery?.sent.map((group) => group.officialId)).toEqual(["g1"]);
+      expect(loud.delivery?.failed.map((group) => group.officialId)).toEqual(["g2"]);
+      expect(loud.message).toContain("已发到：654321");
+      expect(loud.message).toContain("没有发成功");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("真实装配下群投票能发起、点按钮能计票", async () => {
     const runtime = createPersistentRuntime(new FakeQueryable());
     runtime.identityMap.bindUser("root", "10001");

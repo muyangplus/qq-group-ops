@@ -9,13 +9,22 @@ import { formatQuestions } from "../../modules/activity/activitySignupForm.js";
 import type {
   AdminApiActivitiesReaders,
   AdminApiActivitiesWriters,
+  AdminApiActivityAction,
   AdminApiActivityItem,
+  AdminApiActivityResult,
 } from "../contract/index.js";
 import type { AdminApiEntities, AdminApiEntityRef } from "../entityRef.js";
 import { badRequest, notFound } from "../errors.js";
 import { orBadRequest, requireService, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
+
+/** 只改状态、不往群里发消息时的回执。 */
+const STATUS_MESSAGES: Record<AdminApiActivityAction, string> = {
+  open: "已开放报名，没有往群里发卡片。",
+  close: "已结束报名。",
+  cancel: "已取消活动。",
+};
 
 export function createActivitiesBackend(
   ctx: AdminApiBackendContext,
@@ -50,13 +59,60 @@ export function createActivitiesBackend(
     });
   };
 
+  /** 往发布群发卡片并写审计；返回给页面的结果说明。 */
+  const announce = async (
+    activity: Activity,
+    actorId: string,
+    send: NonNullable<typeof deps.announceActivity>,
+  ): Promise<Pick<AdminApiActivityResult, "message" | "delivery">> => {
+    const { sent, failed, mentions } = requireService(
+      await send(activity.activityId, actorId),
+      "报名已开放，但活动模块没有启用，卡片没有发出去。",
+    );
+    const names = (groupIds: readonly string[]): string =>
+      groupIds.map((groupId) => entities.group(groupId).label).join("、");
+    audit({
+      groupId: activity.groupId,
+      actorId,
+      action: "admin_api:activity_announce",
+      ok: failed.length === 0,
+      reason: `活动=${activity.code} 卡片成功=${sent.length} 失败=${failed.length}`,
+    });
+    const mentioned = mentions?.mentioned ?? [];
+    return {
+      message: [
+        "已开放报名。",
+        sent.length > 0 ? `活动卡片已发到：${names(sent)}。` : "",
+        failed.length > 0
+          ? `没有发成功：${names(failed)}。先到群里看一眼，确实没有再私信机器人发 /activity manage ${activity.code}，点「重发卡片」。`
+          : "",
+        mentioned.length > 0 ? `已 @全体：${names(mentioned)}。` : "",
+        ...(mentions?.missed ?? []).map(
+          ({ groupId, reason }) => `没有 @全体：${names([groupId])}（${reason}）。`,
+        ),
+      ].join(""),
+      delivery: {
+        sent: sent.map((groupId) => entities.group(groupId)),
+        failed: failed.map((groupId) => entities.group(groupId)),
+      },
+    };
+  };
+
   return {
     activities: async () =>
       deps.activity.listAllActivities().map((activity) => activityItem(activity.activityId)),
 
-    setActivityStatus: async (rawCode, action, actorId) => {
+    setActivityStatus: async (rawCode, action, actorId, options) => {
       const activity = requireActivity(rawCode);
       requireGroupAdmin(actorId, activity.groupId, "变更活动状态");
+      // 先确认能发再改状态，免得报名开了、卡片却发不了
+      const send =
+        action === "open" && options?.sendCards
+          ? requireService(
+              deps.announceActivity,
+              "这个进程不能往群里发卡片（只读巡检模式）。可以改选「只开放，不发卡片」。",
+            )
+          : undefined;
       const updated =
         action === "open"
           ? deps.activity.openActivity(activity.activityId)
@@ -73,13 +129,17 @@ export function createActivitiesBackend(
         activityId: activity.activityId,
         actorId,
         action,
+        sendCards: send !== undefined,
       });
+      const outcome = send
+        ? await announce(updated, actorId, send)
+        : { message: STATUS_MESSAGES[action] };
       return {
         activityId: updated.activityId,
         code: updated.code,
         groupId: updated.groupId,
         status: updated.status,
-        message: `活动状态已更新为 ${updated.status}。`,
+        ...outcome,
       };
     },
 
@@ -142,7 +202,7 @@ export function createActivitiesBackend(
         activity: activityItem(created.activityId),
         // 与指令层一致：创建活动自动绑定创建群，这里如实回读绑定集合。
         boundGroups: boundGroupsOf(created.activityId),
-        message: `已新建活动草稿 ${activityLabel(created)}「${created.title}」。默认只绑定创建群；需要发到别的群请再绑定，点「开放报名」才会广播。`,
+        message: `已新建活动草稿 ${activityLabel(created)}「${created.title}」。默认只绑定创建群；需要发到别的群请再绑定，点「开放报名」时可以选择把卡片发到群里。`,
       };
     },
 
@@ -211,7 +271,7 @@ export function createActivitiesBackend(
         activity: activityItem(activity.activityId),
         boundGroups: boundGroupsOf(activity.activityId),
         message: added
-          ? `已把 ${activityLabel(activity)} 绑定到该群：开放报名时会往它发卡。`
+          ? `已把 ${activityLabel(activity)} 绑定到该群：开放报名并选择发卡片时会发到它。`
           : "这个群之前就已经绑定了，无需重复绑定。",
       };
     },
@@ -260,6 +320,7 @@ export function activityItemOf(
     | "createdAt"
     | "closeAt"
     | "questions"
+    | "mentionAll"
   >,
   extra: {
     code: string;
@@ -275,6 +336,7 @@ export function activityItemOf(
     title: activity.title,
     groupId: activity.groupId,
     status: activity.status,
+    mentionAll: activity.mentionAll,
     ...(activity.capacity !== undefined ? { capacity: activity.capacity } : {}),
     registered: extra.registered,
     createdAt: activity.createdAt.toISOString(),
