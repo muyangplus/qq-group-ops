@@ -99,7 +99,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 
 | 端点 | 门槛 |
 |---|---|
-| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases`、`/api/private/faqs` | 240 |
+| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases`、`/api/private/faqs`、`/api/private/menu` | 240 |
 | `GET /api/notify/topics`、`/api/notify/subscriptions`、`/api/rules/overrides` | 240 |
 | `GET /api/rules?group=` | 本群 120；全局规则（`__default__`）240 |
 | `GET /api/pending`、`/api/activities` | 按本群 120 裁剪，看不到的群不返回，不报错 |
@@ -226,6 +226,14 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 ### 私信问答
 
 `GET /api/private/faqs`、`POST /api/private/faqs { question, answer, keywords?, enabled? }`、`PUT /api/private/faqs/:id`（只传要改的字段）、`DELETE /api/private/faqs/:id`，都要 240。写操作返回整份新列表。
+
+### 私信菜单
+
+都要 240，都会实时访问 QQ；QQ 不接受时回 424，`message` 写原因。
+
+- `GET /api/private/menu` → `{ state, current, ours, restores }`。`state`：`off` 没有菜单、`on` 已启用、`outdated` 启用的是更新前的、`other` 是别处配的。`current` 是 QQ 上现在的菜单，`ours` 是启用后的，`restores` 表示停用时会恢复启用前那份。
+- `POST /api/private/menu/enable { replace? }`：启用或更新。`state` 是 `other` 时要 `replace: true`，否则 409。
+- `POST /api/private/menu/disable`：停用。菜单在别处改过时回 409，不动它。
 
 ### 活动（E1-d、E1-k）
 

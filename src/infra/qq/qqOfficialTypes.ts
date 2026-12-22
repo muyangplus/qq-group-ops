@@ -86,6 +86,26 @@ export interface RichMessageOptions {
   keyboard?: KeyboardPayload | undefined;
 }
 
+/** 私信菜单的子项：点了把文字填进输入框，或打开链接。 */
+export interface PrivateMenuSubItem {
+  name: string;
+  type: "send_message" | "link";
+  send_message?: string | undefined;
+  /** 必须是 https。 */
+  link?: string | undefined;
+}
+
+/** 私信菜单的一级项（官方 `MenuItem`，字段名与官方一致）。 */
+export interface PrivateMenuItem {
+  name: string;
+  type: "send_message" | "link" | "menu" | "switch";
+  send_message?: string | undefined;
+  link?: string | undefined;
+  /** 只有 `type=menu` 才有，最多 5 个。 */
+  sub_menu_items?: PrivateMenuSubItem[] | undefined;
+  switch?: Record<string, unknown> | undefined;
+}
+
 export interface QQOfficialAPI {
   getAccessToken(): Promise<string>;
   getGatewayUrl(): Promise<string>;
@@ -128,6 +148,10 @@ export interface QQOfficialAPI {
    * `code`：0=成功（默认）、1=操作失败、2=操作频繁、3=重复操作、4=没有权限、5=仅管理员操作。
    */
   respondInteraction(interactionId: string, code?: number): Promise<void>;
+  /** 读私信菜单（官方 `GET /v2/menu`）；没配过时是空数组。 */
+  getPrivateMenu(): Promise<PrivateMenuItem[]>;
+  /** 整份替换私信菜单（官方 `PUT /v2/menu`），立刻对所有人生效，每分钟最多 5 次。 */
+  setPrivateMenu(items: readonly PrivateMenuItem[]): Promise<void>;
   approveJoinRequest(
     groupId: string,
     memberOpenid: string,
@@ -218,6 +242,8 @@ export interface QQOfficialEndpoints {
   memberBlacklist: string;
   /** 互动事件回应：`PUT /interactions/{interactionId}`。 */
   interaction: string;
+  /** 私信菜单：`GET` / `PUT /v2/menu`。 */
+  privateMenu: string;
   /**
    * 群聊富媒体上传（官方文档「群聊富媒体上传」）。
    *
@@ -253,6 +279,7 @@ export const DEFAULT_ENDPOINTS: QQOfficialEndpoints = {
   joinRequestList: "/v2/groups/{groupId}/join_request_list",
   memberBlacklist: "/v2/groups/{groupId}/member_blacklist",
   interaction: "/interactions/{interactionId}",
+  privateMenu: "/v2/menu",
   groupFileUpload: "/v2/groups/{groupId}/files",
   groupFileUploadPrepare: "/v2/groups/{groupId}/upload_prepare",
   groupFileUploadPartFinish: "/v2/groups/{groupId}/upload_part_finish",

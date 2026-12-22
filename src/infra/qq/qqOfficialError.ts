@@ -26,6 +26,11 @@ export class QQOfficialAPIError extends Error {
     this.retryAfterMs = options.retryAfterMs;
   }
 
+  /** QQ 给的原因，不带前面的状态码说明。 */
+  public get reason(): string {
+    return this.message.replace(/^QQ official API error \d+: /u, "");
+  }
+
   public get isRateLimited(): boolean {
     if (this.errorCode !== undefined && RATE_LIMIT_ERROR_CODES.has(this.errorCode)) {
       return true;

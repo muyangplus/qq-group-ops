@@ -106,7 +106,8 @@ async function confirmRemove(): Promise<void> {
 </script>
 
 <template>
-  <div>
+  <section>
+    <h2 class="heading">常见问答</h2>
     <PageFeedback :error="error" :loading="loading" :empty="faqs === null" />
     <p v-if="notice" id="faq-notice" :class="noticeOk ? 'ok' : 'error'" role="status">
       {{ notice }}
@@ -201,10 +202,16 @@ async function confirmRemove(): Promise<void> {
     >
       <p>「{{ removeTarget?.question }}」删除后不能恢复。只是暂时不用的话，点「停用」就行。</p>
     </ModalDialog>
-  </div>
+  </section>
 </template>
 
 <style scoped>
+.heading {
+  margin: 24px 0 10px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
 .faq {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;

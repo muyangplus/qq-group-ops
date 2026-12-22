@@ -3,6 +3,7 @@ import {
   type KeyboardPayload,
   type RichMessageOptions,
   type HttpResponse,
+  type PrivateMenuItem,
   MAX_UPLOAD_BLOCKS,
 } from "./qqOfficialTypes.js";
 
@@ -13,6 +14,13 @@ import {
 export interface JoinRequestPage {
   requests: Record<string, unknown>[];
   nextCursor: string | undefined;
+}
+
+/** 取 `GET /v2/menu` 的菜单项；没配过菜单时 `menu` 可能是空的。 */
+export function extractPrivateMenu(payload: unknown): PrivateMenuItem[] {
+  const menu = isRecord(payload) ? payload.menu : undefined;
+  const items = isRecord(menu) ? menu.items : undefined;
+  return Array.isArray(items) ? (items.filter(isRecord) as unknown as PrivateMenuItem[]) : [];
 }
 
 /** `upload_prepare` 解析结果：上传任务 id、分片大小与各片预签名 URL。 */

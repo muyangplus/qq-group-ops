@@ -15,6 +15,7 @@ import {
   extractFileInfo,
   parsePreparedUpload,
   extractJoinRequestPage,
+  extractPrivateMenu,
   fill,
   buildMessagePayload,
   isRecord,
@@ -27,6 +28,7 @@ import {
   type ApproveJoinRequestOptions,
   type GetJoinRequestsOptions,
   type RichMessageOptions,
+  type PrivateMenuItem,
   type QQOfficialAPI,
   type HttpResponse,
   type AsyncTransport,
@@ -383,6 +385,17 @@ export class QQOfficialClient implements QQOfficialAPI {
       fill(this.endpoints.interaction, { interactionId }),
       { code },
     );
+  }
+
+  public async getPrivateMenu(): Promise<PrivateMenuItem[]> {
+    const response = await this.request("GET", this.endpoints.privateMenu);
+    return extractPrivateMenu(response.jsonData);
+  }
+
+  public async setPrivateMenu(items: readonly PrivateMenuItem[]): Promise<void> {
+    await this.request("PUT", this.endpoints.privateMenu, {
+      menu: { items: [...items] },
+    } as unknown as JsonValue);
   }
 
   /**
