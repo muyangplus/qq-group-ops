@@ -63,7 +63,7 @@ async function confirmRevoke(): Promise<void> {
       <tbody>
         <tr v-for="item in tokens.items" :key="item.userId">
           <td data-label="成员">
-            <EntityLabel class="strong" :entity="item.user" :fallback="item.userId" />
+            <EntityLabel avatar class="strong" :entity="item.user" :fallback="item.userId" />
           </td>
           <td data-label="数量">{{ item.count }} 张</td>
           <td data-label="最早发出" class="nowrap">{{ formatDateTime(item.createdAt) }}</td>

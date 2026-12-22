@@ -59,7 +59,7 @@ const list = props.subscriptions;
           v-for="row in list.items"
           :key="`${row.topic}|${row.userId}|${row.scope}`"
         >
-          <td data-label="成员"><EntityLabel :entity="row.user" :fallback="row.userId" /></td>
+          <td data-label="成员"><EntityLabel avatar :entity="row.user" :fallback="row.userId" /></td>
           <td data-label="话题">{{ row.topicLabel }}</td>
           <td data-label="订阅范围">
             <template v-if="row.scope === 'all'">全部群（他担任审核员的群）</template>

@@ -23,10 +23,12 @@ defineProps<{
         <template v-if="name">{{ name }}</template>
         <EntityLabel v-else :entity="person" :fallback="userId" :details="false" />
       </span>
-      <span class="block text-[13px] text-muted">
-        <template v-if="name"
-          ><EntityLabel :entity="person" :fallback="userId" :details="false" />，</template
-        >群 <EntityLabel :entity="group" :fallback="groupId" :details="false" />
+      <!-- 放不下时整段换行，不从「群」和群号中间断开 -->
+      <span class="flex flex-wrap gap-x-2.5 text-[13px] text-muted">
+        <EntityLabel v-if="name" :entity="person" :fallback="userId" :details="false" />
+        <span class="whitespace-nowrap">
+          群 <EntityLabel :entity="group" :fallback="groupId" :details="false" />
+        </span>
       </span>
     </span>
     <span class="flex-none self-start text-[13px] leading-6 text-muted"><slot /></span>

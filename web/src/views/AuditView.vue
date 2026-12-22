@@ -255,3 +255,16 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
   </section>
 </template>
+
+<style scoped>
+/* 筛选项多，收窄一点，常见的笔记本宽度下排得进一行 */
+@media (min-width: 861px) {
+  .filters input:not([type="checkbox"]) {
+    width: 142px;
+  }
+
+  .filters select {
+    width: 170px;
+  }
+}
+</style>
