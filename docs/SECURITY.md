@@ -41,12 +41,12 @@ high 一周内处置或记例外。
 
 - 所有密钥只从**环境变量 / Docker secrets** 注入；`.env` 与 `data/` 已在 `.gitignore`；
   仓库里不出现任何 token / openid / 群号明文（有自动测试守着这条，见 `test/privacyGuard.test.ts`）；
-- 平台凭据（`APP_ID` / `APP_SECRET` / `TOKEN`）与数据库口令都**只在启动时读**，轮换后重启生效；
+- 平台凭据（`QQ_BOT_APP_ID` / `QQ_BOT_CLIENT_SECRET` / `QQ_BOT_TOKEN`）与数据库口令都**只在启动时读**，轮换后重启生效；
   能热改的只有系统配置里那些**非核心项**（保留期 / 周期 / 定时发言开关 / 管理后台会话与令牌 TTL /
-  限流等，共 19 项，见 [CONFIGURATION.md](./CONFIGURATION.md)「系统配置（热改项）」）——
+  限流等，共 19 项，见 [CONFIGURATION.md](./CONFIGURATION.md)「系统配置（热改项，`/config`）」）——
   **不含任何凭据**，改它们不需要也不能暴露密钥（ADR-0066）；
 - 本地凭据放进系统凭据管理器（Windows Credential Manager / `git credential`），不要落进脚本或提交；
-- **疑似泄露**：① 平台后台重置 → ② 改宿主机环境变量并重启 → ③ 翻 `audit_log` 与启动日志
+- **疑似泄露**：① 平台后台重置 → ② 改宿主机环境变量并重启 → ③ 翻审计（`/audit`，表 `audit_records`）与启动日志
   确认没有异常调用 / 异常绑定 → ④ 需要时按第 2 节记一条复盘。
 
 ## 5. 检查清单
@@ -57,7 +57,7 @@ high 一周内处置或记例外。
 | 仓库无凭证泄漏 | 每次提交 | `test/privacyGuard.test.ts` + 人工扫 `git diff` | 无 token、无真实标识（openid / 群号 / QQ号 / 学号） |
 | 外部输入校验 | 涉及外部输入的改动 | 单测覆盖非法值分支 | 非法值被拒绝且**不改库**（例如规则字段解析） |
 | 权限校验 | 新增指令 / 回调 | 单测 + 真机 | 服务端校验（客户端限制不算），越权返回「权限不足」 |
-| 不可逆动作留痕 | 新增不可逆动作 | 单测断言审计行 | 写 `audit_log`；平台级动作 `groupId=""` |
+| 不可逆动作留痕 | 新增不可逆动作 | 单测断言审计行 | 写审计（`audit_records`）；平台级动作 `groupId=""` |
 | 日志不含敏感信息 | 改动日志时 | 人工审 + 抽查日志文件 | 不打 token、不打消息原文/答案、不打完整学号 |
 | 数据保留与删除 | 每季度 | 对照 [DATA-COMPLIANCE.md](./DATA-COMPLIANCE.md) 的保留期表 | 实现与文档一致（不一致就改文档或改代码） |
 | 备份可恢复 | 每季度 | [OPERATIONS.md](./OPERATIONS.md) 的备份恢复演练 | 能从备份恢复并 `--check` 通过 |

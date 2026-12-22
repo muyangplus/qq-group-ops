@@ -1,17 +1,26 @@
 # 运维与部署（Operations）
 
-> 从零部署、启动、排障，以及一次完整运营（迎新晚会）的操作示例。
+> 怎么装、怎么跑、怎么升级、怎么备份，以及出问题时怎么查。
 >
-> - 环境变量清单与逐项说明见 [CONFIGURATION.md](./CONFIGURATION.md)
-> - 指令用法见 [COMMANDS.md](./COMMANDS.md)
-> - 真机验收清单见 [ACCEPTANCE.md](./ACCEPTANCE.md)
+> - 配置项逐项说明见 [CONFIGURATION.md](./CONFIGURATION.md)，指令用法见 [COMMANDS.md](./COMMANDS.md)
+> - 自动发布（GitHub Actions）怎么工作见 [CD.md](./CD.md)
+> - 上线后怎么验收见 [ACCEPTANCE.md](./ACCEPTANCE.md)
 
-## 包含内容
+## 目录
 
-- 快速开始
-- 迎新晚会
-
----
+- [快速开始](#快速开始)
+- [用 Docker Compose 部署](#用-docker-compose-部署)
+- [事件通道：WebSocket 还是 Webhook](#事件通道websocket-还是-webhook)
+- [管理后台](#管理后台)
+- [备份与恢复（SQLite）](#备份与恢复sqlite)
+- [备份与恢复（PostgreSQL）](#备份与恢复postgresql)
+- [配置搬家：.env → 系统配置](#配置搬家env--系统配置)
+- [活动统计图片（可选）](#活动统计图片可选)
+- [只跑一份进程](#只跑一份进程)
+- [应急：让机器人先闭嘴（/stop）](#应急让机器人先闭嘴stop)
+- [启动自检、降级与回滚](#启动自检降级与回滚)
+- [定时任务与自动重启](#定时任务与自动重启)
+- [手工救急：包化部署](#手工救急包化部署)
 
 ## 快速开始
 
@@ -60,15 +69,25 @@ pnpm build       # 编译到 dist/（tsc -p tsconfig.json）
 pnpm start       # 运行编译后的入口（需先 pnpm build）
 ```
 
-默认使用 SQLite，启动会自动建表并载入全部持久化状态。想切到 PostgreSQL 时，在 `.env` 里设置 `DATABASE_URL=postgres://...` 并执行 `pnpm db:up`；`DATABASE_URL=memory` 则是纯内存模式（重启即丢）。
+> 只有**一个**机器人进程能连着同一个应用目录，见「[只跑一份进程](#只跑一份进程)」。
 
-> **仓库隐私守卫**：`test/privacyGuard.test.ts` 会扫描文档与代码，发现「9-12 位未登记数字」或
-> 「openid 形状串」就让测试失败，防止把真实 QQ号 / 群号 / openid 写进示例。
-> 该测试**自身不保存任何真实值**（连片段都不存），只做形状判断 + 占位符白名单。
-> 想再按精确值兜底，可以在本地运行测试时设置 `PRIVACY_GUARD_IDS=<值1>,<值2>`（**只放本地环境变量，不要提交**）。
-> 示例值统一用一眼假的占位符：`10001` / `654321` / `123456789` / `0123456789ABCDEF0123456789ABCDEF`。
+## 用 Docker Compose 部署
 
-## 事件通道：WebSocket 还是 Webhook（§D5）
+```bash
+cp .env.example .env          # 填好凭据
+docker compose up -d --build bot
+docker compose logs -f bot
+```
+
+- 数据在挂载的 `./data` 里，删容器不丢；升级时重新 `up -d --build`；
+- 想用 PostgreSQL：`docker compose --profile postgres up -d`，并把 `DATABASE_URL` 设为 `postgres://…`；
+- 镜像**只含后端**：没有管理后台的网页文件，也没有生成班级索引的脚本。需要后台网页时，在本机构建后把 `web/dist` 挂进容器，
+  或改由 nginx 托管（见「[管理后台](#管理后台)」的方式 B）；班级索引在本机生成后放进 `./data`；
+- compose 默认**不映射端口**。要用 Webhook 或管理后台，需自己加 `ports`，并把对应的 `WEBHOOK_HOST` / `ADMIN_API_HOST` 设为 `0.0.0.0`，
+  外面再由反向代理加上 TLS；
+- 容器由 `restart: unless-stopped` 拉起，不要再叠加别的守护进程。
+
+## 事件通道：WebSocket 还是 Webhook
 
 默认走**官方 WebSocket 长连接**（出站连接，内网/家用宽带的机器都能跑，不需要公网入口）。
 如果平台侧要求 HTTP 回调，或你的部署环境只提供公网 HTTPS 入站，则切到 **Webhook 模式**：
@@ -76,7 +95,7 @@ pnpm start       # 运行编译后的入口（需先 pnpm build）
 | | WebSocket（默认） | Webhook |
 |---|---|---|
 | 公网入口 | 不需要（出站连接） | **必须有**：公网 HTTPS 域名 + 证书（可挂反向代理） |
-| 实例数 | 可多实例（官方网关按 session 分流） | **只能单实例**：多实例会重复收到同一事件 |
+| 实例数 | 只能单实例 | 只能单实例 |
 | 配置 | 零配置 | `EVENT_MODE=webhook` + `WEBHOOK_*` 五项 + 后台填回调地址 |
 | 事件顺序 | 网关保证顺序 | 本项目**先回 ACK、再按接收顺序串行处理**（单实例内保序） |
 
@@ -85,13 +104,13 @@ pnpm start       # 运行编译后的入口（需先 pnpm build）
 ```bash
 # .env
 EVENT_MODE=webhook
-WEBHOOK_PORT=3000          # 反向代理把 443 转发到这里
+WEBHOOK_PORT=3000          # 任选空闲端口（.env.example 里示例是 8786）；反向代理把 443 转发到这里
 WEBHOOK_HOST=127.0.0.1     # 只让本机反代访问；确需直接暴露才写 0.0.0.0
 WEBHOOK_PATH=/webhook/qq   # 必须与开放平台后台填写的一致
 WEBHOOK_SECRET=            # 留空则复用 QQ_BOT_CLIENT_SECRET
 ```
 
-1. 反向代理（Nginx / Caddy / frp 等）把 `https://<你的域名>/webhook/qq` 转发到 `127.0.0.1:3000`，
+1. 反向代理（Nginx / Caddy / frp 等）把 `https://<你的域名>/webhook/qq` 转发到 `127.0.0.1:<WEBHOOK_PORT>`，
    **不要**改写请求头与请求体（`X-Signature-Ed25519` / `X-Signature-Timestamp` 与原始 body 都要原样透传）；
 2. 在开放平台后台把回调地址填成同一个 URL，保存时平台会发一次 `op=13` 校验请求 ——
    日志出现 `webhook url validation answered` 即校验通过；
@@ -110,7 +129,7 @@ WEBHOOK_SECRET=            # 留空则复用 QQ_BOT_CLIENT_SECRET
 ### 校验不通过怎么试（签名算法对齐）
 
 事件回调和 URL 校验握手**用同一对 Ed25519 密钥**，密钥由机器人密钥（Bot Secret）派生。
-官方《安全和授权》写得很明确，本项目 `auto`（默认）与它逐字节一致：
+本项目的实现与官方《安全和授权》逐字节一致：
 
 ```go
 seed := botSecret                                    // 密钥原文字节
@@ -132,7 +151,12 @@ rand := strings.NewReader(seed[:ed25519.SeedSize])    // 取前 32 字节
 `webhook url validation answered` / `webhook request rejected: bad signature` 一起发出来 ——
 派生算法与握手签名内容都固定按官方实现（`WEBHOOK_KEY_DERIVATION` / `WEBHOOK_SIGN_CONTENT` 两个逃生舱已删除）。
 
-## 管理 API（`ADMIN_API_ENABLED`）
+## 管理后台
+
+管理后台由两部分组成：机器人进程内的**管理 API**（默认关闭），和 `web/` 里的网页。用浏览器登录后可以审批、改规则、看审计、管活动等。
+接口设计见 [ADMIN-API.md](./ADMIN-API.md)，功能清单见 [ADMIN-BACKEND.md](./ADMIN-BACKEND.md)。
+
+### 打开管理 API
 
 **默认关闭**；打开后它是**机器人进程内的第二个 Fastify 监听口**（默认 `127.0.0.1:8787`），
 与 webhook 端口互不相干，所以「webhook 必须对外」与「管理面只在回环」可以同时成立。
@@ -185,8 +209,19 @@ curl -s http://127.0.0.1:8787/healthz   # 健康检查：{"ok":true,"version":�
 - 自检（`node dist/main.js --check`，`/restart` 前后各跑一次）**不占管理端口**：
   自检在起监听口之前就返回了，所以不会和旧 / 新进程抢 8787。
 
-反向代理**最省心的做法就是把整个域名转给 8787**：管理 API 自己会托管管理前台
-（`web/dist`，见下一节），所以不需要在 nginx 里写 `root` / `try_files`：
+### 网页怎么交付
+
+发版时会构建网页并随产物一起上传（`web/dist`），服务器上**不需要**装前端依赖，也不用手工构建。
+
+**方式 A（默认，推荐）：机器人自己托管。**
+
+管理 API 默认就会托管 `web/dist`（`ADMIN_API_WEB_DIR`，默认值就是它）：`/`、`/login`、
+`/pending` 等页面由它提供，带扩展名的请求按文件给、导航请求回退 `index.html`（SPA）。
+
+- 反向代理只需要 `location / { proxy_pass http://127.0.0.1:8787; }`；
+- 「整个域名反代到 8787」于是完全够用，**不用**在 nginx 里配 `root`；
+- 目录不存在（没构建 / 没部署前端）时自动跳过：接口照常，页面回 404 并提示；
+- 想关掉（改回 nginx 托管）就设 `ADMIN_API_WEB_DIR=`（空值）。
 
 ```nginx
 server {
@@ -203,38 +238,7 @@ server {
 }
 ```
 
-只想把 **API 反代出去**（页面交给别的静态托管 / 只想跑 `pnpm admin:api` 巡检）时，
-收敛到三个前缀即可：
-
-```nginx
-location ~ ^/(api|auth|healthz) {
-  proxy_pass http://127.0.0.1:8787;
-  proxy_set_header Host $host;
-  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-  proxy_set_header X-Forwarded-Proto $scheme;
-}
-```
-
-> ⚠️ 不要把**只有三个前缀**的那个片段和「页面也交给 nginx」混着用而不配 `root`：
-> 那样 `/login` 会落到默认站点（或 404），页面打不开。两种配法二选一，见下一节。
-
-## 管理前台（E2-e）
-
-管理后台是 `web/` 里的 Vue 工程（独立依赖）。**CD 会把它一起发布**：发版时门禁会
-`pnpm --dir web install` + `pnpm web:build`，并把 `web/dist` 跟后端产物一起上传到应用目录，
-所以服务器上**不需要**装前端依赖、也不需要手工 build / 拷贝。
-
-### 交付方式 A（默认，推荐）：机器人自己托管
-
-管理 API 默认就会托管 `web/dist`（`ADMIN_API_WEB_DIR`，默认值就是它）：`/`、`/login`、
-`/pending` 等页面由它提供，带扩展名的请求按文件给、导航请求回退 `index.html`（SPA）。
-
-- 反向代理只需要 `location / { proxy_pass http://127.0.0.1:8787; }`（上面第一段）；
-- 「整个域名反代到 8787」于是完全够用，**不用**在 nginx 里配 `root`；
-- 目录不存在（没构建 / 没部署前端）时自动跳过：接口照常，页面回 404 并提示；
-- 想关掉（改回 nginx 托管）就设 `ADMIN_API_WEB_DIR=`（空值）。
-
-### 交付方式 B：nginx 托管静态资源
+**方式 B：nginx 托管网页，只把接口转给机器人。**
 
 不想让机器人发静态文件时，把 `ADMIN_API_WEB_DIR` 设成空值，改由 nginx 托管：
 
@@ -269,7 +273,7 @@ server {
 - **想手工补一次前端**（例如不想等下次发版）：在本地 `pnpm web:install && pnpm web:build`，
   把 `web/dist` 传到应用目录的同名位置即可（CD 走的是同一套命令、同一份产物）。
 
-排障速查：
+### 管理后台排障
 
 | 现象 | 原因 / 处理 |
 |---|---|
@@ -281,7 +285,7 @@ server {
 | 只读端点 403 `forbidden` | 只读也有门槛（平台级信息要 240，群级要本群 120）；`/api/pending`、`/api/activities` 对够不着的群是**少返回**而不是 403 |
 | 审计 400 `bad_request` | `GET /api/audit` 非平台超管必须带 `?group=<群 ID>` |
 | 写端点 409 `conflict` | 这条入群申请已经被别人处理过（群管理后台 / 另一位管理员） |
-| 429 `rate_limited` | 兑换端点每分钟 10 次、会话每分钟 `ADMIN_API_RATE_LIMIT_PER_MINUTE`（默认 60） |
+| 429 `rate_limited` | 兑换端点每分钟 10 次、会话每分钟上限由热改项 `adminApiRateLimitPerMinute` 控制（默认 60） |
 | 接口 503 | 连着内存模式（没有数据库），或该数据源未装配 |
 | 想立刻踢掉所有人 | 重启机器人（会话只在内存里）或换 `ADMIN_API_SESSION_SECRET` |
 
@@ -344,13 +348,13 @@ docker compose up -d bot
 
 恢复后抽查关键表的条数（`SELECT COUNT(*) FROM join_requests` 之类）与备份时刻对得上。
 
-## 配置搬家：`.env` → 系统配置（ADR-0066）
+## 配置搬家：`.env` → 系统配置
 
 0.29.0 起，热改项（保留期 / 各种周期 / 部署监测 / 定时发言 / 管理后台会话·令牌·限流）**不再从
 `.env` 读**：默认值在代码里、生效值存在库里的 `platform_settings` 表。升级**不需要你做任何事**
 （启动时会自动导入，见第 2 步），但想让 `.env` 变干净就按这个顺序来：
 
-1. **先备份**（导入只写库、不碰 `.env`，但删行前留一份总没错）：
+1. **先备份你实际在用的那份 `.env`**（下面以放在 `data/.env` 为例；导入只写库、不碰 `.env`，但删行前留一份总没错）：
 
    ```bash
    cp data/.env data/.env.bak-$(date +%Y%m%d_%H%M%S)
@@ -387,130 +391,22 @@ docker compose up -d bot
 只写自己的 `data/startup-check.json` 与日志。
 
 所以「自检通过」不代表这次升级已经完成了那两笔启动副作用 —— 它们都发生在**正常启动**的那份进程里。
-要确认自检真的没写：按 [TODO.md](../TODO.md) §4.8 第 6 条，前后对比 `platform_settings` 的行数
+要确认自检真的没写：自检前后对比 `platform_settings` 的行数
 与 `notification_subscriptions` 的条数。
 
-## 活动卡片（§B3）
+## 活动统计图片（可选）
 
-活动卡片是 Markdown + 内嵌按钮，与入群申请共用三级降级（富消息 → 纯文本 → 回执）。
-**成员卡**（发到群里的那张）：
-
-```text
-## 迎新晚会
-材料学院迎新联欢，欢迎参加。
-
-活动群：654321
-报名：12 / 50
-候补：3 人
-截止：03-05 18:00
-报名限制：学院 环境 · 年级 22、23
-不接受：学院 化学与生命科学学院
-相关链接：[报名入口](https://example.com/signup)
-
-请点击下方按钮立即操作：
-[ 我要报名 ] [ 取消报名 ]
-[ 活动详情 ] [ 报名名单 ]     ← 「报名名单」只有管理者能看到
-[ 订阅 开 ]
-```
-
-另外三张子卡（按钮太多就不硬塞，按 `docs/CARD-STANDARD.md` 拆开）：
-
-- **配置卡**（`/activity create` 之后自动返回，也可点「配置」）：名额 `10/20/50/不限` + 自定义、
-  学院/年级限制子卡、截止（不限/自定义）、`递补 自动/手动`、`报名通知 开/关`、`提醒@全体 开/关`、
-  预览卡片、开放报名、取消活动、**绑定群**（列出全部绑定群 + 解绑，新增走 `/activity bind`）；
-  需要自由文本的（自定义名额 / 截止）是指令按钮，点击预填指令；
-- **管理卡**（点「管理」）：报名 X/Y、候补 N、**待释放名额 M**、学院分布（前 3）、年级分布、截止、
-  递补方式；按钮：报名名单、释放名额（**只在有冻结名额时出现**）、重发卡片、开关报名、取消活动、
-  统计图片（见下方「可选能力」）；
-- **名单卡**：每页 5 人（§卡片规范 v2），默认只列 `序号 姓名（班级）备注`（**不显示学号 / 学院**），
-  点「完整信息」才显示；候补区单独列出（最多 10 个 + 「还有 N 人」）；只有管理者可用。
-
-要点：
-
-- 活动可以**绑定多个群**（`activity_groups` 表；创建活动自动绑定创建群，私信里创建时用指定群号）：
-  **开放报名**与「重发卡片」会发到**所有绑定群**，操作者的私信回执列出各群的成功 / 失败结果；
-  `activities.group_id` 仍是「归属群」（创建地与权限依据）；绑定群全部解绑后回落到归属群；
-- 报名限制同时支持**白名单**（`allowColleges` / `allowYears`）与**黑名单**（`denyColleges` / `denyYears`），**黑名单优先**，留空表示不限；
-- 年级用**学号前两位**判断（`22`-`26`），学院用 `/profile` 的学院（可由班级库自动带出，匹配时允许「环境」匹配「环境科学与工程学院」）；
-- 报名要求 `/profile` 完整；名额满自动进候补；
-- **递补默认「手动释放名额」**：有人取消时名额被**冻结**（管理卡显示「待释放名额」），
-  管理员点「释放名额」才会「递补候补第一位」或（没有候补时）放回公开池；
-  `waitlistPromotion auto` 则取消后立刻自动递补；
-- **定时提醒**：管理员用 `/activity set <短码> remindAt MM-DD HH:mm` 设置提醒时间（`clear` 取消），
-  到点后在**所有绑定群**各广播一次提醒卡（去重键 `(活动, group:<群ID>, remind)`，重启不重发）；
-  扫描间隔由 `ACTIVITY_REMIND_INTERVAL_MS` 控制（默认 1 分钟）；活动已取消 / 已关闭 / 已过截止时只清提醒、不广播。
-- **满员广播**：**每次报名后恰好满员**时，以及**管理员把名额调小到「已满」**（名额 ≤ 已报名数 + 冻结名额）时，
-  往**所有绑定群**各发一张「活动已满 X/X」卡
-  （正文含「后续报名将自动进入候补队列（当前候补 N 人）」与截止时间），**每个群只发一次**
-  （复用 `activity_notifications` 去重，键为 `(活动, group:<群ID>, full)`；群消息不占用户私信额度）；
-- 活动（含短码/链接/限制/候补/冻结名额/绑定群）与报名记录都持久化，重启不丢；
-- 权限：创建/修改/开停/看名单/绑定群需要**群管理员及以上**，活动**发布者本人**也能管理自己发布的活动；普通成员只能报名/取消/看详情/订阅。
-
-### 消息落点（隐私优先）
-
-| 场景 | 群里 | 私信 |
-|---|---|---|
-| 群内报名成功 / 进候补 | **不发任何消息** | 结果 + 姓名 / 学号 / 班级 / 序号 / 人数 |
-| 群内报名未通过 | **不发任何消息** | **具体原因**（资料不全 / 不符合学院年级限制 / 已报名 / 已截止） |
-| 群内取消报名 | **不发任何消息** | 回执（manual 模式含「待释放名额 +1」）；被递补者收到「你已递补成功（当前 Y/Z）」 |
-| 私信里 `/activity join\|quit` | — | 原地回复（同上，可含完整信息） |
-| 私信发送失败（唯一例外） | `<@!申请人>` + 「私信发送失败，请先私聊机器人再试」（**不含任何结果**） | — |
-| 发布活动 | 成员卡（发到**所有绑定群**） | 操作者回执（各群发送结果 + 「机器人无法 @全体成员，如需通知全群请手动 @ 一条」+ 重发/关停入口） |
-| 满员广播 | 「活动已满 X/X」卡（每个绑定群一次） | — |
-| 订阅推送 | 不发 | 给**订阅者**私信活动卡 |
-| 活动变更 / 取消 | 不发 | 给**已报名 + 候补**私信 |
-
-排行榜式的「谁报名了」不再进群聊：群内只保留不含隐私的卡片（成员卡、已满卡、发布回执），
-个人资料只在私聊出现。
-
-私信失败（没私聊过机器人 / 关闭了「允许主动发送」）只记日志：群里最多回一条**不含结果**的提示，
-**绝不**把隐私原因或报名结果降级到群里。
-
-### 新活动订阅与通知额度
-
-- 订阅入口只在**卡片上**：`/notify` 面板的「活动通知 本群 / 全部」开关，或活动卡上的「订阅」按钮
-  （老指令 `/activity subscribe` 已删除）→ 该群发布新活动时私信你一张活动卡；
-- 通知**只发给订阅者与当事人**，不群发、也**不假装能 @全体成员**（真机实测 5 种写法都不生效）；
-- 去重：`activity_notifications` 的 `(活动, 用户, 类型)` 主键 → 同一活动同一类型只打扰一次（重启也不重复）；
-- 封顶：每人每天最多 `ACTIVITY_NOTIFY_DAILY_LIMIT` 条（默认 `3`，`0` = 不限制），超限只记日志；
-  这是为了不把官方主动私信额度（单用户每天 1000 条、单关系 20 qpm）打满。
-
-### 统计图片与 CSV 导出
-
-管理卡的「统计图片」和名单卡的「导出 CSV」是两个**只对管理者开放**的查看/导出入口：
-
-- **统计图片**（`cb:activity:stats`）：渲染一张 PNG（宽度 720、高度自适应）并发到活动群，
-  内容为标题、`报名 X/Y`、`候补 N`、`待释放名额 M`、`截止`、学院分布与年级分布（横向条形 + 人数）；
-  操作者随后收到一张「已发送统计图片」卡；
-- **导出 CSV**（`cb:activity:export`）：列固定为 `序号,姓名,学号,班级,学院,备注,候补`（候补行最后一列 `候补`），
-  以代码块**私信给操作者本人**（群里不回执内容——学号 / 班级 / 学院都属于隐私字段）；
-  名单超过单条消息长度上限时不硬塞，改为私信提示用 `/export #短码` 拿完整文件。
-
-这两项都是**可选能力**，装配不上就降级，活动本身照常工作：
-
-| 情况 | 结果 |
-|---|---|
-| 没装 `@napi-rs/canvas`（可选原生依赖） | 「统计图片」按钮不生成；直接调用回调 → **文字统计卡** |
-| 系统没有中文字体、也下载不到字体 | 同上（先试 `ACTIVITY_STATS_FONT_URL`，仍失败就降级） |
-| 图片上传 / 发送失败 | 渲染成功也降级为**文字统计卡**（拿到数据比拿到半张图重要） |
-| 导出服务未装配 | 按钮不生成；调用回调提示「导出服务未装配」 |
-
-字体策略：**系统优先**（Windows `msyh.ttc`、Linux `NotoSansCJK*` / `wqy-*`、macOS 苹方），
-找不到才从 `ACTIVITY_STATS_FONT_URL`（默认 Noto Sans SC 官方发布地址）下载并缓存到
-`data/fonts/`（`data/` 已 gitignore，**字体缓存不随包提交**）。容器里想真正出图：
+统计图片需要绘图依赖和中文字体，缺任何一个都会自动改成文字统计卡，活动本身不受影响。
 
 ```bash
-pnpm add @napi-rs/canvas              # 可选依赖；装不上只会降级，不影响启动
-# 也可以指向自建镜像的字体地址（留空 = 只用系统字体）
-ACTIVITY_STATS_FONT_URL=https://example.com/NotoSansSC-Regular.otf
+pnpm add @napi-rs/canvas                                    # 绘图依赖；装不上不影响启动
 ```
 
-> 官方群图片上传没有「multipart 直传字节」接口：群聊富媒体上传
-> （`POST /v2/groups/{group_id}/files`）只接受 `url` 直传或分片上传合并。本地渲染的 PNG 没有公网 URL，
-> 因此走分片（`upload_prepare` → 逐片 `PUT` → `upload_part_finish` → 带 `upload_id` 合并），
-> 拿到 `file_info` 后用 `msg_type: 7` 发送。端点可在 `QQOfficialEndpoints` 覆盖。
+- 字体**优先用系统自带的**（Windows 雅黑、Linux `NotoSansCJK*` / `wqy-*`、macOS 苹方），找不到才从热改项
+  `activityStatsFontUrl`（默认 Noto Sans SC 官方地址）下载，缓存到 `data/fonts/`；
+- 换成自己的字体地址：私信 `/config set activityStatsFontUrl <地址>`；值留空表示只用系统字体。
 
-## 只跑一份进程（单实例闸，ADR-0064）
+## 只跑一份进程
 
 同一个应用目录**只能有一份** `node dist/main.js`。两份同时在跑的后果不是「多发一条通知」这么轻：
 各自连网关、各跑一套周期任务（定时发言会重复发言）、同时写同一个 SQLite，
@@ -529,7 +425,7 @@ ps -ef | grep "dist/main.js" | grep -v grep
 - 发现有两份时的处理：确认部署已完成（FTP 传完），然后
 
 ```bash
-cd /www/wwwroot/qqbot
+cd /path/to/qq-group-ops
 pkill -f "dist/main.js"          # 两份都停
 sleep 2
 ps -ef | grep "dist/main.js" | grep -v grep     # 应无输出
@@ -537,7 +433,7 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应无输出
 ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 ```
 
-## 应急：临时停机 / 静默（`/stop`，ADR-0070）
+## 应急：让机器人先闭嘴（`/stop`）
 
 机器人正在**乱发消息 / 误处罚 / 刷屏**时，先让它停手，再慢慢查：
 
@@ -558,9 +454,74 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 - 停机那档之后进程就停在那儿了 —— **没有任何自动拉起**（自我重启助手只服务 `/restart` 与部署）。
   长期可用就用 systemd `Restart=always` / pm2 / docker `restart: unless-stopped` 这类守护。
 
-## 手工救急：包化部署（ADR-0065）
+## 启动自检、降级与回滚
 
-从这一版起 CD 不再逐文件同步，而是**两个文件、两段上传**：
+**模块降级**：启动时按**功能域**逐个加载，某个模块（群规则 / 活动 / 通知中心 / 处罚与申诉 …）加载失败
+**不会让机器人起不来** —— 它被标成降级，该功能域的指令、按钮、事件与周期任务一律拒绝执行并回
+「功能不可用 + 原因」，其它功能照常。诊断与恢复入口（`/help`、`/menu`、`/status`、`/restart`、`/migrate`）
+不受影响；超管可在 `/status proc` 或拒绝卡上点「重试加载」，修好数据不用重启。
+
+**启动报告**：启动时有模块降级或数据迁移失败，会私信订阅了「启动报告」话题的超管（默认开、可退订）。
+
+**重启 / 自动部署前的自检（`--check`）与回滚**：自检在**旧进程退出之前**跑 —— 跑不过就**不退出**，
+最坏只是「这次重启没生效」，不会变成「旧进程没了、新进程又起不来」。
+
+```text
+把新版本交给服务器 → /restart 或部署监测触发重启
+  1. 旧进程先 flush 写队列，然后自己跑 `node dist/main.js --check`
+     （只做初始化：读配置 / 连库 / 建表 / 加载各模块；不接网关、不起定时器、不发重启回执）
+     → 结果写 data/startup-check.json
+  2. 自检通过 → 拉起自我重启助手 → 优雅退出 → 助手拉起新进程
+  3. 自检不过 → **不退出**：
+     · 坏构建挪进 data/dist-broken/，从 data/dist-backup/ 换回上一次能起来的构建
+     · 记下这个版本，部署监测不再重试同一版本（版本一变重新给机会）
+     · 私信一张「重启已取消」卡（手动→发起人；自动→全部全局超管），带两个按钮：
+       「再次检查」只跑自检不重启；「强制重启」跳过自检直接换版本
+  4. 手动再发 `/restart` 会**再检查一次**（不是跳过）；换版本后自检通过则自动清掉失败记录
+```
+
+- 快照在**每次初始化成功后**刷新（`data/dist-backup/`：`dist/` + `package.json` + `pnpm-lock.yaml` + manifest），只保留一份；
+- 自检的判据是**硬失败**（配置 / 数据库 / 建表 / 装配期抛错）；模块降级与迁移问题只写进结果文件 ——
+  它们已经由模块隔离兜住，不该拦住升级；
+- 助手侧还会**再跑一次**同样的自检后才拉起（兜「自检通过之后环境又变了」）；新进程起来 3 秒内又挂掉时，
+  助手写 `data/restart-failed.json` 留证据；
+- **边界**：`node_modules` 不参与回滚（依赖大改时仍需人工处理）；第一次部署还没有快照时，
+  自检不过是「不退出 + 私信」，没有版本可回。回滚过的机器人启动时会私信超管：当前版本 + 回滚原因。
+
+## 定时任务与自动重启
+
+**统一计时**：全项目只跑一个定时器，周期由热改项 `scanIntervalMs` 决定（默认 60 秒；`0` = 关闭所有周期任务）。
+保留清理（24 小时）、活动提醒、申诉超时轮转、待审批申请 TTL（**每轮**检查，过期申请立刻从 `/pending` 消失）、
+部署监测都注册到这个节拍上；活动提醒与申诉轮转每轮都检查（精度即扫描周期），保留清理按 24 小时节拍。
+一轮内**串行**执行，单个任务抛错不影响其它任务；上一轮没跑完时这一轮跳过（不叠加）。
+
+**部署监测（默认开；热改项 `autoRestartOnDeploy` 关）**：下面说的是逐文件上传（`mode=files`）时怎么判断「新版本已传完」；
+默认的产物包部署见「[手工救急：包化部署](#手工救急包化部署)」。两条一起用：**CD 侧把 `package.json`（版本标记）拆成最后单独一段上传**（ADR-0057），
+所以「服务器上的版本号变了」严格等于「代码已经全部就位」；服务器侧再加一道
+**构建指纹**判据（`distFingerprint()`，只哈希相对路径 + 文件内容，不看 mtime）——
+版本号变了但指纹与启动时一致 → 说明这份进程已经跑着最新代码（它是在「代码已落地、
+`package.json` 还没落地」的窗口里启动的），**不再排重启**（真机报过「一次部署跳两次」）。
+
+```text
+1. 版本号变了（且 dist/ 指纹也变了）→ 私信全部全局超管：当前版本 → 新版本，计划 N 分钟后自动重启
+2. 卡片两个按钮：「取消自动重启」（同一版本不再提醒） / 「立即重启」
+3. 到点没人取消 → 走 /restart 的同一套自我重启流程（受理后同一目标版本不再排第二轮）
+4. 重启完成 → 给全部全局超管发回执（v0.20.0 → v0.21.0、本次启动时间、耗时）
+```
+
+- 宽限期默认 10 分钟（`deployRestartDelayMinutes` 设为 `0` = 检测到就重启，仍先发通知卡）；
+- **前提**：机器人的工作目录 = FTP 上传目标目录，否则读不到新版本；
+- 指纹读不到（源码直跑、`dist/` 缺失）时**退回纯版本号判据**：宁可多提醒一次，也不能漏掉真部署；
+- **受理过重启的目标版本不再排第二轮**：受理 ≠ 旧进程已经退出（还有自检 + 拉起助手 + 等新进程
+  起来的几秒），不记住就会把同一次部署看两遍（真机报过「一次部署通知两次、改版两次」，间隔 5s）；
+  手动 `/restart` 排好助手后也回写这份记忆，免得与自动重启撞成两次；
+- 没被受理（`requestRestart` 返回 false，例如重启钩子没装配）时保留待重启状态、
+  延后 5 分钟重试，并私信超管说明；**受理之后**助手再出问题（起不来 / 起来就报错）→
+  拦掉同一版本的自动重试、私信超管，旧进程不退出（`data/restart-failed.json`）。
+
+## 手工救急：包化部署
+
+CD 默认不逐文件同步，而是**两个文件、两段上传**：
 
 | 文件 | 谁写 | 作用 |
 |---|---|---|
@@ -606,7 +567,7 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 **B. 手工解包（CD 完全不可用时）**
 
 ```bash
-cd /www/wwwroot/qqbot
+cd /path/to/qq-group-ops
 cp data/.env data/.env.bak-$(date +%Y%m%d_%H%M%S)
 tar -xzf incoming/deploy-<版本>.tgz -C /tmp/new-<版本>          # 包里是 dist/ web/dist/ scripts/ …
 rm -rf dist web/dist scripts && mv /tmp/new-<版本>/{dist,web,scripts} .   # 其余文件（.env/data/logs）不动
@@ -623,7 +584,7 @@ nohup node dist/main.js >> logs/stdout.log 2>&1 &               # 用你平时�
 ### 怎么手动应用一个包（CD 挂了 / 只想手工上一次）
 
 ```bash
-cd /www/wwwroot/qqbot
+cd /path/to/qq-group-ops
 
 # ① 把两个文件放好（版本号换成你要上的那个；`incoming/` 与 dist/ 同级）
 ls -l incoming/deploy-<版本>.tgz incoming/deploy-<版本>.json   # 都应该有
@@ -632,7 +593,7 @@ ls -l incoming/deploy-<版本>.tgz incoming/deploy-<版本>.json   # 都应该�
 sha256sum incoming/deploy-<版本>.tgz
 grep -o '"sha256":[^,]*' incoming/deploy-<版本>.json
 
-# ③ 剩下的交给机器人：下个扫描周期（SCAN_INTERVAL_MS，默认 1 分钟）它会校验并私信超管
+# ③ 剩下的交给机器人：下个扫描周期（scanIntervalMs，默认 1 分钟）它会校验并私信超管
 #    「发现新版本 · 计划 N 分钟后自动应用并重启」；想马上上线就点卡上的「立即应用并重启」，
 #    想先不上就点「取消自动应用」（这份投递会被放弃，两个文件改名 *.cancelled-<ts> 留证）。
 #    想立刻看结果：
@@ -647,7 +608,7 @@ cat data/deploy-state.json            # 当前生效 / 上一个版本
 （都是「重新应用 `data/packages/` 里的上一个包」，同一套校验）。手工等价操作：
 
 ```bash
-cd /www/wwwroot/qqbot
+cd /path/to/qq-group-ops
 cat data/deploy-state.json            # 看 previousVersion / previousSha
 ls -l data/packages/                  # 上一个包还在不在（只保留最近 3 个）
 # 把归档里的包当成新投递重新放一份（sha256 用归档包的实算值）
@@ -679,7 +640,7 @@ tar -xzf data/packages/deploy-<上一个版本>.tgz -C /tmp/peek dist/build-info
 手工清（例如怀疑上传被跳过、版本号升了代码没升）：
 
 ```bash
-cd /www/wwwroot/qqbot
+cd /path/to/qq-group-ops
 ls -l ftp-sync-state-*.json 2>/dev/null      # 有就说明还在
 rm -f ftp-sync-state-*.json                  # 四个一起清
 # 下一轮 CD 会因此全量上传（一次性，不是每次都全量）
@@ -691,7 +652,7 @@ rm -f ftp-sync-state-*.json                  # 四个一起清
 `dist/adminApi/backend.js` 却是旧的）。**部署后**在服务器上跑这三条，三条都必须 ≥ 1：
 
 ```bash
-cd /www/wwwroot/qqbot
+cd /path/to/qq-group-ops
 grep -c boundGroupIds dist/adminApi/backend/permissions.js   # 后台群列表用绑定表当权威来源
 grep -c 定时发言总开关 dist/modules/settings/settingDefinitions.js   # 定时发言总开关
 grep -c isStartupCheck dist/main.js                     # 自检进程不参与单实例锁
@@ -699,7 +660,7 @@ grep -c isStartupCheck dist/main.js                     # 自检进程不参与�
 
 - 任何一条是 `0` → 这次上传/替换**没真的生效**；先看 `data/deploy-receipt.json` 与日志，
   再按上面的「清理 FTP 同步状态」处理，然后重新发布。
-- 2026-10-04 的真机基线是 `2 / 1 / 5`（三条都 ≥ 1 即通过；数字随代码变，别当成固定值）。
+- 当前代码构建出来是 `2 / 1 / 5`；数字随代码变，只要三条都 ≥ 1 就算通过。
 - 另外看一眼 `dist/build-info.json` 与 `/healthz` 的 `distFingerprint` 是否一致 ——
   不一致说明「进程跑的产物」与「磁盘上的产物」不是同一份（等重启或重新部署）。
 

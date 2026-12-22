@@ -30,6 +30,8 @@ infra/                      外部世界：qq/（官方接口与网关）、db/�
 kernel/                     与业务无关的基础：事件类型、日志、配置、枚举、模块健康、定时器
 ```
 
+管理后台网页在 `web/`，是独立的 Vite + Vue 3 项目，只通过管理 API 的 HTTP 接口与后端交互，不引用 `src/`。
+
 只能引用同层或更低层。下层需要上层能力时，在下层声明一个最小接口，由 `app/` 注入实现。
 
 ## 功能模块
@@ -90,7 +92,6 @@ modules/<功能>/
 - TypeScript 提供类型安全，适合长期维护和多人协作。
 - 自研轻量核心不绑定具体机器人框架，业务服务可以脱离 QQ 平台测试。
 - 官方 API 接入层通过 `AsyncTransport` 抽象，生产使用 `fetch`，测试使用 fake transport。
-- 后续如果接入 WebSocket 网关，只需新增 gateway 适配器，不修改业务服务。
 
 ### 2. 为什么还需要自研 `QQOfficialClient`？
 
@@ -101,7 +102,8 @@ modules/<功能>/
 ### 3. 为什么默认 SQLite、同时支持 PostgreSQL？
 
 - 默认 SQLite（Node.js 24 内置 `node:sqlite`）：零配置、单文件，`pnpm dev` 开箱即用，适合单进程机器人。
-- 可选 PostgreSQL 16：多实例、高并发、大数据量场景使用。
+- 可选 PostgreSQL 16：数据量大，或希望用现成的数据库备份与监控时使用。
+- 不论哪种数据库，**机器人都只能运行一个实例**：状态缓存在内存里，两个进程会互相看不到对方的改动。
 - 两种数据库共用同一套仓储 SQL：仓储按 PostgreSQL 风格书写（`$1` 占位符、`ON CONFLICT ... DO UPDATE`），由 `SqliteQueryable` 做方言转换，避免维护两套代码。
 - 持久化采用「内存缓存 + 写穿透」：读路径同步走内存，写路径进入 `WriteQueue` 顺序落库，启动时全量载入。
 
@@ -110,10 +112,10 @@ modules/<功能>/
 - 群聊消息可能包含个人信息甚至敏感个人信息。
 - 长期保存原文会显著增加合规和安全风险。
 - 默认只保存审核结果、规则命中、操作人和时间；需要原文追溯时短期保留并自动删除。
-- 实现：本群 `/rules set rawMessageRetentionDays <天数>`（`RAW_MESSAGE_RETENTION_DAYS`）开启后，
+- 实现：用 `/config set rawMessageRetentionDays <天数>` 或本群 `/rules set rawMessageRetentionDays <天数>` 开启后，
   只把**触发处罚的那条消息**（单行截断 ≤200 字）存进 `punishment_records.message_excerpt`，
   仅用于审核员 / 当事人的**私信卡片**（群里那张处罚通知不带原文，也不写命中的具体规则）；
-  到期由 `RetentionService` 只清原文，处罚记录本身继续按 `AUDIT_LOG_RETENTION_DAYS` 保留。
+  到期由 `RetentionService` 只清原文，处罚记录本身继续按热改项 `auditLogRetentionDays` 保留。
 
 ### 5. 为什么权限分成「全局超管」和「本群超管」？
 
@@ -121,21 +123,18 @@ modules/<功能>/
 - 本群超级管理员（`/perm grant gsuper`）只在被授权的群内等价于 `super_admin`，用来把「这个群的负责人」和「平台运维」分开，避免群级管理员获得跨群能力。
 - 角色全部手工配置：官方成员接口虽然返回 `member_role`（`owner`/`admin`/`member`），但属于内邀白名单能力（未开通返回 11253），因此不做自动映射（见 DECISIONS.md 的 ADR-0029）。
 
-## 待验证的架构风险
+## 官方能力的边界
 
-- 官方 bot 全量消息是否需要申请或群主开启。
-- 官方 bot 撤回他人消息的权限边界。
-- 好友申请 / 群邀请是否有可调用的审批接口。
-- 官方 API 的频率、配额和可管理群数量。
-- 个人开发者账号的群聊权限范围。
+已经确认的：
 
-已按官方文档核对（见 ADR-0025）：
+- 普通消息要能收到，需要群管理员在机器人资料页开启「接收所有消息」；没开启时只能收到 @ 机器人的消息。
+- 机器人无法 @全体成员（见 DECISIONS.md 与 [真机速查清单](./REAL-MACHINE-CHECKLIST.md) 的 R17）。
+- `batch_remove_members`（移出群）与 `member_blacklist`（官方黑名单）只对白名单机器人开放，未开通返回 `11253`。加入官方黑名单要求目标不在群里，所以顺序是先移出、再拉黑。
+- `restrict_chat_setting`（禁言）每分钟最多 60 次，最长 30 天。
+- 审批接口 `approval_join_request` 与申请列表 `join_request_list` 的请求形状见 ADR-0025。
 
-- `restrict_chat_setting`：请求体为 `{ members: [{ op, member_openid, mute_expire_at }] }`，限频 60 QPM，最长 30 天。
-- `batch_remove_members`：请求体为 `{ member_openids }`，**仅白名单机器人可用**（错误码 11253）。
-- `member_blacklist`：请求体为 `{ op: "add" | "del", member_openids }`，同样**仅白名单机器人可用**；
-  加入黑名单要求目标不在群中，因此本项目的顺序是「先移出群、再拉黑」。
-- `approval_join_request`：请求体为 `{ op, join_request_id, reject_reason }`。
-- `join_request_list`：返回 `{ list, next_cursor }`。
+还没确认的，取证方法见 [TODO.md](../TODO.md) §4.4：
 
-这些能力仍需在真实群验证一次端到端行为（权限、配额与实际生效范围）。
+- 是否向普通机器人开放文本、图片内容安全接口；
+- 好友申请、群邀请有没有可调用的审批接口；
+- 用户自己撤回消息有没有事件通知。
