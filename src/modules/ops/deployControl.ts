@@ -1,4 +1,4 @@
-import type { DeployControl, DeployPending } from "./deployWatcher.js";
+import type { DeployControl, DeployPending } from "./deployTypes.js";
 
 /**
  * 把多个部署控制面合成一个（包模式 + 逐文件模式）。

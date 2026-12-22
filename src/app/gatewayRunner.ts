@@ -2,7 +2,7 @@ import type { EventGateway } from "../infra/qq/eventGateway.js";
 import { isRateLimitedError } from "../infra/qq/qqOfficial.js";
 import { PlatformLevel } from "../kernel/enums.js";
 import { getLogger } from "../kernel/logger.js";
-import type { Runtime } from "./runtime.js";
+import type { Runtime } from "./runtimeTypes.js";
 import type { QQEvent } from "../kernel/events.js";
 import { withGroupMention } from "../bot/groupMention.js";
 import type { RichMessage } from "../bot/richMessages.js";
