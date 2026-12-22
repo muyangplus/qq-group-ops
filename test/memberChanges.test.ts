@@ -121,6 +121,25 @@ describe("进出事件与再次申请的提示", () => {
     runtime.seedSuperAdminNotifications();
   });
 
+  it("被邀请进群的人也算新人，按「只查新人」拦广告", async () => {
+    runtime.configStore.setOverride({
+      groupId: "g1",
+      blockLinks: true,
+      adNewcomerDays: 7,
+    });
+    const send = (userId: string) =>
+      runtime.router.handle({
+        type: "group_message",
+        groupId: "g1",
+        userId,
+        messageId: `m-${userId}`,
+        content: "https://ad.example.com",
+      });
+    runtime.memberChanges.recordJoin("g1", "invited", new Date());
+    expect((await send("invited")).action).toBe("recall");
+    expect((await send("veteran")).action).toBe("allow");
+  });
+
   it("离群只记录，不发私信；同类事件每次都回调", async () => {
     await emit("GROUP_MEMBER_REMOVE", {
       group_openid: "g1",
