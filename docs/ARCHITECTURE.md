@@ -55,6 +55,7 @@ kernel/                     与业务无关的基础：事件类型、日志、�
 | `announcements` | 定时发言 | `/announce` |
 | `privacy` | 个人数据导出 / 匿名化、保留期清理 | `/data` |
 | `lookup` | 跨模块只读查询 | `/whois` |
+| `faq` | 私信常见问答 | `/faq` |
 | `guide` | 帮助、菜单、欢迎语、自检 | `/help` `/menu` `/test*` |
 | `ops` | 状态、重启、停机、部署、备份、数据迁移 | `/status` `/restart` `/stop` `/start` `/migrate` |
 
