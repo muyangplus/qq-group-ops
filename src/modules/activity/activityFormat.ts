@@ -1,17 +1,8 @@
 /** 活动指令的用法文案与参数解析。 */
 
 import { parseList } from "../../bot/commandKit.js";
-import { ActivityStatus } from "../../kernel/enums.js";
 import { normalizeYear } from "../profile/userProfiles.js";
-import type { Activity, ActivityLink } from "./activity.js";
-
-/** 活动列表卡的分组标题（报名中 / 草稿 / 已结束）。 */
-export function listGroupOf(activity: Activity): "报名中" | "草稿" | "已结束" {
-  if (activity.status === ActivityStatus.Open) {
-    return "报名中";
-  }
-  return activity.status === ActivityStatus.Draft ? "草稿" : "已结束";
-}
+import type { ActivityLink } from "./activity.js";
 
 export const ACTIVITY_USAGE = [
   "用法：",
@@ -28,37 +19,6 @@ export const ACTIVITY_USAGE = [
   "  /activity info <#活动短码>                 活动详情",
   "  /activity signups <#活动短码>              报名名单（群管理员/发布者）",
 ].join("\n");
-
-/** 改到这些字段时，给已报名 + 候补私信一次变更通知（去重 + 每日封顶）。 */
-export const ACTIVITY_NOTIFY_FIELDS = new Set([
-  "title",
-  "标题",
-  "desc",
-  "description",
-  "描述",
-  "capacity",
-  "名额",
-  "group",
-  "群号",
-  "link",
-  "链接",
-  "links",
-  "链接列表",
-  "closeat",
-  "截止",
-  "waitlistpromotion",
-  "递补",
-  "allowcolleges",
-  "允许学院",
-  "denycolleges",
-  "禁止学院",
-  "不允许学院",
-  "allowyears",
-  "允许年级",
-  "denyyears",
-  "禁止年级",
-  "不允许年级",
-]);
 
 export const ACTIVITY_SET_USAGE = [
   "用法：/activity set <#活动短码> <字段> <值>",
