@@ -31,6 +31,8 @@ export const ACTIVITY_SET_USAGE = [
   "  links clear                               清空链接",
   "  allowColleges / denyColleges <学院列表>     学院白名单 / 黑名单",
   "  allowYears / denyYears <年级列表>           年级白名单 / 黑名单（22/23/…）",
+  "  questions <题目>                          报名时多问几项，写法：",
+  "      组别=A组/B组；尺码=S/M/L；备注（选填）",
   "",
   "绑定群（发布与满员广播的目标群，可多个）：",
   "  /activity bind <#活动短码> <群号|#群短码>     绑定",

@@ -173,10 +173,12 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `audit_records` | 审计记录 |
 | `user_profiles`、`class_aliases` | 个人资料、班级 / 学院 / 专业别名 |
 | `activities`、`activity_details`、`activity_settings`、`activity_groups` | 活动本体、短码与限制、扩展设置、绑定群 |
-| `activity_registrations`、`activity_waitlist` | 报名、候补 |
+| `activity_registrations`、`activity_waitlist`、`activity_answers` | 报名、候补、附加问题的答案 |
+| `group_member_changes` | 成员进群、离群记录 |
 | `polls`、`poll_votes` | 群投票、选票 |
 | `activity_notifications`、`activity_subscriptions` | 活动通知去重与每日计数、旧版活动订阅 |
 | `notification_subscriptions`、`notification_deliveries` | 通知订阅、投递记录 |
+| `private_faqs` | 私信常见问答（全平台一份） |
 | `menu_deliveries` | 私信首次菜单的去重 |
 | `platform_settings` | 热改项的覆盖值 |
 | `admin_api_tokens` | 后台一次性登录令牌（只存哈希） |

@@ -18,6 +18,8 @@ export interface AdminApiActivityItem {
   createdAt: string;
   /** 报名截止时间（ISO）；未设置时缺省。 */
   closeAt?: string;
+  /** 报名附加问题，写法同 `/activity set questions`；没有时缺省。 */
+  questions?: string;
   group: AdminApiEntityRef;
   /** 发布 / 广播目标群；没有任何绑定行时回落到归属群，至少一项。 */
   boundGroups: AdminApiEntityRef[];
@@ -52,7 +54,8 @@ export interface AdminApiActivitySettingField {
     | "toggle"
     | "list"
     | "years"
-    | "mode";
+    | "mode"
+    | "questions";
   /** 指令层也接受的别名（含中文）。 */
   aliases: string[];
   /** 能否用 `clear` 清空 / 复位。 */

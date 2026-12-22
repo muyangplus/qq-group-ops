@@ -19,6 +19,7 @@ import {
   MessageJudge,
   type MessageVerdict,
   type ModerationPlan,
+  type VerdictLookups,
 } from "./messageVerdict.js";
 import { type ExecutionResult, PlanExecutor } from "./planExecutor.js";
 import type { RuleEngine } from "./ruleEngine.js";
@@ -66,8 +67,19 @@ export class MessageGuardService {
     private readonly punishments?: PunishmentService,
     /** 黑名单（§A5 / §B2）：勾选「拉黑」时使用。 */
     blacklist?: BlacklistService,
+    /** 进群时间与自己管的群号，供拦广告用。 */
+    lookups: Omit<VerdictLookups, "offensesSince"> = {},
   ) {
-    this.judge = new MessageJudge(rules, configStore, permissions);
+    this.judge = new MessageJudge(rules, configStore, permissions, {
+      ...lookups,
+      // 没有处罚记录就数不出第几次，这时不加重
+      ...(punishments
+        ? {
+            offensesSince: (groupId, userId, since) =>
+              punishments.offenseTimes(groupId, userId, since),
+          }
+        : {}),
+    });
     this.executor = new PlanExecutor(api, blacklist);
   }
 
@@ -111,19 +123,26 @@ export class MessageGuardService {
       createdAt: utcNow(),
     });
     if (punishmentCode !== undefined) {
-      await this.punishments?.markExecuted(punishmentCode, detail);
+      // 仅警告的记录只为数次数：不逐条打扰审核员
+      await this.punishments?.markExecuted(punishmentCode, detail, {
+        notify: hasPenalty(verdict.plan),
+      });
     }
     return { groupId, userId, messageId, action, matches, executed, detail };
   }
 
-  /** 只有真的有处置动作才记录：纯警告没有可撤销的动作。 */
+  /**
+   * 有处置动作才记录：纯警告没有可撤销的动作。
+   * 开了屡犯加重时，警告也要记，否则数不出这是第几次。
+   */
   private async recordPunishment(
     message: IncomingMessage,
-    { plan, config, matches }: Hit,
+    { plan, config, matches, source, escalation, tail }: Hit,
   ): Promise<string | undefined> {
     if (
       !this.punishments ||
-      !(plan.recall || plan.mute || plan.kick || plan.blacklist)
+      tail ||
+      !(hasPenalty(plan) || escalation)
     ) {
       return undefined;
     }
@@ -131,8 +150,12 @@ export class MessageGuardService {
       groupId: message.groupId,
       userId: message.userId,
       actorId: "bot",
-      source: "keyword",
-      ruleReason: matches[0]?.reason ?? "",
+      source,
+      ruleReason:
+        (matches[0]?.reason ?? "") +
+        (escalation
+          ? `（${config.escalationDays} 天内第 ${escalation.level} 次）`
+          : ""),
       messageId: message.messageId,
       // 只有本群开启了消息保留才落库原文（默认 0 = 不保存，隐私优先；`-1` = 永久保留）
       ...(config.rawMessageRetentionDays !== 0
@@ -151,30 +174,31 @@ export class MessageGuardService {
 
   private async enforce(
     message: IncomingMessage,
-    { action, plan, config }: Hit,
+    verdict: Hit,
     punishmentCode: string | undefined,
   ): Promise<ExecutionResult> {
+    const { action, plan } = verdict;
     if (action === ModerationAction.Review) {
       return { executed: false, detail: "queued_for_review" };
     }
     return this.executor.execute(plan, message, () =>
-      this.sendWarning(message, plan, config.warningMessage, punishmentCode),
+      this.sendWarning(message, verdict, punishmentCode),
     );
   }
 
   private async sendWarning(
     { groupId, userId, messageId }: IncomingMessage,
-    plan: ModerationPlan,
-    warningMessage: string,
+    verdict: Hit,
     punishmentCode: string | undefined,
   ): Promise<void> {
+    const { warningMessage } = verdict.config;
     if (!this.richMessages) {
       await this.api.sendGroupMessage(groupId, warningMessage, messageId);
       return;
     }
     await this.richMessages.replyToGroup(
       groupId,
-      punishmentNotice(userId, plan, warningMessage, punishmentCode),
+      punishmentNotice(userId, verdict, punishmentCode),
       { msgId: messageId },
     );
   }
@@ -184,20 +208,23 @@ export class MessageGuardService {
  * 群里的「处罚通知」卡片：首行 @ 当事人，正文是处理动作与群规则文案。
  *
  * §隐私口径（2026-09-26 用户确认）：群里任何人可见，所以**不写命中的具体规则**
- * （关键词 / 正则都算隐私），也**不带消息原文**；这两样只出现在私信卡片里。
+ * （关键词 / 正则都算隐私，刷屏 / 链接这类只写类别），也**不带消息原文**；这两样只出现在私信卡片里。
  */
 function punishmentNotice(
   userId: string,
-  plan: ModerationPlan,
-  warningMessage: string,
+  { plan, config, kinds, escalation }: Hit,
   punishmentCode: string | undefined,
 ): RichMessage {
   return renderCard({
     title: "处罚通知",
     lines: [
       `<@!${userId}>`,
+      ...(kinds.length > 0 ? [`**原因**：${kinds.join("、")}`] : []),
       `**处理**：${describePlan(plan)}`,
-      `**群规则**：${warningMessage}`,
+      ...(escalation
+        ? [`**累计**：${config.escalationDays} 天内第 ${escalation.level} 次`]
+        : []),
+      `**群规则**：${config.warningMessage}`,
     ],
     ...(punishmentCode
       ? {
@@ -224,6 +251,11 @@ function appealButton(userId: string, punishmentCode: string): CardButton {
     permission: { type: 0, specifyUserIds: [userId] },
     unsupportTips: "当前 QQ 版本不支持按钮，请私聊机器人再试",
   };
+}
+
+/** 除了警告，还有没有别的处理。 */
+function hasPenalty(plan: ModerationPlan): boolean {
+  return plan.recall || plan.mute || plan.kick || plan.blacklist;
 }
 
 /** 把计划里的动作写成一行中文。 */

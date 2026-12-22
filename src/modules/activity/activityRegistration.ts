@@ -105,6 +105,9 @@ export class ActivityRegistrationDesk {
     const { activityId, userId } = input;
     const activity = this.store.get(activityId);
     this.assertCanJoin(activity, userId);
+    if (input.answers !== undefined && input.answers.length > 0) {
+      this.store.saveAnswers(activityId, userId, input.answers);
+    }
     if (isFull(activity, this.store.registrationsOf(activityId).length)) {
       const entry: ActivityWaitlistEntry = {
         activityId,
@@ -130,7 +133,8 @@ export class ActivityRegistrationDesk {
     };
   }
 
-  private assertCanJoin(activity: Activity, userId: string): void {
+  /** 现在能不能报名；报名未开放、已截止、已经报过都抛 `ActivityRuleError`。 */
+  public assertCanJoin(activity: Activity, userId: string): void {
     if (isRegistrationClosed(activity, utcNow())) {
       throw new ActivityRuleError(
         activity.status !== ActivityStatus.Open
@@ -165,6 +169,7 @@ export class ActivityRegistrationDesk {
       throw new Error("cannot cancel another user's registration");
     }
     this.store.removeRegistration(registrationId);
+    this.store.removeAnswers(registration.activityId, userId);
     return registration;
   }
 

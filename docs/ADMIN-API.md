@@ -62,6 +62,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `activity` | ✅ | ✅ | 活动与名单导出 |
 | `announce` | ✅ | ✅ | 定时发言 |
 | `alias` | ✅ | ✅ | 别名表 |
+| `private` | ✅ | ✅ | 私信常见问答 |
 | `settings` | ✅ | ✅ | 热改配置 |
 | `reports` | ✅ | | 报表与导出 |
 | `status` | ✅ | ✅ | 状态、周期任务、健康、模块重试 |
@@ -98,7 +99,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 
 | 端点 | 门槛 |
 |---|---|
-| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases` | 240 |
+| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases`、`/api/private/faqs` | 240 |
 | `GET /api/notify/topics`、`/api/notify/subscriptions`、`/api/rules/overrides` | 240 |
 | `GET /api/rules?group=` | 本群 120；全局规则（`__default__`）240 |
 | `GET /api/pending`、`/api/activities` | 按本群 120 裁剪，看不到的群不返回，不报错 |
@@ -158,7 +159,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 
 | 端点 | 说明 |
 |---|---|
-| `GET /api/pending` | 待审批列表，可按群过滤、分页；填过资料的申请人附 `profile`（学号打码） |
+| `GET /api/pending` | 待审批列表，可按群过滤、分页；填过资料的申请人附 `profile`（学号打码）；离开过本群的附 `left { at, byBot }`，`byBot` 为 `false` 表示 QQ 没说明原因 |
 | `POST /api/pending/:requestId/approve` | 通过。`:requestId` 可以是完整申请 ID 或 `#短码` |
 | `POST /api/pending/:requestId/reject { reason }` | 拒绝，`reason` 可留空 |
 | `POST /api/join/sync { group }` | 拉取官方申请队列，可重复执行 |
@@ -222,6 +223,10 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 
 `GET /api/aliases`、`PUT /api/aliases { alias, target }`、`DELETE /api/aliases/:alias`：班级 / 学院 / 专业别名，类型按班级库自动判断；没有加载班级库时返回 400。
 
+### 私信问答
+
+`GET /api/private/faqs`、`POST /api/private/faqs { question, answer, keywords?, enabled? }`、`PUT /api/private/faqs/:id`（只传要改的字段）、`DELETE /api/private/faqs/:id`，都要 240。写操作返回整份新列表。
+
 ### 活动（E1-d、E1-k）
 
 | 端点 | 说明 |
@@ -233,7 +238,7 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `POST /api/activities/:code/open`、`/close`、`/cancel` | 开放（向发布群发卡）、结束、取消 |
 | `POST /api/activities/:code/groups { group }` | 添加发布群，重复添加不报错 |
 | `DELETE /api/activities/:code/groups/:group` | 移除发布群；移除最后一个会回到所属群 |
-| `GET /api/activities/:code/export.csv` | 名单，默认清空学号、班级、学院；`full=1` 才带 |
+| `GET /api/activities/:code/export.csv` | 名单，默认清空学号、班级、学院和附加问题的答案；`full=1` 才带 |
 
 名额调小到满员时会广播「活动已满」，改动部分字段会私信已报名的人，与指令一致。
 
@@ -262,9 +267,10 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 
 ### 报表（E1-l）
 
-`GET /api/reports?group=&days=` 返回群活跃、审核量、活动报名、通知投递四块统计；`days` 为 1–90，默认 7，按本地日分组。
+`GET /api/reports?group=&days=` 返回群活跃、审核量、活动报名、通知投递、成员进出五块统计；`days` 为 1–90，默认 7，按本地日分组。
 `GET /api/reports/export.csv` 导出同一份数据。
 「群活跃」统计的是审批、处罚、报名、投递这类管理事件，**不是发言量**（见 ADR-0059）。
+成员进出是 `joined`、`left`（含机器人移出的）和 `totals.removed`（只算机器人移出的），不计入「群活跃」（见 ADR-0088）。
 
 ### 权限与身份（E1-m、E1-n）
 

@@ -29,6 +29,8 @@ export const router = createRouter({
     { path: "/rules", name: "rules", meta: { title: "群规则" }, component: () => import("@/views/RulesView.vue") },
     // 别名表是平台级数据（只给平台超管 240）：入口在超管那组导航里
     { path: "/aliases", name: "aliases", meta: { title: "别名" }, component: () => import("@/views/AliasesView.vue") },
+    // 私信问答是平台级数据，入口在超管那组导航里
+    { path: "/private", name: "private", meta: { title: "私信" }, component: () => import("@/views/PrivateView.vue") },
     { path: "/activities", name: "activities", meta: { title: "活动" }, component: () => import("@/views/ActivitiesView.vue") },
     // 定时发言（P0）：每群群管 130 各自配本群，入口对所有人可见（页面里选自己够 130 的群）
     { path: "/announcements", name: "announcements", meta: { title: "定时发言" }, component: () => import("@/views/AnnouncementsView.vue") },

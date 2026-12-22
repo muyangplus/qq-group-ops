@@ -13,6 +13,7 @@ import {
   log,
   requireTitle,
   type Activity,
+  type ActivityAnswer,
   type ActivityEligibility,
   type ActivityRegistration,
   type ActivityWaitlistEntry,
@@ -20,6 +21,7 @@ import {
   type RegisterActivityInput,
   type UpdateActivityInput,
 } from "./activityCore.js";
+import type { ActivityAnswerRepository } from "./activityAnswerRepository.js";
 import type { ActivityDetailsRepository } from "./activityDetailsRepository.js";
 import { checkEligibility } from "./activityEligibility.js";
 import type { ActivityGroupRepository } from "./activityGroupRepository.js";
@@ -33,6 +35,7 @@ import {
 } from "./activityRegistration.js";
 import type { ActivityRepository } from "./activityRepository.js";
 import type { ActivitySettingsRepository } from "./activitySettingsRepository.js";
+import { SignupDrafts } from "./activitySignupForm.js";
 import { ActivityStore } from "./activityStore.js";
 import type { ActivityWaitlistRepository } from "./activityWaitlistRepository.js";
 
@@ -45,9 +48,11 @@ export {
 export { studentYear } from "./activityEligibility.js";
 export type {
   Activity,
+  ActivityAnswer,
   ActivityDetails,
   ActivityEligibility,
   ActivityLink,
+  ActivityQuestion,
   ActivityRegistration,
   ActivityRules,
   ActivityWaitlistEntry,
@@ -66,6 +71,8 @@ export type {
  *   资格校验在 `activityEligibility.ts`；其它模块只依赖这个类。
  */
 export class ActivityService {
+  /** 正在答附加问题、还没报上名的人。 */
+  public readonly signupDrafts = new SignupDrafts();
   private readonly store: ActivityStore;
   private readonly desk: ActivityRegistrationDesk;
   private readonly generateCode: () => string;
@@ -79,6 +86,7 @@ export class ActivityService {
       waitlistRepository?: ActivityWaitlistRepository | undefined;
       settingsRepository?: ActivitySettingsRepository | undefined;
       groupRepository?: ActivityGroupRepository | undefined;
+      answerRepository?: ActivityAnswerRepository | undefined;
     } = {},
   ) {
     this.store = new ActivityStore(
@@ -88,6 +96,7 @@ export class ActivityService {
         waitlist: options.waitlistRepository,
         settings: options.settingsRepository,
         groups: options.groupRepository,
+        answers: options.answerRepository,
       },
       queue,
     );
@@ -103,6 +112,7 @@ export class ActivityService {
   }
 
   public load(): Promise<void> {
+    this.signupDrafts.clear();
     return this.store.load();
   }
 
@@ -286,6 +296,16 @@ export class ActivityService {
 
   public register(input: RegisterActivityInput): ActivityRegistration {
     return this.desk.register(input);
+  }
+
+  /** 现在能不能报名（不看资格）；不能时抛 `ActivityRuleError`。 */
+  public assertCanJoin(activity: Activity, userId: string): void {
+    this.desk.assertCanJoin(activity, userId);
+  }
+
+  /** 附加问题的答案（人 → 答案），含候补。 */
+  public answersOf(activityId: string): ReadonlyMap<string, readonly ActivityAnswer[]> {
+    return this.store.answersOf(activityId);
   }
 
   /** 报名：名额没满 → 正式报名；满了 → 自动进候补（返回排位）。 */

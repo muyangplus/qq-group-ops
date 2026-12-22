@@ -24,6 +24,7 @@ import type { NotifyTopicLevelStore } from "../../modules/notifications/notifyTo
 import type { InstallerControl } from "../../modules/ops/deployInstaller.js";
 import type { DeployControl } from "../../modules/ops/deployWatcher.js";
 import type { PermissionService } from "../../modules/permissions/permissions.js";
+import type { PrivateFaqService } from "../../modules/faq/faqService.js";
 import type { ClassAliasService } from "../../modules/profile/classAliases.js";
 import type { UserProfileService } from "../../modules/profile/userProfiles.js";
 import type { GroupConfigStore } from "../../modules/rules/groupConfig.js";
@@ -154,6 +155,8 @@ export interface AdminApiBackendDeps {
   notifyTopics?: NotifyTopicLevelStore | undefined;
   /** 班级 / 学院 / 专业别名表（`/api/aliases` 的读写都走它，与 `/alias` 同一份数据）。 */
   classAliases?: ClassAliasService | undefined;
+  /** 私信常见问答（平台超管 240）；没装配时读写都回 503。 */
+  privateFaq?: PrivateFaqService | undefined;
   /** 身份映射（`/api/permissions` 把 QQ号 / #短码 解析成 openid）。 */
   identityMap?: IdentityMapService | undefined;
   /** 身份绑定表（`GET /api/identities` 的只读来源；不装配时退回内存映射）。 */

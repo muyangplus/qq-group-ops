@@ -3,6 +3,7 @@ import { ActivityStatus } from "../../kernel/enums.js";
 import { compareLabels } from "../../kernel/collation.js";
 import type {
   Activity,
+  ActivityAnswer,
   ActivityRegistration,
   ActivityService,
   ActivityWaitlistEntry,
@@ -74,6 +75,8 @@ export interface ActivityExportLike {
     registrations: readonly ActivityRegistration[];
     /** 候补名单（带「候补」标记，排在正式报名之后）。 */
     waitlist?: readonly ActivityWaitlistEntry[] | undefined;
+    /** 附加问题的答案（人 → 答案）。 */
+    answers?: ReadonlyMap<string, readonly ActivityAnswer[]> | undefined;
     operatorId: string;
   }): Promise<{ ok: boolean; text: string }>;
 }

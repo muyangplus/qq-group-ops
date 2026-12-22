@@ -16,6 +16,7 @@ import {
 import { AuditLogStore } from "../modules/audit/audit.js";
 import { ExportService } from "../modules/audit/export.js";
 import { BlacklistService } from "../modules/blacklist/blacklist.js";
+import { PrivateFaqService } from "../modules/faq/faqService.js";
 import { DisplayNameService } from "../modules/identity/displayNames.js";
 import { IdentityMapService } from "../modules/identity/identityMap.js";
 import { PublicProfileService } from "../modules/identity/publicProfiles.js";
@@ -155,6 +156,7 @@ export function createServices(
       waitlistRepository: repositories.activityWaitlist,
       settingsRepository: repositories.activitySettings,
       groupRepository: repositories.activityGroups,
+      answerRepository: repositories.activityAnswers,
     },
   );
   const activityCards = new ActivityCardService({
@@ -171,6 +173,10 @@ export function createServices(
     repositories.classAliases,
     writeQueue,
   );
+  const privateFaq = new PrivateFaqService({
+    repository: repositories.privateFaqs,
+    queue: writeQueue,
+  });
   const exportService = new ExportService(permissions, auditLog);
   const joinRules = new JoinRuleEvaluator();
   const notifyTopics = new NotifyTopicLevelStore(
@@ -252,6 +258,11 @@ export function createServices(
     richMessages,
     punishments,
     blacklist,
+    {
+      joinedAt: (groupId, userId) => joinAudit.lastApprovedAt(groupId, userId),
+      isKnownGroupNumber: (groupNumber) =>
+        identityMap.resolveGroupId(groupNumber) !== undefined,
+    },
   );
   const joinApproval = new JoinApprovalService(
     api,
@@ -370,6 +381,7 @@ export function createServices(
     activityCards,
     userProfiles,
     classAliases,
+    privateFaq,
     exportService,
     joinRules,
     joinSync,

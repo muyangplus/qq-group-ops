@@ -63,6 +63,7 @@ const PLATFORM_NAV: NavEntry[] = [
   { name: "status", label: "运行状态" },
   { name: "notify", label: "通知" },
   { name: "deliveries", label: "投递记录" },
+  { name: "private", label: "私信" },
   { name: "settings", label: "配置" },
   { name: "permissions", label: "权限" },
   { name: "identities", label: "身份" },

@@ -26,6 +26,10 @@ import {
   type ActivityNotificationRepository,
 } from "../modules/activity/activityNotificationRepository.js";
 import {
+  SqlActivityAnswerRepository,
+  type ActivityAnswerRepository,
+} from "../modules/activity/activityAnswerRepository.js";
+import {
   SqlActivityWaitlistRepository,
   type ActivityWaitlistRepository,
 } from "../modules/activity/activityWaitlistRepository.js";
@@ -89,6 +93,10 @@ import {
   SqlMenuDeliveryRepository,
   type MenuDeliveryRepository,
 } from "../modules/guide/menuDeliveryRepository.js";
+import {
+  SqlPrivateFaqRepository,
+  type PrivateFaqRepository,
+} from "../modules/faq/faqRepository.js";
 import { migrate, type MigrationResult } from "../infra/db/migrate.js";
 import {
   SqlNotificationDeliveryRepository,
@@ -248,6 +256,7 @@ export interface RepositorySet {
   permissions: PermissionRepository;
   activities: ActivityRepository;
   activityWaitlist: ActivityWaitlistRepository;
+  activityAnswers: ActivityAnswerRepository;
   activitySettings: ActivitySettingsRepository;
   activitySubscriptions: ActivitySubscriptionRepository;
   activityNotifications: ActivityNotificationRepository;
@@ -264,6 +273,8 @@ export interface RepositorySet {
   shortCodes: ShortCodeRepository;
   userProfiles: UserProfileRepository;
   classAliases: ClassAliasRepository;
+  /** 私信常见问答。 */
+  privateFaqs: PrivateFaqRepository;
   activityDetails: ActivityDetailsRepository;
   menuDeliveries: MenuDeliveryRepository;
   /** 群成员进出记录。 */
@@ -290,6 +301,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     permissions: new SqlPermissionRepository(db),
     activities: new SqlActivityRepository(db),
     activityWaitlist: new SqlActivityWaitlistRepository(db),
+    activityAnswers: new SqlActivityAnswerRepository(db),
     activitySettings: new SqlActivitySettingsRepository(db),
     activitySubscriptions: new SqlActivitySubscriptionRepository(db),
     activityNotifications: new SqlActivityNotificationRepository(db),
@@ -303,6 +315,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     shortCodes: new SqlShortCodeRepository(db),
     userProfiles: new SqlUserProfileRepository(db),
     classAliases: new SqlClassAliasRepository(db),
+    privateFaqs: new SqlPrivateFaqRepository(db),
     menuDeliveries: new SqlMenuDeliveryRepository(db),
     memberChanges: new SqlMemberChangeRepository(db),
     polls: new SqlPollRepository(db),
