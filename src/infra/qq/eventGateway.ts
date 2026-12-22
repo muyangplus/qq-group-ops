@@ -1,4 +1,4 @@
-import type { QQEvent } from "../../app/eventRouter.js";
+import type { QQEvent } from "../../kernel/events.js";
 
 export type EventHandler = (event: QQEvent) => void | Promise<void>;
 

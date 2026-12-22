@@ -10,7 +10,6 @@ import type {
 import { encodeCallback } from "../../bot/callbackData.js";
 import {
   escapeCardText,
-  renderCard,
   singleLine,
   CardButton,
   CardButtonStyle,

@@ -1,5 +1,16 @@
+import { clearKeywordsCard } from "../../src/modules/rules/ruleCommands.js";
+import { delKeywordCard } from "../../src/modules/rules/ruleCommands.js";
+import { keywordListCard } from "../../src/modules/rules/ruleCommands.js";
+import { punishToggleCard } from "../../src/modules/rules/ruleCommands.js";
+import { resetAllRulesCard } from "../../src/modules/rules/ruleCommands.js";
+import { resetRulePageCard } from "../../src/modules/rules/ruleCommands.js";
+import { rosterToggleCard } from "../../src/modules/rules/ruleCommands.js";
+import { ruleOverridesCard } from "../../src/modules/rules/ruleCommands.js";
+import { rulesCard } from "../../src/modules/rules/ruleCommands.js";
+import { rulesPanelCard } from "../../src/modules/rules/ruleCommands.js";
+import { toggleRulesCard } from "../../src/modules/rules/ruleCommands.js";
 import { FakeQQOfficialAPI } from "../../src/infra/qq/fakeQqOfficial.js";
-import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { CommandService } from "../../src/app/commandService.js";
 import { AuditLogStore } from "../../src/modules/audit/audit.js";
 import { GroupConfigStore } from "../../src/modules/rules/groupConfig.js";
 import { IdentityMapService } from "../../src/modules/identity/identityMap.js";
@@ -27,7 +38,7 @@ describe("rule menu refactor (§C)", async () => {
   let identityMap: IdentityMapService;
   let permissions: PermissionService;
   let api: FakeQQOfficialAPI;
-  let service: AdminCommandService;
+  let service: CommandService;
   let roster: MemberRoster;
 
   function buttonsOf(card: { rich?: { keyboard?: { content: { rows: Array<{ buttons: Array<{ id: string; label: string; action: { type: number; data: string } }> }> } } } }): Array<{ id: string; label: string; action: { type: number; data: string } }> {
@@ -87,7 +98,7 @@ describe("rule menu refactor (§C)", async () => {
         },
       },
     });
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -102,7 +113,7 @@ describe("rule menu refactor (§C)", async () => {
 
   it("never prints keyword words in cards; the list goes out as a private message", async () => {
     // 真机踩过：群规则卡片把违规词列在正文/按钮里 → 400「消息内容违规」，整张卡发不出去
-    const panel = service.rulesPanelCard("keyword", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "keyword", "g1", "admin");
     expect(panel.rich.markdown).toContain("共 1 条");
     expect(panel.rich.markdown).not.toContain("广告");
     const buttons = JSON.stringify(buttonsOf(panel));
@@ -111,14 +122,14 @@ describe("rule menu refactor (§C)", async () => {
     expect(buttons).toContain("cb:rules:keywords:g1:1");
 
     // 「看词表」→ 完整词表走私信；群内只回一张不带词的确认卡
-    const sent = await service.keywordListCard("g1", "admin", 1, "g1");
+    const sent = await keywordListCard(service.context, "g1", "admin", 1, "g1");
     expect(sent.ok).toBe(true);
     expect(sent.rich.markdown).not.toContain("广告");
     expect(api.sentPrivateMessages.at(-1)?.markdown).toContain("1. 广告");
   });
 
   it("shows current state on switch labels and toggles back to the same panel", async () => {
-    const panel = service.rulesPanelCard("toggle", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "toggle", "g1", "admin");
     const buttons = buttonsOf(panel);
     // 当前 = 开 → 标签显示「开」，点击后回包切换
     expect(buttons.find((button) => button.id === "wordFilterEnabled")?.label).toBe(
@@ -132,8 +143,7 @@ describe("rule menu refactor (§C)", async () => {
     });
     expect(panel.rich.markdown).toContain("过滤：开（继承全局）");
     // 点击 → 更新为关，并回到同一张子卡
-    const toggled = await service.toggleRulesCard(
-      "g1",
+    const toggled = await toggleRulesCard(service.context, "g1",
       "wordFilterEnabled",
       "off",
       "admin",
@@ -152,8 +162,7 @@ describe("rule menu refactor (§C)", async () => {
     // 真机踩过：回调里本来就带着群 id，代码却又按「私信指令」口径去反查 `#短码/绑定群号`——
     // 群没绑定过时反查失败，于是点了开关却回「私信中设置规则需要提供已绑定的群号」，
     // 且卡片已经写死「已更新」，看起来自相矛盾。
-    const result = await service.toggleRulesCard(
-      "g2",
+    const result = await toggleRulesCard(service.context, "g2",
       "wordFilterEnabled",
       "off",
       "root",
@@ -168,8 +177,7 @@ describe("rule menu refactor (§C)", async () => {
   });
 
   it("keeps the same menu and never claims「已更新」when the change fails", async () => {
-    const failed = await service.toggleRulesCard(
-      "g1",
+    const failed = await toggleRulesCard(service.context, "g1",
       "joinDecision",
       "乱填的值",
       "admin",
@@ -190,8 +198,7 @@ describe("rule menu refactor (§C)", async () => {
     const defaultOn = configStore.get("g2").wordFilterEnabled;
     expect(defaultOn).toBe(true);
 
-    const denied = await service.toggleRulesCard(
-      "__default__",
+    const denied = await toggleRulesCard(service.context, "__default__",
       "wordFilterEnabled",
       "off",
       "admin",
@@ -202,8 +209,7 @@ describe("rule menu refactor (§C)", async () => {
     expect(denied.rich.markdown).not.toContain("已更新");
     expect(configStore.get("g2").wordFilterEnabled).toBe(true);
 
-    const updated = await service.toggleRulesCard(
-      "__default__",
+    const updated = await toggleRulesCard(service.context, "__default__",
       "wordFilterEnabled",
       "off",
       "root",
@@ -216,7 +222,7 @@ describe("rule menu refactor (§C)", async () => {
   });
 
   it("toggles the multi-select punish actions from the card", () => {
-    const panel = service.rulesPanelCard("punish", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "punish", "g1", "admin");
     const buttons = buttonsOf(panel);
     const labels = buttons.map((button) => button.label);
     expect(labels).toContain("警告 开");
@@ -231,10 +237,10 @@ describe("rule menu refactor (§C)", async () => {
     expectWithinCardLimits(panel);
 
     // 点「禁言」→ 开；再点「撤回」→ 开（多选互不影响）
-    const muted = service.punishToggleCard("g1", "mute", "admin");
+    const muted = punishToggleCard(service.context, "g1", "mute", "admin");
     expect(configStore.get("g1").punishActions.mute).toBe(true);
     expect(muted.rich.markdown).toContain("禁言");
-    service.punishToggleCard("g1", "recall", "admin");
+    punishToggleCard(service.context, "g1", "recall", "admin");
     expect(configStore.get("g1").punishActions).toEqual({
       warn: true,
       recall: true,
@@ -244,12 +250,12 @@ describe("rule menu refactor (§C)", async () => {
     });
 
     // 再点一次「禁言」→ 关，其他动作不受影响
-    const unmuted = service.punishToggleCard("g1", "mute", "admin");
+    const unmuted = punishToggleCard(service.context, "g1", "mute", "admin");
     expect(configStore.get("g1").punishActions.mute).toBe(false);
     expect(unmuted.rich.markdown).toContain("撤回");
 
     // 普通成员点不动
-    const denied = service.punishToggleCard("g1", "kick", "member");
+    const denied = punishToggleCard(service.context, "g1", "kick", "member");
     expect(denied.ok).toBe(false);
     expect(configStore.get("g1").punishActions.kick).toBe(false);
   });
@@ -257,10 +263,10 @@ describe("rule menu refactor (§C)", async () => {
   it("shows the override state in the overview and resets one page", async () => {
     configStore.setOverride({ groupId: "g1", wordFilterEnabled: false, keywords: ["刷屏"] });
 
-    const overview = service.rulesCard("g1", "admin", ["rules"]);
+    const overview = rulesCard(service.context, "g1", "admin", ["rules"]);
     expect(overview.rich.markdown).toContain("**本群覆盖**：关键词、关键词过滤");
 
-    const panel = service.rulesPanelCard("toggle", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "toggle", "g1", "admin");
     expect(panel.rich.markdown).toContain("过滤：关（本群覆盖）");
     const restore = buttonsOf(panel).find((button) => button.id === "reset-toggle");
     expect(restore?.action).toMatchObject({
@@ -269,8 +275,7 @@ describe("rule menu refactor (§C)", async () => {
     });
     expect(restore?.action.type).toBe(1);
 
-    const reset = service.resetRulePageCard(
-      "g1",
+    const reset = resetRulePageCard(service.context, "g1",
       "toggle",
       "wordFilterEnabled,joinAuditEnabled,exportEnabled",
       "admin",
@@ -285,7 +290,7 @@ describe("rule menu refactor (§C)", async () => {
   it("resets every override from the overview", async () => {
     configStore.setOverride({ groupId: "g1", wordFilterEnabled: false, keywords: ["刷屏"] });
 
-    const result = service.resetAllRulesCard("g1", "admin", "g1");
+    const result = resetAllRulesCard(service.context, "g1", "admin", "g1");
     expect(result.ok).toBe(true);
     expect(configStore.get("g1").wordFilterEnabled).toBe(true);
     expect(configStore.get("g1").keywords).toEqual(["广告"]);
@@ -299,7 +304,7 @@ describe("rule menu refactor (§C)", async () => {
     await service.handle("g1", "admin", "/rules add keyword 外挂");
 
     // 默认有 1 个继承关键词；新增 3 个 → 共 4 条，每页 3 条 → 2 页
-    const first = service.rulesPanelCard("keyword", "g1", "admin");
+    const first = rulesPanelCard(service.context, "keyword", "g1", "admin");
     const firstButtons = buttonsOf(first);
     expect(first.rich.markdown).toContain("4 条 · 第 1 / 2 页");
     expect(firstButtons.filter((button) => button.id.startsWith("del-"))).toHaveLength(3);
@@ -308,23 +313,23 @@ describe("rule menu refactor (§C)", async () => {
       data: "cb:rules:panelPage:g1:keyword:2",
     });
 
-    const second = service.rulesPanelCard("keyword", "g1", "admin", undefined, 2);
+    const second = rulesPanelCard(service.context, "keyword", "g1", "admin", undefined, 2);
     expect(second.rich.markdown).toContain("第 2 / 2 页");
     expect(buttonsOf(second).some((button) => button.id === "prev")).toBe(true);
 
     // 删掉第 1 页第一条 → 回本页
-    const deleted = service.delKeywordCard("g1", 0, 1, "admin", "g1");
+    const deleted = delKeywordCard(service.context, "g1", 0, 1, "admin", "g1");
     expect(deleted.ok).toBe(true);
     expect(deleted.rich.markdown).toContain("已删除关键词");
     expect(configStore.get("g1").keywords).toHaveLength(3);
 
     // 越权删除被拒
-    const denied = service.delKeywordCard("g1", 0, 1, "mod", "g1");
+    const denied = delKeywordCard(service.context, "g1", 0, 1, "mod", "g1");
     expect(denied.ok).toBe(false);
     expect(denied.rich.markdown).toContain("权限不足");
 
     // 清空关键词
-    const cleared = service.clearKeywordsCard("g1", "admin", "g1");
+    const cleared = clearKeywordsCard(service.context, "g1", "admin", "g1");
     expect(cleared.ok).toBe(true);
     expect(configStore.get("g1").keywords).toEqual([]);
     expect(cleared.rich.markdown).toContain("已清空关键词");
@@ -354,7 +359,7 @@ describe("rule menu refactor (§C)", async () => {
   });
 
   it("picks colleges and years from the roster with allow/deny modes", async () => {
-    const panel = service.rulesPanelCard("roster", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "roster", "g1", "admin");
     const buttons = buttonsOf(panel);
     const college = buttons.find(
       (button) => button.id === "college-化学与生命科学学院",
@@ -371,12 +376,11 @@ describe("rule menu refactor (§C)", async () => {
       type: 1,
       data: "cb:rules:panelPage:g1:roster:1:deny",
     });
-    const denyPanel = service.rulesPanelCard("roster", "g1", "admin", undefined, 1, "deny");
+    const denyPanel = rulesPanelCard(service.context, "roster", "g1", "admin", undefined, 1, "deny");
     expect(denyPanel.rich.markdown).toContain("黑名单（禁止）");
 
     // 点选学院 → 进入白名单覆盖
-    const toggled = service.rosterToggleCard(
-      "g1",
+    const toggled = rosterToggleCard(service.context, "g1",
       "allowColleges",
       "allow",
       "化学与生命科学学院",
@@ -387,13 +391,12 @@ describe("rule menu refactor (§C)", async () => {
     expect(configStore.get("g1").allowColleges).toEqual(["化学与生命科学学院"]);
 
     // 点选年级
-    const year = service.rosterToggleCard("g1", "allowYears", "allow", "22", "admin", "g1");
+    const year = rosterToggleCard(service.context, "g1", "allowYears", "allow", "22", "admin", "g1");
     expect(year.ok).toBe(true);
     expect(configStore.get("g1").allowYears).toEqual(["22"]);
 
     // 黑名单模式：切换后再点一次取消选中
-    const denied = service.rosterToggleCard(
-      "g1",
+    const denied = rosterToggleCard(service.context, "g1",
       "allowColleges",
       "allow",
       "化学与生命科学学院",
@@ -404,7 +407,7 @@ describe("rule menu refactor (§C)", async () => {
     expect(configStore.get("g1").allowColleges).toEqual([]);
 
     // 普通成员被拒
-    const rejected = service.rosterToggleCard("g1", "allowYears", "allow", "23", "member");
+    const rejected = rosterToggleCard(service.context, "g1", "allowYears", "allow", "23", "member");
     expect(rejected.ok).toBe(false);
     expect(rejected.rich.markdown).toContain("权限不足");
   });
@@ -425,19 +428,19 @@ describe("rule menu refactor (§C)", async () => {
     expect(global.rich.markdown).toContain("只影响未单独覆盖该字段的群");
 
     // 全局子卡与群子卡同构：目标群是 __default__
-    const globalPanel = service.rulesPanelCard("toggle", "__default__", "root");
+    const globalPanel = rulesPanelCard(service.context, "toggle", "__default__", "root");
     expect(globalPanel.ok).toBe(true);
     expect(globalPanel.rich.markdown).toContain("全局");
 
     // 覆盖率总览
-    const overview = service.ruleOverridesCard("root");
+    const overview = ruleOverridesCard(service.context, "root");
     expect(overview.ok).toBe(true);
     expect(overview.rich.markdown).toContain("共 2 个群有覆盖");
     expect(overview.rich.markdown).toContain("过滤");
     expect(overview.rich.markdown).toContain("关键词");
 
     // 非超管被拒
-    const denied = service.ruleOverridesCard("admin");
+    const denied = ruleOverridesCard(service.context, "admin");
     expect(denied.ok).toBe(false);
     expect(denied.rich.markdown).toContain("仅超级管理员");
   });
@@ -445,16 +448,16 @@ describe("rule menu refactor (§C)", async () => {
   it("keeps every rules card inside the card layout limits", async () => {
     configStore.setOverride({ groupId: "g1", keywords: ["广告", "刷屏", "代刷", "外挂"] });
     const cards: Array<[string, unknown]> = [
-      ["overview", service.rulesCard("g1", "admin", ["rules"])],
-      ["toggle", service.rulesPanelCard("toggle", "g1", "admin")],
-      ["decision", service.rulesPanelCard("decision", "g1", "admin")],
-      ["punish", service.rulesPanelCard("punish", "g1", "admin")],
-      ["keyword", service.rulesPanelCard("keyword", "g1", "admin")],
-      ["roster", service.rulesPanelCard("roster", "g1", "admin")],
-      ["welcome", service.rulesPanelCard("welcome", "g1", "admin")],
-      ["more", service.rulesPanelCard("more", "g1", "admin")],
-      ["global", service.rulesCard("g1", "root", ["rules", "all"])],
-      ["overrides", service.ruleOverridesCard("root")],
+      ["overview", rulesCard(service.context, "g1", "admin", ["rules"])],
+      ["toggle", rulesPanelCard(service.context, "toggle", "g1", "admin")],
+      ["decision", rulesPanelCard(service.context, "decision", "g1", "admin")],
+      ["punish", rulesPanelCard(service.context, "punish", "g1", "admin")],
+      ["keyword", rulesPanelCard(service.context, "keyword", "g1", "admin")],
+      ["roster", rulesPanelCard(service.context, "roster", "g1", "admin")],
+      ["welcome", rulesPanelCard(service.context, "welcome", "g1", "admin")],
+      ["more", rulesPanelCard(service.context, "more", "g1", "admin")],
+      ["global", rulesCard(service.context, "g1", "root", ["rules", "all"])],
+      ["overrides", ruleOverridesCard(service.context, "root")],
     ];
     for (const [label, card] of cards) {
       expectWithinCardLimits(card as never, label);
@@ -473,12 +476,12 @@ describe("rule menu refactor (§C)", async () => {
 
   it("H5 迎新：更多设置里能进子卡，开关与欢迎语可用", async () => {
     // 「更多设置」已经占满 5 行，迎新是**子卡**（不能再挤一行进去）
-    const more = service.rulesPanelCard("more", "g1", "admin");
+    const more = rulesPanelCard(service.context, "more", "g1", "admin");
     expect(JSON.stringify(more.rich.keyboard)).toContain(
       "cb:rules:panel:g1:welcome",
     );
 
-    const panel = service.rulesPanelCard("welcome", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "welcome", "g1", "admin");
     expect(panel.ok).toBe(true);
     expect(panel.rich.markdown).toContain("仅群内欢迎");
     const keyboard = JSON.stringify(panel.rich.keyboard);

@@ -3,10 +3,7 @@ import type { QQOfficialAPI } from "./qqOfficial.js";
 import { isRateLimitedError } from "./qqOfficial.js";
 import type { OfficialEventMapper } from "./qqOfficialEventMapper.js";
 import type { WebSocketLike } from "./webSocketGateway.js";
-import {
-  SystemScheduler,
-  type Scheduler,
-} from "./reconnectingWebSocketGateway.js";
+import { type Scheduler, SystemScheduler } from "../../kernel/scheduler.js";
 import { getLogger } from "../../kernel/logger.js";
 
 export const GROUP_MEMBER_EVENT = 1 << 24;

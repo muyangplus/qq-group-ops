@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { FakeGroupSettingsRepository } from "./helpers/fakeGroupConfigRepositories.js";
 import { FakeAnnouncementSender } from "./helpers/fakeAnnouncementSender.js";
 import { WriteQueue } from "../src/infra/db/writeQueue.js";
-import { AdminCommandService } from "../src/app/adminCommands.js";
+import { CommandService } from "../src/app/commandService.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import { DisplayNameService } from "../src/modules/identity/displayNames.js";
 import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
@@ -26,7 +26,7 @@ import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
  * 门槛（本群 130）· 新增/改/启停/删除 · 每次回「后五次执行时间」· 试发真的发出去。
  */
 describe("/announce 指令", () => {
-  let service: AdminCommandService;
+  let service: CommandService;
   let sender: FakeAnnouncementSender;
 
   beforeEach(() => {
@@ -66,7 +66,7 @@ describe("/announce 指令", () => {
       hourlyLimit: () => 1,
       groupLabel: (groupId) => groupId,
     });
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,

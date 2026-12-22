@@ -7,13 +7,13 @@ import {
   auditLog,
   joinAudit,
   service,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · audit（3 个用例）。
+ * CommandService 集成测试 · audit（3 个用例）。
  */
 
-describe("AdminCommandService · audit", () => {
+describe("CommandService · audit", () => {
   it("shows recent audit records", async () => {
     joinAudit.submit("g1", "u1", "想加入", "r1");
     await service.handle("g1", "admin", "/approve r1");

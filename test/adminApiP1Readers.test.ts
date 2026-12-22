@@ -13,7 +13,7 @@ import { ActivityService } from "../src/modules/activity/activity.js";
 import { ActivityExportService } from "../src/modules/activity/activityExport.js";
 import { AppealService } from "../src/modules/sanctions/appeals.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { BlacklistService } from "../src/modules/sanctions/blacklist.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
 import { ExportService } from "../src/modules/audit/export.js";
 import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
 import { HealthRegistry } from "../src/kernel/health.js";

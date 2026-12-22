@@ -1,7 +1,7 @@
 ﻿import { describe, expect, it } from "vitest";
 
 import { pageCallback } from "../src/bot/callbackData.js";
-import type { InteractionEvent } from "../src/app/eventRouter.js";
+import type { InteractionEvent } from "../src/kernel/events.js";
 import { PermissionService } from "../src/modules/permissions/permissions.js";
 import {
   TEST_MENU_PAGE_COUNT,

@@ -1,15 +1,16 @@
 import { PlatformLevel } from "../../kernel/enums.js";
 import { CLASS_ALIAS_KIND_LABELS } from "./classAliases.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import { ALIAS_USAGE, formatError, normalize, type CommandResult } from "../../bot/support.js";
+import type { ProfileContext } from "./context.js";
+import { type CommandResult, formatError, normalize } from "../../bot/commandKit.js";
+import { ALIAS_USAGE } from "./profileFormat.js";
 
 /**
  * `/alias` 领域模块：班级 / 学院 / 专业别名表（仅全局超级管理员可维护）。
  *
- * 依赖通过 `AdminCommandContext` 显式传入，便于单独测试与复用。
+ * 依赖通过 `ProfileContext` 显式传入，便于单独测试与复用。
  */
 export function aliasCard(
-  ctx: AdminCommandContext,
+  ctx: ProfileContext,
   userId: string,
   parts: readonly string[],
 ): CommandResult {

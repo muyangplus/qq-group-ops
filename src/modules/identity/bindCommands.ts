@@ -1,12 +1,12 @@
 import { PlatformLevel, PermissionLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { IdentityContext } from "./context.js";
 import {
-  type CommandResult,
   bindingFailureText,
+  type CommandResult,
   formatError,
   normalize,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 
 /**
  * `/bind` 域：QQ 号 / 群号 / openid 绑定（自助 + 超管代绑）。
@@ -15,7 +15,7 @@ import {
 const log = getLogger("admin-commands");
 
 export async function handleBind(
-  ctx: AdminCommandContext,
+  ctx: IdentityContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],

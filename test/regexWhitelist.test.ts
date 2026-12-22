@@ -1,17 +1,19 @@
+import { clearRuleListCard } from "../src/modules/rules/ruleCommands.js";
+import { rulesPanelCard } from "../src/modules/rules/ruleCommands.js";
 import { describe, expect, it } from "vitest";
 
 import { KeywordPunish, ModerationAction } from "../src/kernel/enums.js";
 import { newIncomingMessage } from "../src/kernel/models.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { parseRegexRules } from "../src/bot/support.js";
-import { MessageGuardService } from "../src/modules/rules/messageGuard.js";
-import { RuleEngine } from "../src/modules/rules/moderation.js";
+import { parseRegexRules } from "../src/modules/rules/ruleFormat.js";
+import { MessageGuardService } from "../src/modules/moderation/messageGuard.js";
+import { RuleEngine } from "../src/modules/moderation/ruleEngine.js";
 import {
   api,
   configStore,
   permissions,
   service,
-} from "./helpers/adminCommandsHarness.js";
+} from "./helpers/commandHarness.js";
 
 /**
  * §B1：消息侧「正则 + 白名单」。
@@ -137,17 +139,17 @@ describe("§B1 /rules 正则与白名单入口", () => {
     // 列表字段统一 trim + 去重 + 字典序保存
     expect(configStore.get("g1").regexRules).toEqual(["\\d{6,}", "^广告"]);
 
-    const panel = service.rulesPanelCard("regex", "g1", "admin");
+    const panel = rulesPanelCard(service.context, "regex", "g1", "admin");
     expect(panel.ok).toBe(true);
     expect(panel.text).toContain("正则规则");
     expect(panel.text).toContain("用户白名单");
     expect(panel.text).toContain("10005");
 
-    const cleared = service.clearRuleListCard("g1", "userWhitelist", "admin", "g1");
+    const cleared = clearRuleListCard(service.context, "g1", "userWhitelist", "admin", "g1");
     expect(cleared.text).toContain("已清空");
     expect(configStore.get("g1").userWhitelist).toEqual([]);
 
-    const denied = service.clearRuleListCard("g1", "regexRules", "member", "g1");
+    const denied = clearRuleListCard(service.context, "g1", "regexRules", "member", "g1");
     expect(denied.ok).toBe(false);
     expect(denied.text).toContain("权限不足");
   });

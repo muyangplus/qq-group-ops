@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 
 import {
@@ -8,7 +8,6 @@ import {
   PlatformLevel,
 } from "../kernel/enums.js";
 import {
-  distFingerprint,
   onDiskVersion,
   processStartedAt,
   runningBuildInfo,
@@ -22,11 +21,10 @@ import type { NotificationDeliveryRepository } from "../modules/notifications/no
 import type { NotificationSubscriptionRepository } from "../modules/notifications/notificationRepository.js";
 import type { PunishmentRecord } from "../modules/sanctions/punishmentRepository.js";
 import type { AppealRecord } from "../modules/sanctions/appealRepository.js";
-import type { BlacklistEntry } from "../modules/sanctions/blacklistRepository.js";
+import type { BlacklistEntry } from "../modules/blacklist/blacklistRepository.js";
 import type { NotificationDelivery } from "../modules/notifications/notificationRepository.js";
 import type { WriteQueue } from "../infra/db/writeQueue.js";
 import type { ActivityService } from "../modules/activity/activity.js";
-import type { Activity } from "../modules/activity/activity.js";
 import {
   activitySettingField,
   describeActivitySetting,
@@ -35,12 +33,12 @@ import { buildAdminApiReports, buildReportsCsv } from "./reports.js";
 import type { ActivityExportService } from "../modules/activity/activityExport.js";
 import type { AppealService } from "../modules/sanctions/appeals.js";
 import type { AuditLogStore } from "../modules/audit/audit.js";
-import type { BlacklistService } from "../modules/sanctions/blacklist.js";
+import type { BlacklistService } from "../modules/blacklist/blacklist.js";
+import { ACTIVITY_SET_USAGE } from "../modules/activity/activityFormat.js";
 import {
-  ACTIVITY_SET_USAGE,
-  RULE_KEYWORD_MAX_LENGTH,
   parseRuleSetting,
-} from "../bot/support.js";
+  RULE_KEYWORD_MAX_LENGTH,
+} from "../modules/rules/ruleFormat.js";
 import {
   DIST_BROKEN_DIR,
   readRollbackNotice,
@@ -81,7 +79,7 @@ import {
   type ClassAliasKind,
 } from "../modules/profile/classAliases.js";
 import type { GroupConfigOverride } from "../modules/rules/groupConfigCore.js";
-import { ruleFieldLabel, RULE_FIELD_LABELS } from "../bot/support.js";
+import { RULE_FIELD_LABELS, ruleFieldLabel } from "../modules/rules/ruleFormat.js";
 import type { NotifyChannel } from "../modules/notifications/notifyTopics.js";
 import type { NotificationService } from "../modules/notifications/notifications.js";
 import {
@@ -120,28 +118,19 @@ import type {
   AdminApiDeniedInput,
   AdminApiDeployState,
   AdminApiHealthView,
-  AdminApiIdentitiesView,
   AdminApiIdentityItem,
   AdminApiAliasItem,
-  AdminApiAliasResult,
   AdminApiNotifySubscriptionItem,
   AdminApiNotifySubscriptionsView,
   AdminApiNotifyTopic,
-  AdminApiRuleKeywordsResult,
   AdminApiRuleOverridesView,
-  AdminApiRuleResetResult,
   AdminApiRuleUpdateResult,
-  AdminApiNotifyLevelResult,
-  AdminApiNotifyTestResult,
   AdminApiPendingItem,
-  AdminApiPermissionChangeResult,
-  AdminApiPermissionGrantsView,
   AdminApiPermissionMember,
   AdminApiPermissionRoleList,
   AdminApiProfileSummary,
   AdminApiPunishmentItem,
   AdminApiReaders,
-  AdminApiReportCsvResult,
   AdminApiReportsView,
   AdminApiRulesView,
   AdminApiStatusExtra,

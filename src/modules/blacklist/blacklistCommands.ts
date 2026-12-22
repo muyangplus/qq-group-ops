@@ -1,18 +1,17 @@
 import { PlatformLevel, PermissionLevel } from "../../kernel/enums.js";
 import type { BlacklistScope } from "./blacklistRepository.js";
 import type { CardButton } from "../../bot/cardTemplate.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import { resolveUserId } from "../identity/targetResolvers.js";
+import type { BlacklistContext } from "./context.js";
 import {
   cardFromText,
+  type CardResult,
+  type CommandResult,
   formatError,
   formatTime,
   isGlobalTarget,
   normalize,
   viewButton,
-  type CardResult,
-  type CommandResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 
 /**
  * `/blacklist` 领域模块（§A5）。
@@ -44,7 +43,7 @@ export const BLACKLIST_USAGE = [
 
 /** 黑名单列表卡。 */
 export function blacklistCard(
-  ctx: AdminCommandContext,
+  ctx: BlacklistContext,
   options: BlacklistViewInput,
   viewerId: string,
 ): CardResult {
@@ -201,7 +200,7 @@ export function blacklistCard(
 
 /** 回调：切换作用域 / 翻页。 */
 export function blacklistScopeCard(
-  ctx: AdminCommandContext,
+  ctx: BlacklistContext,
   input: { scope: string; groupId: string; page: number; viewerId: string },
 ): CardResult {
   const scope: BlacklistScope = input.scope === "global" ? "global" : "group";
@@ -218,7 +217,7 @@ export function blacklistScopeCard(
 
 /** 回调：解除一条黑名单（带二次确认弹窗的按钮触发）。 */
 export async function blacklistDeleteCard(
-  ctx: AdminCommandContext,
+  ctx: BlacklistContext,
   input: {
     scope: string;
     groupId: string;
@@ -285,7 +284,7 @@ export async function blacklistDeleteCard(
 
 /** `/blacklist ...` 指令入口。 */
 export async function handleBlacklist(
-  ctx: AdminCommandContext,
+  ctx: BlacklistContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -324,7 +323,7 @@ export async function handleBlacklist(
     }
     const targetGroupId = scope === "global" ? "" : (groupId ?? "");
     const userRaw = globalWord ? parts[3] : parts[2];
-    const targetUserId = resolveUserId(ctx, userRaw);
+    const targetUserId = ctx.helpers.resolveUserId(userRaw);
     if (!targetUserId) {
       return { ok: false, text: BLACKLIST_USAGE };
     }
@@ -378,7 +377,7 @@ export async function handleBlacklist(
       return { ok: false, text: `本群黑名单需要在群内解除。\n\n${BLACKLIST_USAGE}` };
     }
     const userRaw = isGlobalTarget(parts[2]) ? parts[3] : parts[2];
-    const targetUserId = resolveUserId(ctx, userRaw);
+    const targetUserId = ctx.helpers.resolveUserId(userRaw);
     if (!targetUserId) {
       return { ok: false, text: BLACKLIST_USAGE };
     }

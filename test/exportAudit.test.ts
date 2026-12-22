@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { AuditStatus } from "../src/kernel/enums.js";
-import { AdminCommandService } from "../src/app/adminCommands.js";
+import { CommandService } from "../src/app/commandService.js";
 import { ExportService } from "../src/modules/audit/export.js";
 import { RichMessageSender } from "../src/bot/richMessages.js";
 import {
@@ -13,11 +13,11 @@ import {
   joinAudit,
   joinSync,
   permissions,
-} from "./helpers/adminCommandsHarness.js";
+} from "./helpers/commandHarness.js";
 
 /** §B6：审核日志导出（脱敏 + 权限 + 只私信）。 */
-function buildService(): AdminCommandService {
-  return new AdminCommandService({
+function buildService(): CommandService {
+  return new CommandService({
     permissions,
     joinAudit,
     configStore,

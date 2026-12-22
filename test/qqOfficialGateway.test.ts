@@ -7,13 +7,13 @@ import {
   QQOfficialGateway,
 } from "../src/infra/qq/qqOfficialGateway.js";
 import { QQOfficialAPIError } from "../src/infra/qq/qqOfficialError.js";
-import type { Scheduler } from "../src/infra/qq/reconnectingWebSocketGateway.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
 import type {
   WebSocketEventName,
   WebSocketLike,
   WebSocketListener,
 } from "../src/infra/qq/webSocketGateway.js";
-import type { QQEvent } from "../src/app/eventRouter.js";
+import type { QQEvent } from "../src/kernel/events.js";
 
 class FakeSocket implements WebSocketLike {
   public readonly sent: string[] = [];

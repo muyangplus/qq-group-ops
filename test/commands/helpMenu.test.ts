@@ -5,13 +5,13 @@ import {
 } from "vitest";
 import {
   service,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · helpMenu（21 个用例）。
+ * CommandService 集成测试 · helpMenu（21 个用例）。
  */
 
-describe("AdminCommandService · helpMenu", () => {
+describe("CommandService · helpMenu", () => {
   it("shows only permitted commands in help", async () => {
     // /help 现在是伞形卡，完整列表在 /help all
     const member = await service.handle("g1", "member", "/help all");

@@ -1,0 +1,50 @@
+import type { CallbackDefinition } from "../../bot/botModule.js";
+import { pageArg, pageTargets } from "../../bot/callbackData.js";
+import type { JoinContext } from "./context.js";
+import { approveCard, pendingCard, syncCard } from "./reviewCommands.js";
+
+/**
+ * 按钮回调（`cb:<namespace>:<action>[:args]`）。
+ *
+ * 每个被调用的卡片函数都会**重新做权限校验**，不能信按钮（见 docs/CARD-STANDARD.md §5）。
+ */
+export const joinCallbacks = (ctx: JoinContext): CallbackDefinition[] => [
+  {
+    namespace: "pending",
+    health: "join",
+    render: async ({ action, args, userId, groupId }) => {
+      if (action === "approve") {
+        const [targetGroupId, requestId, page] = args;
+        if (!targetGroupId || !requestId) {
+          return undefined;
+        }
+        const card = await approveCard(
+          ctx,
+          targetGroupId,
+          requestId,
+          userId,
+          Number.parseInt(page ?? "1", 10) || 1,
+          groupId,
+        );
+        return card.rich;
+      }
+      return pendingCard(ctx, groupId, userId, [
+        "pending",
+        ...pageTargets(args),
+        `+${pageArg(args) ?? 1}`,
+      ]).rich;
+    },
+  },
+  {
+    namespace: "sync",
+    health: "join",
+    render: async ({ args, userId, groupId }) => {
+      const targetGroupId = args[0] ?? groupId;
+      if (!targetGroupId) {
+        return undefined;
+      }
+      const card = await syncCard(ctx, targetGroupId, userId, groupId);
+      return card.rich;
+    },
+  },
+];

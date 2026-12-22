@@ -4,15 +4,15 @@ import type { AppealRecord } from "./appealRepository.js";
 import type { PunishmentRecord } from "./punishmentRepository.js";
 import { getLogger } from "../../kernel/logger.js";
 import { PermissionLevel } from "../../kernel/enums.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { SanctionsContext } from "./context.js";
 import {
   cardFromText,
+  type CardResult,
+  type CommandResult,
   formatTime,
   normalize,
   viewButton,
-  type CardResult,
-  type CommandResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 
 /**
  * `/appeal` 领域模块（§B8）。
@@ -57,7 +57,7 @@ function duplicateAppealCard(pending: AppealRecord): RichMessage {
  * 2. **同步给其他订阅者**，避免别人再重复处理。
  */
 async function afterAppealDecided(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   appeal: AppealRecord,
   punishment: PunishmentRecord | undefined,
   approved: boolean,
@@ -92,7 +92,7 @@ async function afterAppealDecided(
  * 让当事人知道申诉没有丢。回调「直接提交」发生在私信里，`replyInGroup` = false。
  */
 async function submitReasonlessAppeal(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   record: PunishmentRecord,
   userId: string,
   replyInGroup: boolean,
@@ -129,7 +129,7 @@ async function submitReasonlessAppeal(
 }
 
 export async function handleAppeal(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -186,7 +186,7 @@ export async function handleAppeal(
 
 /** 我的申诉列表卡。 */
 export function appealListCard(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   userId: string,
   groupId?: string,
 ): CardResult {
@@ -235,7 +235,7 @@ export function appealListCard(
  * - `accept` / `reject`：审核员在申诉卡片上处理。
  */
 export async function appealCallbackCard(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   action: string,
   args: readonly string[],
   userId: string,

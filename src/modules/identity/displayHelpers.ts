@@ -1,5 +1,4 @@
-import { compactText } from "../profile/memberRoster.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { IdentityLookup } from "./context.js";
 
 /**
  * 展示名解析（R1 拆分）：把内部 id 换成用户能读懂的标识。
@@ -9,7 +8,7 @@ import type { AdminCommandContext } from "../../bot/context.js";
  * 没有注入 `DisplayNameService` 时（部分单测）回退为「绑定号 → 号，否则原样 id」。
  */
 export function displayUser(
-  ctx: AdminCommandContext,
+  ctx: IdentityLookup,
   officialId: string,
 ): string {
   if (ctx.display) {
@@ -19,7 +18,7 @@ export function displayUser(
 }
 
 /** 展示群：群号 或随机短码 `#XXXXXX`。 */
-export function displayGroup(ctx: AdminCommandContext, groupId: string): string {
+export function displayGroup(ctx: IdentityLookup, groupId: string): string {
   if (ctx.display) {
     return ctx.display.group(groupId);
   }
@@ -28,7 +27,7 @@ export function displayGroup(ctx: AdminCommandContext, groupId: string): string 
 
 /** 展示申请：短码 `#XXXXXX`（替代又长又难读的 join_request_id）。 */
 export function displayRequest(
-  ctx: AdminCommandContext,
+  ctx: IdentityLookup,
   requestId: string,
 ): string {
   return ctx.display?.request(requestId) ?? requestId;
@@ -36,13 +35,10 @@ export function displayRequest(
 
 /** 一组用户 id 的展示名（逗号分隔）。 */
 export function displayUsers(
-  ctx: AdminCommandContext,
+  ctx: IdentityLookup,
   ids: readonly string[],
 ): string {
   return ids.length > 0
     ? ids.map((id) => displayUser(ctx, id)).join(", ")
     : "（空）";
 }
-
-/** 兼容导出：给需要按空白归一化后比较的调用方（与 `MemberRoster` 同一实现）。 */
-export { compactText };

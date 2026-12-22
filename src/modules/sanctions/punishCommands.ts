@@ -1,5 +1,5 @@
 import { PlatformLevel, PermissionLevel } from "../../kernel/enums.js";
-import type { BlacklistScope } from "./blacklistRepository.js";
+import type { BlacklistScope } from "../blacklist/blacklistRepository.js";
 import type { PunishmentRecord } from "./punishmentRepository.js";
 import { renderCard } from "../../bot/cardTemplate.js";
 import type { CardButton } from "../../bot/cardTemplate.js";
@@ -9,17 +9,16 @@ import {
   describePunishmentActions,
   excerptLines,
 } from "./moderationCards.js";
-import { normalizeCode } from "./punishments.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { SanctionsContext } from "./context.js";
 import {
   cardFromText,
+  type CardResult,
+  type CommandResult,
   formatTime,
   normalize,
   parseDuration,
   viewButton,
-  type CardResult,
-  type CommandResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 
 /**
  * `/punish` 领域模块（§B7）。
@@ -42,7 +41,7 @@ export const PUNISH_USAGE = [
 
 /** `/punish ...` 指令入口。 */
 export async function handlePunish(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -166,7 +165,7 @@ export async function handlePunish(
 
 /** 处罚详情卡（复用处罚通知卡：正文 + 全部调整按钮）。 */
 export function punishDetailCard(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   record: PunishmentRecord,
   viewerId: string,
 ): CardResult {
@@ -194,7 +193,7 @@ export function punishDetailCard(
 
 /** 本群处罚记录列表卡（每页 4 条，点「查看N」进详情）。 */
 export function punishListCard(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   groupId: string,
   page: number,
   viewerId: string,
@@ -262,7 +261,7 @@ export function punishListCard(
  * 每次点击都**重新鉴权**（不能信按钮），返回的结果卡会发回点击所在会话（私信卡片就回私信）。
  */
 export async function punishCallbackCard(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   action: string,
   args: readonly string[],
   userId: string,
@@ -390,7 +389,7 @@ export async function punishCallbackCard(
 
 /** 审核员及以上才能调整处罚。 */
 function requireReviewer(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   record: PunishmentRecord,
   userId: string,
 ): string | undefined {
@@ -401,7 +400,7 @@ function requireReviewer(
 
 /** 调整处罚后把该处罚下的待处理申诉标记为已处理。 */
 async function acceptAppeals(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   punishmentId: string,
   reviewerId: string,
   note: string,
@@ -410,7 +409,7 @@ async function acceptAppeals(
 }
 
 function receiptResult(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   record: PunishmentRecord,
   recipientId: string,
   title: string,
@@ -437,7 +436,7 @@ function receiptResult(
 }
 
 function punishmentDetailLines(
-  ctx: AdminCommandContext,
+  ctx: SanctionsContext,
   record: PunishmentRecord,
 ): string[] {
   const notifier = ctx.moderationNotifier;

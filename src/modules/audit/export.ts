@@ -4,12 +4,26 @@ import { AuditStatus, PermissionLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { AuditRecord } from "../../kernel/models.js";
 import { utcNow } from "../../kernel/models.js";
-import type { Activity, ActivityRegistration } from "../activity/activity.js";
 import type { AuditLog } from "./audit.js";
 import { AuditLogStore } from "./audit.js";
 import type { PermissionService } from "../permissions/permissions.js";
 
 const log = getLogger("export");
+
+/** 导出报名名单只需要的字段（结构类型：审计模块不依赖活动模块）。 */
+export interface ExportableActivity {
+  groupId: string;
+}
+
+export interface ExportableRegistration {
+  registrationId: string;
+  activityId: string;
+  groupId: string;
+  userId: string;
+  displayName: string;
+  note: string;
+  createdAt: Date;
+}
 
 export function maskIdentifier(value: string | undefined, keep = 1): string {
   if (!value) {
@@ -33,8 +47,8 @@ export class ExportService {
 
   public exportActivityRegistrationsCsv(
     actorId: string,
-    activity: Activity,
-    registrations: readonly ActivityRegistration[],
+    activity: ExportableActivity,
+    registrations: readonly ExportableRegistration[],
     maskUserIds = true,
   ): string {
     this.permissions.ensure(

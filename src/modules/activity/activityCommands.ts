@@ -5,7 +5,6 @@ import {
   code as activityCode,
   formatCloseAt,
 } from "./activityCards.js";
-import type { ActivityNotificationService } from "./activityNotifications.js";
 import { extractPageToken } from "../../bot/callbackData.js";
 import {
   escapeCardText,
@@ -43,22 +42,23 @@ import {
   publishActivity,
   notifyActivityCancelled,
 } from "./activityFlowCommands.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { ActivityContext } from "./context.js";
 import {
+  actionButton,
+  cardFromText,
   type CardResult,
   type CommandResult,
-  mention,
-  actionButton,
+  formatError,
+  normalize,
+  viewButton,
+} from "../../bot/commandKit.js";
+import {
   ACTIVITY_NOTIFY_FIELDS,
   ACTIVITY_SET_USAGE,
   ACTIVITY_USAGE,
-  cardFromText,
-  formatError,
   formatGroupList,
-  normalize,
   parseSignupPage,
-  viewButton,
-} from "../../bot/support.js";
+} from "./activityFormat.js";
 import { applyActivitySettingValue } from "./activitySettings.js";
 
 /**
@@ -68,7 +68,7 @@ import { applyActivitySettingValue } from "./activitySettings.js";
 const log = getLogger("admin-commands");
 
 export async function handleActivity(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -152,7 +152,7 @@ export async function handleActivity(
  * 活动卡上的「订阅」按钮、以及通知卡底部的退订按钮），这里只服务回调按钮。
  */
 export function subscribeCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   rawTarget?: string,
@@ -244,7 +244,7 @@ export function subscribeCard(
  * 返回 `undefined` 表示「这个回调不该产生消息」（§B4 群内静默：结果已经私信出去）。
  */
 export async function activityCallbackCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   action: string,
   args: readonly string[],
   userId: string,
@@ -386,7 +386,7 @@ export async function activityCallbackCard(
 /** `cb:activity:info:<短码>`：详情卡（含查看者自己的权限入口）。 */
 
 export function handleActivityBindingsCard(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode?: string,
   rawPage?: string,
@@ -409,7 +409,7 @@ export function handleActivityBindingsCard(
 
 /** `cb:activity:bind:<短码>`：绑定是自由文本动作 → 回一张预填指令的卡。 */
 
-export function handleActivityBindInstruction(ctx: AdminCommandContext, userId: string, rawCode?: string): CardResult {
+export function handleActivityBindInstruction(ctx: ActivityContext, userId: string, rawCode?: string): CardResult {
   const found = requireActivity(ctx, rawCode);
   if (!found.ok) {
     return activityNotFoundCard(ctx, rawCode ?? "");
@@ -447,7 +447,7 @@ export function handleActivityBindInstruction(ctx: AdminCommandContext, userId: 
 /** `cb:activity:unbind:<短码>:<群ID>:<页码>`：解绑固定动作，点一下就生效。 */
 
 export function handleActivityUnbind(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode?: string,
   rawGroupId?: string,
@@ -493,7 +493,7 @@ export function handleActivityUnbind(
 /** `/activity bind <#短码> <群号|#群短码>`：绑定发布 / 广播目标群。 */
 
 export function handleActivityBindCommand(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   parts: readonly string[],
 ): CardResult {
@@ -530,7 +530,7 @@ export function handleActivityBindCommand(
 /** `/activity unbind <#短码> <群号|#群短码>`：解绑目标群。 */
 
 export function handleActivityUnbindCommand(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   parts: readonly string[],
 ): CardResult {
@@ -568,7 +568,7 @@ export function handleActivityUnbindCommand(
 /** 绑定 / 解绑后的统一反馈：绑定群子卡 + 结果行。 */
 
 export async function handleActivityStats(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode?: string,
   replyGroupId?: string,
@@ -626,7 +626,7 @@ export async function handleActivityStats(
 /** 统计/导出用的资料表：只带上确实有资料的报名者。 */
 
 export async function handleActivityExport(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode?: string,
   replyGroupId?: string,
@@ -640,7 +640,6 @@ export async function handleActivityExport(
     return activityDeniedCard(ctx, "导出名单需要群管理员或活动发布者权限。");
   }
   const exporter = ctx.helpers.exportService();
-  const notice = ctx.helpers.mention(replyGroupId, userId).trimEnd();
   if (!exporter) {
     return activityNoticeCard(ctx,
       replyGroupId,
@@ -669,7 +668,7 @@ export async function handleActivityExport(
  * 管理卡上的「重发卡片」是发布卡片的补救入口（例如原来那条被刷屏冲走）。
  */
 export async function handleActivityResend(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode?: string,
   replyGroupId?: string,
@@ -724,7 +723,7 @@ export async function handleActivityResend(
  * 有候补 → 递补第一位（私信通知本人，**不往群里发**）；没有候补 → 名额放回公开池。
  */
 export async function handleActivityRelease(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode?: string,
   replyGroupId?: string,
@@ -772,7 +771,7 @@ export async function handleActivityRelease(
 /** 管理类回调的统一反馈卡：刷新后的管理卡 + 结果行。 */
 
 export async function handleActivitySetCallback(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   rawCode?: string,
   field?: string,
@@ -839,7 +838,7 @@ export async function handleActivitySetCallback(
  * 学院 / 年级限制子卡的点选（管理者专用）。
  */
 export async function handleActivityRuleToggle(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   kind: "college" | "year",
   userId: string,
   rawCode?: string,
@@ -883,7 +882,7 @@ export async function handleActivityRuleToggle(
 
 /** 规则子卡的提示：点选后回到同一张子卡（标题即位置）。 */
 
-export function attachNotice(ctx: AdminCommandContext, rich: RichMessage, label: string): RichMessage {
+export function attachNotice(ctx: ActivityContext, rich: RichMessage, label: string): RichMessage {
   return {
     ...rich,
     markdown: `**${label}**\n${rich.markdown}`,
@@ -897,7 +896,7 @@ export function attachNotice(ctx: AdminCommandContext, rich: RichMessage, label:
  * `clear` 清空当前列表；否则在「当前模式」的列表里切换该取值。
  */
 export function applyActivityRuleOption(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   kind: "college" | "year",
   mode: "allow" | "deny",
   activity: Activity,
@@ -958,7 +957,7 @@ export function applyActivityRuleOption(
  * - `notify` 为真时，改到「当事人关心的字段」会给已报名 + 候补私信一次变更通知。
  */
 export async function applyActivitySetting(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   activity: Activity,
   field: string,
   value: string,
@@ -978,7 +977,7 @@ export async function applyActivitySetting(
  *
  * 去重 + 每日封顶在 `ActivityNotificationService` 里统一做；没有通知服务时静默跳过。
  */
-export function voidNotifyActivityChanged(ctx: AdminCommandContext, activity: Activity, field: string): void {
+export function voidNotifyActivityChanged(ctx: ActivityContext, activity: Activity, field: string): void {
   const notifications = ctx.activityNotifications;
   if (!notifications) {
     return;
@@ -1016,7 +1015,7 @@ export function voidNotifyActivityChanged(ctx: AdminCommandContext, activity: Ac
 /** 发布（open）：群内发成员卡 + 私信回执 + 给订阅者私信活动卡。 */
 
 export function handleActivitySignups(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   parts: readonly string[],
   replyGroupId?: string,
@@ -1049,7 +1048,7 @@ export function handleActivitySignups(
 }
 
 export function handleActivityCreate(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1096,7 +1095,7 @@ export function handleActivityCreate(
 }
 
 export async function handleActivitySet(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   parts: readonly string[],
   replyGroupId?: string,
@@ -1131,7 +1130,7 @@ export async function handleActivitySet(
 }
 
 export async function handleActivityOpen(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   parts: readonly string[],
   replyGroupId?: string,
@@ -1141,7 +1140,7 @@ export async function handleActivityOpen(
 }
 
 export async function handleActivityStatus(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   parts: readonly string[],
   mode: "close" | "cancel" | "open",
@@ -1187,7 +1186,7 @@ export async function handleActivityStatus(
  * 带 `silent: true` 让 `gatewayRunner` 跳过群回复；私聊里照常原地回复。
  */
 export async function handleActivityJoin(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1200,7 +1199,7 @@ export async function handleActivityJoin(
 }
 
 export async function handleActivityQuit(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -1213,7 +1212,7 @@ export async function handleActivityQuit(
 }
 
 export function handleActivityInfo(
-  ctx: AdminCommandContext,
+  ctx: ActivityContext,
   userId: string,
   code: string | undefined,
 ): CardResult {

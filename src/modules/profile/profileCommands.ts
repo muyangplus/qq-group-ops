@@ -1,17 +1,19 @@
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { ProfileContext } from "./context.js";
 import {
   formatParseNotes,
   parseProfileInput,
 } from "./profileParser.js";
 import {
   CLEAR_WORDS,
+  type CommandResult,
+  formatError,
+  normalize,
+} from "../../bot/commandKit.js";
+import {
   PROFILE_FIELD_ALIASES,
   PROFILE_FIELD_LABELS,
   PROFILE_USAGE,
-  formatError,
-  normalize,
-  type CommandResult,
-} from "../../bot/support.js";
+} from "./profileFormat.js";
 import {
   UserProfileError,
   yearFromStudentId,
@@ -22,7 +24,7 @@ import {
  * `/profile` 领域模块：个人资料查看 / 设置（含一条消息填完的智能识别）/ 清空。
  */
 export function handleProfile(
-  ctx: AdminCommandContext,userId: string, parts: readonly string[]): CommandResult {
+  ctx: ProfileContext,userId: string, parts: readonly string[]): CommandResult {
     const profiles = ctx.userProfiles;
     if (!profiles) {
       return { ok: false, text: "个人资料服务未启用。" };
@@ -69,7 +71,7 @@ export function handleProfile(
    * 有歧义或残留时整体不写入，只回报识别结果，让用户改用 `字段=值`。
    */
 export function updateProfileSmart(
-  ctx: AdminCommandContext,userId: string, raw: string): CommandResult {
+  ctx: ProfileContext,userId: string, raw: string): CommandResult {
     const profiles = ctx.userProfiles;
     if (!profiles) {
       return { ok: false, text: "个人资料服务未启用。" };
@@ -142,9 +144,8 @@ export function updateProfileSmart(
   }
 
 export function formatProfile(
-  ctx: AdminCommandContext,userId: string): string {
+  ctx: ProfileContext,userId: string): string {
     const profile = ctx.userProfiles?.get(userId);
-    const userLabel = ctx.helpers.displayUser(userId);
     if (!profile) {
       return [
         "尚未设置个人资料。",

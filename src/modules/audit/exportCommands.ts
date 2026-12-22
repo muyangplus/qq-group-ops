@@ -1,11 +1,11 @@
 import { PermissionLevel } from "../../kernel/enums.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { AuditContext } from "./context.js";
 import {
   cardFromText,
   clampLimit,
-  normalize,
   type CommandResult,
-} from "../../bot/support.js";
+  normalize,
+} from "../../bot/commandKit.js";
 
 /**
  * `/export audit [数量]`：审核日志 CSV 导出（§B6）。
@@ -23,7 +23,7 @@ export const EXPORT_USAGE = [
 ].join("\n");
 
 export async function handleExport(
-  ctx: AdminCommandContext,
+  ctx: AuditContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],

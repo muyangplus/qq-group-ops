@@ -7,7 +7,7 @@ import {
   signWebhookValidation,
 } from "../src/infra/qq/qqWebhookSignature.js";
 import { WebhookEventGateway } from "../src/infra/qq/webhookEventGateway.js";
-import type { QQEvent } from "../src/app/eventRouter.js";
+import type { QQEvent } from "../src/kernel/events.js";
 
 /**
  * §D5：Webhook 事件通道（真机端口/路径由 EVENT_MODE=webhook + WEBHOOK_* 配置）。

@@ -1,5 +1,6 @@
+import { notifyToggleCard } from "../../src/modules/notifications/notifyCommands.js";
 import { JoinRequestStatus } from "../../src/kernel/enums.js";
-import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { CommandService } from "../../src/app/commandService.js";
 import { JoinRuleEvaluator } from "../../src/modules/join/joinRules.js";
 import { DEFAULT_REJECT_REASON } from "../../src/modules/join/joinRequestCard.js";
 import { MemberRoster } from "../../src/modules/profile/memberRoster.js";
@@ -20,13 +21,13 @@ import {
   notifications,
   service,
   withShortCodes,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · review（13 个用例）。
+ * CommandService 集成测试 · review（13 个用例）。
  */
 
-describe("AdminCommandService · review", () => {
+describe("CommandService · review", () => {
   it("requires permission for pending", async () => {
     const result = await service.handle("g1", "member", "/pending");
     expect(result.ok).toBe(false);
@@ -113,7 +114,7 @@ describe("AdminCommandService · review", () => {
         },
       }),
     );
-    const localService = new AdminCommandService({
+    const localService = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -144,7 +145,7 @@ describe("AdminCommandService · review", () => {
     const evaluator = new JoinRuleEvaluator(
       MemberRoster.fromIndex({ classes: ["材化2211"] }),
     );
-    const localService = new AdminCommandService({
+    const localService = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -191,12 +192,11 @@ describe("AdminCommandService · review", () => {
   });
 
   it("refuses push subscriptions from users who cannot approve", async () => {
-    const moderator = await service.notifyToggleCard("join", "g1", true, "mod", "g1");
+    const moderator = await notifyToggleCard(service.context, "join", "g1", true, "mod", "g1");
     expect(moderator.ok).toBe(false);
     expect(moderator.rich.markdown).toContain("权限不足");
 
-    const member = await service.notifyToggleCard(
-      "join",
+    const member = await notifyToggleCard(service.context, "join",
       NOTIFY_SCOPE_ALL,
       true,
       "member",

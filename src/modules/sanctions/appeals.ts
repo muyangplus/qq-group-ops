@@ -10,7 +10,11 @@ import type {
 } from "./appealRepository.js";
 import type { PunishmentRecord } from "./punishmentRepository.js";
 import { WriteQueue } from "../../infra/db/writeQueue.js";
-import { randomCode, reserveGlobalCode, seedGlobalCode, SHORT_CODE_LENGTH } from "../identity/shortCodes.js";
+import {
+  reserveGlobalCode,
+  seedGlobalCode,
+  SHORT_CODE_LENGTH,
+} from "../identity/shortCodes.js";
 
 const log = getLogger("appeals");
 

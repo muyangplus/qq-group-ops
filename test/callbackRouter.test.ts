@@ -6,7 +6,7 @@ import {
   CallbackRouter,
   type CallbackRenderer,
 } from "../src/bot/callbackRouter.js";
-import type { InteractionEvent } from "../src/app/eventRouter.js";
+import type { InteractionEvent } from "../src/kernel/events.js";
 import { RichMessageSender } from "../src/bot/richMessages.js";
 
 const demoCard = renderCard({

@@ -1,34 +1,20 @@
-import {
-  PermissionLevel,
-  PlatformLevel,
-  describeLevel,
-} from "../../kernel/enums.js";
+import { type CommandResult, normalize } from "../../bot/commandKit.js";
+import type { PermissionsContext } from "./context.js";
+import { describeLevel, PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import {
   grantPermissionRole,
-  revokePermissionRole,
   type PermissionRole,
+  revokePermissionRole,
 } from "./permissionRoles.js";
-import { renderCard } from "../../bot/cardTemplate.js";
-import type { AdminCommandContext } from "../../bot/context.js";
-import { syncCard } from "../join/reviewCommands.js";
-import {
-  type CommandResult,
-  GROUP_SUPER_ROLES,
-  normalize,
-  PERM_USAGE,
-  viewButton,
-} from "../../bot/support.js";
-import { resolveUserId } from "../identity/targetResolvers.js";
+import { GROUP_SUPER_ROLES, PERM_USAGE } from "./permissionUsage.js";
 
-/**
- * `/myperm` 与 `/perm` 域：权限查询、授予 / 撤销、列表格式化，以及 `/sync` 入口。
- */
+/** `/myperm` 与 `/perm`：权限查询、授予 / 撤销、列表格式化。 */
 
 const log = getLogger("admin-commands");
 
 export function handleMyPermission(
-  ctx: AdminCommandContext,
+  ctx: PermissionsContext,
   groupId: string | undefined,
   userId: string,
 ): CommandResult {
@@ -58,7 +44,7 @@ export function handleMyPermission(
 }
 
 export function handlePermissionConfig(
-  ctx: AdminCommandContext,
+  ctx: PermissionsContext,
   groupId: string | undefined,
   userId: string,
   parts: readonly string[],
@@ -84,13 +70,13 @@ export function handlePermissionConfig(
   let targetUserId: string | undefined;
 
   if (isSuperRole) {
-    targetUserId = resolveUserId(ctx, parts[3]);
+    targetUserId = ctx.helpers.resolveUserId(parts[3]);
   } else if (isGroupSuperRole) {
     targetGroupId = groupId ?? ctx.helpers.resolveTargetGroupId(undefined, parts[3]);
-    targetUserId = resolveUserId(ctx, groupId ? parts[3] : parts[4]);
+    targetUserId = ctx.helpers.resolveUserId(groupId ? parts[3] : parts[4]);
   } else {
     targetGroupId = ctx.helpers.resolveTargetGroupId(groupId, parts[3]);
-    targetUserId = resolveUserId(ctx, groupId ? parts[3] : parts[4]);
+    targetUserId = ctx.helpers.resolveUserId(groupId ? parts[3] : parts[4]);
   }
 
   if (!role) {
@@ -141,7 +127,7 @@ export function handlePermissionConfig(
   };
 }
 
-export function formatPermissionList(ctx: AdminCommandContext, groupId?: string): string {
+export function formatPermissionList(ctx: PermissionsContext, groupId?: string): string {
   const lines = [`全局超级管理员：${ctx.helpers.displayUsers(ctx.permissions.listSuperAdmins())}`];
   if (groupId) {
     const label = ctx.helpers.displayGroup(groupId);
@@ -163,7 +149,7 @@ export function formatPermissionList(ctx: AdminCommandContext, groupId?: string)
 }
 
 export function grantRole(
-  ctx: AdminCommandContext,
+  ctx: PermissionsContext,
   groupId: string | undefined,
   role: string,
   targetUserId: string,
@@ -177,7 +163,7 @@ export function grantRole(
 }
 
 export function revokeRole(
-  ctx: AdminCommandContext,
+  ctx: PermissionsContext,
   groupId: string | undefined,
   role: string,
   targetUserId: string,
@@ -210,25 +196,4 @@ function resolveRole(role: string): PermissionRole {
     return "moderator";
   }
   throw new Error(`未知角色：${role}`);
-}
-
-export async function handleSync(
-  ctx: AdminCommandContext,
-  groupId: string | undefined,
-  userId: string,
-  parts: readonly string[],
-): Promise<CommandResult> {
-  const targetGroupId = ctx.helpers.resolveTargetGroupId(groupId, parts[1]);
-  if (!targetGroupId) {
-    const card = renderCard({
-      title: "同步官方申请",
-      lines: [
-        "该指令需要在群内使用，或在私信中提供群号 / #群短码。",
-        "用法：/sync [#群短码|群号]",
-      ],
-      rows: [[viewButton("help", "指令帮助", "help", "home")]],
-    });
-    return { ok: false, text: card.text, rich: card };
-  }
-  return syncCard(ctx, targetGroupId, userId, groupId);
 }

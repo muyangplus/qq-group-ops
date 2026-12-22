@@ -4,13 +4,13 @@ import { AuditStatus, PlatformLevel } from "../../kernel/enums.js";
 import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard } from "../../bot/cardTemplate.js";
 import { describeStopUntil, parseStopDuration, type StopState } from "./stop.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { OpsContext } from "./context.js";
 import {
   cardFromText,
+  type CardResult,
   viewButton,
   viewButtonWithOptions,
-  type CardResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 
 /**
  * `/stop` 家族：**临时停机 / 静默**（ADR-0070，用户 2026-10-12 提出）。
@@ -27,7 +27,7 @@ import {
  * 权限：全局超管，且**只走私信**（群里发会提示去私信 —— 停机是运维动作，不该在群里广播）。
  */
 
-function isSuperAdmin(ctx: AdminCommandContext, userId: string): boolean {
+function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
   return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
 }
 
@@ -46,7 +46,7 @@ function helpRow() {
 
 /** 平台级运维动作都写审计（不挂在任何群上）。 */
 function writeAudit(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   action: string,
   reason: string,
@@ -99,7 +99,7 @@ function silencedCard(state: StopState): CardResult {
  * （静默不依赖进程管理器）。
  */
 export function stopCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
@@ -153,7 +153,7 @@ export function stopCard(
 
 /** `/stop <时长>`：进入静默（`30m` / `2h` / `1d` / `forever`）。 */
 export function stopSilenceCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   raw: string,
 ): CardResult {
@@ -195,7 +195,7 @@ export function stopSilenceCard(
 
 /** `/start`：手动恢复（清掉静默）。 */
 export function stopResumeCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
@@ -238,7 +238,7 @@ export function stopResumeCard(
 
 /** 回调：`cb:stop:go` —— 真正停机（回执先发出去，随后进程优雅退出、不自启）。 */
 export function stopGoCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
@@ -278,7 +278,7 @@ export function stopGoCard(
 
 /** 回调：`cb:stop:silence:<spec>` —— 卡片上的「静默 1 小时 / 1 天 / 永久」。 */
 export function stopSilenceCallbackCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   spec: string | undefined,
 ): CardResult {

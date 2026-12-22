@@ -5,13 +5,13 @@ import { AuditStatus, PlatformLevel } from "../../kernel/enums.js";
 import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard } from "../../bot/cardTemplate.js";
 import { totalPending, type MigrationCounts } from "./dataMigration.js";
-import type { AdminCommandContext } from "../../bot/context.js";
+import type { OpsContext } from "./context.js";
 import {
   cardFromText,
+  type CardResult,
   viewButton,
   viewButtonWithOptions,
-  type CardResult,
-} from "../../bot/support.js";
+} from "../../bot/commandKit.js";
 
 /**
  * 迁移前的二次确认弹窗（官方 `action.modal`）。
@@ -27,7 +27,7 @@ export function confirmMigrateModal(): KeyboardModal {
   };
 }
 
-function isSuperAdmin(ctx: AdminCommandContext, userId: string): boolean {
+function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
   return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
 }
 
@@ -46,7 +46,7 @@ function denied(title: string, text: string): CardResult {
  * 返回 `undefined` 表示可以继续，否则返回拒绝卡。
  */
 function blocked(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   groupId: string | undefined,
 ): CardResult | undefined {
@@ -88,7 +88,7 @@ function countLines(counts: MigrationCounts): string[] {
 
 /** `/migrate`：只读预览待迁移条数，附「确认迁移」按钮。 */
 export async function migrateCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   groupId: string | undefined,
 ): Promise<CardResult> {
@@ -129,7 +129,7 @@ export async function migrateCard(
 
 /** 回调 `cb:migrate:run`：执行迁移并回执（写入审计）。 */
 export async function migrateRunCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   groupId: string | undefined,
 ): Promise<CardResult> {
@@ -178,7 +178,7 @@ export async function migrateRunCard(
 
 /** 回调 `cb:migrate:preview`：迁移后再扫一遍，确认已经没有待改写项。 */
 export async function migrateRefreshCard(
-  ctx: AdminCommandContext,
+  ctx: OpsContext,
   userId: string,
   groupId: string | undefined,
 ): Promise<CardResult> {

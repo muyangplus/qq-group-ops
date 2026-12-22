@@ -1,5 +1,5 @@
 import { getLogger } from "../../kernel/logger.js";
-import type { QQEvent } from "../../app/eventRouter.js";
+import type { QQEvent } from "../../kernel/events.js";
 
 const log = getLogger("qq-official-event-mapper");
 

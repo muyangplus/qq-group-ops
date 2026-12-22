@@ -61,7 +61,7 @@ export class ConsoleTransport implements LogTransport {
 export class FileTransport implements LogTransport {
   private readonly stream: WriteStream;
 
-  public constructor(private readonly path: string) {
+  public constructor(path: string) {
     mkdirSync(dirname(path), { recursive: true });
     this.stream = createWriteStream(path, { flags: "a" });
   }

@@ -5,7 +5,7 @@ import type {
   PrivacyExportSection,
   PrivacyRepository,
 } from "../../src/modules/privacy/privacyRepository.js";
-import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { CommandService } from "../../src/app/commandService.js";
 import { PrivacyService } from "../../src/modules/privacy/privacy.js";
 import type { RichMessageSender } from "../../src/bot/richMessages.js";
 import {
@@ -21,7 +21,7 @@ import {
   notifications,
   permissions,
   punishments,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
  * `/data`：个人数据匿名化 / 导出（D7）。
@@ -81,8 +81,8 @@ function stubRepository(
 function buildService(
   repository: PrivacyRepository,
   sender?: RichMessageSender,
-): AdminCommandService {
-  return new AdminCommandService({
+): CommandService {
+  return new CommandService({
     permissions,
     joinAudit,
     configStore,

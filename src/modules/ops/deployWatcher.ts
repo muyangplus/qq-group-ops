@@ -1,7 +1,4 @@
-import {
-  SystemScheduler,
-  type Scheduler,
-} from "../../infra/qq/reconnectingWebSocketGateway.js";
+import { type Scheduler, SystemScheduler } from "../../kernel/scheduler.js";
 import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
 import { getLogger } from "../../kernel/logger.js";

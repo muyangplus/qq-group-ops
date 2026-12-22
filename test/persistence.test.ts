@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { loadSettings } from "../src/kernel/config.js";
 import type { QueryResult } from "../src/infra/db/queryable.js";
-import { connectPersistence, type PersistencePool } from "../src/infra/db/persistence.js";
+import { connectPersistence, type PersistencePool } from "../src/app/persistence.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 class FakePool implements PersistencePool {

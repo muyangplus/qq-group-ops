@@ -1,9 +1,10 @@
+import { activityCallbackCard } from "../src/modules/activity/activityCommands.js";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { ActivityService } from "../src/modules/activity/activity.js";
 import { ActivityCardService } from "../src/modules/activity/activityCards.js";
-import { AdminCommandService } from "../src/app/adminCommands.js";
+import { CommandService } from "../src/app/commandService.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import { DisplayNameService } from "../src/modules/identity/displayNames.js";
 import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
@@ -21,7 +22,7 @@ describe("activity & profile commands", () => {
   let api: FakeQQOfficialAPI;
   let activity: ActivityService;
   let userProfiles: UserProfileService;
-  let service: AdminCommandService;
+  let service: CommandService;
   let codes: string[];
 
   beforeEach(() => {
@@ -63,7 +64,7 @@ describe("activity & profile commands", () => {
       generateCode: () => codes.shift() ?? "ACT999",
     });
     const sender = new RichMessageSender(api);
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -212,8 +213,7 @@ describe("activity & profile commands", () => {
     expect(signups.text).toContain("小明");
     expect(signups.text).toContain("材化2211");
     expect(signups.text).not.toContain("22123456789");
-    const fullSignups = await service.activityCallbackCard(
-      "signups",
+    const fullSignups = await activityCallbackCard(service.context, "signups",
       ["#ACT001", "1", "full"],
       "admin",
       "g1",
@@ -221,8 +221,7 @@ describe("activity & profile commands", () => {
     expect(fullSignups.text).toContain("22123456789");
 
     // 管理卡正文给出报名进度（详情卡本身不含隐私字段）
-    const info = await service.activityCallbackCard(
-      "manage",
+    const info = await activityCallbackCard(service.context, "manage",
       ["#ACT001"],
       "admin",
       "g1",
