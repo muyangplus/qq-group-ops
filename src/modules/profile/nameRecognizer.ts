@@ -13,6 +13,11 @@ const LABELED = new RegExp(
   `(?:姓名|名字|我叫|名叫)\\s*(?:是|为)?\\s*[:：]?\\s*([${HAN}]{2,10}(?:[·•・][${HAN}]{1,10})+|[${HAN}]{2,4})`,
   "u",
 );
+/** 写明的姓名自成一段：两到四个汉字，后面没有连着别的汉字。 */
+const LABELED_WHOLE = new RegExp(
+  `(?:姓名|名字|我叫|名叫)\\s*(?:是|为)?\\s*[:：]?\\s*([${HAN}]{2,4})(?![${HAN}])`,
+  "u",
+);
 const DOTTED = new RegExp(`[${HAN}]{2,10}(?:[·•・][${HAN}]{1,10})+`, "u");
 
 /** 姓名之外的字段名，可能带着「和」「+」与姓名写在一起；不分开会被当成姓名的一部分。 */
@@ -43,6 +48,31 @@ export function looksLikeName(text: string): boolean {
 }
 
 /**
+ * 「姓名：孙英语」：名字正好是专业名。去掉专业名后只剩姓，所以要先认出来。
+ *
+ * 「姓名：张三英语」去掉专业名后还剩完整姓名，不归这里管。
+ */
+function nameWithMajor(
+  text: string,
+  blocked: readonly string[],
+): string | undefined {
+  const written = LABELED_WHOLE.exec(text.replace(OTHER_FIELDS, " "))?.[1];
+  if (written === undefined || !looksLikeName(written)) {
+    return undefined;
+  }
+  const surname = blocked
+    .filter((word) => word.length > 0 && written.endsWith(word))
+    .map((word) => written.slice(0, -word.length))
+    .find(
+      (left) =>
+        left.length === 1 || (left.length === 2 && COMPOUND_SURNAMES.test(left)),
+    );
+  return surname !== undefined && !blocked.includes(written)
+    ? written
+    : undefined;
+}
+
+/**
  * @param text 已经去掉班级写法的回答
  * @param blocked 专业与学院名：不会是姓名
  */
@@ -50,6 +80,10 @@ export function recognizeName(
   text: string,
   blocked: readonly string[],
 ): RecognizedName {
+  const withMajor = nameWithMajor(text, blocked);
+  if (withMajor !== undefined) {
+    return { name: withMajor, uncertain: false };
+  }
   let rest = text;
   for (const word of blocked) {
     if (word.length > 0) {
