@@ -2,52 +2,50 @@ import type { GroupConfigRepository } from "./groupConfigRepository.js";
 import type { GroupSettingsRepository } from "./groupSettingsRepository.js";
 import { WriteQueue } from "../../infra/db/writeQueue.js";
 import {
-  GroupConfig,
-  EffectiveGroupConfig,
-  GroupConfigOverride,
-  DEFAULT_GROUP_ID,
-  SQL_FIELDS,
-  SETTING_FIELDS,
-  GroupSettingKey,
-  DEFAULT_CONFIG,
-  normalizeKeywords,
-  normalizeOverride,
-  slimOverride,
-  overriddenFieldsOf,
-  fieldsFromConfig,
-  PERSISTED_FIELD_ORDER,
-  cloneConfig,
-  mergeIntoDefault,
-  hasAnyField,
-  parseSettingValue,
+  applyOverride,
   applySettingField,
-  normalizePunishActions,
+  cloneConfig,
+  DEFAULT_CONFIG,
+  DEFAULT_GROUP_ID,
+  type EffectiveGroupConfig,
+  fieldsFromConfig,
+  type GroupConfig,
+  type GroupConfigOverride,
+  type GroupSettingKey,
+  hasAnyField,
+  normalizeLists,
+  normalizeOverride,
+  overriddenFieldsOf,
+  parseSettingValue,
+  PERSISTED_FIELD_ORDER,
+  SETTING_FIELDS,
+  SQL_FIELDS,
 } from "./groupConfigCore.js";
 
 export { DEFAULT_GROUP_ID, PERSISTED_CONFIG_FIELDS, SETTING_FIELDS } from "./groupConfigCore.js";
 export type { EffectiveGroupConfig, GroupConfig, GroupConfigOverride, GroupSettingKey, PersistedConfigField } from "./groupConfigCore.js";
 
-/**
- * groupConfig 服务主体（类型、常量与纯函数见 groupConfigCore.ts）。
- */
+type ConfigField = keyof GroupConfigOverride;
 
+/**
+ * 群规则配置：全局默认 + 单群字段级覆盖（类型、常量与纯函数见 `groupConfigCore.ts`）。
+ *
+ * 读走内存，写进队列顺序落库；`__default__` 代表全局默认规则。
+ */
 export class GroupConfigStore {
   /** 构造函数（或内置默认值）提供的初始配置，用于 reset 与 reload 的基准。 */
   private readonly builtinConfig: EffectiveGroupConfig;
   /** 构造函数提供的「种子默认」（builtin + 构造函数显式项），全局清字段时回落到这里。 */
   private readonly seedDefault: EffectiveGroupConfig;
   /** 种子默认里被构造函数显式指定的字段（清持久化覆盖后仍算「显式」，不显示成继承）。 */
-  private readonly seedFields: ReadonlySet<keyof GroupConfigOverride>;
+  private readonly seedFields: ReadonlySet<ConfigField>;
   /** 当前生效的全局默认配置：builtin + 持久化的全局覆盖。 */
   private defaultConfig: EffectiveGroupConfig;
   private readonly overrides = new Map<string, GroupConfigOverride>();
   /** 每个群**显式覆盖**过的字段（含关键词，值等于默认值也算覆盖），用于「恢复本页继承」。 */
-  private readonly overridden = new Map<
-    string,
-    Set<keyof GroupConfigOverride>
-  >();
+  private readonly overridden = new Map<string, Set<ConfigField>>();
   /** 全局默认规则里**显式覆盖**过的字段（其余回落 builtinDefault）。 */
-  private readonly overriddenDefault = new Set<keyof GroupConfigOverride>();
+  private readonly overriddenDefault = new Set<ConfigField>();
   private readonly repository: GroupConfigRepository | undefined;
   private readonly settingsRepository: GroupSettingsRepository | undefined;
   private readonly queue: WriteQueue | undefined;
@@ -60,29 +58,8 @@ export class GroupConfigStore {
   ) {
     this.builtinConfig = {
       ...DEFAULT_CONFIG,
-      ...defaultConfig,
+      ...normalizeLists(defaultConfig),
       groupId: DEFAULT_GROUP_ID,
-      keywords: normalizeKeywords(
-        defaultConfig.keywords ?? DEFAULT_CONFIG.keywords,
-      ),
-      regexRules: normalizeKeywords(
-        defaultConfig.regexRules ?? DEFAULT_CONFIG.regexRules,
-      ),
-      userWhitelist: normalizeKeywords(
-        defaultConfig.userWhitelist ?? DEFAULT_CONFIG.userWhitelist,
-      ),
-      allowColleges: normalizeKeywords(
-        defaultConfig.allowColleges ?? DEFAULT_CONFIG.allowColleges,
-      ),
-      denyColleges: normalizeKeywords(
-        defaultConfig.denyColleges ?? DEFAULT_CONFIG.denyColleges,
-      ),
-      allowYears: normalizeKeywords(
-        defaultConfig.allowYears ?? DEFAULT_CONFIG.allowYears,
-      ),
-      denyYears: normalizeKeywords(
-        defaultConfig.denyYears ?? DEFAULT_CONFIG.denyYears,
-      ),
     };
     this.defaultConfig = cloneConfig(this.builtinConfig);
     this.seedDefault = cloneConfig(this.builtinConfig);
@@ -156,46 +133,9 @@ export class GroupConfigStore {
 
   public get(groupId: string): EffectiveGroupConfig {
     const override = this.overrides.get(groupId);
-    if (!override) {
-      return { ...this.defaultConfig, groupId };
-    }
-    return {
-      groupId,
-      enabled: override.enabled ?? this.defaultConfig.enabled,
-      joinAuditEnabled: override.joinAuditEnabled ?? this.defaultConfig.joinAuditEnabled,
-      autoApproveJoin: override.autoApproveJoin ?? this.defaultConfig.autoApproveJoin,
-      keywords: override.keywords ?? this.defaultConfig.keywords,
-      regexRules: override.regexRules ?? this.defaultConfig.regexRules,
-      userWhitelist:
-        override.userWhitelist ?? this.defaultConfig.userWhitelist,
-      wordFilterEnabled: override.wordFilterEnabled ?? this.defaultConfig.wordFilterEnabled,
-      exportEnabled: override.exportEnabled ?? this.defaultConfig.exportEnabled,
-      rawMessageRetentionDays:
-        override.rawMessageRetentionDays ?? this.defaultConfig.rawMessageRetentionDays,
-      muteDurationSeconds:
-        override.muteDurationSeconds ?? this.defaultConfig.muteDurationSeconds,
-      warningMessage: override.warningMessage ?? this.defaultConfig.warningMessage,
-      punishActions:
-        normalizePunishActions(override.punishActions) ??
-        this.defaultConfig.punishActions,
-      joinDecision: override.joinDecision ?? this.defaultConfig.joinDecision,
-      joinRequireClass:
-        override.joinRequireClass ?? this.defaultConfig.joinRequireClass,
-      joinRequireName:
-        override.joinRequireName ?? this.defaultConfig.joinRequireName,
-      joinAnswerPattern:
-        override.joinAnswerPattern ?? this.defaultConfig.joinAnswerPattern,
-      joinReviewOpinion:
-        override.joinReviewOpinion ?? this.defaultConfig.joinReviewOpinion,
-      notifyAutoApproved:
-        override.notifyAutoApproved ?? this.defaultConfig.notifyAutoApproved,
-      allowColleges: override.allowColleges ?? this.defaultConfig.allowColleges,
-      denyColleges: override.denyColleges ?? this.defaultConfig.denyColleges,
-      allowYears: override.allowYears ?? this.defaultConfig.allowYears,
-      denyYears: override.denyYears ?? this.defaultConfig.denyYears,
-      welcomeEnabled: override.welcomeEnabled ?? this.defaultConfig.welcomeEnabled,
-      welcomeMessage: override.welcomeMessage ?? this.defaultConfig.welcomeMessage,
-    };
+    return override
+      ? applyOverride(this.defaultConfig, override)
+      : { ...this.defaultConfig, groupId };
   }
 
   /**
@@ -224,45 +164,17 @@ export class GroupConfigStore {
     this.persistGroupOverride(override.groupId, merged, override);
   }
 
-  /** 全局规则：整行快照 + 扩展键值。 */
   private setDefaultOverride(override: GroupConfigOverride): void {
-    const normalized: GroupConfigOverride = {
-      ...normalizeOverride(override),
-      groupId: DEFAULT_GROUP_ID,
-    };
-    this.defaultConfig = {
-      ...this.defaultConfig,
-      ...slimOverride(normalized),
-    } as EffectiveGroupConfig;
-    const repository = this.repository;
-    if (repository) {
-      // ⚠️ 只落**显式覆盖**的字段（ADR-0072）：整行快照会把「继承种子默认」的字段也写成非空，
-      // `load()` 里 `overriddenFieldsOf()` 就会把它们全算成「已覆盖」—— 生效值没错，
-      // 但 `/rules all` 的覆盖率总览与后台规则页会虚报一堆没配过的字段
-      // （真机反馈：重启前后展示不一致）。
-      // 生效值不受影响：`load()` 从种子默认起算，再叠这份显式集合，结果与整行快照一致。
-      const explicit = new Set<keyof GroupConfigOverride>([
-        ...this.overriddenDefault,
-        ...overriddenFieldsOf(normalized),
-      ]);
-      const snapshot: GroupConfigOverride = {
-        ...fieldsFromConfig(this.defaultConfig, [...explicit]),
-        groupId: DEFAULT_GROUP_ID,
-      };
-      this.queue?.enqueue("group-config.default.save", () =>
-        repository.saveOverride(snapshot),
-      );
-      if (normalized.keywords !== undefined) {
-        const keywords = [...this.defaultConfig.keywords];
-        this.queue?.enqueue("group-config.default.keywords", () =>
-          repository.replaceKeywords(DEFAULT_GROUP_ID, keywords),
-        );
-      }
-    }
+    const normalized = normalizeOverride(override);
+    this.defaultConfig = applyOverride(this.defaultConfig, normalized);
     for (const field of overriddenFieldsOf(normalized)) {
       this.overriddenDefault.add(field);
     }
-    this.persistSettings(DEFAULT_GROUP_ID, override);
+    this.saveDefaultRow();
+    if (normalized.keywords !== undefined) {
+      this.saveKeywords(DEFAULT_GROUP_ID, this.defaultConfig.keywords);
+    }
+    this.saveSettings(DEFAULT_GROUP_ID, override);
   }
 
   /**
@@ -276,45 +188,75 @@ export class GroupConfigStore {
     merged: GroupConfigOverride,
     incoming: GroupConfigOverride,
   ): void {
-    const repository = this.repository;
-    if (repository && hasAnyField(incoming, SQL_FIELDS)) {
-      this.queue?.enqueue("group-config.save", () =>
+    if (hasAnyField(incoming, SQL_FIELDS)) {
+      this.enqueueConfig("group-config.save", (repository) =>
         repository.saveOverride(merged),
       );
-      if (incoming.keywords !== undefined) {
-        const keywords = [...(merged.keywords ?? [])];
-        this.queue?.enqueue("group-config.keywords", () =>
-          repository.replaceKeywords(groupId, keywords),
-        );
-      }
     }
-    this.persistSettings(groupId, incoming);
+    if (incoming.keywords !== undefined) {
+      this.saveKeywords(groupId, merged.keywords ?? []);
+    }
+    this.saveSettings(groupId, incoming);
   }
 
-  private persistSettings(groupId: string, incoming: GroupConfigOverride): void {
-    const settingsRepository = this.settingsRepository;
-    if (!settingsRepository) {
-      return;
-    }
+  /**
+   * 全局规则行。
+   *
+   * ⚠️ 只落**显式覆盖**的字段（ADR-0072）：整行快照会把「继承种子默认」的字段也写成非空，
+   * 重启后 `/rules all` 的覆盖率总览与后台规则页就会虚报一堆没配过的字段。
+   * 生效值不受影响：`load()` 从种子默认起算，再叠这份显式集合。
+   */
+  private saveDefaultRow(): void {
+    const row = fieldsFromConfig(this.defaultConfig, [...this.overriddenDefault]);
+    this.enqueueConfig("group-config.default.save", (repository) =>
+      repository.saveOverride(row),
+    );
+  }
+
+  /** 关键词在独立表里；空列表 = 删空，重启后不会被当成显式覆盖。 */
+  private saveKeywords(groupId: string, keywords: readonly string[]): void {
+    const snapshot = [...keywords];
+    this.enqueueConfig("group-config.keywords", (repository) =>
+      repository.replaceKeywords(groupId, snapshot),
+    );
+  }
+
+  private saveSettings(groupId: string, incoming: GroupConfigOverride): void {
     for (const key of SETTING_FIELDS) {
-      const value = incoming[key];
-      if (value === undefined) {
+      if (incoming[key] === undefined) {
         continue;
       }
-      this.queue?.enqueue("group-config.setting", () =>
-        settingsRepository.save({
-          groupId,
-          key,
-          value: JSON.stringify(value),
-        }),
+      const value = JSON.stringify(incoming[key]);
+      this.enqueueSetting("group-config.setting", (repository) =>
+        repository.save({ groupId, key, value }),
       );
+    }
+  }
+
+  private enqueueConfig(
+    label: string,
+    write: (repository: GroupConfigRepository) => Promise<void>,
+  ): void {
+    const { repository } = this;
+    if (repository) {
+      this.queue?.enqueue(label, () => write(repository));
+    }
+  }
+
+  private enqueueSetting(
+    label: string,
+    write: (repository: GroupSettingsRepository) => Promise<void>,
+  ): void {
+    const { settingsRepository } = this;
+    if (settingsRepository) {
+      this.queue?.enqueue(label, () => write(settingsRepository));
     }
   }
 
   private applyLoadedOverride(override: GroupConfigOverride): void {
     const fields = overriddenFieldsOf(override);
     if (override.groupId === DEFAULT_GROUP_ID) {
-      this.defaultConfig = mergeIntoDefault(
+      this.defaultConfig = applyOverride(
         this.defaultConfig,
         normalizeOverride(override),
       );
@@ -335,7 +277,7 @@ export class GroupConfigStore {
   }
 
   /** 该群**显式覆盖**过的字段（含 `__default__`）；只读快照。 */
-  public overriddenFields(groupId: string): Set<keyof GroupConfigOverride> {
+  public overriddenFields(groupId: string): Set<ConfigField> {
     if (groupId === DEFAULT_GROUP_ID) {
       return new Set(this.overriddenDefault);
     }
@@ -353,7 +295,7 @@ export class GroupConfigStore {
    */
   public clearFields(
     groupId: string,
-    fields: readonly (keyof GroupConfigOverride)[],
+    fields: readonly (ConfigField)[],
   ): void {
     const targets = new Set(fields);
     if (targets.size === 0) {
@@ -361,98 +303,80 @@ export class GroupConfigStore {
     }
     const sqlTargets = SQL_FIELDS.filter((field) => targets.has(field));
     const settingTargets = SETTING_FIELDS.filter((field) => targets.has(field));
-
     if (groupId === DEFAULT_GROUP_ID) {
-      // 全局：指定字段回落种子默认（构造函数显式项 + DEFAULT_CONFIG），其它全局覆盖保持不变。
-      this.defaultConfig = {
-        ...mergeIntoDefault(this.seedDefault, slimOverride(this.defaultConfig)),
-        ...fieldsFromConfig(this.seedDefault, sqlTargets),
-        groupId: DEFAULT_GROUP_ID,
-      } as EffectiveGroupConfig;
-      // 显式集合只去掉**这次清掉**的字段（其余显式覆盖要保持，含构造函数种子项）——
-      // 之前这里整份重建（只留种子项），会把别的显式覆盖从展示里抹掉，重启后又冒出来（ADR-0072）。
-      for (const field of targets) {
-        this.overriddenDefault.delete(field);
-      }
-      const repository = this.repository;
-      if (repository) {
-        if (sqlTargets.length > 0) {
-          // 与 `setDefaultOverride` 同一口径：只落**显式**字段（ADR-0072）——
-          // 被清的字段已经从这份集合里去掉，重启后才不会又显示成「已覆盖」。
-          this.queue?.enqueue("group-config.default.save", () =>
-            repository.saveOverride({
-              ...fieldsFromConfig(this.defaultConfig, [
-                ...this.overriddenDefault,
-              ]),
-              groupId: DEFAULT_GROUP_ID,
-            }),
-          );
-        }
-        if (targets.has("keywords")) {
-          // 清关键词 = **删空**那张关键词表：写回「种子关键词」会被 `findAll()` 当成显式覆盖，
-          // 重启后又虚报成「已覆盖」（而且清掉这个动作本身就丢了）。值本来就会回落到种子关键词。
-          this.queue?.enqueue("group-config.default.keywords", () =>
-            repository.replaceKeywords(DEFAULT_GROUP_ID, []),
-          );
-        }
-      }
-      this.removeSettings(DEFAULT_GROUP_ID, settingTargets);
-      return;
+      this.clearDefaultFields(targets, sqlTargets);
+    } else {
+      this.clearGroupFields(groupId, targets, sqlTargets);
     }
+    this.removeSettings(groupId, settingTargets);
+  }
 
-    const override = this.overrides.get(groupId);
-    const remaining: GroupConfigOverride = { ...override, groupId };
+  private clearDefaultFields(
+    targets: ReadonlySet<ConfigField>,
+    sqlTargets: readonly ConfigField[],
+  ): void {
+    this.defaultConfig = {
+      ...this.defaultConfig,
+      ...fieldsFromConfig(this.seedDefault, sqlTargets),
+    };
+    // 显式集合只去掉**这次清掉**的字段，其余显式覆盖（含构造函数种子项）保持不变（ADR-0072）
     for (const field of targets) {
-      delete remaining[field];
+      this.overriddenDefault.delete(field);
     }
-    this.overrides.set(groupId, remaining);
+    if (sqlTargets.length > 0) {
+      this.saveDefaultRow();
+    }
+    if (targets.has("keywords")) {
+      // **删空**而不是写回「种子关键词」：后者重启后又会虚报成「已覆盖」
+      this.saveKeywords(DEFAULT_GROUP_ID, []);
+    }
+  }
+
+  private clearGroupFields(
+    groupId: string,
+    targets: ReadonlySet<ConfigField>,
+    sqlTargets: readonly ConfigField[],
+  ): void {
+    const remaining = { ...this.overrides.get(groupId), groupId };
     const overridden = this.overriddenSet(groupId);
     for (const field of targets) {
+      delete (remaining as Partial<GroupConfigOverride>)[field];
       overridden.delete(field);
     }
-    const repository = this.repository;
-    if (repository && sqlTargets.some((field) => field !== "keywords")) {
-      this.queue?.enqueue("group-config.clear", () =>
+    this.overrides.set(groupId, remaining);
+    if (sqlTargets.some((field) => field !== "keywords")) {
+      this.enqueueConfig("group-config.clear", (repository) =>
         repository.clearColumns(groupId, sqlTargets),
       );
     }
-    if (repository && targets.has("keywords")) {
-      this.queue?.enqueue("group-config.keywords", () =>
-        repository.replaceKeywords(groupId, []),
-      );
+    if (targets.has("keywords")) {
+      this.saveKeywords(groupId, []);
     }
-    this.removeSettings(groupId, settingTargets);
   }
 
   /** 覆盖率总览：每个有显式覆盖的群 + 覆盖字段。 */
   public listOverrideSummaries(): Array<{
     groupId: string;
-    fields: Array<keyof GroupConfigOverride>;
+    fields: ConfigField[];
   }> {
-    const summaries: Array<{
-      groupId: string;
-      fields: Array<keyof GroupConfigOverride>;
-    }> = [];
-    for (const groupId of [...this.overridden.keys()].sort()) {
-      if (groupId === DEFAULT_GROUP_ID) {
-        continue;
-      }
-      const fields = [...this.overriddenFields(groupId)].sort(
-        (a, b) => PERSISTED_FIELD_ORDER.indexOf(a) - PERSISTED_FIELD_ORDER.indexOf(b),
-      );
-      if (fields.length > 0) {
-        summaries.push({ groupId, fields });
-      }
-    }
-    return summaries;
+    return [...this.overridden.keys()]
+      .sort()
+      .map((groupId) => {
+        const overridden = this.overriddenFields(groupId);
+        return {
+          groupId,
+          fields: PERSISTED_FIELD_ORDER.filter((field) => overridden.has(field)),
+        };
+      })
+      .filter(({ fields }) => fields.length > 0);
   }
 
-  private overriddenSet(groupId: string): Set<keyof GroupConfigOverride> {
+  private overriddenSet(groupId: string): Set<ConfigField> {
     const existing = this.overridden.get(groupId);
     if (existing) {
       return existing;
     }
-    const created = new Set<keyof GroupConfigOverride>();
+    const created = new Set<ConfigField>();
     this.overridden.set(groupId, created);
     return created;
   }
@@ -461,13 +385,9 @@ export class GroupConfigStore {
     groupId: string,
     fields: readonly GroupSettingKey[],
   ): void {
-    const settingsRepository = this.settingsRepository;
-    if (!settingsRepository || fields.length === 0) {
-      return;
-    }
     for (const key of fields) {
-      this.queue?.enqueue("group-config.setting.delete", () =>
-        settingsRepository.remove(groupId, key),
+      this.enqueueSetting("group-config.setting.delete", (repository) =>
+        repository.remove(groupId, key),
       );
     }
   }
@@ -482,24 +402,16 @@ export class GroupConfigStore {
     }
     this.overrides.delete(groupId);
     this.overridden.delete(groupId);
-    const repository = this.repository;
-    if (repository) {
-      this.queue?.enqueue("group-config.delete", () => repository.deleteOverride(groupId));
-      this.queue?.enqueue("group-config.keywords", () =>
-        repository.replaceKeywords(groupId, []),
-      );
-    }
-    const settingsRepository = this.settingsRepository;
-    if (settingsRepository) {
-      this.queue?.enqueue("group-config.settings.delete", () =>
-        settingsRepository.removeAll(groupId),
-      );
-    }
+    this.enqueueConfig("group-config.delete", (repository) =>
+      repository.deleteOverride(groupId),
+    );
+    this.saveKeywords(groupId, []);
+    this.enqueueSetting("group-config.settings.delete", (repository) =>
+      repository.removeAll(groupId),
+    );
   }
 
   public listOverrides(): GroupConfigOverride[] {
     return [...this.overrides.values()].map((override) => ({ ...override }));
   }
 }
-
-/** 关键词去重、去空白并排序，保证内存态与数据库载入态顺序一致。 */
