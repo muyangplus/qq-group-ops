@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import type { AdminApiEntityRef } from "@/api/admin";
 import AppIcon from "@/components/AppIcon.vue";
 
 /** 头像：有名字用第一个字，没有就用人形图标；颜色由 `id` 决定，同一个人到处都一样。 */
-const props = defineProps<{ id: string; name?: string | undefined }>();
+const props = defineProps<{
+  id: string;
+  name?: string | undefined;
+  /** 这个人的展示信息（昵称、头像图片从这里取）。 */
+  entity?: AdminApiEntityRef | undefined;
+}>();
 
 /** 每组两端都够深，白字读得清。 */
 const COLORS = [

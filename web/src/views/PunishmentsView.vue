@@ -13,11 +13,14 @@ import ListPager from "@/components/ListPager.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import PopMenu from "@/components/PopMenu.vue";
+import RecordList from "@/components/RecordList.vue";
+import RecordRow from "@/components/RecordRow.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
-import { formatDateTime, orDash } from "@/lib/format";
+import { formatClock, formatDateTime, orDash } from "@/lib/format";
+import { sourceText } from "@/lib/status";
 import { useQueueStore } from "@/stores/queue";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
 import PunishActionDialog from "@/views/punishments/PunishActionDialog.vue";
@@ -141,122 +144,95 @@ async function onDone(message: string): Promise<void> {
       empty-text="没有符合条件的处罚记录。"
     />
 
-    <div v-if="items.length > 0" class="table-wrap fold">
-      <table class="table cards">
-        <thead>
-          <tr>
-            <th>被处罚人</th>
-            <th>处罚</th>
-            <th>原因</th>
-            <th>执行</th>
-            <th class="end">操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="record in items" :key="record.recordId">
-            <td data-label="被处罚人">
-              <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
-              <div>
-                <EntityLabel
-                  class="strong"
-                  :entity="record.target"
-                  :fallback="record.userId"
-                  :details="false"
-                />
-                <div class="muted-text nowrap">
-                  群 <EntityLabel :entity="record.group" :fallback="record.groupId" :details="false" />
-                </div>
-              </div>
-            </td>
-            <td data-label="处罚">
-              <div class="punish">
-                <span>{{ orDash(record.actions) }}</span>
-                <StatusBadge kind="punishment" :value="record.status" />
-              </div>
-            </td>
-            <!-- 原因列只出规则侧的说法；触发原文收进详情，避免正文被聊天记录撑爆 -->
-            <td data-label="原因" class="reason">{{ orDash(record.ruleReason) }}</td>
-            <td data-label="执行" class="nowrap">
-              <div>
-                {{ formatDateTime(record.createdAt) }}
-                <div class="muted-text">
-                  由 <EntityLabel :entity="record.actor" :fallback="record.actorId" :details="false" />
-                </div>
-              </div>
-            </td>
-            <!-- 每个动作都要二次确认，这里只负责把「能不能点」摆出来 -->
-            <td class="ops">
-              <div class="row-actions">
-                <button
-                  v-if="record.status !== 'released'"
-                  type="button"
-                  class="link"
-                  :disabled="!canPunish(record.groupId)"
-                  :title="actionTitle(record, '逐项撤销这项处罚（解除禁言 / 解除拉黑等）')"
-                  @click="openAction(record, 'release')"
-                >
-                  解除处罚
-                </button>
-                <DetailFold title="处罚详情">
-                  <dt>处罚短码</dt>
-                  <dd class="mono">{{ record.code }}</dd>
-                  <dt>执行结果</dt>
-                  <dd>{{ orDash(record.detail) }}</dd>
-                  <dt>来源</dt>
-                  <dd>{{ orDash(record.source) }}</dd>
-                  <!-- 后端没保留原文时是空串：明确写出来，免得看着像前端丢了数据 -->
-                  <dt>触发原文</dt>
-                  <dd>{{ record.messageExcerpt || "未保留原文" }}</dd>
-                  <dt>记录 ID</dt>
-                  <dd class="mono">{{ record.recordId }}</dd>
-                  <dt>被处罚人 ID</dt>
-                  <dd class="mono">{{ record.userId }}</dd>
-                </DetailFold>
-                <PopMenu>
-                  <button
-                    type="button"
-                    :disabled="!canPunish(record.groupId)"
-                    :title="actionTitle(record, '改禁言时长（0 = 解除禁言）')"
-                    @click="openAction(record, 'mute')"
-                  >
-                    改禁言时长
-                  </button>
-                  <button
-                    type="button"
-                    class="danger"
-                    :disabled="!canPunish(record.groupId)"
-                    :title="actionTitle(record, '移出群（不可逆）')"
-                    @click="openAction(record, 'kick')"
-                  >
-                    移出群
-                  </button>
-                  <button
-                    type="button"
-                    class="danger"
-                    :disabled="!canPunish(record.groupId)"
-                    :title="actionTitle(record, '拉黑（默认同时把人移出本群，不可逆）')"
-                    @click="openAction(record, 'blacklist', 'group')"
-                  >
-                    拉黑
-                  </button>
-                  <!-- 全局拉黑要平台超管 240：非超管连按钮都不出现（服务端仍会 403） -->
-                  <button
-                    v-if="session.isSuperAdmin"
-                    type="button"
-                    class="danger"
-                    :disabled="!canPunish(record.groupId)"
-                    :title="actionTitle(record, '全局拉黑（所有已绑定群，不可逆）')"
-                    @click="openAction(record, 'blacklist', 'global')"
-                  >
-                    拉黑（全局）
-                  </button>
-                </PopMenu>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <RecordList
+      v-if="items.length > 0"
+      v-slot="{ item: record }"
+      :items="items"
+      :key-of="(item) => item.recordId"
+      :date-of="(item) => item.createdAt"
+      label="处罚记录"
+    >
+      <RecordRow :user-id="record.userId" :person="record.target">
+        <span>{{ orDash(record.actions) }}</span>
+        <StatusBadge kind="punishment" :value="record.status" />
+        <!-- 只出规则侧的说法；触发原文收进详情，避免正文被聊天记录撑爆 -->
+        <template #text>{{ record.ruleReason || "没有写原因" }}</template>
+        <template #meta>
+          <span>群 <EntityLabel :entity="record.group" :fallback="record.groupId" :details="false" /></span>
+          <span>
+            <time :title="formatDateTime(record.createdAt)">{{ formatClock(record.createdAt) }}</time>，由
+            <EntityLabel :entity="record.actor" :fallback="record.actorId" :details="false" />
+          </span>
+        </template>
+        <!-- 每个动作都要二次确认，这里只负责把「能不能点」摆出来 -->
+        <template #actions>
+          <button
+            v-if="record.status !== 'released'"
+            type="button"
+            class="link"
+            :disabled="!canPunish(record.groupId)"
+            :title="actionTitle(record, '逐项撤销这项处罚（解除禁言 / 解除拉黑等）')"
+            @click="openAction(record, 'release')"
+          >
+            解除处罚
+          </button>
+          <DetailFold title="处罚详情">
+            <dt>处罚短码</dt>
+            <dd class="mono">{{ record.code }}</dd>
+            <dt>执行结果</dt>
+            <dd>{{ orDash(record.detail) }}</dd>
+            <dt>来源</dt>
+            <dd>{{ orDash(sourceText(record.source)) }}</dd>
+            <!-- 后端没保留原文时是空串：明确写出来，免得看着像前端丢了数据 -->
+            <dt>触发原文</dt>
+            <dd>{{ record.messageExcerpt || "未保留原文" }}</dd>
+            <dt>记录 ID</dt>
+            <dd class="mono">{{ record.recordId }}</dd>
+            <dt>被处罚人 ID</dt>
+            <dd class="mono">{{ record.userId }}</dd>
+          </DetailFold>
+          <PopMenu>
+            <button
+              type="button"
+              :disabled="!canPunish(record.groupId)"
+              :title="actionTitle(record, '改禁言时长（0 = 解除禁言）')"
+              @click="openAction(record, 'mute')"
+            >
+              改禁言时长
+            </button>
+            <button
+              type="button"
+              class="danger"
+              :disabled="!canPunish(record.groupId)"
+              :title="actionTitle(record, '移出群（不可逆）')"
+              @click="openAction(record, 'kick')"
+            >
+              移出群
+            </button>
+            <button
+              type="button"
+              class="danger"
+              :disabled="!canPunish(record.groupId)"
+              :title="actionTitle(record, '拉黑（默认同时把人移出本群，不可逆）')"
+              @click="openAction(record, 'blacklist', 'group')"
+            >
+              拉黑
+            </button>
+            <!-- 全局拉黑要平台超管 240：非超管连按钮都不出现（服务端仍会 403） -->
+            <button
+              v-if="session.isSuperAdmin"
+              type="button"
+              class="danger"
+              :disabled="!canPunish(record.groupId)"
+              :title="actionTitle(record, '全局拉黑（所有已绑定群，不可逆）')"
+              @click="openAction(record, 'blacklist', 'global')"
+            >
+              拉黑（全局）
+            </button>
+          </PopMenu>
+        </template>
+      </RecordRow>
+    </RecordList>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
 
@@ -269,12 +245,3 @@ async function onDone(message: string): Promise<void> {
     />
   </section>
 </template>
-
-<style scoped>
-.punish {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-}
-</style>

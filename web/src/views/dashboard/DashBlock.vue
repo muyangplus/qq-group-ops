@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { RouterLink } from "vue-router";
 
+import LoadingRows from "@/components/LoadingRows.vue";
+
 /** 工作台上的一块：标题 + 数量 + 去完整页面的链接；拉不到、加载中、没有内容时各自说明。 */
 defineProps<{
   title: string;
@@ -25,7 +27,7 @@ defineProps<{
       </RouterLink>
     </header>
     <p v-if="error" class="error !mb-0 mt-3">{{ error }}</p>
-    <p v-else-if="loading" class="placeholder">加载中…</p>
+    <LoadingRows v-else-if="loading" />
     <p v-else-if="empty" class="placeholder">{{ empty }}</p>
     <div v-else class="mt-2"><slot /></div>
   </section>

@@ -98,11 +98,11 @@ describe("AuditView", () => {
 
     expect(wrapper.text()).toContain("共 1 条");
     const labels = wrapper
-      .findAll("tbody .entity-label")
+      .findAll(".record .entity-label")
       .map((node) => node.text());
-    expect(labels).toEqual(["50001", "10001", "10002"]);
+    expect(labels).toEqual(["10001", "10002", "50001"]);
     // 完整长码在「详情」里（同一行折叠区），不在正文单元格
-    expect(wrapper.find("tbody .audit-details").text()).toContain("openid-op");
+    expect(wrapper.find(".record .audit-details").text()).toContain("openid-op");
 
     const titles = wrapper
       .findAll("a.link")

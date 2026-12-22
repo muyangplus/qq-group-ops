@@ -104,6 +104,14 @@ const expiresIn = computed((): string => {
   return minutes >= 60 ? `${Math.round(minutes / 60)} 小时后过期` : `${minutes} 分钟后过期`;
 });
 
+/** 往下翻了之后，吸顶的标题行才需要底色；在最上面时和页面融为一体。 */
+const scrolled = ref(false);
+const onScroll = (): void => {
+  scrolled.value = window.scrollY > 8;
+};
+onMounted(() => window.addEventListener("scroll", onScroll, { passive: true }));
+onUnmounted(() => window.removeEventListener("scroll", onScroll));
+
 /** 选了「跟随系统」时，系统切换明暗要立刻跟上。 */
 let systemTheme: MediaQueryList | undefined;
 const followSystem = (): void => applyTheme();
@@ -171,7 +179,7 @@ async function signOut(): Promise<void> {
       </div>
     </aside>
 
-    <main class="page">
+    <main class="page" :class="{ scrolled }">
       <!-- 首次进来先问会话、再下载页面代码：这段时间别留一片空白 -->
       <p v-if="!session.loaded" class="placeholder">加载中…</p>
       <RouterView />

@@ -12,11 +12,13 @@ import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RecordList from "@/components/RecordList.vue";
+import RecordRow from "@/components/RecordRow.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
-import { formatDateTime } from "@/lib/format";
+import { formatClock, formatDateTime } from "@/lib/format";
 import { statusText } from "@/lib/status";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
 
@@ -97,56 +99,37 @@ onMounted(load);
       empty-text="没有符合条件的投递记录。"
     />
 
-    <div v-if="items.length > 0" class="table-wrap fold">
-      <table class="table cards">
-        <thead>
-          <tr>
-            <th>收件人</th>
-            <th>状态</th>
-            <th>说明</th>
-            <th>群</th>
-            <th>时间</th>
-            <th class="end">操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          <!-- 一次通知可能给多个收件人各一条（`requestId` 会重复），所以 key 用「请求 id + 行号」 -->
-          <tr v-for="(item, index) in items" :key="`${item.requestId}:${index}`">
-            <td data-label="收件人">
-              <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
-              <EntityLabel
-                class="strong"
-                :entity="item.recipient"
-                :fallback="item.userId"
-                :details="false"
-              />
-            </td>
-            <td data-label="状态" class="nowrap">
-              <StatusBadge kind="delivery" :value="item.status" />
-            </td>
-            <!-- 降级 / 失败的原因就在说明里 -->
-            <td data-label="说明" class="reason">{{ item.detail || "—" }}</td>
-            <td data-label="群">
-              <EntityLabel :entity="item.group" :fallback="item.groupId" :details="false" />
-            </td>
-            <td data-label="时间" class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
-            <!-- 详情：请求 id 与完整 openid 只在这里出现 -->
-            <td class="ops">
-              <div class="row-actions">
-                <DetailFold title="投递详情">
-                  <dt>收件人 ID</dt>
-                  <dd class="mono">{{ item.userId }}</dd>
-                  <dt>群 ID</dt>
-                  <dd class="mono">{{ item.groupId }}</dd>
-                  <dt>请求 ID</dt>
-                  <dd class="mono">{{ item.requestId }}</dd>
-                </DetailFold>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <!-- 一次通知可能给多个收件人各一条（`requestId` 会重复），所以 key 用「请求 id + 行号」 -->
+    <RecordList
+      v-if="items.length > 0"
+      v-slot="{ item }"
+      :items="items"
+      :key-of="(entry, index) => `${entry.requestId}:${index}`"
+      :date-of="(entry) => entry.createdAt"
+      label="投递记录"
+      compact
+    >
+      <RecordRow :user-id="item.userId" :person="item.recipient">
+        <StatusBadge kind="delivery" :value="item.status" />
+        <!-- 降级 / 失败的原因就在说明里 -->
+        <template v-if="item.detail" #text>{{ item.detail }}</template>
+        <template #meta>
+          <span>群 <EntityLabel :entity="item.group" :fallback="item.groupId" :details="false" /></span>
+          <time :title="formatDateTime(item.createdAt)">{{ formatClock(item.createdAt) }}</time>
+        </template>
+        <!-- 详情：请求 id 与完整 openid 只在这里出现 -->
+        <template #actions>
+          <DetailFold title="投递详情">
+            <dt>收件人 ID</dt>
+            <dd class="mono">{{ item.userId }}</dd>
+            <dt>群 ID</dt>
+            <dd class="mono">{{ item.groupId }}</dd>
+            <dt>请求 ID</dt>
+            <dd class="mono">{{ item.requestId }}</dd>
+          </DetailFold>
+        </template>
+      </RecordRow>
+    </RecordList>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
   </section>
