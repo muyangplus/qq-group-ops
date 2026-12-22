@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +15,7 @@ import { FakeQQOfficialAPI } from "../../src/infra/qq/fakeQqOfficial.js";
 import { loadSettings } from "../../src/kernel/config.js";
 import { WriteQueue } from "../../src/infra/db/writeQueue.js";
 import type { AdminCommandContext } from "../../src/bot/context.js";
+import { backupNameFor } from "../../src/modules/ops/dbBackup.js";
 import { processCard } from "../../src/modules/ops/statusCommands.js";
 import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
 import { NotificationService } from "../../src/modules/notifications/notifications.js";
@@ -196,5 +206,30 @@ describe("CommandService · /status 进程信息", () => {
       "root",
     );
     expect(memory.rich.markdown).toContain("memory（不落盘）");
+  });
+
+  it("定时备份：显示最近一份；超过两个间隔没备就告警；PostgreSQL 提示自行备份", () => {
+    const dir = mkdtempSync(join(tmpdir(), "qqops-proc-backup-"));
+    const text = (env: NodeJS.ProcessEnv): string =>
+      processCard(contextWith(env), "root").rich.markdown;
+    try {
+      const sqlite = { SQLITE_PATH: join(dir, "bot.db") };
+      expect(text(sqlite)).toContain("**定时备份**：每 24 小时 · 还没有备份");
+
+      mkdirSync(join(dir, "backups"));
+      const write = (at: Date): void =>
+        writeFileSync(join(dir, "backups", backupNameFor("bot-auto.db", at)), "x");
+      write(new Date(Date.now() - 72 * 3_600_000));
+      expect(text(sqlite)).toContain("共 1 份 · ⚠️ 已超期");
+      write(new Date());
+      expect(text(sqlite)).toContain("共 2 份");
+      expect(text(sqlite)).not.toContain("已超期");
+
+      expect(text({ DATABASE_URL: "postgres://u:p@db/x" })).toContain(
+        "**定时备份**：不由机器人备份",
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { createDeployment } from "../src/app/boot/deployment.js";
+import { createPeriodicTasks } from "../src/app/boot/periodicTasks.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 import { createPersistentRuntime } from "./helpers/persistenceRuntime.js";
 
@@ -72,6 +74,21 @@ describe("runtime 仓储装配完整性", () => {
 
     expect(added).toMatchObject({ ok: true });
     expect(listed.text).toContain("早上好");
+  });
+
+  it("定时备份挂在统一调度器上，只对 SQLite 开，关掉立即生效", async () => {
+    const runtime = createPersistentRuntime(new FakeQueryable());
+    const deployment = createDeployment(() => runtime, undefined);
+    const enabled = (target: Parameters<typeof createPeriodicTasks>[2]) =>
+      createPeriodicTasks(runtime, deployment, target)
+        .snapshot()
+        .tasks.find((task) => task.name === "db-backup")?.enabled;
+
+    expect(enabled({ driver: "sqlite", path: "data/x.db" })).toBe(true);
+    expect(enabled({ driver: "postgres", url: "postgres://db/x" })).toBe(false);
+
+    await runtime.platform.set("dbBackupIntervalHours", "0", "root");
+    expect(enabled({ driver: "sqlite", path: "data/x.db" })).toBe(false);
   });
 
   it("假模式退出前必须先关管理 API 监听口，再关数据库", () => {
