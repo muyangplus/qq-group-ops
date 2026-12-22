@@ -7,15 +7,14 @@ import type {
   GroupConfigStore,
 } from "../rules/groupConfig.js";
 import type { JoinRuleEvaluator } from "./joinRules.js";
-import type { JoinAuditService, JoinRequest } from "./joinAudit.js";
+import {
+  type JoinAuditService,
+  JoinReviewConflictError,
+  type JoinRequest,
+} from "./joinAudit.js";
+import { BLACKLIST_ACTOR, RULES_ACTOR } from "./joinReview.js";
 
 const log = getLogger("join-approval");
-
-/** 黑名单自动拒绝的审核人标记（审计里可区分于规则引擎）。 */
-const BLACKLIST_ACTOR = "bot:blacklist";
-
-/** 入群规则自动处理的审核人标记。 */
-const RULES_ACTOR = "bot:auto";
 
 /** 官方已经处理过这条申请时，本地移出待审批的审计理由。 */
 export const ALREADY_HANDLED_REASON =
@@ -89,6 +88,7 @@ export class JoinApprovalService {
   /**
    * 按黑名单与群配置的入群规则自动决策；无法确定时保持人工审核。
    *
+   * 已经处理过或正在处理的申请直接跳过：事件会重投，不能把人工拒绝的申请再自动通过一次。
    * 黑名单先于群开关、决策模式和名单规则。官方接口失败时申请保持待审批，转人工。
    */
   public async applyJoinRules(
@@ -96,6 +96,17 @@ export class JoinApprovalService {
     requestId: string,
   ): Promise<JoinRuleOutcome> {
     const request = this.joinAudit.get(requestId);
+    if (
+      request.status !== JoinRequestStatus.Pending ||
+      this.joinAudit.isReviewing(requestId)
+    ) {
+      log.debug("join request already handled, rules skipped", {
+        groupId,
+        requestId,
+        status: request.status,
+      });
+      return settledOutcome(request.status);
+    }
     const config = this.configStore.get(groupId);
 
     const blacklisted = this.blacklist?.hitFor(groupId, request.userId);
@@ -134,7 +145,12 @@ export class JoinApprovalService {
       allowYears: config.allowYears,
       denyYears: config.denyYears,
       opinionEnabled: config.joinReviewOpinion,
-    }) ?? { action: "approve" as const, matched: true, opinion: "" };
+    }) ?? {
+      action: "approve" as const,
+      matched: true,
+      opinion: "",
+      rejectReason: "",
+    };
 
     if (evaluation.action === "manual") {
       log.info("join request queued for manual review", {
@@ -148,7 +164,7 @@ export class JoinApprovalService {
     return this.execute(groupId, request, {
       approve,
       actorId: RULES_ACTOR,
-      reason: approve ? "" : buildRejectReason(evaluation.opinion),
+      reason: approve ? "" : buildRejectReason(evaluation.rejectReason),
       opinion: evaluation.opinion,
       notify: config.notifyAutoApproved,
       successLog: approve
@@ -166,9 +182,11 @@ export class JoinApprovalService {
     reason = "",
   ): Promise<JoinRequest> {
     const request = this.requireRequest(groupId, requestId);
-    await this.reviewOfficially(groupId, request, true, reason);
-    log.info("approved join request", { groupId, requestId, reviewerId });
-    return this.joinAudit.approve(requestId, reviewerId);
+    return this.joinAudit.whileReviewing(requestId, async () => {
+      await this.reviewOfficially(groupId, request, true, reason);
+      log.info("approved join request", { groupId, requestId, reviewerId });
+      return this.joinAudit.approve(requestId, reviewerId);
+    });
   }
 
   public async reject(
@@ -180,14 +198,16 @@ export class JoinApprovalService {
     const request = this.requireRequest(groupId, requestId);
     // 人工理由是自由文本，压成单行并截断，避免长文 / 换行撑坏官方 `reject_reason`
     const normalizedReason = buildRejectReason(reason);
-    await this.reviewOfficially(groupId, request, false, normalizedReason);
-    log.info("rejected join request", {
-      groupId,
-      requestId,
-      reviewerId,
-      hasReason: normalizedReason.length > 0,
+    return this.joinAudit.whileReviewing(requestId, async () => {
+      await this.reviewOfficially(groupId, request, false, normalizedReason);
+      log.info("rejected join request", {
+        groupId,
+        requestId,
+        reviewerId,
+        hasReason: normalizedReason.length > 0,
+      });
+      return this.joinAudit.reject(requestId, reviewerId, normalizedReason);
     });
-    return this.joinAudit.reject(requestId, reviewerId, normalizedReason);
   }
 
   /** 执行自动决定：先官方、后本地；官方失败时退回人工审核。 */
@@ -199,12 +219,14 @@ export class JoinApprovalService {
     const { requestId } = request;
     const { approve, actorId, reason, opinion, notify, logFields } = decision;
     try {
-      await this.callOfficial(groupId, request, approve, reason);
-      if (approve) {
-        this.joinAudit.approve(requestId, actorId);
-      } else {
-        this.joinAudit.reject(requestId, actorId, reason);
-      }
+      await this.joinAudit.whileReviewing(requestId, async () => {
+        await this.callOfficial(groupId, request, approve, reason);
+        if (approve) {
+          this.joinAudit.approve(requestId, actorId);
+        } else {
+          this.joinAudit.reject(requestId, actorId, reason);
+        }
+      });
       log.info(decision.successLog, { groupId, requestId, ...logFields });
       return { action: approve ? "approve" : "reject", opinion, notify };
     } catch (error) {
@@ -246,7 +268,7 @@ export class JoinApprovalService {
         throw error;
       }
       this.dropAlreadyHandled(request.requestId, groupId);
-      throw new Error(ALREADY_HANDLED_MESSAGE);
+      throw new JoinReviewConflictError(ALREADY_HANDLED_MESSAGE);
     }
   }
 
@@ -281,7 +303,7 @@ export class JoinApprovalService {
       throw new Error("join request does not belong to this group");
     }
     if (request.status !== JoinRequestStatus.Pending) {
-      throw new Error("join request already reviewed");
+      throw new JoinReviewConflictError("这条申请已经处理过了。");
     }
     return request;
   }
@@ -289,6 +311,17 @@ export class JoinApprovalService {
 
 function manualReview(opinion: string): JoinRuleOutcome {
   return { action: "manual", opinion, notify: true };
+}
+
+/** 申请已有结论（或正在处理）：沿用现有结论，不推送、也不再调官方接口。 */
+function settledOutcome(status: JoinRequestStatus): JoinRuleOutcome {
+  const action =
+    status === JoinRequestStatus.Approved
+      ? "approve"
+      : status === JoinRequestStatus.Rejected
+        ? "reject"
+        : "manual";
+  return { action, opinion: "", notify: false };
 }
 
 /** 群关闭机器人或入群审核时一律人工；`autoApproveJoin` 是决策模式出现之前的旧开关。 */

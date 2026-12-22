@@ -119,9 +119,10 @@ export function createPeriodicTasks(
       await deployment.installer.runOnce();
     },
   });
-  // 入群申请**对账**：按绑定群拉一次官方待审批列表，把「官方已不再返回」的本地待审批
+  // 入群申请**对账**：按群拉一次官方待审批列表，把「官方已不再返回」的本地待审批
   // 标记过期 —— 别人在群管理后台 / 其它机器人处理掉的申请不会一直挂在 /pending 里
   // （真机报过：点「通过」收到 `400 申请已经被处理`，那条却没被自动删除）。
+  // 同时补齐事件丢失 / 离线期间的申请并推送给审核员。
   scheduler.register({
     name: "join-reconcile",
     minIntervalMs: () => runtime.platform.get("joinSyncIntervalMs"),
@@ -130,13 +131,18 @@ export function createPeriodicTasks(
       runtime.platform.get("joinSyncIntervalMs") > 0 &&
       runtime.health.isAvailable("join"),
     run: async () => {
-      for (const group of runtime.identityMap.listGroups()) {
+      // 没绑过群号、但有待审批申请的群也要对账
+      const groupIds = new Set([
+        ...runtime.identityMap.listGroups().map((group) => group.officialId),
+        ...runtime.joinAudit.listPending().map((request) => request.groupId),
+      ]);
+      for (const groupId of groupIds) {
         try {
-          await runtime.joinSync.syncGroup(group.officialId);
+          await runtime.joinSync.syncGroup(groupId);
         } catch (error) {
           // 单群失败（限流 / 未开审核 / 网络）不打断其它群，也不刷 error
           log.debug("join reconcile skipped", {
-            groupId: group.officialId,
+            groupId,
             error: error instanceof Error ? error.message : String(error),
           });
         }

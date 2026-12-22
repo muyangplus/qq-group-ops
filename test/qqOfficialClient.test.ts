@@ -292,6 +292,31 @@ describe("QQOfficialClient", () => {
     expect(transport.calls[1]?.url).toContain("cursor=c2");
   });
 
+  it("reports truncation when the join request list exceeds the page limit", async () => {
+    const page = (cursor: string): HttpResponse => ({
+      statusCode: 200,
+      jsonData: { list: [{ join_request_id: cursor }], next_cursor: cursor },
+      text: "",
+    });
+    const transport = new FakeTransport(
+      ["c1", "c2", "c3", "c4", "c5"].map(page),
+    );
+    const client = new QQOfficialClient("app", "secret", {
+      token: "tok",
+      transport,
+    });
+    let truncated = false;
+
+    const requests = await client.getJoinRequests("g1", {
+      onTruncated: () => {
+        truncated = true;
+      },
+    });
+
+    expect(requests).toHaveLength(5);
+    expect(truncated).toBe(true);
+  });
+
   it("raises API errors", async () => {
     const transport = new FakeTransport([
       { statusCode: 403, jsonData: { message: "forbidden" }, text: "" },

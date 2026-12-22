@@ -14,7 +14,6 @@ export interface JoinRequestRepository {
     status: JoinRequestStatus,
     reviewerId: string,
     reviewedAt: Date,
-    reason?: string,
   ): Promise<void>;
 }
 
@@ -63,15 +62,12 @@ DELETE FROM join_requests
 WHERE status <> $1 AND created_at < $2
 `.trim();
 
+/** `reason` 是申请人的回答，不能被审批理由覆盖（审批理由在审计日志里）。 */
 const UPDATE_STATUS_SQL = `
 UPDATE join_requests
 SET status = $2,
     reviewer_id = $3,
-    reviewed_at = $4,
-    reason = CASE
-      WHEN $5 IS NULL OR $5 = '' THEN reason
-      ELSE $5
-    END
+    reviewed_at = $4
 WHERE request_id = $1
 `.trim();
 
@@ -120,14 +116,12 @@ export class SqlJoinRequestRepository implements JoinRequestRepository {
     status: JoinRequestStatus,
     reviewerId: string,
     reviewedAt: Date,
-    reason?: string,
   ): Promise<void> {
     await this.db.query(UPDATE_STATUS_SQL, [
       requestId,
       status,
       reviewerId,
       reviewedAt.toISOString(),
-      reason ?? null,
     ]);
   }
 }

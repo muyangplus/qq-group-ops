@@ -9,6 +9,7 @@ import {
 import { PermissionLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { JoinContext } from "./context.js";
+import { describeOutcome } from "./joinReview.js";
 
 /** 审批指令、审批回调与同步共用的小工具。 */
 
@@ -117,11 +118,24 @@ export async function runReview(
   target: ReviewTarget,
   review: () => Promise<unknown>,
 ): Promise<ReviewFailure | undefined> {
+  const refuse = (detail: string): ReviewFailure => ({
+    text: `审批失败：${detail}`,
+    detail,
+  });
+  if (!ctx.joinAudit.has(target.requestId)) {
+    return refuse("找不到这条申请：短码可能写错了，或记录已超过保留期。");
+  }
+  const request = ctx.joinAudit.get(target.requestId);
+  if (request.groupId !== target.groupId) {
+    const detail = "申请不属于该群。";
+    return { text: detail, detail };
+  }
+  // 推送卡片会一直留在各审核员的私信里，点到已处理的申请时说清楚结果和处理人
+  const settled = describeOutcome(request, ctx.helpers.displayUser);
+  if (settled) {
+    return refuse(settled);
+  }
   try {
-    if (ctx.joinAudit.get(target.requestId).groupId !== target.groupId) {
-      const detail = "申请不属于该群。";
-      return { text: detail, detail };
-    }
     await review();
     return undefined;
   } catch (error) {
@@ -130,7 +144,7 @@ export async function runReview(
       requestId: target.requestId,
       error: detail,
     });
-    return { text: `审批失败：${detail}`, detail };
+    return refuse(detail);
   }
 }
 

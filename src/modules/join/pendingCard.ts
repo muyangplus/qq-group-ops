@@ -13,6 +13,7 @@ import {
 import type { EffectiveGroupConfig } from "../rules/groupConfig.js";
 import type { JoinContext } from "./context.js";
 import type { JoinRequest } from "./joinAudit.js";
+import { evaluateConfiguredJoinRules } from "./joinRules.js";
 import {
   canView,
   failureCard,
@@ -109,22 +110,16 @@ function requestLines(
   ];
 }
 
-/** 审核意见。列表里不看学院 / 年级名单（推送卡片会看）。 */
 function reviewOpinion(
   ctx: JoinContext,
   request: JoinRequest,
   config: EffectiveGroupConfig,
 ): string | undefined {
-  if (!config.joinReviewOpinion) {
+  if (!config.joinReviewOpinion || !ctx.joinRules) {
     return undefined;
   }
-  return ctx.joinRules?.evaluate(request.reason, {
-    mode: config.joinDecision,
-    requireClass: config.joinRequireClass,
-    requireName: config.joinRequireName,
-    answerPattern: config.joinAnswerPattern,
-    opinionEnabled: true,
-  }).opinion;
+  return evaluateConfiguredJoinRules(ctx.joinRules, config, request.reason)
+    .opinion;
 }
 
 function requestButtons(
