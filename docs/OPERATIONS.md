@@ -326,6 +326,24 @@ systemctl start qqops
   （覆盖：真库的 `VACUUM INTO` 单文件快照、热库 + WAL 未落盘提交的恢复、兜底拷贝路径、非 SQLite 文件）。
   真机演练（D8-b）就是把同一条流程在被托管的库上再走一遍 —— **备份这一步现在不必先停服务**。
 
+## 备份与恢复（PostgreSQL）
+
+机器人不替 PostgreSQL 做备份，用官方工具。下面以 compose 的 `db` 服务为例
+（库名 / 用户按 `.env` 的 `POSTGRES_DB` / `POSTGRES_USER` 改）；外部 PG 去掉 `docker compose exec -T db`，换成 `-h` / `-p`。
+
+```bash
+# 备份：一致快照，不用停服务；-Fc 是压缩格式，只能用 pg_restore 恢复
+docker compose exec -T db pg_dump -U qqbot -d qq_group_ops -Fc > backup/qqops-$(date +%Y%m%d_%H%M%S).dump
+
+# 恢复：先停机器人；整个恢复是一个事务，中途出错会全部回滚
+docker compose stop bot
+docker compose exec -T db pg_restore -U qqbot -d qq_group_ops \
+  --clean --if-exists --single-transaction --exit-on-error < backup/qqops-<时间戳>.dump
+docker compose up -d bot
+```
+
+恢复后抽查关键表的条数（`SELECT COUNT(*) FROM join_requests` 之类）与备份时刻对得上。
+
 ## 配置搬家：`.env` → 系统配置（ADR-0066）
 
 0.29.0 起，热改项（保留期 / 各种周期 / 部署监测 / 定时发言 / 管理后台会话·令牌·限流）**不再从
