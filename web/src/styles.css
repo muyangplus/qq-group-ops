@@ -538,7 +538,6 @@
 
   .page {
     width: 100%;
-    max-width: 1360px;
     min-width: 0;
     padding: 28px 28px 56px;
   }
