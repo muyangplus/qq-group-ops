@@ -320,7 +320,6 @@ function exportUrl(full: boolean): string {
 }
 
 .even {
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   margin: 14px 0;
 }
 

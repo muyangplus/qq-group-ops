@@ -95,7 +95,7 @@ src/
 ├── adminApi/     管理 API
 ├── app/          装配：`services.ts` 建服务图、`modules.ts` 列模块、`runtime.ts` 接起来；`boot/` 是启动、周期任务、网关与重启流程
 └── main.ts       进程入口：只写启动顺序
-web/              管理后台（Vite + Vue 3 + TS，独立依赖，见 docs/ADMIN-API.md）：接口按业务域在 `src/api/admin/`，长页面的区块在 `src/views/<页面>/`，共用逻辑在 `src/composables/`
+web/              管理后台（Vite + Vue 3 + TS，独立依赖，见 docs/ADMIN-API.md）：接口按业务域在 `src/api/admin/`，长页面的区块在 `src/views/<页面>/`，样式是 Tailwind 3 + `src/styles.css` 的变量（两种外观 × 明暗，见 ADR-0078），共用逻辑在 `src/composables/`
 test/             commands/ 指令层用例；helpers/ 共享夹具与替身
 ```
 

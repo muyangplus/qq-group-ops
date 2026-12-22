@@ -32,7 +32,7 @@
 | 类型检查 | TypeScript `tsc --noEmit` |
 | 构建 | TypeScript `tsc` |
 | HTTP 客户端 | 原生 `fetch` + 可替换 transport |
-| 管理前台 | Vite + Vue 3 + TypeScript（`web/`，独立依赖，见 [ADMIN-API.md](docs/ADMIN-API.md)） |
+| 管理前台 | Vite + Vue 3 + TypeScript + Tailwind CSS 3（`web/`，独立依赖，见 [ADMIN-API.md](docs/ADMIN-API.md)） |
 | 数据库 | SQLite（默认，零配置）／ PostgreSQL 16（可选） |
 | 部署 | Docker Compose |
 | 许可证 | Apache-2.0 |

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
-import { RouterLink } from "vue-router";
+import { computed, onMounted, ref, useTemplateRef } from "vue";
 
 import {
   adminApi,
@@ -10,19 +9,28 @@ import {
   type AdminApiPendingItem,
   type AdminApiTasksView,
 } from "@/api/admin";
-import EntityLabel from "@/components/EntityLabel.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import { useTask } from "@/composables/useTask";
-import { formatAgo, formatDateTime, formatUptime } from "@/lib/format";
+import { look } from "@/lib/theme";
 import { appealScopes, useQueueStore } from "@/stores/queue";
-import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
+import { GROUP_ADMIN_LEVEL, MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
+import AppealDecision from "@/views/appeals/AppealDecision.vue";
+import AccountBlocks from "@/views/dashboard/AccountBlocks.vue";
+import AppealBlock from "@/views/dashboard/AppealBlock.vue";
+import DashBlock from "@/views/dashboard/DashBlock.vue";
+import JoinBlock from "@/views/dashboard/JoinBlock.vue";
+import KpiStrip, { type Kpi } from "@/views/dashboard/KpiStrip.vue";
+import WeekBlock, { type DayCount } from "@/views/dashboard/WeekBlock.vue";
+import JoinDecision from "@/views/pending/JoinDecision.vue";
 
 /**
- * 工作台：进来先看到「有什么等我处理」，再看活动、平台状况和自己的权限。
+ * 工作台：进来先看到「有什么等我处理」，当场就能处理；再看活动、平台状况和自己的权限。
  *
+ * 两种外观内容一样、摆法不同：浅蓝卡片先给一排数字；黑白双栏把待办全放左边，快超时的申诉在最前。
  * 只用各页已有的接口拼起来；某一块拉不到只影响那一块，在标题下说明原因。
  */
-const PREVIEW = 5;
+const PREVIEW = 6;
 
 const session = useSessionStore();
 const queue = useQueueStore();
@@ -43,16 +51,29 @@ const appealsError = ref("");
 const appealsTask = useTask((text) => (appealsError.value = text));
 
 const activities = ref<AdminApiActivityItem[] | null>(null);
+const openActivities = ref<number | null>(null);
 const activitiesError = ref("");
 const activitiesTask = useTask((text) => (activitiesError.value = text));
+
+const week = ref<DayCount[] | null>(null);
+const weekError = ref("");
+const weekTask = useTask((text) => (weekError.value = text));
+/** 报表要群管理员（130）；平台超管不带群看全量，其余人把自己管的群加起来。 */
+const reportScopes = computed((): Array<string | undefined> =>
+  session.isSuperAdmin
+    ? [undefined]
+    : groups.value
+        .map((group) => group.groupId)
+        .filter((groupId) => session.levelIn(groupId) >= GROUP_ADMIN_LEVEL),
+);
 
 const health = ref<AdminApiHealthView | null>(null);
 const tasks = ref<AdminApiTasksView | null>(null);
 const platformError = ref("");
 const platformTask = useTask((text) => (platformError.value = text));
 
-function load(): void {
-  joinsError.value = appealsError.value = activitiesError.value = platformError.value = "";
+function loadTodos(): void {
+  joinsError.value = appealsError.value = "";
   void joinsTask.run(async () => {
     const view = await adminApi.pending({ page: 1, pageSize: PREVIEW });
     joins.value = view.items;
@@ -68,10 +89,28 @@ function load(): void {
       .sort((a, b) => (a.holdRemainingMinutes ?? 0) - (b.holdRemainingMinutes ?? 0));
     queue.appeals = views.reduce((sum, view) => sum + view.pendingCount, 0);
   });
+}
+
+function load(): void {
+  activitiesError.value = weekError.value = platformError.value = "";
+  loadTodos();
   void activitiesTask.run(async () => {
     const view = await adminApi.activities({ page: 1, pageSize: PREVIEW, status: "open" });
     activities.value = view.items;
+    openActivities.value = view.total;
   });
+  if (reportScopes.value.length > 0) {
+    void weekTask.run(async () => {
+      const views = await Promise.all(
+        reportScopes.value.map((group) => adminApi.reports({ group, days: 7 })),
+      );
+      const byDate = new Map<string, number>();
+      for (const point of views.flatMap((view) => view.daily ?? [])) {
+        byDate.set(point.date, (byDate.get(point.date) ?? 0) + point.events);
+      }
+      week.value = [...byDate].sort().map(([date, events]) => ({ date, events }));
+    });
+  }
   if (session.isSuperAdmin) {
     void platformTask.run(async () => {
       [health.value, tasks.value] = await Promise.all([adminApi.health(), adminApi.tasks()]);
@@ -85,27 +124,56 @@ onMounted(() => {
   }
 });
 
-const summary = computed((): string => {
-  if (!canReview.value) {
+/** 标题就是结论：有几件事等着；还没数出来时先不下结论。 */
+const headline = computed((): string => {
+  if (!canReview.value || joins.value === null || appeals.value === null) {
     return "";
   }
-  if (joins.value === null || appeals.value === null) {
-    return "";
-  }
-  const parts = [
-    queue.joins > 0 ? `${queue.joins} 条入群申请` : "",
-    queue.appeals > 0 ? `${queue.appeals} 条申诉` : "",
-  ].filter((part) => part.length > 0);
-  return parts.length > 0 ? `有 ${parts.join("、")}等你处理。` : "现在没有等你处理的事。";
+  const total = queue.joins + queue.appeals;
+  return total > 0 ? `${total} 件事等你处理` : "现在没有等你处理的事";
 });
+const overdue = computed(() => (appeals.value ?? []).filter((item) => item.overdue).length);
+const summary = computed(() =>
+  overdue.value > 0 ? `先看申诉：有 ${overdue.value} 条已经超时，会转给别的审核员。` : "",
+);
 
-function holdText(item: AdminApiAppealItem): string {
-  if (item.overdue) {
-    return "已超时";
-  }
-  return item.holdRemainingMinutes === undefined
-    ? ""
-    : `还剩 ${item.holdRemainingMinutes} 分钟`;
+const kpis = computed((): Kpi[] => [
+  {
+    icon: "newcomer",
+    label: "待审批申请",
+    value: joins.value === null ? null : queue.joins,
+    colors: ["#3f9cf5", "#0f62d6"],
+  },
+  {
+    icon: "appeal",
+    label: "待复核申诉",
+    value: appeals.value === null ? null : queue.appeals,
+    colors: ["#ef7f57", "#c94a22"],
+  },
+  {
+    icon: "enrolling",
+    label: "报名中的活动",
+    value: openActivities.value,
+    colors: ["#9676f0", "#6a42d8"],
+  },
+  {
+    icon: "done",
+    label: "近 7 天处理",
+    value: week.value?.reduce((sum, day) => sum + day.events, 0) ?? null,
+    colors: ["#22a78c", "#0b7a64"],
+  },
+]);
+
+// —— 当场处理：弹窗与各自的页面共用；回执和失败原因显示在页面顶部
+const joinDecision = useTemplateRef<InstanceType<typeof JoinDecision>>("joinDecision");
+const appealDecision = useTemplateRef<InstanceType<typeof AppealDecision>>("appealDecision");
+const notice = ref("");
+const actionError = ref("");
+
+function onDone(message: string): void {
+  notice.value = message;
+  actionError.value = "";
+  loadTodos();
 }
 
 /** 名额进度；不限名额时没有进度条。 */
@@ -113,290 +181,140 @@ function fillPercent(item: AdminApiActivityItem): string {
   return `${Math.min(100, Math.round((item.registered / (item.capacity || 1)) * 100))}%`;
 }
 
-/** 平台上需要人看一眼的事；空 = 一切正常。 */
-const platformIssues = computed((): string[] => {
-  const view = health.value;
-  if (!view) {
-    return [];
-  }
-  const down = view.modules.filter((module) => module.state === "degraded");
-  const deploy = tasks.value?.deploy;
-  return [
-    ...down.map((module) => `「${module.label}」已降级：${module.error ?? "原因未知"}`),
-    view.queue.failures > 0 ? `写队列有 ${view.queue.failures} 条失败` : "",
-    view.database.migrationIssues.length > 0
-      ? `数据库迁移有 ${view.database.migrationIssues.length} 个问题`
-      : "",
-    deploy
-      ? `v${deploy.targetVersion} 已就绪，计划 ${formatDateTime(deploy.deadlineAt)} 重启生效`
-      : "",
-  ].filter((text) => text.length > 0);
-});
-
-function levelName(level: number): string {
-  if (level >= 140) {
-    return "本群超管";
-  }
-  if (level >= 130) {
-    return "群管理员";
-  }
-  return level >= MODERATOR_LEVEL ? "审核员" : "成员";
-}
+const platform = computed(() => ({
+  health: health.value,
+  tasks: tasks.value,
+  error: platformError.value,
+}));
 </script>
 
 <template>
   <section>
-    <PageHead title="工作台" :sub="summary">
+    <PageHead :title="look === 'sky' && headline ? headline : '工作台'" :sub="look === 'sky' ? summary : ''">
       <button v-if="canReview" type="button" class="link" :disabled="joinsTask.pending.value" @click="load">
         刷新
       </button>
     </PageHead>
+    <header v-if="look === 'mono' && headline" class="mb-6">
+      <h2 class="text-[28px] font-bold leading-tight tracking-tight">{{ headline }}</h2>
+      <p v-if="summary" class="mt-1 text-muted">{{ summary }}</p>
+    </header>
 
-    <p v-if="!canReview" class="panel placeholder">
+    <PageFeedback :error="actionError" :notice="notice" />
+
+    <p v-if="!canReview" class="panel placeholder mb-[18px]">
       你在任何群里都还没有审核员（120）权限，所以这里没有要处理的事。
       请让群超管给你授权后重新登录。
     </p>
+    <KpiStrip v-else-if="look === 'sky'" :items="kpis" class="mb-[18px]" />
 
-    <div class="dash">
+    <div class="dash" :class="{ single: !canReview }">
       <div v-if="canReview" class="stack">
-        <section class="panel">
-          <header class="block-head">
-            <h2 class="panel-title">入群申请</h2>
-            <span v-if="queue.joins" class="count">{{ queue.joins }}</span>
-            <RouterLink :to="{ name: 'pending' }">去审批</RouterLink>
-          </header>
-          <p v-if="joinsError" class="error">{{ joinsError }}</p>
-          <p v-else-if="joins === null" class="placeholder">加载中…</p>
-          <p v-else-if="joins.length === 0" class="placeholder">没有待审批的申请。</p>
-          <ul v-else class="queue">
-            <li v-for="item in joins" :key="item.requestId">
-              <div class="line">
-                <EntityLabel
-                  class="name"
-                  :entity="item.applicant"
-                  :fallback="item.userId"
-                  :details="false"
-                />
-                <span class="hint">
-                  申请进群
-                  <EntityLabel :entity="item.group" :fallback="item.groupId" :details="false" />
-                </span>
-                <time class="time hint" :title="formatDateTime(item.createdAt)">
-                  {{ formatAgo(item.createdAt) }}
-                </time>
-              </div>
-              <p class="excerpt">{{ item.reason || "没有填写理由" }}</p>
-            </li>
-          </ul>
-        </section>
-
-        <section class="panel">
-          <header class="block-head">
-            <h2 class="panel-title">申诉</h2>
-            <span v-if="queue.appeals" class="count">{{ queue.appeals }}</span>
-            <RouterLink :to="{ name: 'appeals' }">去复核</RouterLink>
-          </header>
-          <p v-if="appealsError" class="error">{{ appealsError }}</p>
-          <p v-else-if="appeals === null" class="placeholder">加载中…</p>
-          <p v-else-if="appeals.length === 0" class="placeholder">没有待处理的申诉。</p>
-          <ul v-else class="queue">
-            <li v-for="item in appeals.slice(0, PREVIEW)" :key="item.appealId">
-              <div class="line">
-                <EntityLabel
-                  class="name"
-                  :entity="item.appellant"
-                  :fallback="item.userId"
-                  :details="false"
-                />
-                <span class="hint">
-                  在
-                  <EntityLabel :entity="item.group" :fallback="item.groupId" :details="false" />
-                  的处罚
-                </span>
-                <span class="time" :class="item.overdue ? 'error' : 'hint'">{{ holdText(item) }}</span>
-              </div>
-              <p class="excerpt">{{ item.reason || "没有填写理由" }}</p>
-            </li>
-          </ul>
-        </section>
+        <AppealBlock
+          v-if="look === 'mono'"
+          :items="appeals?.slice(0, PREVIEW) ?? null"
+          :error="appealsError"
+          @approve="(item) => appealDecision?.approve(item)"
+          @reject="(item) => appealDecision?.reject(item)"
+        />
+        <JoinBlock
+          :items="joins"
+          :error="joinsError"
+          @approve="(item) => joinDecision?.approve(item)"
+          @reject="(item) => joinDecision?.reject(item)"
+        />
+        <!-- 浅蓝卡片的右栏已经有三块，这两块放左边，两栏差不多高 -->
+        <AccountBlocks v-if="look === 'sky'" class="columns account" v-bind="platform" />
       </div>
 
       <div class="stack">
-        <section v-if="canReview" class="panel">
-          <header class="block-head">
-            <h2 class="panel-title">报名中的活动</h2>
-            <RouterLink :to="{ name: 'activities' }">全部活动</RouterLink>
-          </header>
-          <p v-if="activitiesError" class="error">{{ activitiesError }}</p>
-          <p v-else-if="activities === null" class="placeholder">加载中…</p>
-          <p v-else-if="activities.length === 0" class="placeholder">现在没有开放报名的活动。</p>
-          <ul v-else class="queue">
-            <li v-for="item in activities" :key="item.activityId">
-              <div class="line">
-                <span class="name">{{ item.title }}</span>
-                <span class="time hint">
-                  {{ item.registered }}{{ item.capacity ? ` / ${item.capacity}` : "" }} 人
-                </span>
-              </div>
-              <div v-if="item.capacity" class="meter">
-                <span :style="{ width: fillPercent(item) }" />
-              </div>
-            </li>
-          </ul>
-        </section>
-
-        <section v-if="session.isSuperAdmin" class="panel">
-          <header class="block-head">
-            <h2 class="panel-title">机器人运行</h2>
-            <RouterLink :to="{ name: 'status' }">查看详情</RouterLink>
-          </header>
-          <p v-if="platformError" class="error">{{ platformError }}</p>
-          <p v-else-if="health === null" class="placeholder">加载中…</p>
-          <div v-else class="block-body">
-            <p>
-              v{{ health.process.runningVersion }}，已连续运行
-              {{ formatUptime(health.process.uptimeMs) }}。
-            </p>
-            <p v-if="platformIssues.length === 0" class="hint">各模块正常。</p>
-            <ul v-else class="issues">
-              <li v-for="issue in platformIssues" :key="issue">{{ issue }}</li>
+        <template v-if="canReview">
+          <AppealBlock
+            v-if="look === 'sky'"
+            narrow
+            :items="appeals?.slice(0, 3) ?? null"
+            :error="appealsError"
+            @approve="(item) => appealDecision?.approve(item)"
+            @reject="(item) => appealDecision?.reject(item)"
+          />
+          <DashBlock
+            title="报名中的活动"
+            to="activities"
+            link="全部活动"
+            :error="activitiesError"
+            :loading="activities === null"
+            :empty="activities?.length === 0 ? '现在没有开放报名的活动。' : undefined"
+          >
+            <ul class="grid gap-3.5 pt-1.5">
+              <li v-for="item in activities ?? []" :key="item.activityId">
+                <p class="flex justify-between gap-3">
+                  <span class="truncate font-semibold">{{ item.title }}</span>
+                  <span class="whitespace-nowrap tabular-nums text-muted">
+                    {{ item.registered }}{{ item.capacity ? ` / ${item.capacity}` : "" }} 人
+                  </span>
+                </p>
+                <div v-if="item.capacity" class="meter mt-1.5">
+                  <span :style="{ width: fillPercent(item) }" />
+                </div>
+              </li>
             </ul>
-          </div>
-        </section>
-
-        <section class="panel">
-          <header class="block-head">
-            <h2 class="panel-title">我的权限</h2>
-          </header>
-          <dl class="facts block-body">
-            <dt>账号</dt>
-            <dd>
-              <!-- 展示口径（E2-f）：正文出 QQ号 / 短码，完整 openid 收进「详情」 -->
-              <EntityLabel
-                :entity="session.identity?.user"
-                :fallback="session.identity?.userId ?? '（未登录）'"
-              />
-            </dd>
-            <template v-if="session.platformLevel">
-              <dt>平台</dt>
-              <dd>{{ session.isSuperAdmin ? "平台超管" : "平台角色" }}（{{ session.platformLevel }}）</dd>
-            </template>
-            <dt>群</dt>
-            <dd>
-              <span v-if="groups.length === 0" class="hint">没有任何群的管理权限</span>
-              <ul v-else class="groups">
-                <li v-for="group in groups" :key="group.groupId">
-                  <EntityLabel :entity="group.group" :fallback="group.groupId" />
-                  <span class="hint">{{ levelName(group.level) }}（{{ group.level }}）</span>
-                </li>
-              </ul>
-            </dd>
-          </dl>
-        </section>
+          </DashBlock>
+          <WeekBlock v-if="reportScopes.length > 0" :days="week" :error="weekError" />
+        </template>
+        <AccountBlocks v-if="look === 'mono' || !canReview" class="stack account" v-bind="platform" />
       </div>
     </div>
+
+    <JoinDecision
+      ref="joinDecision"
+      :error="actionError"
+      @done="onDone"
+      @failed="(text) => (actionError = text)"
+    />
+    <AppealDecision
+      ref="appealDecision"
+      :error="actionError"
+      @done="onDone"
+      @failed="(text) => (actionError = text)"
+    />
   </section>
 </template>
 
 <style scoped>
 .dash {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
   align-items: start;
-  gap: 20px;
+  gap: 18px;
 }
 
-.dash > :only-child {
-  grid-column: 1 / -1;
+.dash.single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.block-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 13px 20px;
-  border-bottom: 1px solid var(--line);
+:root[data-look="mono"] .dash {
+  gap: 36px;
 }
 
-.block-head .count {
-  margin: 0;
-}
-
-.block-head a {
-  margin-left: auto;
-}
-
-.panel > p.error {
-  margin: 14px 20px;
-}
-
-.block-body {
-  padding: 14px 20px;
-}
-
-.queue > li {
-  padding: 11px 20px;
-}
-
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 8px;
-}
-
-.name {
-  font-weight: 600;
-}
-
-.line .time {
-  margin-left: auto;
-}
-
-.excerpt {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.meter {
-  height: 6px;
-  margin-top: 6px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--neutral-soft);
-}
-
-.meter span {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--brand-fill);
-}
-
-.issues {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  color: var(--warning);
-}
-
-.groups {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.groups li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 10px;
+:root[data-look="mono"] .dash .stack {
+  gap: 24px;
 }
 
 @media (max-width: 1080px) {
-  .dash {
-    grid-template-columns: minmax(0, 1fr);
+  /* 改成一列时左右两栏拆开重排：先待办，运行状态和自己的权限放最后 */
+  .dash,
+  .dash.single {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dash > .stack {
+    display: contents;
+  }
+
+  .account {
+    order: 1;
   }
 }
 </style>

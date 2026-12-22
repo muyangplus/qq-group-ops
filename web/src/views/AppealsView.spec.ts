@@ -43,7 +43,7 @@ describe("AppealsView", () => {
     await flushPromises();
 
     expect(fetch.calls[0]?.path).toContain("status=pending");
-    expect(wrapper.get("tbody").text()).toContain("已超时");
+    expect(wrapper.get(".queue-board").text()).toContain("已超时");
 
     const click = async (label: string): Promise<void> => {
       await wrapper

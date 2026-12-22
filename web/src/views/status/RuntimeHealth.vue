@@ -102,7 +102,6 @@ defineProps<{
 }
 
 .even {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   margin-top: 14px;
 }
 </style>
