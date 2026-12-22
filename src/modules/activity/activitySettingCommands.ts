@@ -119,7 +119,8 @@ export async function setFromCard(
         activity,
         field,
         value,
-        ACTIVITY_NOTIFY_FIELDS.has(field),
+        // 按钮里写的是 `closeAt`，字段表的别名都是小写
+        ACTIVITY_NOTIFY_FIELDS.has(normalize(field)),
       );
       const code = codeOf(activity);
       const lines = [

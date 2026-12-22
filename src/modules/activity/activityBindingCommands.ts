@@ -158,7 +158,9 @@ function bindingsNotice(
     ],
     rows: [
       [
-        actionButton("bind", "绑定群", `/activity bind ${code} `),
+        actionButton("bind", "绑定群", `/activity bind ${code} `, {
+          fillOnly: true,
+        }),
         viewButton("back", "返回配置", "activity", "config", code),
       ],
       ...(options.manageEntry

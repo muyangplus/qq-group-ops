@@ -208,6 +208,10 @@ describe("activity card callbacks (§B2)", async () => {
     });
     const customClose = buttons.find((button) => button.id === "closeAt-custom");
     expect(customClose?.action.type).toBe(2);
+    // 还要补参数的按钮只预填，不能点了就发
+    for (const button of [custom, customClose]) {
+      expect(button?.action).not.toHaveProperty("enter", true);
+    }
     expect(buttons.find((button) => button.id === "college")?.action.data).toBe(
       "cb:activity:college:#ACT001:allow:1",
     );
@@ -225,6 +229,50 @@ describe("activity card callbacks (§B2)", async () => {
     const missing = await activityCallbackCard(svc.context, "info", ["#NOPE00"], "admin", "g1");
     expect(missing.ok).toBe(false);
     expect(missing.text).toContain("活动不存在");
+  });
+
+  it("绑定群超过一页时，翻页按钮打开的是列表", async () => {
+    const { svc } = withActivity();
+    await svc.handle("g1", "admin", "/activity create 迎新晚会");
+    const { activityId } = activity.requireByCode("#ACT001");
+    for (let index = 0; index < 12; index += 1) {
+      activity.bindGroup(activityId, `gx${index}`);
+    }
+    const card = await activityCallbackCard(svc.context, "bindings", ["#ACT001"], "admin", "g1");
+    const next = JSON.stringify(card.rich.keyboard).match(/cb:activity:bindings:#ACT001:2/u);
+    expect(next).not.toBeNull();
+    const second = await activityCallbackCard(svc.context, "bindings", ["#ACT001", "2"], "admin", "g1");
+    expect(second.text).toContain("第 2 /");
+  });
+
+  it("卡片上点「不限截止」也通知已报名的人", async () => {
+    const { svc, profiles } = withActivity();
+    await setupOpenActivity(svc);
+    profiles.set("member", "name", "小明");
+    profiles.set("member", "studentId", "22123456789");
+    profiles.set("member", "className", "材化2211");
+    activity.updateActivity(activity.requireByCode("#ACT001").activityId, {
+      closeAt: new Date(Date.now() + 86_400_000),
+    });
+    await activityCallbackCard(svc.context, "join", ["#ACT001"], "member", "g1");
+    const before = api.sentPrivateMessages.length;
+    await activityCallbackCard(svc.context, "set", ["#ACT001", "closeAt", "clear"], "admin", "g1");
+    await activityNotifications.flush();
+    expect(
+      api.sentPrivateMessages.slice(before).filter((item) => item.userOpenid === "member"),
+    ).toHaveLength(1);
+  });
+
+  it("私聊报名失败只回一张卡，不再另发一条私信", async () => {
+    const { svc, profiles } = withActivity();
+    await setupOpenActivity(svc, { allowYears: ["22"] });
+    profiles.set("other", "name", "小红");
+    profiles.set("other", "studentId", "23123456789");
+    profiles.set("other", "className", "环工2314");
+    const before = api.sentPrivateMessages.length;
+    const result = await activityCallbackCard(svc.context, "join", ["#ACT001"], "other", undefined);
+    expect(result?.text).toContain("仅限");
+    expect(api.sentPrivateMessages).toHaveLength(before);
   });
 
   it("silently DMs the receipt for a group join callback", async () => {

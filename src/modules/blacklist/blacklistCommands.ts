@@ -107,6 +107,7 @@ async function removeEntry(
     target.scope,
     target.groupId,
     targetUserId,
+    userId,
   );
   return blacklistCard(
     ctx,
@@ -160,7 +161,12 @@ export async function blacklistDeleteCard(
   let outcome: string;
   try {
     outcome = removalText(
-      await ctx.blacklist.remove(target.scope, target.groupId, targetUserId),
+      await ctx.blacklist.remove(
+        target.scope,
+        target.groupId,
+        targetUserId,
+        viewerId,
+      ),
     );
   } catch (error) {
     outcome = `解除失败：${formatError(error)}`;

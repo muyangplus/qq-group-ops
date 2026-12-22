@@ -615,4 +615,25 @@ describe("触发（runOnce）", () => {
     expect(second.ok).toBe(false);
     expect(second.detail).toContain("上限");
   });
+
+  it("手动发送记点按钮的人，且不挤掉同一分钟到点的那条", async () => {
+    const harness = await createHarness();
+    const created = harness.service.create({
+      groupId: "g1",
+      cron: "0 9 * * *",
+      content: { mode: "text", text: "早上好" },
+      actorId: "u1",
+    });
+    if (!created.ok) {
+      throw new Error("create failed");
+    }
+    harness.service.setEnabled(created.announcement.id, true, "u1");
+    harness.setNow(new Date(2026, 9, 3, 9, 0, 0));
+    await harness.service.sendNow(created.announcement.id, "u2");
+    expect(harness.audit.all().at(-1)).toMatchObject({
+      action: "announce_fire",
+      actorId: "u2",
+    });
+    expect((await harness.service.runOnce()).sent).toBe(1);
+  });
 });

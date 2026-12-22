@@ -71,6 +71,24 @@ describe("recognizeAnswer", () => {
     });
   });
 
+  it.each([
+    "姓名班级：张三 材化2211",
+    "姓名：张三班级：材化2211",
+    "张三班级材化2211",
+    "专业：材料化学 班级：2211 姓名：张三",
+    "我叫张三来自材化2211",
+    "材化2211 张三 求进群",
+  ])("字段名和姓名挨着写也分得开：%s", (answer) => {
+    expect(of(answer)).toMatchObject({ className: "材化2211", name: "张三" });
+  });
+
+  it("班号写成「年级-一位数」也认得", () => {
+    expect(of("计科 23-1 张三")).toMatchObject({
+      className: "计科2301",
+      name: "张三",
+    });
+  });
+
   it("更长的专业名优先，不会认成名字里包含的另一个班", () => {
     expect(of("应用化学2211 张三").className).toBe("应化2211");
     expect(of("化学2211 张三").className).toBe("化学2211");

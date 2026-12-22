@@ -34,6 +34,12 @@ export function notifyLevelPanel(
   notice?: string,
   page = 1,
 ): CardResult {
+  if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
+    return {
+      ...cardFromText("权限不足", "话题门槛只有全局超管能查看和修改。"),
+      ok: false,
+    };
+  }
   const notifications = ctx.notifications;
   if (!notifications) {
     return notifyCard(ctx, undefined, userId, notice);
