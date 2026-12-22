@@ -7,24 +7,11 @@ import { loadEnvFile } from "../kernel/env.js";
 import { connectPersistence } from "../app/persistence.js";
 import { IdentityMapService } from "../modules/identity/identityMap.js";
 import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
-import {
-  ANNOUNCEMENT_SETTING_KEY,
-  parseStoredAnnouncements,
-} from "../modules/announcements/scheduledAnnouncements.js";
 import { ShortCodeService } from "../modules/identity/shortCodes.js";
-import {
-  aggregateActiveAdminTokens,
-  announcementsViewOf,
-  buildNotifyTopicViews,
-} from "./backend.js";
 import { adminLoginUrl, loadAdminApiConfig, readAdminApiHotConfig } from "./config.js";
 import { createAdminApiEntities } from "./entityRef.js";
+import { createInspection } from "./inspection.js";
 import { describeListenFailure } from "./listenFailure.js";
-import {
-  describePermissions,
-  loadAdminApiPermissions,
-  type AdminApiPermissionsView,
-} from "./permissions.js";
 import { buildAdminApiServer } from "./server.js";
 
 /**
@@ -84,30 +71,7 @@ async function main(): Promise<void> {
   );
   await platform.load();
 
-  // 权限画像（E2-d）：与机器人共用两轴模型；每次请求重新加载（授权表很小）。
-  // 群集合 = 授权行里的群 ∪ 有规则覆盖的群（这台进程没有内存态的群列表）。
-  const viewFor = async (userId: string): Promise<AdminApiPermissionsView> => {
-    const permissions = await loadAdminApiPermissions(persistence.permissions);
-    if (!permissions) {
-      return { platformLevel: 0, groups: [] };
-    }
-    const [grants, configs, bindings] = await Promise.all([
-      persistence.permissions.findAll(),
-      persistence.groupConfigs.findAll(),
-      persistence.identityBindings.findAll(),
-    ]);
-    // 群集合 = 授权行的群 ∪ 有规则覆盖的群 ∪ **绑过群号的群**（与机器人进程同一口径）：
-    // 刚 `/bind group` 完、还没写过规则 / 授权行的群，以前不会出现在后台群列表里
-    // （真机报过：`/whois` 查得到、管理平台里却只有别的群）。
-    const groupIds = [
-      ...grants.map((grant) => grant.groupId).filter((groupId) => groupId.length > 0),
-      ...configs.map((row) => row.groupId),
-      ...bindings
-        .filter((row) => row.kind === "group")
-        .map((row) => row.officialId),
-    ];
-    return describePermissions(permissions, userId, groupIds, entities);
-  };
+  const inspection = createInspection(persistence, { entities, platform });
 
   const server = buildAdminApiServer({
     config,
@@ -124,167 +88,14 @@ async function main(): Promise<void> {
       migrationIssues: persistence.migration.issues.length,
       activeTokens: await persistence.adminTokens.countActive(),
     }),
-    // 只读审计（E1-c）：直接读审计表（保留期由 RetentionService 控制，量级有上限）
-    auditReader: {
-      list: async () =>
-        (await persistence.audit.findAll()).map((record) => ({
-          recordId: record.recordId,
-          groupId: record.groupId,
-          actorId: record.actorId,
-          action: record.action,
-          status: record.status,
-          reason: record.reason,
-          createdAt: record.createdAt.toISOString(),
-          group: entities.group(record.groupId),
-          actor: entities.user(record.actorId),
-          ...(record.targetUserId !== undefined
-            ? {
-                targetUserId: record.targetUserId,
-                target: entities.user(record.targetUserId),
-              }
-            : {}),
-        })),
-    },
-    // 只读数据源（E1-c）：待审批申请与规则覆盖
-    readers: {
-      pending: async () =>
-        (await persistence.joinRequests.findAll())
-          .filter((request) => request.status === "pending")
-          .map((request) => ({
-            requestId: request.requestId,
-            groupId: request.groupId,
-            userId: request.userId,
-            reason: request.reason,
-            createdAt: request.createdAt.toISOString(),
-            group: entities.group(request.groupId),
-            applicant: entities.user(request.userId),
-            request: entities.request(request.requestId),
-          })),
-      rules: async (groupId: string) => {
-        const overrides = await persistence.groupConfigs.findAll();
-        const settings = await persistence.groupSettings.findAll();
-        return {
-          groupId,
-          group: entities.group(groupId),
-          override:
-            (overrides.find((row) => row.groupId === groupId) as unknown as
-              | Record<string, unknown>
-              | undefined) ?? null,
-          settings: settings
-            .filter((row) => row.groupId === groupId)
-            .map((row) => ({ key: row.key, value: row.value })),
-        };
-      },
-      notifyTopics: async () =>
-        buildNotifyTopicViews(
-          await persistence.notificationSubscriptions.findAll(),
-        ),
-      // 登录令牌只读：巡检进程也读同一张表（按成员聚合，不回传哈希）
-      tokens: async () =>
-        aggregateActiveAdminTokens(
-          await persistence.adminTokens.listActive(),
-          entities,
-        ),
-      // 身份映射只读：直接读绑定表（巡检进程也看得到「什么时候绑的」）
-      identities: async () => {
-        const rows = await persistence.identityBindings.findAll();
-        const item = (row: {
-          kind: "user" | "group";
-          officialId: string;
-          externalId: string;
-          createdAt?: Date | undefined;
-          updatedAt?: Date | undefined;
-        }) => ({
-          officialId: row.officialId,
-          entity:
-            row.kind === "user"
-              ? entities.user(row.officialId)
-              : entities.group(row.officialId),
-          externalId: row.externalId,
-          ...(row.createdAt !== undefined
-            ? { createdAt: row.createdAt.toISOString() }
-            : {}),
-          ...(row.updatedAt !== undefined
-            ? { updatedAt: row.updatedAt.toISOString() }
-            : {}),
-        });
-        return {
-          users: rows.filter((row) => row.kind === "user").map(item),
-          groups: rows.filter((row) => row.kind === "group").map(item),
-        };
-      },
-      // 定时发言只读：巡检进程没有内存态任务，直接从同一张 `group_settings` 表读；
-      // 换算（含「后五次执行时间」）与机器人进程共用 `announcementsViewOf`，形状不会漂。
-      scheduledAnnouncements: async (groupId: string) => {
-        const rows = await persistence.groupSettings.findAll();
-        const tasks = rows
-          .filter(
-            (row) =>
-              row.groupId === groupId && row.key === ANNOUNCEMENT_SETTING_KEY,
-          )
-          .flatMap((row) => parseStoredAnnouncements(groupId, row.value));
-        return announcementsViewOf({
-          tasks,
-          entities,
-          enabled: platform.get("scheduledAnnounceEnabled"),
-          hourlyLimit: platform.get("scheduledAnnounceHourlyLimit"),
-        });
-      },
-      activities: async () => {        const [activities, details, registrations, groupRows] = await Promise.all([
-          persistence.activities.findActivities(),
-          persistence.activityDetails.findAll(),
-          persistence.activities.findRegistrations(),
-          persistence.activityGroups.findAll(),
-        ]);
-        const groupsOf = new Map<string, string[]>();
-        for (const row of groupRows) {
-          const list = groupsOf.get(row.activityId) ?? [];
-          list.push(row.groupId);
-          groupsOf.set(row.activityId, list);
-        }
-        const codeOf = new Map(
-          details.map((detail) => [detail.activityId, detail.code]),
-        );
-        const registeredOf = new Map<string, number>();
-        for (const registration of registrations) {
-          registeredOf.set(
-            registration.activityId,
-            (registeredOf.get(registration.activityId) ?? 0) + 1,
-          );
-        }
-        return activities.map((activity) => ({
-          activityId: activity.activityId,
-          code: codeOf.get(activity.activityId) ?? "",
-          title: activity.title,
-          groupId: activity.groupId,
-          status: activity.status,
-          ...(activity.capacity !== undefined
-            ? { capacity: activity.capacity }
-            : {}),
-          registered: registeredOf.get(activity.activityId) ?? 0,
-          createdAt: activity.createdAt.toISOString(),
-          group: entities.group(activity.groupId),
-          // 发布群绑定在 `activity_groups` 表里（只读巡检也读得到）；
-          // 没有任何绑定行时与 `ActivityService.listBoundGroups` 一致，回落到归属群。
-          boundGroups: (() => {
-            const bound = [...(groupsOf.get(activity.activityId) ?? [])].sort();
-            const groups = bound.length > 0 ? bound : [activity.groupId];
-            return groups
-              .filter((groupId) => groupId.length > 0)
-              .map((groupId) => entities.group(groupId));
-          })(),
-          ...(activity.closeAt !== undefined
-            ? { closeAt: activity.closeAt.toISOString() }
-            : {}),
-        }));
-      },
-    },
+    auditReader: inspection.auditReader,
+    readers: inspection.readers,
     // 权限画像（E2-d）与只读门槛（E1-g）共用同一份视图
-    permissionsOf: (userId: string) => viewFor(userId),
+    permissionsOf: inspection.permissionsOf,
     // 顶栏展示名：只读巡检进程也把 QQ号 / 短码解出来（同一批表）
-    userRefOf: (userId: string) => entities.user(userId),
+    userRefOf: (userId) => entities.user(userId),
     // 只读巡检模式也按同一套门槛：能登进来不等于能看全量数据
-    readAccessOf: (userId: string) => viewFor(userId),
+    readAccessOf: inspection.permissionsOf,
     // 只读巡检进程没有内存态审计存储，直接写审计表
     auditDenied: (input) => {
       persistence.audit.append({
