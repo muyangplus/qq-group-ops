@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { AuditStatus, PlatformLevel } from "../../kernel/enums.js";
+import { AuditStatus } from "../../kernel/enums.js";
 import { encodeCallback } from "../../bot/callbackData.js";
-import { renderCard } from "../../bot/cardTemplate.js";
-import { describeStopUntil, parseStopDuration, type StopState } from "./stop.js";
+import type { CardButton } from "../../bot/cardTemplate.js";
+import { describeStopUntil, parseStopDuration, type StopService, type StopState } from "./stop.js";
 import type { OpsContext } from "./context.js";
+import { deniedCard, helpButton, isSuperAdmin } from "./opsCards.js";
 import {
   cardFromText,
   type CardResult,
@@ -27,21 +28,26 @@ import {
  * 权限：全局超管，且**只走私信**（群里发会提示去私信 —— 停机是运维动作，不该在群里广播）。
  */
 
-function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
-  return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
-}
-
 function denied(text: string): CardResult {
-  const card = renderCard({
-    title: "权限不足",
-    lines: [text],
-    rows: [[viewButton("help", "指令帮助", "help", "topic", "stop")]],
-  });
-  return { ok: false, text: card.text, rich: card };
+  return deniedCard("权限不足", text, "stop");
 }
 
-function helpRow() {
-  return [viewButton("help", "指令帮助", "help", "topic", "stop")];
+function helpRow(): CardButton[] {
+  return [helpButton("stop")];
+}
+
+/** 前置检查：全局超管 + 装配了停机状态；不过时返回拒绝卡。 */
+function requireStop(
+  ctx: OpsContext,
+  userId: string,
+  deniedText = "停机 / 静默只有全局超管可以操作。",
+): { stop: StopService } | { card: CardResult } {
+  if (!isSuperAdmin(ctx, userId)) {
+    return { card: denied(deniedText) };
+  }
+  return ctx.stop
+    ? { stop: ctx.stop }
+    : { card: denied("停机不可用：当前进程没有装配停机状态（纯测试环境）。") };
 }
 
 /** 平台级运维动作都写审计（不挂在任何群上）。 */
@@ -92,6 +98,25 @@ function silencedCard(state: StopState): CardResult {
   );
 }
 
+/** 真正进入静默：改状态 + 写审计 + 回执（指令与卡片按钮共用）。 */
+function startSilence(
+  ctx: OpsContext,
+  stop: StopService,
+  userId: string,
+  untilMs: number | null,
+  reason: string,
+  source: string,
+): CardResult {
+  const state = stop.silence({ untilMs, by: userId, reason });
+  writeAudit(
+    ctx,
+    userId,
+    "platform_silence",
+    `静默到 ${describeStopUntil(state)}（${source}）`,
+  );
+  return silencedCard(state);
+}
+
 /**
  * `/stop`：打开**停机 / 静默选择卡**（不直接停机）。
  *
@@ -102,13 +127,11 @@ export function stopCard(
   ctx: OpsContext,
   userId: string,
 ): CardResult {
-  if (!isSuperAdmin(ctx, userId)) {
-    return denied("停机 / 静默只有全局超管可以操作。");
+  const access = requireStop(ctx, userId);
+  if ("card" in access) {
+    return access.card;
   }
-  const stop = ctx.stop;
-  if (!stop) {
-    return denied("停机不可用：当前进程没有装配停机状态（纯测试环境）。");
-  }
+  const { stop } = access;
   const current = stop.current();
   const hook = ctx.stopProcess;
   const lines = [
@@ -157,13 +180,11 @@ export function stopSilenceCard(
   userId: string,
   raw: string,
 ): CardResult {
-  if (!isSuperAdmin(ctx, userId)) {
-    return denied("停机 / 静默只有全局超管可以操作。");
+  const access = requireStop(ctx, userId);
+  if ("card" in access) {
+    return access.card;
   }
-  const stop = ctx.stop;
-  if (!stop) {
-    return denied("停机不可用：当前进程没有装配停机状态（纯测试环境）。");
-  }
+  const { stop } = access;
   const parsed = parseStopDuration(raw);
   if (!parsed.ok) {
     return {
@@ -179,18 +200,7 @@ export function stopSilenceCard(
       ok: false,
     };
   }
-  const state = stop.silence({
-    untilMs: parsed.ms,
-    by: userId,
-    reason: "/stop 指令",
-  });
-  writeAudit(
-    ctx,
-    userId,
-    "platform_silence",
-    `静默到 ${describeStopUntil(state)}（/stop ${raw}）`,
-  );
-  return silencedCard(state);
+  return startSilence(ctx, stop, userId, parsed.ms, "/stop 指令", `/stop ${raw}`);
 }
 
 /** `/start`：手动恢复（清掉静默）。 */
@@ -198,13 +208,11 @@ export function stopResumeCard(
   ctx: OpsContext,
   userId: string,
 ): CardResult {
-  if (!isSuperAdmin(ctx, userId)) {
-    return denied("恢复只有全局超管可以操作。");
+  const access = requireStop(ctx, userId, "恢复只有全局超管可以操作。");
+  if ("card" in access) {
+    return access.card;
   }
-  const stop = ctx.stop;
-  if (!stop) {
-    return denied("停机不可用：当前进程没有装配停机状态（纯测试环境）。");
-  }
+  const { stop } = access;
   if (!stop.silenced()) {
     return cardFromText(
       "现在没有在静默",
@@ -282,13 +290,11 @@ export function stopSilenceCallbackCard(
   userId: string,
   spec: string | undefined,
 ): CardResult {
-  if (!isSuperAdmin(ctx, userId)) {
-    return denied("停机 / 静默只有全局超管可以操作。");
+  const access = requireStop(ctx, userId);
+  if ("card" in access) {
+    return access.card;
   }
-  const stop = ctx.stop;
-  if (!stop) {
-    return denied("停机不可用：当前进程没有装配停机状态（纯测试环境）。");
-  }
+  const { stop } = access;
   const parsed = parseStopDuration(spec ?? "");
   if (!parsed.ok) {
     return {
@@ -296,16 +302,5 @@ export function stopSilenceCallbackCard(
       ok: false,
     };
   }
-  const state = stop.silence({
-    untilMs: parsed.ms,
-    by: userId,
-    reason: "按卡片按钮静默",
-  });
-  writeAudit(
-    ctx,
-    userId,
-    "platform_silence",
-    `静默到 ${describeStopUntil(state)}（卡片按钮 ${spec ?? ""}）`,
-  );
-  return silencedCard(state);
+  return startSilence(ctx, stop, userId, parsed.ms, "按卡片按钮静默", `卡片按钮 ${spec ?? ""}`);
 }
