@@ -13,6 +13,7 @@ import StatusBadge from "@/components/StatusBadge.vue";
 import { entityLabel } from "@/lib/entity";
 import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
+import QuestionEditor from "@/views/activities/QuestionEditor.vue";
 import type { ActivityRowDraft } from "@/views/activities/rowDraft";
 
 /**
@@ -82,6 +83,7 @@ function exportUrl(code: string, full: boolean): string {
       <p class="muted-text">
         {{ item.closeAt ? `${formatDateTime(item.closeAt)} 截止` : "没设截止时间" }}
       </p>
+      <p v-if="item.questions" class="muted-text">报名时要填：{{ item.questions }}</p>
     </div>
     <div class="actions">
       <button
@@ -105,8 +107,8 @@ function exportUrl(code: string, full: boolean): string {
         结束报名
       </button>
       <PopMenu v-if="canManage">
-        <a :href="exportUrl(item.code, false)" title="不含学号、班级、学院">导出名单</a>
-        <a :href="exportUrl(item.code, true)" title="含学号、班级、学院，会记入审计">导出完整名单</a>
+        <a :href="exportUrl(item.code, false)" title="不含学号、班级、学院和附加问题的答案">导出名单</a>
+        <a :href="exportUrl(item.code, true)" title="含学号、班级、学院和附加问题的答案，会记入审计">导出完整名单</a>
         <button
           v-if="item.status !== 'closed' && item.status !== 'open'"
           type="button"
@@ -139,6 +141,7 @@ function exportUrl(code: string, full: boolean): string {
               v-model="draft.field"
               aria-label="要改哪一项"
               :disabled="busy"
+              @change="draft.value = ''"
             >
               <option value="">选择要改的项</option>
               <option
@@ -149,7 +152,14 @@ function exportUrl(code: string, full: boolean): string {
                 {{ field.label }}
               </option>
             </select>
+            <QuestionEditor
+              v-if="selectedField?.kind === 'questions'"
+              v-model="draft.value"
+              :current="item.questions ?? ''"
+              :disabled="busy"
+            />
             <input
+              v-else
               :id="`activity-value-${item.code}`"
               v-model="draft.value"
               aria-label="新的内容"

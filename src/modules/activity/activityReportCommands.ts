@@ -160,6 +160,7 @@ export async function exportSignups(
         activity,
         registrations: ctx.activity.listRegistrations(activity.activityId),
         waitlist: ctx.activity.listWaitlist(activity.activityId),
+        answers: ctx.activity.answersOf(activity.activityId),
         operatorId: request.userId,
       });
       return activityNoticeCard(

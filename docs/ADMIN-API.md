@@ -231,7 +231,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `POST /api/activities/:code/open`、`/close`、`/cancel` | 开放（向发布群发卡）、结束、取消 |
 | `POST /api/activities/:code/groups { group }` | 添加发布群，重复添加不报错 |
 | `DELETE /api/activities/:code/groups/:group` | 移除发布群；移除最后一个会回到所属群 |
-| `GET /api/activities/:code/export.csv` | 名单，默认清空学号、班级、学院；`full=1` 才带 |
+| `GET /api/activities/:code/export.csv` | 名单，默认清空学号、班级、学院和附加问题的答案；`full=1` 才带 |
 
 名额调小到满员时会广播「活动已满」，改动部分字段会私信已报名的人，与指令一致。
 

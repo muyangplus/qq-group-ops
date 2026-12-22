@@ -3,7 +3,7 @@ import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
 import { formatError, viewButton, type CardResult } from "../../bot/commandKit.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import { UserProfileError, type UserProfile } from "../profile/userProfiles.js";
-import { ActivityRuleError, type Activity } from "./activity.js";
+import { ActivityRuleError, type Activity, type ActivityAnswer } from "./activity.js";
 import { canManageActivity, type EnabledContext } from "./activityAccess.js";
 import {
   announceActivityFull,
@@ -11,6 +11,11 @@ import {
   notifyPromoted,
 } from "./activityBroadcasts.js";
 import { code as codeOf } from "./activityCards.js";
+import { checkAnswer, questionsVersion } from "./activitySignupForm.js";
+import {
+  collectAnswers,
+  questionCard,
+} from "./activityQuestionCards.js";
 import { activityNotFoundCard, cardResult, renderResult } from "./activityReplies.js";
 
 /**
@@ -29,7 +34,7 @@ export interface SignupRequest {
   groupId: string | undefined;
   userId: string;
   code: string | undefined;
-  /** 报名备注（取消报名不用）。 */
+  /** 报名备注；活动有附加问题时是各题答案，用 `|` 分开（取消报名不用）。 */
   note?: string;
 }
 
@@ -83,14 +88,30 @@ export async function joinActivity(
   }
 
   const { activityId, capacity } = activity;
+  const questions = activity.questions ?? [];
+  let answers: ActivityAnswer[] = [];
   let outcome;
   try {
+    if (questions.length > 0) {
+      ctx.activity.assertCanJoin(activity, userId);
+      const form = collectAnswers(ctx.activity, activity, userId, request.note ?? "");
+      if (form.missing !== undefined) {
+        return replyPrivately(
+          ctx,
+          request,
+          questionCard(ctx.activity, activity, userId, form.missing),
+        );
+      }
+      answers = form.answers;
+    }
     outcome = ctx.activity.joinActivity({
       activityId,
       userId,
       displayName: profile.name,
-      note: request.note ?? "",
+      note: questions.length > 0 ? "" : (request.note ?? ""),
+      answers,
     });
+    ctx.activity.signupDrafts.delete(activityId, userId);
   } catch (error) {
     return replyJoinFailure(ctx, request, activity, formatError(error));
   }
@@ -112,6 +133,7 @@ export async function joinActivity(
       request,
       joinReceiptCard(activity, profile, ticket, {
         title: "候补登记",
+        answers,
         body: `已进入候补 · 第 ${outcome.position} 位`,
       }),
     );
@@ -124,9 +146,61 @@ export async function joinActivity(
     request,
     joinReceiptCard(activity, profile, ticket, {
       title: "报名成功",
+      answers,
       body: `报名成功 · 当前 ${ticket}`,
     }),
   );
+}
+
+/**
+ * 回答一道附加问题：记下答案，然后接着问下一题，答完就报名。
+ *
+ * `version` 是按钮带的题目指纹；题目改过就不收旧按钮的答案，直接按新题目重新问。
+ */
+export async function answerQuestion(
+  ctx: EnabledContext,
+  request: SignupRequest,
+  input: { index: number; answer: string; version?: string | undefined },
+): Promise<SignupReply> {
+  const activity = ctx.activity.findByCode(request.code ?? "");
+  const questions = activity?.questions ?? [];
+  const question = questions[input.index];
+  const stale =
+    input.version !== undefined && input.version !== questionsVersion(questions);
+  if (activity && !stale) {
+    if (!question) {
+      return replyJoinFailure(
+        ctx,
+        request,
+        activity,
+        questions.length === 0
+          ? "这个活动没有附加问题，直接报名即可。"
+          : `题号要填 1–${questions.length}。`,
+      );
+    }
+    try {
+      ctx.activity.signupDrafts.set(
+        activity.activityId,
+        request.userId,
+        question.label,
+        checkAnswer(question, input.answer),
+      );
+    } catch (error) {
+      return replyPrivately(
+        ctx,
+        request,
+        questionCard(
+          ctx.activity,
+          activity,
+          request.userId,
+          input.index,
+          formatError(error),
+        ),
+        false,
+      );
+    }
+  }
+  return joinActivity(ctx, { ...request, note: "" });
 }
 
 /** 取消报名；空位自动递补还是冻结由活动配置决定，递补成功会私信被递补者。 */
@@ -190,7 +264,11 @@ function joinReceiptCard(
   activity: Activity,
   profile: UserProfile,
   ticket: string,
-  { title, body }: { title: string; body: string },
+  {
+    title,
+    body,
+    answers,
+  }: { title: string; body: string; answers: readonly ActivityAnswer[] },
 ): RichMessage {
   return renderCard({
     title,
@@ -199,6 +277,12 @@ function joinReceiptCard(
       `**姓名**：${escapeCardText(profile.name)}`,
       `**学号**：${escapeCardText(profile.studentId)}`,
       `**班级**：${escapeCardText(profile.className)}`,
+      ...answers
+        .filter(({ answer }) => answer.length > 0)
+        .map(
+          ({ question, answer }) =>
+            `**${escapeCardText(question)}**：${escapeCardText(answer)}`,
+        ),
       `**当前报名**：${ticket}`,
       "",
       `取消报名：/activity quit ${codeOf(activity)}`,

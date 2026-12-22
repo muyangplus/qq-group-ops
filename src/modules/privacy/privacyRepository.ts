@@ -19,6 +19,7 @@ export interface PrivacyCounts {
   joinRequests: number;
   registrations: number;
   waitlist: number;
+  activityAnswers: number;
   punishments: number;
   appeals: number;
   shortCodes: number;
@@ -80,6 +81,12 @@ const STEPS: readonly PrivacyStep[] = [
     label: "活动候补",
     where: "user_id = {{user}}",
     assignments: "user_id = $1, display_name = '', note = ''",
+  },
+  {
+    key: "activityAnswers",
+    label: "报名附加问题的答案",
+    where: "user_id = {{user}}",
+    assignments: "user_id = $1, answers = '[]', updated_at = NOW()",
   },
   {
     key: "punishments",
@@ -166,6 +173,10 @@ const TABLES: Record<PrivacyTargetKey, { table: string; select: string }> = {
   waitlist: {
     table: "activity_waitlist",
     select: "SELECT activity_id, user_id, display_name, note, created_at FROM activity_waitlist",
+  },
+  activityAnswers: {
+    table: "activity_answers",
+    select: "SELECT activity_id, user_id, answers, updated_at FROM activity_answers",
   },
   punishments: {
     table: "punishment_records",
@@ -336,6 +347,7 @@ export function emptyCounts(): PrivacyCounts {
     joinRequests: 0,
     registrations: 0,
     waitlist: 0,
+    activityAnswers: 0,
     punishments: 0,
     appeals: 0,
     shortCodes: 0,
