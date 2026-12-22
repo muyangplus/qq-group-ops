@@ -7,6 +7,14 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [0.31.0] - 2026-12-22
+
+> **升级提示**：不用迁移数据库，也不用改配置。升级前请先备份数据库。
+> 用 Docker 部署的要重新构建镜像，`/restart` 才能用。
+> 升级后，离线期间积压、由对账补进来的入群申请会按黑名单和群规则自动通过或拒绝（原来只进队列）。
+
 ### 新增
 
 - **私信里不写群号也能用**（ADR-0076）：只管一个群时直接用那个群；管多个群时，
@@ -74,6 +82,7 @@
   快速切换筛选时，较慢返回的旧结果会盖住新结果；加载失败时还同时显示「没有数据」。
 - 没绑过群号的群，私信卡片上的「刷新」「翻页」「群规则」按钮不再提示找不到群；
   全局规则子卡的「返回规则」在私信里也能回到全局规则。
+- 帮助里几处过时的说明改对了；活动名单太长、私信放不下时，提示到管理后台「活动」页导出（原来提示的 `/export` 用法不存在）。
 - Docker 镜像补上 `scripts/respawn.mjs`：之前镜像里没有这个文件，容器部署时 `/restart` 总是报
   「重启助手启动失败」。需要重新构建镜像才生效。
 
@@ -1784,7 +1793,9 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.1...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.2...v0.31.0
+[0.30.2]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.29.1...v0.30.0
 [0.29.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.29.0...v0.29.1

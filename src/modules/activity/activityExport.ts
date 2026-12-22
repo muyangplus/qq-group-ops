@@ -10,7 +10,7 @@ const log = getLogger("activity-export");
  * 单条私信的字符预算。
  *
  * 官方单条消息正文有长度上限，CSV 又是「越长越容易超」的内容，因此这里保守
- * 取 1800 字符：超出就**不硬塞**，改为提示用 `/export` 拿完整文件。
+ * 取 1800 字符：超出就**不硬塞**，改为提示去管理后台导出。
  */
 export const CSV_MESSAGE_LIMIT = 1800;
 
@@ -55,7 +55,7 @@ export interface ActivityExportServiceOptions {
  * 用户确认的列：**序号 / 姓名 / 学号 / 班级 / 学院 / 备注 / 候补标记**。
  * 学号 / 班级 / 学院都是隐私字段，因此**只私信给操作者本人**（群里不回执内容）。
  *
- * 长度策略：超过 `messageLimit` 就不再发代码块，改成提示「改用 /export」——
+ * 长度策略：超过 `messageLimit` 就不再发代码块，改成提示「去管理后台导出」——
  * 硬塞会被平台截断，用户反而拿到半份名单。
  */
 export class ActivityExportService {
@@ -92,12 +92,12 @@ export class ActivityExportService {
       });
       const fallback = await this.sender.sendPlainToUser(
         input.operatorId,
-        `活动 ${label} 的名单共 ${rows} 行，超过单条消息长度上限。请在客户端使用 /export ${label} 获取完整文件。`,
+        `活动 ${label} 的名单共 ${rows} 行，超过单条消息长度上限。请到管理后台「活动」页导出完整文件。`,
       );
       return fallback.ok
         ? {
             ok: true,
-            text: `名单 ${rows} 行超过单条消息上限，已私信提示改用 /export。`,
+            text: `名单 ${rows} 行超过单条消息上限，请到管理后台「活动」页导出。`,
           }
         : { ok: false, text: `私信失败：${fallback.detail}` };
     }

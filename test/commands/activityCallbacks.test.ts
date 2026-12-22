@@ -638,7 +638,7 @@ describe("activity card callbacks (§B2)", async () => {
     expect(denied.text).toContain("权限不足");
   });
 
-  it("asks the operator to use /export when the CSV exceeds one message", async () => {
+  it("asks the operator to use the admin console when the CSV exceeds one message", async () => {
     const { svc, profiles } = withActivity();
     await setupOpenActivity(svc, { capacity: 5 });
     profiles.set("u3", "name", "同学甲");
@@ -657,7 +657,7 @@ describe("activity card callbacks (§B2)", async () => {
     const exported = await activityCallbackCard(svc.context, "export", ["#ACT001"], "admin", "g1");
     expect(exported.ok).toBe(true);
     const content = String(api.sentPrivateMessages.at(-1)?.content ?? "");
-    expect(content).toContain("/export #ACT001");
+    expect(content).toContain("管理后台「活动」页导出");
     expect(content).not.toContain("序号,姓名");
   });
 
