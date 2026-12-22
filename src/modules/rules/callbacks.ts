@@ -7,6 +7,7 @@ import {
   delKeywordCard,
   keywordListCard,
   punishToggleCard,
+  regexListCard,
   resetAllRulesCard,
   resetRulePageCard,
   rosterToggleCard,
@@ -64,6 +65,8 @@ const ACTIONS: ReadonlyMap<string, ActionHandler> = new Map<
     target
       ? keywordListCard(ctx, target, userId, pageOf(page), groupId)
       : undefined],
+  ["regexes", (ctx, [target], { userId, groupId }) =>
+    target ? regexListCard(ctx, target, userId, groupId) : undefined],
   ["toggle", (ctx, args, { userId, groupId }) => {
     const [target, field, value, panel, page, mode] = args;
     return target && field && value

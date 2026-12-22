@@ -208,14 +208,16 @@ function addListEntry(
   if (!entry) {
     return failure("请提供 QQ号 / #用户短码 / userId。");
   }
+  // 正则与关键词一样不在回执里带原文（可能发在群里）
+  const shown = field === "regexRules" ? "" : `：${entry}`;
   if (current.includes(entry)) {
-    return failure(`${label}已存在：${entry}`);
+    return failure(`${label}已存在${shown || "。"}`);
   }
   ctx.configStore.setOverride(listOverride(groupId, field, [...current, entry]));
   log.info("rule list entry added", { targetGroupId: groupId, field, entry, userId });
   return {
     ok: true,
-    text: `已添加${label}：${entry}\n\n${formatRules(ctx, groupId)}`,
+    text: `已添加${label}${shown || "。"}\n\n${formatRules(ctx, groupId)}`,
   };
 }
 
@@ -235,7 +237,11 @@ function deleteListEntry(
       : (current.find((item) => item === raw) ??
         current[Number.parseInt(raw, 10) - 1]);
   if (removed === undefined) {
-    return failure(`${label}里没有：${raw}`);
+    return failure(
+      field === "regexRules"
+        ? "没有这条正则规则，请先查看编号。"
+        : `${label}里没有：${raw}`,
+    );
   }
   ctx.configStore.setOverride(
     listOverride(groupId, field, current.filter((item) => item !== removed)),
@@ -243,6 +249,10 @@ function deleteListEntry(
   log.info("rule list entry removed", { targetGroupId: groupId, field, removed, userId });
   return {
     ok: true,
-    text: `已删除${label}：${removed}\n\n${formatRules(ctx, groupId)}`,
+    text: `${
+      field === "regexRules"
+        ? `已删除第 ${current.indexOf(removed) + 1} 条${label}。`
+        : `已删除${label}：${removed}`
+    }\n\n${formatRules(ctx, groupId)}`,
   };
 }

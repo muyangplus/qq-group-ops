@@ -192,11 +192,11 @@ export function parseRegexRules(value: string): string[] {
   if (patterns.length > RULE_LIST_MAX_COUNT) {
     throw new Error(`正则规则最多 ${RULE_LIST_MAX_COUNT} 条`);
   }
-  for (const pattern of patterns) {
+  for (const [index, pattern] of patterns.entries()) {
     if (pattern.length > RULE_REGEX_MAX_LENGTH) {
       throw new Error(`单条正则不能超过 ${RULE_REGEX_MAX_LENGTH} 个字符`);
     }
-    requireValidRegex(pattern, "内容审核正则");
+    requireValidRegex(pattern, `第 ${index + 1} 条内容审核正则`);
   }
   return patterns;
 }
@@ -291,7 +291,7 @@ function parseJoinDecision(value: string): JoinDecisionMode {
  * - 编译标志与引擎一致：`iu`（引擎默认不区分大小写；`u` 缺了会让 `\p{Han}` 这类写法失效）；
  * - `label` 由调用方给，避免内容审核正则报错写成「入群正则不合法」（真机踩过）；
  * - 常见写法错误翻成中文提示（`(?i)` 是 PCRE/Python 的写法，JS 不支持），
- *   后面仍附上 V8 原文（含 pattern 本身，方便当场对照修改）。
+ *   后面仍附上 V8 原文，但去掉里面的 pattern：回执可能发在群里，不能明文带出内容审核正则。
  */
 export function requireValidRegex(
   value: string,
@@ -301,7 +301,10 @@ export function requireValidRegex(
     new RegExp(value, "iu");
     return value;
   } catch (error) {
-    const raw = error instanceof Error ? error.message : String(error);
+    const raw = (error instanceof Error ? error.message : String(error)).replace(
+      `/${value}/iu: `,
+      () => "",
+    );
     const hint = regexSyntaxHint(value, raw);
     throw new Error(
       hint.length > 0

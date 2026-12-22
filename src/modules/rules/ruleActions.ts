@@ -1,3 +1,4 @@
+import type { CardButton } from "../../bot/cardTemplate.js";
 import {
   cardFromText,
   type CardResult,
@@ -328,68 +329,102 @@ export function resetAllRulesCard(
   );
 }
 
-/**
- * 看词表（`cb:rules:keywords:<群>:<页码>`）：把整份关键词表**私信**发给操作人。
- *
- * 不在群里列出来是因为真机踩过：明文列出违规词会被平台判 `400 消息内容违规`，
- * 整条卡片发不出去；而且词表本来也不该摊给全群看。
- */
-export async function keywordListCard(
+/** 看词表（`cb:rules:keywords:<群>:<页码>`）。 */
+export function keywordListCard(
   ctx: RulesContext,
   targetGroupId: string,
   userId: string,
   page = 1,
   replyGroupId?: string,
 ): Promise<CardResult> {
-  const denied = denyUnlessManager(ctx, userId, targetGroupId, "查看词表");
+  return sendRuleListPrivately(ctx, targetGroupId, userId, replyGroupId, {
+    items: ctx.configStore.get(targetGroupId).keywords,
+    noun: "关键词",
+    listName: "词表",
+    cardTitle: "关键词词表",
+    back: viewButton(
+      "back",
+      "返回关键词",
+      "rules",
+      "panelPage",
+      targetGroupId,
+      "keyword",
+      page,
+    ),
+  });
+}
+
+/** 看正则（`cb:rules:regexes:<群>`）；编号可直接用于 `/rules del regex <序号>`。 */
+export function regexListCard(
+  ctx: RulesContext,
+  targetGroupId: string,
+  userId: string,
+  replyGroupId?: string,
+): Promise<CardResult> {
+  return sendRuleListPrivately(ctx, targetGroupId, userId, replyGroupId, {
+    items: ctx.configStore.get(targetGroupId).regexRules,
+    noun: "正则规则",
+    listName: "正则列表",
+    cardTitle: "正则列表",
+    back: viewButton("back", "返回正则", "rules", "panel", targetGroupId, "regex"),
+  });
+}
+
+/**
+ * 把整份审核词表**私信**发给操作人。
+ *
+ * 不在群里列出来是因为真机踩过：明文列出违规词会被平台判 `400 消息内容违规`，
+ * 整条卡片发不出去；而且词表本来也不该摊给全群看。
+ */
+async function sendRuleListPrivately(
+  ctx: RulesContext,
+  targetGroupId: string,
+  userId: string,
+  replyGroupId: string | undefined,
+  list: {
+    items: readonly string[];
+    noun: string;
+    listName: string;
+    cardTitle: string;
+    back: CardButton;
+  },
+): Promise<CardResult> {
+  const { items, noun, listName, cardTitle, back } = list;
+  const denied = denyUnlessManager(ctx, userId, targetGroupId, `查看${listName}`);
   if (denied) {
     return denied;
   }
   const mention = ctx.helpers.mention(replyGroupId, userId);
   const reply = (outcome: string, ...hints: string[]): CardResult =>
     cardFromText(
-      "关键词词表",
+      cardTitle,
       [...ctx.helpers.renderNotice(`${mention}${outcome}`), ...hints].join("\n"),
-      {
-        rows: [
-          [
-            viewButton(
-              "back",
-              "返回关键词",
-              "rules",
-              "panelPage",
-              targetGroupId,
-              "keyword",
-              page,
-            ),
-          ],
-        ],
-      },
+      { rows: [[back]] },
     );
 
-  const { keywords } = ctx.configStore.get(targetGroupId);
-  if (keywords.length === 0) {
-    return reply("本群还没有关键词。");
+  if (items.length === 0) {
+    return reply(`本群还没有${noun}。`);
   }
-  log.info("keyword list sent privately", {
+  log.info("rule list sent privately", {
     targetGroupId,
     userId,
-    count: keywords.length,
+    list: cardTitle,
+    count: items.length,
   });
   const card = cardFromText(
-    "关键词词表（仅私信）",
+    `${cardTitle}（仅私信）`,
     [
-      `群：${ctx.helpers.displayGroup(targetGroupId)} · 共 ${keywords.length} 条`,
+      `群：${ctx.helpers.displayGroup(targetGroupId)} · 共 ${items.length} 条`,
       "",
-      ...keywords.map((keyword, index) => `${index + 1}. ${keyword}`),
+      ...items.map((item, index) => `${index + 1}. ${item}`),
     ].join("\n"),
-    { footer: ["词表只在私信里展示；群内卡片只给序号，避免触发平台内容审核。"] },
+    { footer: [`${listName}只在私信里展示；群内卡片不列内容，避免触发平台内容审核。`] },
   );
   const sent = ctx.richMessages
     ? await ctx.richMessages.sendToUser(userId, card.rich)
     : { ok: false, detail: "未装配私信发送通道" };
   return sent.ok
-    ? reply(`已私信发送词表（共 ${keywords.length} 条），请查看私聊。`)
+    ? reply(`已私信发送${listName}（共 ${items.length} 条），请查看私聊。`)
     : {
         ...reply(
           `私信发送失败：${sent.detail}`,

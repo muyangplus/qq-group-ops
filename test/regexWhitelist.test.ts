@@ -1,8 +1,10 @@
+import { regexListCard } from "../src/modules/rules/ruleActions.js";
 import { clearRuleListCard } from "../src/modules/rules/ruleCommands.js";
 import { rulesPanelCard } from "../src/modules/rules/ruleCommands.js";
 import { describe, expect, it } from "vitest";
 
 import { KeywordPunish, ModerationAction } from "../src/kernel/enums.js";
+import { RichMessageSender } from "../src/bot/richMessages.js";
 import { newIncomingMessage } from "../src/kernel/models.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import { parseRegexRules } from "../src/modules/rules/ruleFormat.js";
@@ -119,13 +121,21 @@ describe("§B1 /rules 正则与白名单入口", () => {
     const duplicate = await service.handle("g1", "admin", "/rules add regex \\d{6,}");
     expect(duplicate.ok).toBe(false);
     expect(duplicate.text).toContain("已存在");
+    expect(`${added.text}${duplicate.text}`).not.toContain("d{6,}");
 
     const invalid = await service.handle("g1", "admin", "/rules add regex ([");
     expect(invalid.ok).toBe(false);
     expect(invalid.text).toContain("正则不合法");
+    // 回执可能发在群里：报错也不能带出正则内容
+    const leaky = await service.handle("g1", "admin", "/rules set regex 正常、代刷(");
+    expect(leaky.ok).toBe(false);
+    expect(leaky.text).toContain("第 2 条内容审核正则不合法");
+    expect(leaky.text).not.toContain("代刷");
 
     const removed = await service.handle("g1", "admin", "/rules del regex 1");
     expect(removed.ok).toBe(true);
+    expect(removed.text).toContain("已删除第 1 条正则规则");
+    expect(removed.text).not.toContain("d{6,}");
     expect(configStore.get("g1").regexRules).toEqual([]);
   });
 
@@ -143,6 +153,18 @@ describe("§B1 /rules 正则与白名单入口", () => {
     expect(panel.ok).toBe(true);
     expect(panel.text).toContain("正则规则");
     expect(panel.text).toContain("用户白名单");
+    // 正则内容只走私信，编号与 `/rules del regex <序号>` 一致
+    expect(panel.text).toContain("2 条");
+    expect(`${panel.text}${panel.rich.markdown}`).not.toContain("^广告");
+    expect(JSON.stringify(panel.rich.keyboard)).toContain("cb:rules:regexes:g1");
+    const context = { ...service.context, richMessages: new RichMessageSender(api) };
+    const listed = await regexListCard(context, "g1", "admin", "g1");
+    expect(listed.text).toContain("已私信发送正则列表（共 2 条）");
+    expect(listed.text).not.toContain("^广告");
+    expect(String(api.sentPrivateMessages.at(-1)?.markdown)).toContain("2. ^广告");
+    expect(api.sentPrivateMessages.at(-1)?.userOpenid).toBe("admin");
+    const refused = await regexListCard(context, "g1", "member", "g1");
+    expect(refused.ok).toBe(false);
     expect(panel.text).toContain("10005");
 
     const cleared = clearRuleListCard(service.context, "g1", "userWhitelist", "admin", "g1");

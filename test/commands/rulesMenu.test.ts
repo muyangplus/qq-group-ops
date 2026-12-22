@@ -370,7 +370,7 @@ describe("rule menu refactor (§C)", async () => {
     expect(college?.label).toBe("化学与生命科学学院");
     expect(college?.action).toMatchObject({
       type: 1,
-      data: "cb:rules:toggle:g1:allowColleges:化学与生命科学学院:roster",
+      data: "cb:rules:rosterToggle:g1:allowColleges:allow:化学与生命科学学院:1",
     });
 
     // 白/黑名单模式切换走 panelPage（不能走字段设置回调）
@@ -413,6 +413,54 @@ describe("rule menu refactor (§C)", async () => {
     const rejected = rosterToggleCard(service.context, "g1", "allowYears", "allow", "23", "member");
     expect(rejected.ok).toBe(false);
     expect(rejected.rich.markdown).toContain("权限不足");
+  });
+
+  it("keeps the roster card sendable with every year selected and many colleges", () => {
+    const colleges = ["甲学院", "乙学院", "丙学院", "丁学院", "戊学院"];
+    service.context.helpers.roster = () =>
+      MemberRoster.fromIndex({
+        classes: colleges.map((_name, index) => `班${index}`),
+        majors: [],
+        classInfo: Object.fromEntries(
+          colleges.map((college, index) => [
+            `班${index}`,
+            { major: "", college, year: "2022" },
+          ]),
+        ),
+      });
+    // 按按钮自己的回调逐个点选：后点的不能冲掉先点的
+    const click = (id: string, page = 1) => {
+      const panel = rulesPanelCard(service.context, "roster", "g1", "admin", undefined, page, "deny");
+      expectWithinCardLimits(panel, id);
+      const data = String(buttonsOf(panel).find((button) => button.id === id)?.action.data);
+      const [, , action, group, field, mode, value, target] = data.split(":");
+      expect(action).toBe("rosterToggle");
+      const result = rosterToggleCard(
+        service.context,
+        group!,
+        field!,
+        mode as "deny",
+        value!,
+        "admin",
+        "g1",
+        Number(target),
+      );
+      expectWithinCardLimits(result, id);
+      return result;
+    };
+    const years = ["22", "23", "24", "25", "26"];
+    for (const year of years) {
+      click(`year-${year}`);
+    }
+    expect(configStore.get("g1").denyYears).toEqual(years);
+    expect(configStore.get("g1").allowYears).toEqual([]);
+
+    // 再点一次取消；中间页同时有上一页 / 下一页，点完仍停在黑名单第 2 页
+    const middle = click("year-22", 2);
+    expect(configStore.get("g1").denyYears).toEqual(years.slice(1));
+    expect(middle.rich.markdown).toContain("黑名单（禁止）");
+    expect(middle.rich.markdown).toContain("第 2 / 3 页");
+    expect(middle.rich.markdown).toContain("禁止年级：23、24、25、26");
   });
 
   it("renders the global rules card with the same subcards and a coverage overview", async () => {
