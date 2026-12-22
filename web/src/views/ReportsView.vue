@@ -18,12 +18,13 @@ import DailyChart from "@/views/reports/DailyChart.vue";
 /**
  * 统计报表（E5，非 AI 那半）。
  *
- * 四块口径（docs/DECISIONS.md 的 ADR-0059）**只用已有记录做聚合，不新增埋点**：
+ * 口径见 docs/DECISIONS.md 的 ADR-0059，成员进出见 ADR-0088：
  * - **群活跃** = 每天「群内事件」合计（入群审批动作 + 处罚 + 活动报名 + 通知投递）——
  *   是**管理事件量**，不是发言量（库里没有消息计数表，也不为此加一张埋点表）；
  * - **审核量** = 入群审批结果（通过 / 拒绝 / 超时）；
  * - **活动报名** = 本期新增报名（与「当前报名数」分开），外加候补与满员；
- * - **通知投递** = 入群申请推送记录（成功 / 失败）。
+ * - **通知投递** = 入群申请推送记录（成功 / 失败）；
+ * - **成员进出** = QQ 通知的进群与离群次数，不算进群活跃。
  *
  * 门槛：平台超管 240 看全量（可不选群），其余人要选自己 ≥130 的群；
  * CSV 默认脱敏（群只出展示标签），带内部群 ID 的那份要 240。
@@ -59,6 +60,10 @@ function dayLabel(date: string): string {
   return date.slice(5);
 }
 
+function signed(value: number): string {
+  return value > 0 ? `+${value}` : String(value);
+}
+
 async function load(): Promise<void> {
   if (!session.isSuperAdmin && groupFilter.value.length === 0) {
     view.value = null;
@@ -80,7 +85,7 @@ function exportUrl(full: boolean): string {
 
 <template>
   <section>
-    <PageHead title="报表" sub="机器人处理了多少事：入群审批、处罚、活动报名和通知。">
+    <PageHead title="报表" sub="机器人处理了多少事，以及每天多少人进群、离群。">
       <GroupSelect
         id="report-group"
         v-model="groupFilter"
@@ -103,7 +108,10 @@ function exportUrl(full: boolean): string {
           <b>群活跃</b>是每天入群审批、处罚、活动报名、通知投递加起来的件数，不是发言量（机器人不统计谁说了多少话）。
         </p>
         <p>审核量只算已经有结果的申请；还没处理的在「入群审批」页看。</p>
-        <p>各项的详细定义见 <code>docs/DECISIONS.md</code> 的 ADR-0059。</p>
+        <p>
+          成员进出从装上带这个功能的版本开始记，机器人离线时的进出不会补上。QQ 不说明离开的人是自己退的还是被移出的，只有机器人自己移出的能分出来。
+        </p>
+        <p>各项的详细定义见 <code>docs/DECISIONS.md</code> 的 ADR-0059 和 ADR-0088。</p>
       </template>
     </PageHead>
 
@@ -172,6 +180,47 @@ function exportUrl(full: boolean): string {
                   <td class="num">{{ point.punishments }}</td>
                   <td class="num">{{ point.registrations }}</td>
                   <td class="num">{{ point.deliveries }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel pad members">
+        <h2 class="panel-title">成员进出</h2>
+        <dl class="stats summary">
+          <div>
+            <dt>进群</dt>
+            <dd>{{ view.totals.joined }}</dd>
+          </div>
+          <div>
+            <dt>离群</dt>
+            <dd>{{ view.totals.left }}</dd>
+          </div>
+          <div>
+            <dt>其中机器人移出</dt>
+            <dd>{{ view.totals.removed }}</dd>
+          </div>
+        </dl>
+        <details class="daily">
+          <summary>每天进出人数</summary>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>日期</th>
+                  <th class="num">进群</th>
+                  <th class="num">离群</th>
+                  <th class="num">增减</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="point in view.daily" :key="point.date">
+                  <td class="nowrap">{{ dayLabel(point.date) }}</td>
+                  <td class="num">{{ point.joined }}</td>
+                  <td class="num">{{ point.left }}</td>
+                  <td class="num">{{ signed(point.joined - point.left) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -285,6 +334,8 @@ function exportUrl(full: boolean): string {
               <th class="num">处罚</th>
               <th class="num">报名</th>
               <th class="num">投递</th>
+              <th class="num">进群</th>
+              <th class="num">离群</th>
             </tr>
           </thead>
           <tbody>
@@ -296,6 +347,8 @@ function exportUrl(full: boolean): string {
               <td class="num">{{ row.punishments }}</td>
               <td class="num">{{ row.registrations }}</td>
               <td class="num">{{ row.deliveries }}</td>
+              <td class="num">{{ row.joined }}</td>
+              <td class="num">{{ row.left }}</td>
             </tr>
           </tbody>
         </table>
@@ -317,6 +370,10 @@ function exportUrl(full: boolean): string {
   display: inline-block;
   color: var(--brand);
   cursor: pointer;
+}
+
+.members {
+  margin-top: 14px;
 }
 
 .even {

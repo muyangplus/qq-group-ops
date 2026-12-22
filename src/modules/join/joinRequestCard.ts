@@ -6,6 +6,7 @@ import {
   type CardSpec,
 } from "../../bot/cardTemplate.js";
 import type { RichMessage } from "../../bot/richMessages.js";
+import { departureLine, type Departure } from "./memberChanges.js";
 
 /**
  * 入群申请推送卡片。
@@ -43,6 +44,8 @@ export interface JoinRequestCardInput {
   reason: string;
   /** 管理员问答的题目（`admin_review_qa`），仅用于展示。 */
   questions?: readonly string[] | undefined;
+  /** 申请人最近一次离开本群；没有记录时缺省。 */
+  left?: Departure | undefined;
   /** 规则引擎给出的审核意见（可选）。 */
   opinion?: string | undefined;
   /**
@@ -113,6 +116,7 @@ function buildJoinRequestSpec(input: JoinRequestCardInput): CardSpec {
       ? [`**入群问题**：${escapeCardText(questions.join(" / "))}`]
       : []),
     `**回答**：${escapeCardText(input.reason) || "（未填写）"}`,
+    ...(input.left ? [departureLine(input.left)] : []),
     `**申请ID**：${escapeCardText(input.requestId)}`,
     ...(autoDecision ? [`**处理结果**：${autoDecision}`] : []),
   ];

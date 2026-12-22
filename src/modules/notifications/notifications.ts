@@ -6,6 +6,7 @@ import { utcNow } from "../../kernel/models.js";
 import type { DisplayNameService } from "../identity/displayNames.js";
 import type { IdentityMapService } from "../identity/identityMap.js";
 import type { JoinRuleEvaluator } from "../join/joinRules.js";
+import type { MemberChangeService } from "../join/memberChanges.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { GroupConfigStore } from "../rules/groupConfig.js";
 import {
@@ -57,6 +58,8 @@ export interface NotificationServiceOptions {
   /** 用于在卡片里附带审核意见。 */
   configStore?: GroupConfigStore | undefined;
   joinRules?: JoinRuleEvaluator | undefined;
+  /** 群成员进出记录：入群申请卡片据此提示「曾离开本群」。 */
+  memberChanges?: MemberChangeService | undefined;
   /** 话题门槛（全局一套，存 `__default__`）；缺省时用内置默认门槛。 */
   notifyTopics?: NotifyTopicLevelStore | undefined;
   /** 自定义富消息发送器；缺省时用 api 现建一个。 */
@@ -124,6 +127,7 @@ export class NotificationService {
       display: options.display,
       configStore: options.configStore,
       joinRules: options.joinRules,
+      memberChanges: options.memberChanges,
     });
   }
 

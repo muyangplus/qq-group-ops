@@ -79,9 +79,14 @@ export function createJoinBackend(
         .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
         .map((request) => {
           const profile = profileSummary(request.userId);
+          const left = deps.memberChanges?.lastDeparture(
+            request.groupId,
+            request.userId,
+          );
           return {
             ...pendingItemOf(request, entities),
             ...(profile !== undefined ? { profile } : {}),
+            ...(left ? { left: { ...left, at: left.at.toISOString() } } : {}),
           };
         }),
 

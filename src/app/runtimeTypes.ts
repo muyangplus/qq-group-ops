@@ -53,6 +53,8 @@ import { StopService, type StopHook } from "../modules/ops/stop.js";
 import type { PermissionRepository } from "../modules/permissions/permissionRepository.js";
 import { PermissionService } from "../modules/permissions/permissions.js";
 import { PrivacyService } from "../modules/privacy/privacy.js";
+import type { MemberChangeRepository } from "../modules/join/memberChangeRepository.js";
+import type { MemberChangeService } from "../modules/join/memberChanges.js";
 import { PollService } from "../modules/polls/pollService.js";
 import type { PollRepository } from "../modules/polls/pollRepository.js";
 import type { PrivacyRepository } from "../modules/privacy/privacyRepository.js";
@@ -109,6 +111,7 @@ export interface Runtime {
   /** 机器人定时发言（每群群管 130 各自配；默认关闭，走统一计时器触发）。 */
   scheduledAnnouncements: ScheduledAnnouncementService;
   /** 群投票。 */
+  memberChanges: MemberChangeService;
   polls: PollService;
   /** `/restart` 的重启钩子（未装配时该指令拒绝执行）。 */
   restart: RestartHook;
@@ -224,6 +227,7 @@ export interface RuntimeRepositories {
   classAliases?: ClassAliasRepository;
   privateFaqs?: PrivateFaqRepository;
   menuDeliveries?: MenuDeliveryRepository;
+  memberChanges?: MemberChangeRepository;
   polls?: PollRepository;
   /** 平台级热配置（`/config`）。 */
   platformSettings?: PlatformSettingsRepository;

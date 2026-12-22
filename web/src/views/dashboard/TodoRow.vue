@@ -20,7 +20,7 @@ defineProps<{
   <li class="todo" :class="{ narrow }">
     <PersonAvatar :id="userId" :name="name" :entity="person" />
     <div class="min-w-0">
-      <p class="flex items-baseline gap-2">
+      <p class="flex flex-wrap items-baseline gap-x-2">
         <span class="font-bold">
           <template v-if="name">{{ name }}</template>
           <EntityLabel v-else :entity="person" :fallback="userId" :details="false" />
