@@ -16,7 +16,7 @@ import { TestMenuService } from "../modules/guide/testMenu.js";
 import { MemberRoster } from "../modules/profile/memberRoster.js";
 import type { HotSettingKey } from "../modules/settings/platformSettings.js";
 import { createAdminApi } from "./adminApiSource.js";
-import { CommandService } from "./commandService.js";
+import { CommandService, type CommandServiceOptions } from "./commandService.js";
 import { EventRouter } from "./eventRouter.js";
 import { createHealthRegistry } from "./healthModules.js";
 import type { Runtime, RuntimeDependencies } from "./runtimeTypes.js";
@@ -85,6 +85,8 @@ export function createRuntime(
     health: () => health,
   });
   const testMenu = new TestMenuService({ permissions });
+  // 指令层的服务都声明成可选（方便单测），漏传只会在真机上回「没装配」；
+  // `satisfies` 让漏传变成编译错误。班级库在 load() 里才有，之后再注入。
   const commandService: CommandService = new CommandService({
     permissions,
     joinAudit,
@@ -101,6 +103,9 @@ export function createRuntime(
     activity,
     activityCards,
     activityNotifications,
+    activityStats: services.activityStats,
+    activityExport: services.activityExport,
+    scheduledAnnouncements,
     notifications,
     exportService,
     blacklist,
@@ -121,7 +126,7 @@ export function createRuntime(
     health,
     platform,
     testMenu,
-  });
+  } satisfies Record<Exclude<keyof CommandServiceOptions, "activityRoster">, unknown>);
   const interactionHandler = new CallbackRouter({
     api,
     sender: richMessages,
