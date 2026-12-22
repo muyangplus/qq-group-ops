@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import type { EventGateway, EventHandler } from "./eventGateway.js";
 import type {
   ApproveJoinRequestOptions,
@@ -340,8 +341,4 @@ function richLogFields(options: RichMessageOptions | undefined): {
     markdown: true,
     keyboard: options.keyboard !== undefined,
   };
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type {
   BotCacheSnapshot,
@@ -19,7 +20,6 @@ import {
   isRecord,
   isUnauthorized,
   raiseForStatus,
-  formatError,
 } from "./qqOfficialPayload.js";
 import {
   type JsonValue,

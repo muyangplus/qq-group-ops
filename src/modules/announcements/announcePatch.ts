@@ -1,0 +1,102 @@
+import { TOGGLE_OFF, TOGGLE_ON } from "../../bot/commandKit.js";
+import {
+  MAX_ANNOUNCEMENT_BUTTONS,
+  type AnnouncementButton,
+  type AnnouncementContentInput,
+  type AnnouncementPatch,
+  type ScheduledAnnouncement,
+} from "./scheduledAnnouncements.js";
+
+export type PatchResult =
+  | { ok: true; patch: AnnouncementPatch }
+  | { ok: false; error: string };
+
+type FieldParser = (value: string, task: ScheduledAnnouncement) => PatchResult;
+
+const fail = (error: string): PatchResult => ({ ok: false, error });
+const content = (input: AnnouncementContentInput): PatchResult => ({
+  ok: true,
+  patch: { content: input },
+});
+
+/** `set` 支持的字段（含中文别名）→ 解析函数。 */
+const FIELD_PARSERS: ReadonlyMap<string, FieldParser> = new Map(
+  (
+    [
+      [["cron", "时间", "时间表"], (value) => ({ ok: true, patch: { cron: value } })],
+      [["text", "正文"], (value) => content({ text: value })],
+      [["title", "标题"], (value) => content({ title: value })],
+      [["quote", "引用"], (value) => content({ quote: value })],
+      [["mode", "形态"], parseMode],
+      [["ref", "引用回复"], parseReference],
+      [["btn", "按钮"], parseButtons],
+    ] satisfies [string[], FieldParser][]
+  ).flatMap(([names, parser]) =>
+    names.map((name): [string, FieldParser] => [name, parser]),
+  ),
+);
+
+/** `set <编号> 字段=值` → 服务层接受的 patch；`field` 需已转小写。 */
+export function toPatch(
+  field: string,
+  value: string,
+  task: ScheduledAnnouncement,
+): PatchResult {
+  const parser = FIELD_PARSERS.get(field);
+  if (!parser) {
+    return fail(
+      `不认识的字段「${field}」。可用：cron / text / title / quote / mode / ref / btn` +
+        `（例：/announce set 1 cron=0 9 * * *）`,
+    );
+  }
+  return parser(value, task);
+}
+
+function parseMode(value: string): PatchResult {
+  switch (value.toLowerCase()) {
+    case "card":
+    case "卡片":
+      return content({ mode: "card" });
+    case "text":
+    case "纯文本":
+    case "文本":
+      return content({ mode: "text" });
+    default:
+      return fail("形态只能写 card（卡片）或 text（纯文本）。");
+  }
+}
+
+function parseReference(value: string): PatchResult {
+  const word = value.toLowerCase();
+  if (TOGGLE_ON.has(word)) {
+    return content({ reference: true });
+  }
+  if (TOGGLE_OFF.has(word)) {
+    return content({ reference: false });
+  }
+  return fail("引用回复要写 on / off。");
+}
+
+/** `btn=` 的值：`<按钮文字> <指令>` 追加一个；`clear` / `-` 清空。 */
+function parseButtons(value: string, task: ScheduledAnnouncement): PatchResult {
+  const trimmed = value.trim();
+  if (["clear", "-", "清空"].includes(trimmed.toLowerCase())) {
+    return content({ buttons: [] });
+  }
+  // 值已去掉首尾空白，所以只要中间有空白，两边就都非空
+  const separator = trimmed.search(/\s/u);
+  if (separator < 0) {
+    return fail("按钮要写成「按钮文字 指令」，例如：btn=查看 /activity");
+  }
+  const existing = task.content.buttons;
+  if (existing.length >= MAX_ANNOUNCEMENT_BUTTONS) {
+    return fail(
+      `按钮最多 ${MAX_ANNOUNCEMENT_BUTTONS} 个（先用 btn=clear 清空再加）。`,
+    );
+  }
+  const button: AnnouncementButton = {
+    label: trimmed.slice(0, separator),
+    command: trimmed.slice(separator).trim(),
+  };
+  return content({ buttons: [...existing, button] });
+}
