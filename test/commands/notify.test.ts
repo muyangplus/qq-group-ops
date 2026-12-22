@@ -121,7 +121,7 @@ describe("CommandService · notify", () => {
     expect(api.sentPrivateMessages.at(-1)?.markdown).toContain("推送测试");
   });
 
-  it("通知中心分页：超管看到全部 9 个话题", async () => {
+  it("通知中心分页：超管看到全部 10 个话题", async () => {
     const first = await service.handle("g1", "root", "/notify");
     expect(first.rich.markdown).toContain("通知中心（1/3）");
     expect(first.rich.markdown).toContain("**入群申请**");
@@ -136,10 +136,11 @@ describe("CommandService · notify", () => {
     expect(second.rich.markdown).toContain("**未定义事件**");
     expect(JSON.stringify(second.rich.keyboard)).toContain("cb:notify:view:3");
 
-    // 启动报告是超管专属话题（默认开），排在最后一页
+    // 启动报告、机器人权限变化是超管专属话题（默认开），排在最后一页
     const third = notifyCard(service.context, undefined, "root", undefined, 3);
     expect(third.rich.markdown).toContain("通知中心（3/3）");
     expect(third.rich.markdown).toContain("**启动报告**");
+    expect(third.rich.markdown).toContain("**机器人权限变化**");
     expect(JSON.stringify(third.rich.keyboard)).toContain("cb:notify:view:2");
   });
 
