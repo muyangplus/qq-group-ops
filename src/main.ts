@@ -19,7 +19,7 @@ import {
   distFingerprint,
   runningVersionOf,
 } from "./kernel/buildInfo.js";
-import { drainBackgroundTasks } from "./kernel/backgroundTasks.js";
+import { drainBackgroundTasks, runInBackground } from "./kernel/backgroundTasks.js";
 import { hasQqCredentials, loadSettings } from "./kernel/config.js";
 import { loadEnvFile } from "./kernel/env.js";
 import { formatError } from "./kernel/errors.js";
@@ -162,14 +162,18 @@ async function main(): Promise<void> {
   // 保证升级瞬间「行为不漂移」；此后一切以库为准（`.env` 删掉这些行也没有影响）。
   // 同样放在自检返回**之后**：自检（`--check`）既不导入、也不写导入留痕。
   await importEnvSettingsOnce(runtime, persistence !== undefined);
-  // 层 1 / 层 3 的可见性：模块降级、迁移失败都私信超管（通知模块没起来就只留日志）
-  await announceStartupReport(runtime, persistence?.migration);
   // 层 4B：本构建已经初始化成功 → 留一份「上一次能起来」的快照，供下次自检失败时回滚
   snapshotDist();
-  // 助手刚回滚过的话，告诉超管「现在跑的是上一版、新版本为什么没起来」
-  await announceRollbackIfAny(runtime);
-  // 上次 `/restart` 留下的回执：给发起人私信一条「已重启」（说明进程管理器真的拉回来了）
-  await announceRestartIfAny(runtime);
+  // 启动类私信放到后台发：发一条线上要约 1 秒，排在前面会推迟接收 QQ 事件
+  // （自动更新后的首次启动实测多等了 1.2 秒）。三者按顺序发，互不影响。
+  runInBackground("startup-notices", async () => {
+    // 层 1 / 层 3 的可见性：模块降级、迁移失败都私信超管（通知模块没起来就只留日志）
+    await announceStartupReport(runtime, persistence?.migration);
+    // 助手刚回滚过的话，告诉超管「现在跑的是上一版、新版本为什么没起来」
+    await announceRollbackIfAny(runtime);
+    // 上次 `/restart` 留下的回执：给发起人私信一条「已重启」（说明进程管理器真的拉回来了）
+    await announceRestartIfAny(runtime);
+  });
 
   /**
    * 管理 API（E1-d）：在机器人进程内起**第二个回环监听口**（默认 `127.0.0.1:8787`），
@@ -195,6 +199,7 @@ async function main(): Promise<void> {
 
   if (runtime.mode === "fake") {
     log.warn("fake mode: official WebSocket gateway not started");
+    await drainBackgroundTasks();
     await runtime.flush();
     // 管理 API 的监听口是在上面起的（假模式也允许，方便本地排查）：这里必须先把它关掉。
     // 否则监听口会把事件循环留住、进程不退出，而接下来 `persistence.close()` 已经把库关了 ——

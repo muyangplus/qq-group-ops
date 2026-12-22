@@ -93,6 +93,29 @@ describe("runtime 仓储装配完整性", () => {
     );
   });
 
+  it("启动类私信在后台发，不推迟接收事件；假模式退出前也会等它发完", () => {
+    // 背景：自动更新后的首次启动先等「已更新」私信发完，线上多花了约 1.2 秒。
+    const source = readFileSync(
+      fileURLToPath(new URL("../src/main.ts", import.meta.url)),
+      "utf8",
+    );
+    const start = source.indexOf('runInBackground("startup-notices"');
+    const block = source.slice(start, source.indexOf("\n  });\n", start));
+    for (const name of [
+      "announceStartupReport",
+      "announceRollbackIfAny",
+      "announceRestartIfAny",
+    ]) {
+      expect(block).toContain(`await ${name}(`);
+      expect(source.split(`await ${name}(`)).toHaveLength(2);
+    }
+    const fakeBlock = source.slice(
+      source.indexOf('if (runtime.mode === "fake")'),
+      source.indexOf("createPeriodicTasks(runtime"),
+    );
+    expect(fakeBlock).toContain("await drainBackgroundTasks()");
+  });
+
   it("启动时接事件不排在首轮周期任务后面；停机处理先于两者装好", () => {
     // 背景：首轮入群对账要等 QQ 接口（线上约 0.7 秒），排在前面时这段时间的回调全部落空。
     const source = readFileSync(
@@ -106,8 +129,16 @@ describe("runtime 仓储装配完整性", () => {
     expect(source.indexOf('process.once("SIGTERM"')).toBeLessThan(
       source.indexOf("startGateway(runtime, gateway)"),
     );
-    expect(source.indexOf("await gateway.stop()")).toBeLessThan(
-      source.indexOf("await drainBackgroundTasks()"),
+    const shutdown = source.slice(
+      source.indexOf("const shutdown = async"),
+      source.indexOf("restartFlow = createRestartFlow("),
+    );
+    expect(shutdown).toContain("await gateway.stop()");
+    expect(shutdown.indexOf("await gateway.stop()")).toBeLessThan(
+      shutdown.indexOf("await drainBackgroundTasks()"),
+    );
+    expect(shutdown.indexOf("await drainBackgroundTasks()")).toBeLessThan(
+      shutdown.indexOf("await runtime.flush()"),
     );
   });
 
