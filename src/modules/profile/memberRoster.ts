@@ -24,19 +24,16 @@ export interface ClassMatch {
 export class MemberRoster {
   private readonly classes: readonly string[];
   private readonly classInfo: ReadonlyMap<string, ClassInfo>;
-  private readonly blockedWords: readonly string[];
   private readonly majors: readonly string[];
 
   private constructor(
     classes: readonly string[],
     classInfo: ReadonlyMap<string, ClassInfo>,
-    blockedWords: readonly string[],
     majors: readonly string[],
   ) {
     // 长班级名优先，避免「材化2211」被更短的别名抢先匹配
     this.classes = [...classes].sort((a, b) => b.length - a.length);
     this.classInfo = classInfo;
-    this.blockedWords = blockedWords;
     this.majors = majors;
   }
 
@@ -78,7 +75,6 @@ export class MemberRoster {
       : [];
 
     const classInfo = new Map<string, ClassInfo>();
-    const colleges = new Set<string>();
     if (isRecord(raw.classInfo)) {
       for (const [className, value] of Object.entries(raw.classInfo)) {
         if (!isRecord(value)) {
@@ -88,27 +84,12 @@ export class MemberRoster {
         const college = typeof value.college === "string" ? value.college : "";
         const year = typeof value.year === "string" ? value.year : "";
         classInfo.set(className, { major, college, year });
-        if (college) {
-          colleges.add(college);
-        }
       }
     }
 
     return new MemberRoster(
       classes,
       classInfo,
-      [
-        ...majors,
-        ...colleges,
-        "班级",
-        "专业",
-        "年级",
-        "学院",
-        "大学",
-        "同学",
-        "姓名",
-        "名字",
-      ],
       majors,
     );
   }
@@ -140,6 +121,11 @@ export class MemberRoster {
     return [...colleges].sort((a, b) => b.length - a.length);
   }
 
+  /** 全部班级名（长名在前）。 */
+  public listClasses(): readonly string[] {
+    return this.classes;
+  }
+
   /** 班级库里出现的所有专业（去重排序）。 */
   public listMajors(): string[] {
     return [...this.majors];
@@ -156,7 +142,7 @@ export class MemberRoster {
     return undefined;
   }
 
-  /** 在入群答案里找出班级名；会忽略空白差异。 */
+  /** 找出文本里的班级规范名（忽略空白差异）；入群回答的灵活识别见 `answerRecognizer.ts`。 */
   public findClassIn(text: string): ClassMatch | undefined {
     const compact = compactText(text);
     for (const className of this.classes) {
@@ -165,47 +151,6 @@ export class MemberRoster {
       }
     }
     return undefined;
-  }
-
-  /**
-   * 从入群答案里提取姓名。
-   *
-   * 优先识别「姓名：张三」这类显式标注，否则取第一个 2-4 个汉字、
-   * 且不是专业/学院/常见词的一段。
-   */
-  public extractName(text: string, className?: string): string | undefined {
-    const labeled =
-      /(?:姓名|名字|我叫|我是)\s*[:：]?\s*([\u4e00-\u9fa5]{2,4})/u.exec(text);
-    if (labeled?.[1]) {
-      return labeled[1];
-    }
-
-    let working = text;
-    if (className) {
-      working = working.replaceAll(className, " ");
-    }
-    working = working.replace(
-      /(?:姓名|名字|我叫|我是|学号|班级|专业|年级|学院|申请入群|想加入|入群)[:：]?/gu,
-      " ",
-    );
-
-    // 按「最大连续汉字段」切分，避免把「化学与生命科学学院」切成 4 字片段误判为姓名
-    for (const run of working.match(/[\u4e00-\u9fa5]+/gu) ?? []) {
-      if (run.length < 2 || run.length > 4) {
-        continue;
-      }
-      if (this.isBlockedWord(run)) {
-        continue;
-      }
-      return run;
-    }
-    return undefined;
-  }
-
-  private isBlockedWord(candidate: string): boolean {
-    return this.blockedWords.some(
-      (word) => word === candidate || word.startsWith(candidate),
-    );
   }
 }
 
