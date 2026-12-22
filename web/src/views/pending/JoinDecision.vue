@@ -12,7 +12,7 @@ import { useQueueStore } from "@/stores/queue";
  * 通过 / 拒绝入群申请的二次确认（入群审批页与工作台共用）。
  *
  * 用法：页面放一个，按钮调 `approve(item)` / `reject(item)` 打开弹窗；
- * 拒绝可以写自定义理由，留空 = 指令层同一份默认文案。
+ * 拒绝可以写自定义理由，留空由后端自动写明原因（没写班级、班级不存在等）。
  */
 defineProps<{
   /** 服务端给的失败原因（页面持有）。 */
@@ -103,7 +103,7 @@ async function confirmReject(): Promise<void> {
       加入群
       <EntityLabel :entity="rejectTarget.group" :fallback="rejectTarget.groupId" />。
     </p>
-    <label for="reject-reason">拒绝理由（对方会看到；留空用默认文案）</label>
+    <label for="reject-reason">拒绝理由（对方会看到；留空会自动写明原因）</label>
     <input
       id="reject-reason"
       v-model="rejectReason"
