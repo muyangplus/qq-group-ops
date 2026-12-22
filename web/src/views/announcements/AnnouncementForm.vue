@@ -14,9 +14,9 @@ const emit = defineEmits<{ submit: []; cancel: [] }>();
 </script>
 
 <template>
-  <div class="section-title">
+  <h2 class="section-title">
     {{ editing ? "修改这一条" : "新建一条" }}
-  </div>
+  </h2>
   <form id="announcement-form" class="form" @submit.prevent="emit('submit')">
     <label for="announcement-cron">时间表（cron 5 段）</label>
     <input id="announcement-cron" v-model="draft.cron" placeholder="0 9 * * * " />
@@ -65,12 +65,6 @@ const emit = defineEmits<{ submit: []; cancel: [] }>();
   display: grid;
   gap: 0.4rem;
   max-width: 42rem;
-}
-
-.checkbox {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
 }
 
 .actions {

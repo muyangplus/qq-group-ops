@@ -9,6 +9,7 @@ import {
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
@@ -157,35 +158,45 @@ async function confirm(): Promise<void> {
 
     <template v-else>
       <div class="toolbar">
-        <label for="perm-group">群</label>
-        <GroupSelect
-          id="perm-group"
-          v-model="groupFilter"
-          :group-ids="grantedGroups"
-          empty-label="（只看全局超管）"
-          @change="load"
-        />
+        <span class="field">
+          <label for="perm-group">群</label>
+          <GroupSelect
+            id="perm-group"
+            v-model="groupFilter"
+            :group-ids="grantedGroups"
+            empty-label="（只看全局超管）"
+            @change="load"
+          />
+        </span>
         <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
       </div>
 
-      <p v-if="error" class="error">{{ error }}</p>
-      <p v-if="notice" class="ok">{{ notice }}</p>
+      <PageFeedback
+        :error="error"
+        :notice="notice"
+        :loading="loading"
+        :empty="view === null"
+      />
 
-      <div class="section-title">授予 / 撤销</div>
+      <h2 class="section-title">授予 / 撤销</h2>
       <div class="toolbar">
-        <label for="perm-role">角色</label>
-        <select id="perm-role" v-model="role">
-          <option v-for="option in ROLE_OPTIONS" :key="option.role" :value="option.role">
-            {{ option.label }}
-          </option>
-        </select>
-        <label for="perm-target">目标</label>
-        <input
-          id="perm-target"
-          v-model="target"
-          placeholder="openid 或 QQ号"
-          title="与 /perm 一样接受 openid / 已绑定的 QQ号"
-        />
+        <span class="field">
+          <label for="perm-role">角色</label>
+          <select id="perm-role" v-model="role">
+            <option v-for="option in ROLE_OPTIONS" :key="option.role" :value="option.role">
+              {{ option.label }}
+            </option>
+          </select>
+        </span>
+        <span class="field">
+          <label for="perm-target">目标</label>
+          <input
+            id="perm-target"
+            v-model="target"
+            placeholder="openid 或 QQ号"
+            title="与 /perm 一样接受 openid / 已绑定的 QQ号"
+          />
+        </span>
         <button type="button" :disabled="saving" @click="ask('grant')">授予</button>
         <button type="button" class="danger" :disabled="saving" @click="ask('revoke')">
           撤销
@@ -196,7 +207,7 @@ async function confirm(): Promise<void> {
       </div>
 
       <template v-if="view">
-        <div class="section-title">全局超级管理员</div>
+        <h2 class="section-title">全局超级管理员</h2>
         <ul class="chips">
           <li v-for="member in roleListOf('super')?.members ?? []" :key="member.userId">
             <EntityLabel :entity="member.user" :fallback="member.userId" />
@@ -204,31 +215,34 @@ async function confirm(): Promise<void> {
         </ul>
 
         <template v-if="view.group">
-          <div class="section-title">
+          <h2 class="section-title">
             群内角色（<EntityLabel :entity="view.group.group" :fallback="groupFilter" />）
+          </h2>
+          <div class="table-wrap">
+            <table class="table cards">
+              <thead>
+                <tr>
+                  <th>角色</th>
+                  <th>成员</th>
+                  <th>人数</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="list in view.group.roles" :key="list.role">
+                  <td data-label="角色">{{ list.roleLabel }}</td>
+                  <td data-label="成员">
+                    <span v-if="list.members.length === 0" class="hint">（没有人）</span>
+                    <ul v-else class="chips members">
+                      <li v-for="member in list.members" :key="member.userId">
+                        <EntityLabel :entity="member.user" :fallback="member.userId" />
+                      </li>
+                    </ul>
+                  </td>
+                  <td data-label="人数">{{ list.members.length }}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>角色</th>
-                <th>成员</th>
-                <th>人数</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="list in view.group.roles" :key="list.role">
-                <td>{{ list.roleLabel }}</td>
-                <td>
-                  <span v-if="list.members.length === 0" class="hint">（没有人）</span>
-                  <template v-for="member in list.members" :key="member.userId">
-                    <EntityLabel :entity="member.user" :fallback="member.userId" />
-                    <span class="hint"> </span>
-                  </template>
-                </td>
-                <td>{{ list.members.length }}</td>
-              </tr>
-            </tbody>
-          </table>
         </template>
       </template>
     </template>
@@ -246,3 +260,13 @@ async function confirm(): Promise<void> {
     </ModalDialog>
   </section>
 </template>
+
+<style scoped>
+.chips {
+  gap: 6px 20px;
+}
+
+.members {
+  margin: 0;
+}
+</style>

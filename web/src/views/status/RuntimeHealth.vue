@@ -23,7 +23,7 @@ defineProps<{
       <code>v{{ health.process.runningVersion }}</code>
       <!-- 磁盘版本更新但还没重启时，这两个值会不一样 —— 正是「有新版待重启」的信号 -->
       <span v-if="health.process.diskVersion !== health.process.runningVersion">
-        <span class="badge">磁盘已是 v{{ health.process.diskVersion }}（待重启生效）</span>
+        <span class="badge warning">磁盘已是 v{{ health.process.diskVersion }}（待重启生效）</span>
       </span>
     </dd>
     <dt>已运行</dt>
@@ -63,25 +63,25 @@ defineProps<{
 
   <DeployRollback :deploy="health.deploy" :refresh="refreshHealth" />
 
-  <h3 class="row-title">恢复现场</h3>
+  <h3 class="sub-title">恢复现场</h3>
   <dl class="facts">
     <dt>最近重启失败</dt>
     <dd>
       <span v-if="health.restart.failure" class="error">
         {{ health.restart.failure.reason }}（{{ formatDateTime(health.restart.failure.at) }}）
       </span>
-      <span v-else>无（`data/restart-failed.json` 不存在）</span>
+      <span v-else>无（<code>data/restart-failed.json</code> 不存在）</span>
     </dd>
     <dt>最近回滚</dt>
     <dd>
       <span v-if="health.restart.rollback">
         {{ health.restart.rollback.reason }}（{{ formatDateTime(health.restart.rollback.at) }}）
       </span>
-      <span v-else>无（`data/rollback-notice.json` 不存在）</span>
+      <span v-else>无（<code>data/rollback-notice.json</code> 不存在）</span>
     </dd>
     <dt>坏构建留证</dt>
     <dd>
-      <span v-if="health.restart.brokenBuild" class="badge">
+      <span v-if="health.restart.brokenBuild" class="badge warning">
         存在 data/dist-broken（历史上换过一次坏构建）
       </span>
       <span v-else>无</span>

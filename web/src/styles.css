@@ -13,8 +13,15 @@
   --border: #2c313a;
   --text: #e6e8ea;
   --muted: #9aa3ad;
-  --accent: #4c8dff;
-  --danger: #ff6b6b;
+  /* 文字 / 图形用亮色，按钮底色用深一档（白字对比度够 4.5:1） */
+  --accent: #6ea3ff;
+  --accent-fill: #2f6ae0;
+  --danger: #ff7b7b;
+  --danger-fill: #c93b3b;
+  --ok: #6fdc8c;
+  --warning: #f0b35a;
+  --field: #0f1115;
+  --hover: #ffffff14;
 }
 
 * {
@@ -43,11 +50,17 @@ code {
   padding: 0 4px;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   padding: 10px 18px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
@@ -56,13 +69,38 @@ code {
 .brand {
   color: var(--text);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-left: auto;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.who {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* 顶栏里的「详情」浮在下方展开，不把顶栏撑高 */
+.who .entity-details dl {
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  right: 0;
+  width: max-content;
+  max-width: min(42ch, calc(100vw - 36px));
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 8px 24px #00000080;
+  white-space: normal;
 }
 
 .who em {
@@ -75,7 +113,7 @@ code {
 }
 
 .page {
-  max-width: 960px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 20px 18px 48px;
 }
@@ -85,6 +123,12 @@ code {
   border-radius: 10px;
   background: var(--panel);
   padding: 18px 20px;
+}
+
+.card h1 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  line-height: 1.4;
 }
 
 .card.narrow {
@@ -99,23 +143,52 @@ code {
   margin: 16px 0 8px;
 }
 
-input {
-  padding: 9px 10px;
+input,
+select,
+textarea {
+  padding: 7px 10px;
+  max-width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #0f1115;
+  background: var(--field);
   color: var(--text);
   font: inherit;
 }
 
-button {
-  padding: 9px 14px;
+textarea {
+  resize: vertical;
+}
+
+input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent-fill);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button,
+a.button {
+  display: inline-block;
+  padding: 7px 14px;
   border: 1px solid transparent;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+button:not(:disabled):hover,
+a.button:hover {
+  filter: brightness(1.12);
 }
 
 button:disabled {
@@ -123,15 +196,34 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button.link {
-  padding: 4px 8px;
+button.danger {
+  background: var(--danger-fill);
+}
+
+/* 次要动作：描边按钮 */
+button.link,
+a.button {
   border-color: var(--border);
   background: transparent;
-  color: var(--muted);
+  color: var(--text);
+}
+
+button.link.danger {
+  color: var(--danger);
+}
+
+button.link:not(:disabled):hover,
+a.button:hover {
+  background: var(--hover);
+  filter: none;
 }
 
 .hint {
   color: var(--muted);
+}
+
+p.hint {
+  max-width: 86em;
 }
 
 .muted-text {
@@ -141,18 +233,50 @@ button.link {
 
 .tabs {
   display: flex;
-  gap: 14px;
-  margin-right: auto;
-  margin-left: 22px;
+  gap: 2px;
+  margin-left: 10px;
 }
 
 .tabs a {
+  padding: 4px 7px;
+  border-radius: 6px;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.tabs a:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 .tabs a.router-link-active {
+  background: var(--hover);
   color: var(--text);
   font-weight: 600;
+}
+
+/* 平台级入口与前面的群级入口之间的分隔 */
+.tabs-divider {
+  flex: none;
+  width: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+/* 放不下一行时导航单独占第二行，更窄就横向滑动（不折字、不撑宽页面） */
+@media (max-width: 1359px) {
+  .tabs {
+    order: 1;
+    flex: 1 0 100%;
+    width: 100%;
+    margin-left: -7px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .toolbar {
@@ -163,13 +287,27 @@ button.link {
   flex-wrap: wrap;
 }
 
-select {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: #0f1115;
-  color: var(--text);
-  font: inherit;
+/* 标签 + 控件：换行时一起走，标签不会孤零零留在上一行末尾 */
+.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.field label {
+  flex: none;
+}
+
+.field input,
+.field select {
+  min-width: 0;
+}
+
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .list {
@@ -178,12 +316,12 @@ select {
   padding: 0;
 }
 
-.list li {
+.list > li {
   border-bottom: 1px solid var(--border);
   padding: 12px 0;
 }
 
-.list li:last-child {
+.list > li:last-child {
   border-bottom: none;
 }
 
@@ -194,15 +332,25 @@ select {
   gap: 16px;
 }
 
+.row-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .row-title {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 
 .row-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.row > .row-actions {
   flex-shrink: 0;
 }
 
@@ -214,20 +362,33 @@ select {
 }
 
 .ok {
-  color: #6fdc8c;
+  color: var(--ok);
 }
 
-button.danger {
-  background: var(--danger);
+.warning {
+  color: var(--warning);
 }
 
-a.button {
-  display: inline-block;
-  padding: 9px 14px;
-  border: 1px solid var(--border);
+/* 独立成段的回执 / 报错 / 提醒：带底色的提示条，不会淹没在说明文字里 */
+p.ok,
+p.error,
+p.warning {
+  margin: 12px 0;
+  padding: 8px 12px;
+  border-left: 3px solid currentColor;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  overflow-wrap: anywhere;
+}
+
+/* 列表的「加载中 / 没有数据」占位 */
+.placeholder {
+  margin: 12px 0;
+  padding: 28px 16px;
+  border: 1px dashed var(--border);
   border-radius: 8px;
-  color: var(--text);
-  background: #ffffff0d;
+  color: var(--muted);
+  text-align: center;
 }
 
 a.button.disabled {
@@ -235,10 +396,15 @@ a.button.disabled {
   pointer-events: none;
 }
 
+/* 列多的表格在自己的框里横向滚动，不撑宽页面 */
+.table-wrap {
+  margin: 12px 0;
+  overflow-x: auto;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
-  margin: 12px 0;
 }
 
 .table th,
@@ -255,20 +421,82 @@ a.button.disabled {
   white-space: nowrap;
 }
 
+.table tbody tr:hover {
+  background: #ffffff08;
+}
+
+.table summary {
+  white-space: nowrap;
+}
+
+/* 表格里的按钮：小一号、只描边，整列按钮不抢数据的视线 */
+.table button {
+  padding: 3px 10px;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--accent);
+}
+
+.table button.link {
+  color: var(--text);
+}
+
+.table button.danger {
+  color: var(--danger);
+}
+
+.table button:not(:disabled):hover {
+  background: var(--hover);
+  filter: none;
+}
+
+/* 「详情」展开后给足宽度：列太窄时长 id 会被折成一字一行 */
+.table .detail-list,
+.table .entity-details dl {
+  min-width: 260px;
+}
+
+/* 按钮比文字行高：上下各收一点，和同一行的文字对齐 */
+.table td > button,
+.table .row-actions {
+  margin: -3px 0;
+}
+
+.table .row-actions {
+  gap: 6px;
+  width: max-content;
+  max-width: 270px;
+}
+
+.table .chips {
+  margin: 0;
+}
+
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .table th.nowrap,
 .table td.nowrap {
   white-space: nowrap;
 }
 
 .table td.reason {
+  min-width: 9em;
   max-width: 420px;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .section-title {
-  margin: 18px 0 6px;
+  margin: 28px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.sub-title {
+  margin: 20px 0 6px;
   font-size: 14px;
-  color: var(--muted);
   font-weight: 600;
 }
 
@@ -281,8 +509,10 @@ a.button.disabled {
   padding: 0;
 }
 
-button.chip {
+.chip {
   padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   border-color: var(--border);
   background: #ffffff0d;
   color: var(--text);
@@ -295,6 +525,51 @@ button.chip {
   border-radius: 999px;
   font-size: 12px;
   color: var(--muted);
+  white-space: nowrap;
+}
+
+.badge.ok,
+.badge.warning,
+.badge.danger {
+  border-color: currentColor;
+}
+
+.badge.danger {
+  color: var(--danger);
+}
+
+.badge.ok {
+  color: var(--ok);
+}
+
+.badge.warning {
+  color: var(--warning);
+}
+
+/* 一组汇总数字 */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.stats > div {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.stats dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .diff {
@@ -356,7 +631,7 @@ button.chip {
 
 .facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 6px 16px;
   margin: 12px 0;
 }
@@ -365,8 +640,16 @@ button.chip {
   color: var(--muted);
 }
 
+/* 说明较长的标签在窄屏上允许折行 */
+.facts .badge {
+  display: inline-block;
+  border-radius: 10px;
+  white-space: normal;
+}
+
 .facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .groups {
@@ -377,9 +660,9 @@ button.chip {
 /* 实体展示（E2-e）：正文出「群号 / QQ号 → 短码」，完整官方长码收进折叠的「详情」里 */
 .entity {
   display: inline-flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
 }
 
 .entity-label {
@@ -402,6 +685,7 @@ button.chip {
   gap: 2px 10px;
   margin: 4px 0 0;
   max-width: 42ch;
+  min-width: 0;
 }
 
 .entity-details dt {
@@ -437,6 +721,7 @@ button.chip {
   gap: 2px 10px;
   margin: 4px 0 0;
   max-width: 42ch;
+  min-width: 0;
 }
 
 .detail-list dt {
@@ -447,4 +732,94 @@ button.chip {
 .detail-list dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .topbar,
+  .page {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .page {
+    padding-top: 12px;
+  }
+
+  .card {
+    padding: 14px;
+  }
+
+  /* 小于 16px 时 iOS 聚焦输入框会自动放大整个页面 */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .toolbar input:not([type="checkbox"]):not([type="date"]),
+  .toolbar .field:has(> input:not([type="date"])) {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
+  .table .detail-list,
+  .table .entity-details dl {
+    min-width: 0;
+  }
+
+  .table td > button,
+  .table .row-actions {
+    margin: 0;
+  }
+
+  .table .row-actions {
+    width: auto;
+    max-width: none;
+  }
+
+  .row {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* 窄屏上把一行摊成一张小卡片：列名在左、内容在右，操作按钮不用横向滑才看得到 */
+  .table.cards,
+  .table.cards tbody,
+  .table.cards tr,
+  .table.cards td {
+    display: block;
+  }
+
+  .table.cards thead {
+    display: none;
+  }
+
+  .table.cards tr {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .table.cards td {
+    position: relative;
+    min-height: 30px;
+    max-width: none;
+    padding: 4px 0 4px 6.5em;
+    border-bottom: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .table.cards td::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 6em;
+    color: var(--muted);
+  }
+
+  .table.cards button {
+    padding: 6px 12px;
+  }
 }

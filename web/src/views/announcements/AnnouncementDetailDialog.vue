@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { AdminApiAnnouncementItem } from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
+import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -41,7 +42,7 @@ const session = useSessionStore();
       <dt>配置者</dt>
       <dd>{{ item.createdBy.officialId }}</dd>
       <dt>最后修改</dt>
-      <dd>{{ item.updatedAt }}</dd>
+      <dd>{{ formatDateTime(item.updatedAt) }}</dd>
       <dt>上次触发</dt>
       <dd>{{ item.lastFiredAt ?? "（还没触发过）" }}</dd>
     </dl>

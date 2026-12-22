@@ -10,6 +10,8 @@ import { useSessionStore } from "@/stores/session";
 const props = defineProps<{
   /** 当前选中的群（内部 id）；空串 = 还没选。 */
   groupId: string;
+  /** 服务端给的失败原因（页面持有）。 */
+  error: string;
 }>();
 
 const emit = defineEmits<{
@@ -64,31 +66,37 @@ async function confirmAdd(): Promise<void> {
 <template>
   <h2 class="section-title">加入黑名单</h2>
   <div class="toolbar">
-    <label for="blacklist-target">目标</label>
-    <input
-      id="blacklist-target"
-      v-model="target"
-      type="text"
-      placeholder="QQ号 / #短码 / openid"
-    />
-    <label for="blacklist-reason">理由</label>
-    <input
-      id="blacklist-reason"
-      v-model="reason"
-      type="text"
-      maxlength="120"
-      placeholder="可选"
-    />
-    <label for="blacklist-scope">范围</label>
-    <select id="blacklist-scope" v-model="scope">
-      <option value="group">
-        本群{{ groupId === "" ? "" : `（${session.groupLabelIn(groupId)}）` }}
-      </option>
-      <!-- 全局拉黑要平台超管 240：非超管连选项都不出现（服务端仍会 403） -->
-      <option v-if="session.isSuperAdmin" value="global">
-        全局（所有已绑定群）
-      </option>
-    </select>
+    <span class="field">
+      <label for="blacklist-target">目标</label>
+      <input
+        id="blacklist-target"
+        v-model="target"
+        type="text"
+        placeholder="QQ号 / #短码 / openid"
+      />
+    </span>
+    <span class="field">
+      <label for="blacklist-reason">理由</label>
+      <input
+        id="blacklist-reason"
+        v-model="reason"
+        type="text"
+        maxlength="120"
+        placeholder="可选"
+      />
+    </span>
+    <span class="field">
+      <label for="blacklist-scope">范围</label>
+      <select id="blacklist-scope" v-model="scope">
+        <option value="group">
+          本群{{ groupId === "" ? "" : `（${session.groupLabelIn(groupId)}）` }}
+        </option>
+        <!-- 全局拉黑要平台超管 240：非超管连选项都不出现（服务端仍会 403） -->
+        <option v-if="session.isSuperAdmin" value="global">
+          全局（所有已绑定群）
+        </option>
+      </select>
+    </span>
     <button
       type="button"
       :disabled="
@@ -112,6 +120,7 @@ async function confirmAdd(): Promise<void> {
     :open="confirming"
     :title="scope === 'global' ? '加入全局黑名单？' : '加入本群黑名单？'"
     :busy="busy"
+    :error="error"
     :danger="scope === 'global'"
     :confirm-text="scope === 'global' ? '确认全局拉黑' : '确认拉黑'"
     @close="confirming = false"

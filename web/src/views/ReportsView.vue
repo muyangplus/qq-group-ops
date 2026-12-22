@@ -8,9 +8,11 @@ import {
 } from "@/api/admin";
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
-import { formatLocaleTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 
 /**
@@ -91,20 +93,24 @@ function barWidth(point: AdminApiReportDailyPoint): string {
     </p>
 
     <div class="toolbar">
-      <label for="report-group">群</label>
-      <GroupSelect
-        id="report-group"
-        v-model="groupFilter"
-        :group-ids="manageableGroups"
-        :empty-label="session.isSuperAdmin ? '（全部群 / 全量）' : undefined"
-        @change="load"
-      />
-      <label for="report-days">范围</label>
-      <select id="report-days" v-model.number="days" @change="load">
-        <option v-for="option in DAY_OPTIONS" :key="option" :value="option">
-          近 {{ option }} 天
-        </option>
-      </select>
+      <span class="field">
+        <label for="report-group">群</label>
+        <GroupSelect
+          id="report-group"
+          v-model="groupFilter"
+          :group-ids="manageableGroups"
+          :empty-label="session.isSuperAdmin ? '（全部群 / 全量）' : undefined"
+          @change="load"
+        />
+      </span>
+      <span class="field">
+        <label for="report-days">范围</label>
+        <select id="report-days" v-model.number="days" @change="load">
+          <option v-for="option in DAY_OPTIONS" :key="option" :value="option">
+            近 {{ option }} 天
+          </option>
+        </select>
+      </span>
       <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
       <a class="button" :href="exportUrl(false)" title="脱敏长表：群只出展示标签">
         导出 CSV
@@ -118,160 +124,189 @@ function barWidth(point: AdminApiReportDailyPoint): string {
         导出完整 CSV
       </a>
       <span v-if="view" class="hint">
-        {{ formatLocaleTime(view.range.from) }} → {{ formatLocaleTime(view.range.to) }} ·
+        {{ formatDateTime(view.range.from) }} → {{ formatDateTime(view.range.to) }} ·
         {{ view.range.days }} 天
       </span>
     </div>
 
-    <p v-if="loading" class="hint">加载中…</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <PageFeedback
+      :error="error"
+      :loading="loading"
+      :empty="view === null"
+    />
 
     <template v-if="view">
-      <div class="section-title">群活跃</div>
-      <div class="facts">
-        <dl>
+      <h2 class="section-title">群活跃</h2>
+      <dl class="stats">
+        <div>
           <dt>事件合计</dt>
           <dd>{{ view.totals.events }}</dd>
+        </div>
+        <div>
           <dt>审批动作</dt>
           <dd>{{ view.totals.approvals + view.totals.rejections + view.totals.expired }}</dd>
+        </div>
+        <div>
           <dt>处罚</dt>
           <dd>{{ view.totals.punishments }}</dd>
+        </div>
+        <div>
           <dt>活动报名</dt>
           <dd>{{ view.totals.registrations }}</dd>
+        </div>
+        <div>
           <dt>通知投递</dt>
           <dd>{{ view.totals.deliveries }}</dd>
-        </dl>
+        </div>
+      </dl>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th class="num">合计</th>
+              <th class="num">通过</th>
+              <th class="num">拒绝</th>
+              <th class="num">超时</th>
+              <th class="num">处罚</th>
+              <th class="num">报名</th>
+              <th class="num">投递</th>
+              <th>分布</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="point in view.daily" :key="point.date">
+              <td class="nowrap">{{ dayLabel(point.date) }}</td>
+              <td class="num">{{ point.events }}</td>
+              <td class="num">{{ point.approvals }}</td>
+              <td class="num">{{ point.rejections }}</td>
+              <td class="num">{{ point.expired }}</td>
+              <td class="num">{{ point.punishments }}</td>
+              <td class="num">{{ point.registrations }}</td>
+              <td class="num">{{ point.deliveries }}</td>
+              <td>
+                <span class="bar" :style="{ width: barWidth(point) }" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
-      <table class="table">
-        <thead>
-          <tr>
-            <th>日期</th>
-            <th>合计</th>
-            <th>通过</th>
-            <th>拒绝</th>
-            <th>超时</th>
-            <th>处罚</th>
-            <th>报名</th>
-            <th>投递</th>
-            <th>分布</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="point in view.daily" :key="point.date">
-            <td class="nowrap">{{ dayLabel(point.date) }}</td>
-            <td>{{ point.events }}</td>
-            <td>{{ point.approvals }}</td>
-            <td>{{ point.rejections }}</td>
-            <td>{{ point.expired }}</td>
-            <td>{{ point.punishments }}</td>
-            <td>{{ point.registrations }}</td>
-            <td>{{ point.deliveries }}</td>
-            <td>
-              <span class="bar" :style="{ width: barWidth(point) }" />
-            </td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="section-title">审核量</div>
-      <div class="facts">
-        <dl>
+      <h2 class="section-title">审核量</h2>
+      <dl class="stats">
+        <div>
           <dt>通过</dt>
           <dd>{{ view.totals.approvals }}</dd>
+        </div>
+        <div>
           <dt>拒绝</dt>
           <dd>{{ view.totals.rejections }}</dd>
+        </div>
+        <div>
           <dt>超时过期</dt>
           <dd>{{ view.totals.expired }}</dd>
-        </dl>
-      </div>
+        </div>
+      </dl>
       <p class="hint">
         待处理数不在这里：去「待审批」页看实时队列（报表只统计已落地的审批结果）。
       </p>
 
-      <div class="section-title">活动报名</div>
-      <div class="facts">
-        <dl>
+      <h2 class="section-title">活动报名</h2>
+      <dl class="stats">
+        <div>
           <dt>本期新增报名</dt>
           <dd>{{ view.totals.registrations }}</dd>
+        </div>
+        <div>
           <dt>当前候补</dt>
           <dd>{{ view.totals.waitlist }}</dd>
+        </div>
+        <div>
           <dt>本期新建活动</dt>
           <dd>{{ view.totals.newActivities }}</dd>
+        </div>
+        <div>
           <dt>报名中活动</dt>
           <dd>{{ view.totals.openActivities }}</dd>
-        </dl>
-      </div>
+        </div>
+      </dl>
       <p v-if="view.activities.length === 0" class="hint">本期没有活动报名。</p>
-      <table v-else class="table">
-        <thead>
-          <tr>
-            <th>活动</th>
-            <th>状态</th>
-            <th>本期新增</th>
-            <th>当前报名</th>
-            <th>候补</th>
-            <th>名额</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in view.activities" :key="row.code">
-            <td>
-              <code>{{ row.code }}</code>
-              {{ row.title }}
-            </td>
-            <td>{{ row.status }}</td>
-            <td>{{ row.registeredInRange }}</td>
-            <td>{{ row.registered }}</td>
-            <td>{{ row.waitlist }}</td>
-            <td>
-              {{ row.capacity ?? "不限" }}
-              <span v-if="row.full" class="badge">已满</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-wrap">
+        <table class="table cards">
+          <thead>
+            <tr>
+              <th>活动</th>
+              <th>状态</th>
+              <th>本期新增</th>
+              <th>当前报名</th>
+              <th>候补</th>
+              <th>名额</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in view.activities" :key="row.code">
+              <td data-label="活动">
+                <code>{{ row.code }}</code>
+                {{ row.title }}
+              </td>
+              <td data-label="状态"><StatusBadge kind="activity" :value="row.status" /></td>
+              <td data-label="本期新增">{{ row.registeredInRange }}</td>
+              <td data-label="当前报名">{{ row.registered }}</td>
+              <td data-label="候补">{{ row.waitlist }}</td>
+              <td data-label="名额">
+                {{ row.capacity ?? "不限" }}
+                <span v-if="row.full" class="badge">已满</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      <div class="section-title">通知投递</div>
-      <div class="facts">
-        <dl>
+      <h2 class="section-title">通知投递</h2>
+      <dl class="stats">
+        <div>
           <dt>投递合计</dt>
           <dd>{{ view.totals.deliveries }}</dd>
+        </div>
+        <div>
           <dt>失败</dt>
           <dd>{{ view.totals.deliveryFailed }}</dd>
-        </dl>
-      </div>
+        </div>
+      </dl>
       <p class="hint">
         失败明细（谁没收到、失败原因）在「投递」页；发不出去的降级说明也在那里。
       </p>
 
-      <div class="section-title">按群</div>
-      <table class="table">
-        <thead>
-          <tr>
-            <th>群</th>
-            <th>事件合计</th>
-            <th>通过</th>
-            <th>拒绝</th>
-            <th>处罚</th>
-            <th>报名</th>
-            <th>投递</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in view.groups" :key="row.groupId">
-            <td>
-              <EntityLabel :entity="row.group" :fallback="row.groupId" />
-            </td>
-            <td>{{ row.events }}</td>
-            <td>{{ row.approvals }}</td>
-            <td>{{ row.rejections }}</td>
-            <td>{{ row.punishments }}</td>
-            <td>{{ row.registrations }}</td>
-            <td>{{ row.deliveries }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <h2 class="section-title">按群</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>群</th>
+              <th class="num">事件合计</th>
+              <th class="num">通过</th>
+              <th class="num">拒绝</th>
+              <th class="num">处罚</th>
+              <th class="num">报名</th>
+              <th class="num">投递</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in view.groups" :key="row.groupId">
+              <td>
+                <EntityLabel :entity="row.group" :fallback="row.groupId" />
+              </td>
+              <td class="num">{{ row.events }}</td>
+              <td class="num">{{ row.approvals }}</td>
+              <td class="num">{{ row.rejections }}</td>
+              <td class="num">{{ row.punishments }}</td>
+              <td class="num">{{ row.registrations }}</td>
+              <td class="num">{{ row.deliveries }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </section>
 </template>

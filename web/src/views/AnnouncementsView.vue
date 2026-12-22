@@ -9,6 +9,7 @@ import {
 } from "@/api/admin";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
 import { GROUP_ADMIN_LEVEL } from "@/stores/session";
@@ -161,19 +162,24 @@ async function confirmSend(): Promise<void> {
     </p>
 
     <div class="toolbar">
-      <label for="announcement-group">群</label>
-      <GroupSelect
-        id="announcement-group"
-        v-model="groupFilter"
-        :group-ids="manageableGroups"
-        @change="switchGroup"
-      />
+      <span class="field">
+        <label for="announcement-group">群</label>
+        <GroupSelect
+          id="announcement-group"
+          v-model="groupFilter"
+          :group-ids="manageableGroups"
+          @change="switchGroup"
+        />
+      </span>
       <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
       <span v-if="view" class="hint">共 {{ view.total }} 条</span>
     </div>
 
-    <p v-if="loading" class="hint">加载中…</p>
-    <p v-if="error" class="error">{{ error }}</p>
+    <PageFeedback
+      :error="error"
+      :loading="loading"
+      :empty="view === null"
+    />
     <p v-if="notice" id="announcement-notice" class="hint">{{ notice }}</p>
     <p v-if="view && !view.enabled" id="announcement-switch-off" class="warning">
       平台总开关（配置页「定时发言总开关」，或私信 <code>/config set
@@ -185,7 +191,7 @@ async function confirmSend(): Promise<void> {
     </p>
 
     <template v-if="view">
-      <p v-if="view.items.length === 0" class="hint">
+      <p v-if="view.items.length === 0" class="placeholder">
         这个群还没有定时发言，用下面的表单新建一条。
       </p>
       <AnnouncementTable
@@ -242,8 +248,3 @@ async function confirmSend(): Promise<void> {
     <AnnouncementDetailDialog :item="detailTarget" @close="detailTarget = null" />
   </section>
 </template>
-<style scoped>
-.warning {
-  color: #b45309;
-}
-</style>

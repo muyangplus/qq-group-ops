@@ -31,7 +31,7 @@ const list = props.subscriptions;
         </option>
       </select>
     </label>
-    <label>
+    <label class="checkbox">
       <input
         id="subs-ineligible"
         v-model="list.ineligibleOnly"
@@ -44,41 +44,43 @@ const list = props.subscriptions;
   </div>
 
   <p v-if="list.error" class="error">{{ list.error }}</p>
-  <p v-else-if="list.items.length === 0" class="hint">没有符合条件的订阅行。</p>
-  <table v-else id="notify-subscriptions" class="table">
-    <thead>
-      <tr>
-        <th>成员</th>
-        <th>话题</th>
-        <th>订阅范围</th>
-        <th>当前状态</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr
-        v-for="row in list.items"
-        :key="`${row.topic}|${row.userId}|${row.scope}`"
-      >
-        <td><EntityLabel :entity="row.user" :fallback="row.userId" /></td>
-        <td>{{ row.topicLabel }}</td>
-        <td>
-          <template v-if="row.scope === 'all'">
-            全部群（他担任审核员的群）
-          </template>
-          <EntityLabel
-            v-else-if="row.group"
-            :entity="row.group"
-            :fallback="row.groupId ?? ''"
-          />
-          <span v-else class="hint">—</span>
-        </td>
-        <td>
-          <span v-if="row.eligible">可收到</span>
-          <span v-else class="error">收不到：{{ row.reason }}</span>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  <p v-else-if="list.items.length === 0" class="placeholder">没有符合条件的订阅行。</p>
+  <div v-else class="table-wrap">
+    <table id="notify-subscriptions" class="table cards">
+      <thead>
+        <tr>
+          <th>成员</th>
+          <th>话题</th>
+          <th>订阅范围</th>
+          <th>当前状态</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr
+          v-for="row in list.items"
+          :key="`${row.topic}|${row.userId}|${row.scope}`"
+        >
+          <td data-label="成员"><EntityLabel :entity="row.user" :fallback="row.userId" /></td>
+          <td data-label="话题">{{ row.topicLabel }}</td>
+          <td data-label="订阅范围">
+            <template v-if="row.scope === 'all'">
+              全部群（他担任审核员的群）
+            </template>
+            <EntityLabel
+              v-else-if="row.group"
+              :entity="row.group"
+              :fallback="row.groupId ?? ''"
+            />
+            <span v-else class="hint">—</span>
+          </td>
+          <td data-label="当前状态">
+            <span v-if="row.eligible">可收到</span>
+            <span v-else class="error">收不到：{{ row.reason }}</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <div v-if="list.total > list.pageSize" class="toolbar">
     <button
       type="button"

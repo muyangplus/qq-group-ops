@@ -10,9 +10,12 @@ import DetailFold from "@/components/DetailFold.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { formatDateTime } from "@/lib/format";
+import { statusText } from "@/lib/status";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
 
 /**
@@ -64,22 +67,26 @@ onMounted(load);
     </p>
 
     <div class="toolbar">
-      <label for="delivery-group">群</label>
-      <GroupSelect
-        id="delivery-group"
-        v-model="groupFilter"
-        :group-ids="groupIds"
-        :empty-label="session.isSuperAdmin ? '（全部群）' : undefined"
-        @change="search"
-      />
-      <label for="delivery-status">状态</label>
-      <select id="delivery-status" v-model="statusFilter" @change="search">
-        <option value="">（全部）</option>
-        <!-- 选项来自后端 counts：没出现过的状态不给，免得筛出空表 -->
-        <option v-for="entry in counts" :key="entry.status" :value="entry.status">
-          {{ entry.status }}
-        </option>
-      </select>
+      <span class="field">
+        <label for="delivery-group">群</label>
+        <GroupSelect
+          id="delivery-group"
+          v-model="groupFilter"
+          :group-ids="groupIds"
+          :empty-label="session.isSuperAdmin ? '（全部群）' : undefined"
+          @change="search"
+        />
+      </span>
+      <span class="field">
+        <label for="delivery-status">状态</label>
+        <select id="delivery-status" v-model="statusFilter" @change="search">
+          <option value="">（全部）</option>
+          <!-- 选项来自后端 counts：没出现过的状态不给，免得筛出空表 -->
+          <option v-for="entry in counts" :key="entry.status" :value="entry.status">
+            {{ statusText("delivery", entry.status).label }}
+          </option>
+        </select>
+      </span>
       <button type="button" class="link" :disabled="loading" @click="load">
         刷新
       </button>
@@ -89,65 +96,70 @@ onMounted(load);
     <!-- 汇总：一眼看出失败 / 降级多少，不用逐行数 -->
     <ul v-if="counts.length > 0" class="chips">
       <li v-for="entry in counts" :key="entry.status">
-        <span class="badge">{{ entry.status }} {{ entry.count }}</span>
+        <StatusBadge kind="delivery" :value="entry.status" />
+        {{ entry.count }}
       </li>
     </ul>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="!loading && items.length === 0 && !error" class="hint">
-      没有符合条件的投递记录。
-    </p>
+    <PageFeedback
+      :error="error"
+      :loading="loading"
+      :empty="items.length === 0"
+      empty-text="没有符合条件的投递记录。"
+    />
 
-    <table v-if="items.length > 0" class="table">
-      <thead>
-        <tr>
-          <th>时间</th>
-          <th>群</th>
-          <th>收件人</th>
-          <th>状态</th>
-          <th>说明</th>
-          <th>详情</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- 一次通知可能给多个收件人各一条（`requestId` 会重复），所以 key 用「请求 id + 行号」 -->
-        <tr
-          v-for="(item, index) in items"
-          :key="`${item.requestId}:${index}`"
-        >
-          <td class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
-          <td>
-            <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
-            <EntityLabel
-              :entity="item.group"
-              :fallback="item.groupId"
-              :details="false"
-            />
-          </td>
-          <td>
-            <EntityLabel
-              :entity="item.recipient"
-              :fallback="item.userId"
-              :details="false"
-            />
-          </td>
-          <td class="nowrap"><code>{{ item.status }}</code></td>
-          <!-- 说明列：空值给「—」；降级 / 失败的原因（text_fallback / 错误信息）就在这里 -->
-          <td class="reason">{{ item.detail || "—" }}</td>
-          <!-- 详情：请求 id 与完整 openid 只在这里出现 -->
-          <td>
-            <DetailFold>
-              <dt>请求 ID</dt>
-              <dd class="mono">{{ item.requestId }}</dd>
-              <dt>收件人</dt>
-              <dd class="mono">{{ item.userId }}</dd>
-              <dt>群 ID</dt>
-              <dd class="mono">{{ item.groupId }}</dd>
-            </DetailFold>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-if="items.length > 0" class="table-wrap">
+      <table class="table cards">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>群</th>
+            <th>收件人</th>
+            <th>状态</th>
+            <th>说明</th>
+            <th>详情</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- 一次通知可能给多个收件人各一条（`requestId` 会重复），所以 key 用「请求 id + 行号」 -->
+          <tr
+            v-for="(item, index) in items"
+            :key="`${item.requestId}:${index}`"
+          >
+            <td data-label="时间" class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
+            <td data-label="群">
+              <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
+              <EntityLabel
+                :entity="item.group"
+                :fallback="item.groupId"
+                :details="false"
+              />
+            </td>
+            <td data-label="收件人">
+              <EntityLabel
+                :entity="item.recipient"
+                :fallback="item.userId"
+                :details="false"
+              />
+            </td>
+            <td data-label="状态" class="nowrap"><StatusBadge kind="delivery" :value="item.status" /></td>
+            <!-- 说明列：空值给「—」；降级 / 失败的原因（text_fallback / 错误信息）就在这里 -->
+            <td data-label="说明" class="reason">{{ item.detail || "—" }}</td>
+            <!-- 详情：请求 id 与完整 openid 只在这里出现 -->
+            <td data-label="详情">
+              <DetailFold>
+                <dt>请求 ID</dt>
+                <dd class="mono">{{ item.requestId }}</dd>
+                <dt>收件人</dt>
+                <dd class="mono">{{ item.userId }}</dd>
+                <dt>群 ID</dt>
+                <dd class="mono">{{ item.groupId }}</dd>
+              </DetailFold>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
   </section>

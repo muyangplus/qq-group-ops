@@ -6,8 +6,9 @@ import {
   type AdminApiIdentitiesView,
   type AdminApiIdentityItem,
 } from "@/api/admin";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useTask } from "@/composables/useTask";
-import { formatLocaleTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -76,13 +77,15 @@ onMounted(load);
 
     <template v-else>
       <div class="toolbar">
-        <label for="identity-filter">过滤</label>
-        <input
-          id="identity-filter"
-          v-model="filter"
-          placeholder="群号 / QQ号 / openid"
-          title="按展示号或内部 ID 过滤（纯前端）"
-        />
+        <span class="field">
+          <label for="identity-filter">过滤</label>
+          <input
+            id="identity-filter"
+            v-model="filter"
+            placeholder="群号 / QQ号 / openid"
+            title="按展示号或内部 ID 过滤（纯前端）"
+          />
+        </span>
         <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
         <span class="hint">
           用户 {{ users.length }} / {{ view?.users.length ?? 0 }} · 群
@@ -90,32 +93,39 @@ onMounted(load);
         </span>
       </div>
 
-      <p v-if="loading" class="hint">加载中…</p>
-      <p v-if="error" class="error">{{ error }}</p>
+      <PageFeedback
+        :error="error"
+        :loading="loading"
+        :empty="view === null"
+      />
 
-      <template v-for="section in sections" :key="section.title">
-        <div class="section-title">{{ section.title }}</div>
-        <p v-if="section.rows.length === 0" class="hint">
-          还没有绑定（或都被过滤掉了）。
-        </p>
-        <table v-else class="table">
-          <thead>
-            <tr>
-              <th>{{ section.external }}</th>
-              <th>{{ section.official }}</th>
-              <th>首次绑定</th>
-              <th>最近改绑</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in section.rows" :key="row.officialId">
-              <td>{{ row.externalId }}</td>
-              <td class="mono">{{ row.officialId }}</td>
-              <td class="nowrap">{{ formatLocaleTime(row.createdAt) }}</td>
-              <td class="nowrap">{{ formatLocaleTime(row.updatedAt) }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <template v-if="view">
+        <template v-for="section in sections" :key="section.title">
+          <h2 class="section-title">{{ section.title }}</h2>
+          <p v-if="section.rows.length === 0" class="placeholder">
+            还没有绑定（或都被过滤掉了）。
+          </p>
+          <div v-else class="table-wrap">
+            <table class="table cards">
+              <thead>
+                <tr>
+                  <th>{{ section.external }}</th>
+                  <th>{{ section.official }}</th>
+                  <th>首次绑定</th>
+                  <th>最近改绑</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in section.rows" :key="row.officialId">
+                  <td data-label="{{ section.external }}">{{ row.externalId }}</td>
+                  <td :data-label="section.official" class="mono">{{ row.officialId }}</td>
+                  <td data-label="首次绑定" class="nowrap">{{ formatDateTime(row.createdAt) }}</td>
+                  <td data-label="最近改绑" class="nowrap">{{ formatDateTime(row.updatedAt) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
       </template>
     </template>
   </section>

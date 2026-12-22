@@ -89,6 +89,7 @@ async function confirmResetAll(): Promise<void> {
     :open="confirmingFields"
     title="恢复字段继承？"
     :busy="fieldsBusy"
+    :error="page.error"
     confirm-text="确认恢复"
     @close="confirmingFields = false"
     @confirm="confirmResetFields"
@@ -109,6 +110,7 @@ async function confirmResetAll(): Promise<void> {
     title="恢复全部继承？"
     danger
     :busy="allBusy"
+    :error="page.error"
     confirm-text="不可逆：确认清空"
     @close="confirmingAll = false"
     @confirm="confirmResetAll"

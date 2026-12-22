@@ -14,15 +14,28 @@ const props = defineProps<{
   confirmText?: string;
   danger?: boolean;
   busy?: boolean;
+  /**
+   * 页面持有的错误文本。弹窗会盖住页面上的提示，所以点过「确认」后失败的原因在这里也显示一份；
+   * 打开弹窗之前就有的旧错误不带进来。
+   */
+  error?: string;
 }>();
 
 const emit = defineEmits<{ close: []; confirm: [] }>();
 
 const dialog = ref<HTMLDialogElement | null>(null);
+/** 这次打开之后有没有点过「确认」。 */
+const confirmed = ref(false);
+
+function confirm(): void {
+  confirmed.value = true;
+  emit("confirm");
+}
 
 watch(
   () => props.open,
   (open) => {
+    confirmed.value = false;
     const element = dialog.value;
     if (!element) {
       return;
@@ -41,8 +54,14 @@ onMounted(() => {
   if (!element) {
     return;
   }
-  // Esc 关闭：`dialog` 原生会 close，这里补一次事件同步给父组件
-  element.addEventListener("cancel", () => emit("close"));
+  // Esc 关闭：`dialog` 原生会 close，这里补一次事件同步给父组件；请求在跑时不让关（和「取消」一致）
+  element.addEventListener("cancel", (event) => {
+    if (props.busy) {
+      event.preventDefault();
+      return;
+    }
+    emit("close");
+  });
 });
 
 onBeforeUnmount(() => {
@@ -55,6 +74,7 @@ onBeforeUnmount(() => {
     <h2>{{ title }}</h2>
     <div class="modal-body">
       <slot />
+      <p v-if="error && confirmed && !busy" class="error" role="alert">{{ error }}</p>
     </div>
     <div class="modal-actions">
       <button type="button" class="link" :disabled="busy" @click="emit('close')">
@@ -64,7 +84,7 @@ onBeforeUnmount(() => {
         type="button"
         :class="{ danger: props.danger }"
         :disabled="busy"
-        @click="emit('confirm')"
+        @click="confirm"
       >
         {{ busy ? "处理中…" : (confirmText ?? "确认") }}
       </button>

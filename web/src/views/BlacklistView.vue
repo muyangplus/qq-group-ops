@@ -9,6 +9,7 @@ import {
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
 import { MODERATOR_LEVEL } from "@/stores/session";
@@ -122,14 +123,16 @@ async function confirmRemove(): Promise<void> {
     </p>
 
     <div class="toolbar">
-      <label for="blacklist-group">群</label>
-      <!-- 没有「全部群」：黑名单接口是群维度的，后端不带 group 就回 400 -->
-      <GroupSelect
-        id="blacklist-group"
-        v-model="groupFilter"
-        :group-ids="groupIds"
-        @change="load"
-      />
+      <span class="field">
+        <label for="blacklist-group">群</label>
+        <!-- 没有「全部群」：黑名单接口是群维度的，后端不带 group 就回 400 -->
+        <GroupSelect
+          id="blacklist-group"
+          v-model="groupFilter"
+          :group-ids="groupIds"
+          @change="load"
+        />
+      </span>
       <button type="button" class="link" :disabled="loading" @click="load">
         刷新
       </button>
@@ -137,16 +140,20 @@ async function confirmRemove(): Promise<void> {
 
     <BlacklistAddForm
       :group-id="groupFilter"
+      :error="error"
       @opened="notice = ''"
       @added="onChanged"
       @failed="fail"
     />
 
-    <p v-if="loading" class="hint">加载中…</p>
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="notice" class="ok">{{ notice }}</p>
+    <PageFeedback
+      :error="error"
+      :notice="notice"
+      :loading="loading"
+      :empty="view === null"
+    />
 
-    <template v-if="view && !loading">
+    <template v-if="view">
       <h2 class="section-title">本群黑名单</h2>
       <p class="hint">只影响本群：群成员被拉黑后无法发言 / 入群（按本群规则生效）。</p>
       <p v-if="view.entries.length === 0" class="hint">本群黑名单是空的。</p>
@@ -169,6 +176,7 @@ async function confirmRemove(): Promise<void> {
       :open="removeTarget !== null"
       title="解除黑名单？"
       :busy="removeBusy"
+      :error="error"
       confirm-text="确认解除"
       @close="removeTarget = null"
       @confirm="confirmRemove"

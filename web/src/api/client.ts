@@ -58,6 +58,13 @@ function parseBody(text: string): unknown {
   }
 }
 
+/** 响应里没有中文原因时的说法；502–504 是反代在、机器人没应答（多半正在重启）。 */
+function fallbackMessage(status: number): string {
+  return status >= 502 && status <= 504
+    ? `机器人暂时没有响应（HTTP ${status}），可能正在重启，稍后再试。`
+    : `请求失败（HTTP ${status}）`;
+}
+
 async function request<T>(
   method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
@@ -74,14 +81,22 @@ async function request<T>(
     payload = JSON.stringify(body);
   }
 
-  const response = await fetch(path, {
-    method,
-    headers,
-    credentials: "same-origin",
-    ...(payload !== undefined ? { body: payload } : {}),
-  });
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(path, {
+      method,
+      headers,
+      credentials: "same-origin",
+      ...(payload !== undefined ? { body: payload } : {}),
+    });
+    text = await response.text();
+  } catch {
+    // 断网 / 机器人停着：浏览器只给英文的「Failed to fetch」，换成能照着做的话
+    throw new ApiError(0, "network", "连不上管理后台：检查网络，或确认机器人正在运行，然后重试。");
+  }
 
-  const data = parseBody(await response.text());
+  const data = parseBody(text);
   if (!response.ok) {
     if (response.status === 401 && options.silent401 !== true) {
       unauthorizedHandler?.();
@@ -92,7 +107,7 @@ async function request<T>(
       typeof errorBody.error === "string" ? errorBody.error : "error",
       typeof errorBody.message === "string"
         ? errorBody.message
-        : `请求失败（HTTP ${response.status}）`,
+        : fallbackMessage(response.status),
     );
   }
   return data as T;

@@ -7,7 +7,8 @@ import type {
   AdminApiActivitySettingField,
 } from "@/api/admin";
 import EntityLabel from "@/components/EntityLabel.vue";
-import { formatLocaleTime } from "@/lib/format";
+import StatusBadge from "@/components/StatusBadge.vue";
+import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
 import type { ActivityRowDraft } from "@/views/activities/rowDraft";
 
@@ -39,13 +40,6 @@ const emit = defineEmits<{
 
 const session = useSessionStore();
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "草稿",
-  open: "报名中",
-  closed: "已结束",
-  cancelled: "已取消",
-};
-
 /** 当前选中的字段定义（用于提示文案）。 */
 const selectedField = computed(() =>
   props.settingFields.find((field) => field.field === draft.value.field),
@@ -58,23 +52,23 @@ function exportUrl(code: string, full: boolean): string {
 </script>
 
 <template>
-  <div class="row">
+  <div class="activity">
     <div class="row-main">
       <div class="row-title">
         <code>{{ item.code }}</code>
         <strong>{{ item.title }}</strong>
-        <span class="badge">{{ STATUS_LABEL[item.status] ?? item.status }}</span>
+        <StatusBadge kind="activity" :value="item.status" />
       </div>
       <div class="hint">
         <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
         群 <EntityLabel :entity="item.group" :fallback="item.groupId" /> · 报名
         {{ item.registered }}<span v-if="item.capacity"> / {{ item.capacity }}</span>
-        · 创建于 {{ formatLocaleTime(item.createdAt) }}
-        <span v-if="item.closeAt"> · 截止 {{ formatLocaleTime(item.closeAt) }}</span>
+        · 创建于 {{ formatDateTime(item.createdAt) }}
+        <span v-if="item.closeAt"> · 截止 {{ formatDateTime(item.closeAt) }}</span>
       </div>
       <!-- 发布群：绑定集合为空时后端回落到归属群，至少一项 -->
-      <div class="hint">发布群：</div>
-      <ul class="chips">
+      <ul class="chips bound-groups">
+        <li class="hint">发布群</li>
         <li
           v-for="group in item.boundGroups"
           :key="group.officialId"
@@ -95,7 +89,50 @@ function exportUrl(code: string, full: boolean): string {
       </ul>
     </div>
     <div class="row-actions">
-      <template v-if="canManage">
+      <button
+        type="button"
+        :disabled="!canManage || busy || item.status === 'open'"
+        :title="canManage ? '开放报名' : '需要本群群管理员（130）'"
+        @click="emit('status', 'open')"
+      >
+        开放
+      </button>
+      <button
+        type="button"
+        :disabled="!canManage || busy || item.status === 'closed'"
+        :title="canManage ? '结束报名' : '需要本群群管理员（130）'"
+        @click="emit('status', 'close')"
+      >
+        结束
+      </button>
+      <button
+        type="button"
+        class="danger"
+        :disabled="!canManage || busy || item.status === 'cancelled'"
+        :title="canManage ? '取消活动' : '需要本群群管理员（130）'"
+        @click="emit('status', 'cancel')"
+      >
+        取消活动
+      </button>
+      <a
+        class="button"
+        :href="exportUrl(item.code, false)"
+        :title="canManage ? '导出脱敏名单（不含学号 / 班级 / 学院）' : '需要本群群管理员（130）'"
+        :class="{ disabled: !canManage }"
+      >
+        名单
+      </a>
+      <a
+        class="button"
+        :href="exportUrl(item.code, true)"
+        title="导出完整名单（含学号 / 班级 / 学院，会写审计）"
+        :class="{ disabled: !canManage }"
+      >
+        完整名单
+      </a>
+    </div>
+    <div v-if="canManage" class="row-actions">
+      <div class="field-group">
         <select
           v-model="draft.bindTarget"
           :disabled="busy || bindableGroups.length === 0"
@@ -114,9 +151,9 @@ function exportUrl(code: string, full: boolean): string {
         >
           绑定
         </button>
-      </template>
+      </div>
       <!-- 改字段：字段表与写法完全复用指令层 `/activity set`（所以 `clear` 也能用） -->
-      <template v-if="canManage && settingFields.length > 0">
+      <div v-if="settingFields.length > 0" class="field-group">
         <select
           :id="`activity-field-${item.code}`"
           v-model="draft.field"
@@ -152,48 +189,34 @@ function exportUrl(code: string, full: boolean): string {
         >
           保存
         </button>
-      </template>
-      <button
-        type="button"
-        :disabled="!canManage || busy || item.status === 'open'"
-        :title="canManage ? '开放报名' : '需要本群群管理员（130）'"
-        @click="emit('status', 'open')"
-      >
-        开放
-      </button>
-      <button
-        type="button"
-        :disabled="!canManage || busy || item.status === 'closed'"
-        :title="canManage ? '结束报名' : '需要本群群管理员（130）'"
-        @click="emit('status', 'close')"
-      >
-        结束
-      </button>
-      <button
-        type="button"
-        class="danger"
-        :disabled="!canManage || busy || item.status === 'cancelled'"
-        :title="canManage ? '取消活动' : '需要本群群管理员（130）'"
-        @click="emit('status', 'cancel')"
-      >
-        取消
-      </button>
-      <a
-        class="button"
-        :href="exportUrl(item.code, false)"
-        :title="canManage ? '导出脱敏名单（不含学号 / 班级 / 学院）' : '需要本群群管理员（130）'"
-        :class="{ disabled: !canManage }"
-      >
-        名单
-      </a>
-      <a
-        class="button"
-        :href="exportUrl(item.code, true)"
-        title="导出完整名单（含学号 / 班级 / 学院，会写审计）"
-        :class="{ disabled: !canManage }"
-      >
-        完整名单
-      </a>
+      </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.bound-groups {
+  align-items: center;
+}
+
+.field-group {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.field-group select {
+  flex: none;
+}
+
+.field-group input {
+  min-width: 0;
+}
+</style>
