@@ -66,7 +66,7 @@ export async function backupSqliteDatabase(
   }
 
   // ① 首选：VACUUM INTO（单文件一致快照）
-  const vacuum = await tryVacuumInto(sourcePath, target);
+  const vacuum = await vacuumInto(sourcePath, target);
   if (vacuum.ok) {
     log.info("sqlite database backed up", { sourcePath, target, mode: "vacuum" });
     return {
@@ -112,7 +112,7 @@ export async function backupSqliteDatabase(
  * 与 `openSqliteDatabase` 同一个理由：更早的 Node 上只配 PostgreSQL / 内存也能起来。
  * 失败不抛，返回原因给调用方决定要不要兜底。
  */
-async function tryVacuumInto(
+export async function vacuumInto(
   sourcePath: string,
   targetPath: string,
 ): Promise<{ ok: true; detail: "" } | { ok: false; detail: string }> {

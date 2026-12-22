@@ -34,6 +34,10 @@ export const DEFAULT_DEPLOY_CHECK_INTERVAL_MS = 60_000;
 export const DEFAULT_JOIN_SYNC_INTERVAL_MS = 600_000;
 export const DEFAULT_SCHEDULED_ANNOUNCE_ENABLED = false;
 export const DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT = 6;
+/** SQLite 定时备份：默认每天一份。 */
+export const DEFAULT_DB_BACKUP_INTERVAL_HOURS = 24;
+/** SQLite 定时备份：默认留最近 7 份。 */
+export const DEFAULT_DB_BACKUP_KEEP = 7;
 /** 管理后台三项（也在热改项里，见 `src/adminApi/config.ts`）。 */
 export const DEFAULT_ADMIN_API_SESSION_TTL_MINUTES = 720;
 export const DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES = 10;
@@ -141,6 +145,10 @@ export interface Settings {
   scheduledAnnounceEnabled: boolean;
   /** 定时发言每群每小时上限（默认 6；`0` = 不限制）。 */
   scheduledAnnounceHourlyLimit: number;
+  /** SQLite 定时备份的间隔（小时，默认 24；`0` = 关闭）。PostgreSQL 不由机器人备份。 */
+  dbBackupIntervalHours: number;
+  /** 定时备份保留最近几份（默认 7，至少 1）。 */
+  dbBackupKeep: number;
   /**
    * 活动统计图片的字体下载地址（`ACTIVITY_STATS_FONT_URL`）。
    *
@@ -329,6 +337,8 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     joinSyncIntervalMs: DEFAULT_JOIN_SYNC_INTERVAL_MS,
     scheduledAnnounceEnabled: DEFAULT_SCHEDULED_ANNOUNCE_ENABLED,
     scheduledAnnounceHourlyLimit: DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT,
+    dbBackupIntervalHours: DEFAULT_DB_BACKUP_INTERVAL_HOURS,
+    dbBackupKeep: DEFAULT_DB_BACKUP_KEEP,
     activityStatsFontUrl: DEFAULT_ACTIVITY_STATS_FONT_URL,
     adminApiSessionTtlMinutes: DEFAULT_ADMIN_API_SESSION_TTL_MINUTES,
     adminApiTokenTtlMinutes: DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES,
