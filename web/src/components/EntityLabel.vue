@@ -2,6 +2,7 @@
 import { computed, useTemplateRef } from "vue";
 
 import type { AdminApiEntityRef } from "@/api/admin";
+import PersonAvatar from "@/components/PersonAvatar.vue";
 import { useFloating } from "@/composables/useFloating";
 import { entityDetailRows, entityLabel } from "@/lib/entity";
 
@@ -25,11 +26,14 @@ const props = withDefaults(
     prefix?: string;
     /** 正文后面是否附一个可折叠的「详情」。 */
     details?: boolean;
+    /** 前面放一个小头像（只对人有效）；旁边已经有大头像的地方不要开。 */
+    avatar?: boolean;
   }>(),
-  { prefix: "", details: true },
+  { prefix: "", details: true, avatar: false },
 );
 
 const label = computed(() => entityLabel(props.entity, props.fallback));
+const nickname = computed(() => props.entity?.nickname);
 const rows = computed(() =>
   props.entity
     ? entityDetailRows(props.entity)
@@ -51,7 +55,14 @@ const { onToggle } = useFloating(
 
 <template>
   <span class="entity">
-    <span class="entity-label">{{ prefix }}{{ label }}</span>
+    <PersonAvatar
+      v-if="avatar && entity?.kind === 'user'"
+      :id="entity.officialId"
+      :entity="entity"
+      class="!h-6 !w-6 self-center !text-[12px]"
+    />
+    <span v-if="nickname" class="max-w-[12em] truncate" :title="nickname">{{ nickname }}</span>
+    <span class="entity-label" :class="{ 'text-[13px] font-normal text-muted': nickname }">{{ prefix }}{{ label }}</span>
     <details v-if="showDetails" ref="fold" class="entity-details" @toggle="onToggle">
       <summary>详情</summary>
       <dl ref="panel" class="pop-panel">

@@ -7,6 +7,10 @@ export interface GroupMessageEvent {
   userId: string;
   messageId: string;
   content: string;
+  /** 发言人的 QQ 昵称（官方 `author.username`），官方没给就没有。 */
+  nickname?: string | undefined;
+  /** 发言人的头像地址（官方 `author.avatar`），官方没给就没有。 */
+  avatarUrl?: string | undefined;
   /**
    * 这条消息是不是**真的 @ 了机器人**。
    *
@@ -42,6 +46,10 @@ export interface PrivateMessageEvent {
   userId: string;
   messageId: string;
   content: string;
+  /** 同 `GroupMessageEvent.nickname`。 */
+  nickname?: string | undefined;
+  /** 同 `GroupMessageEvent.avatarUrl`。 */
+  avatarUrl?: string | undefined;
 }
 
 export interface AdminCommandEvent {

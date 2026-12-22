@@ -125,7 +125,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 - **写操作必须带** `X-Admin-Request: 1`（机器令牌除外），用来防跨站请求。没有开启 CORS，网页与接口要同源部署。
 - **限流**：兑换令牌按 IP 每分钟 10 次；每个会话默认每分钟 60 次，可用热改项 `adminApiRateLimitPerMinute` 调整。
 - **`group` 参数**是内部群 ID（`/auth/me` 的 `groups[].groupId`），不接受群短码。
-- **展示信息**：人和群都附带 `AdminApiEntityRef`（`label`、`externalId`、`shortCode`、`officialId`）。`label` 按「绑定号 → 短码 → 截断 ID」取值；读接口只查已有短码，不会新建。
+- **展示信息**：人和群都附带 `AdminApiEntityRef`（`label`、`externalId`、`shortCode`、`officialId`）。`label` 按「绑定号 → 短码 → 截断 ID」取值；读接口只查已有短码，不会新建。人还可能带 `nickname`（QQ 昵称）和 `avatarUrl`（头像地址，由浏览器直接加载），来源与缺失情况见 ADR-0080。
 - **审计**：每个写操作记一条 `admin_api:*`，存在 `audit_records` 表。定时发言例外，由领域服务统一记 `announce_*`，与指令共用同一条。
 - **CSV** 带 UTF-8 BOM，导出动作会写审计。
 - **消息原文**：只有处罚记录会带触发原文，而且要开启 `rawMessageRetentionDays` 才有；其它接口不返回聊天内容。

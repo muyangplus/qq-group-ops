@@ -1,4 +1,4 @@
-import { renderCard } from "../../bot/cardTemplate.js";
+import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
 import { resolveGroupScope } from "../../bot/groupScope.js";
 import {
   type CardResult,
@@ -34,7 +34,7 @@ const APPROVE_USAGE =
 const REJECT_USAGE =
   "用法：\n" +
   "  /reject <#申请短码> [原因]   群内 / 私信都可以（短码已定位该申请所属群）\n" +
-  `  不写原因时默认用「${DEFAULT_REJECT_REASON}」`;
+  `  不写原因时按入群规则说明缺什么；看不出问题时用「${DEFAULT_REJECT_REASON}」`;
 
 export function handlePending(
   ctx: JoinContext,
@@ -88,12 +88,22 @@ export function handleReject(
   parts: readonly string[],
 ): Promise<CommandResult> {
   // 卡片「拒绝」按钮发的是不带理由的同一条指令，所以默认文案两处一致
-  const reason = parts.slice(2).join(" ").trim() || DEFAULT_REJECT_REASON;
+  const written = parts.slice(2).join(" ").trim() || DEFAULT_REJECT_REASON;
+  const reasonFor = ({ requestId }: ReviewTarget): string =>
+    written === DEFAULT_REJECT_REASON
+      ? ctx.joinApproval.suggestRejectReason(requestId) || written
+      : written;
   return handleReview(ctx, groupId, userId, parts[1], {
     usage: REJECT_USAGE,
     done: "已拒绝入群申请",
+    note: (target) => `理由：${escapeCardText(reasonFor(target))}`,
     run: (target) =>
-      ctx.joinApproval.reject(target.groupId, target.requestId, userId, reason),
+      ctx.joinApproval.reject(
+        target.groupId,
+        target.requestId,
+        userId,
+        reasonFor(target),
+      ),
   });
 }
 
@@ -101,6 +111,8 @@ interface ReviewCommand {
   usage: string;
   /** 成功文案（后接申请短码）。 */
   done: string;
+  /** 成功后补充的一行（例如实际发给申请人的理由）。 */
+  note?(target: ReviewTarget): string;
   run(target: ReviewTarget): Promise<unknown>;
 }
 
@@ -133,6 +145,7 @@ async function handleReview(
     lines: [
       ...operatorLines(ctx, groupId, userId),
       `${command.done} ${ctx.helpers.displayRequest(target.requestId)}。`,
+      ...(command.note ? [command.note(target)] : []),
     ],
     rows: [
       [

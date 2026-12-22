@@ -226,6 +226,7 @@ function mapGroupMessage(data: unknown, mentionedByEventType = false): QQEvent |
     userId,
     messageId,
     content,
+    ...authorProfile(author),
     // 「真的 @ 了机器人」：事件类型本身（AT 通道），或正文里**剥掉了一个提及前缀**
     // （全量通道里客户端同样会带 `<@!botid>`）。
     // ⚠️ 与「只剥了不可见字符」区分开：图片消息的正文可能只有一个零宽空格，
@@ -382,6 +383,20 @@ function escapePreview(content: string, max = 16): string {
     .join("");
 }
 
+/** 发言人的昵称与头像；群里没有昵称时用群名片。 */
+function authorProfile(
+  author: Record<string, unknown> | undefined,
+): { nickname?: string; avatarUrl?: string } {
+  const nickname =
+    trimmed(asString(author?.username)) ??
+    trimmed(asString(author?.member_nickname));
+  const avatarUrl = trimmed(asString(author?.avatar));
+  return {
+    ...(nickname !== undefined ? { nickname } : {}),
+    ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+  };
+}
+
 function mapPrivateMessage(data: unknown): QQEvent | null {
   if (!isRecord(data)) {
     return null;
@@ -393,7 +408,13 @@ function mapPrivateMessage(data: unknown): QQEvent | null {
   if (!messageId || content === undefined || !userId) {
     return null;
   }
-  return { type: "private_message", userId, messageId, content };
+  return {
+    type: "private_message",
+    userId,
+    messageId,
+    content,
+    ...authorProfile(author),
+  };
 }
 
 /**

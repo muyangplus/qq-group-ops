@@ -21,9 +21,13 @@ export interface AdminApiEntityRef {
   externalId?: string | undefined;
   /** 短码（含 `#`）；库里没有就缺省 —— 展示路径不造假码（见 `ShortCodeService.existingCode`）。 */
   shortCode?: string | undefined;
+  /** QQ 昵称（只有人有）；没见过这个人发言或申请入群时缺省。 */
+  nickname?: string | undefined;
+  /** 头像地址（只有人有），由浏览器直接向 QQ 头像服务加载。 */
+  avatarUrl?: string | undefined;
 }
 
-/** 解析实体展示信息所需的三个数据源（都可缺省，缺省即只回退到官方 id）。 */
+/** 解析实体展示信息所需的数据源（都可缺省，缺省即只回退到官方 id）。 */
 export interface AdminApiEntitySource {
   /** openid → QQ 号（`IdentityMapService.getQq`）。 */
   qqOf?: ((userId: string) => string | undefined) | undefined;
@@ -33,6 +37,10 @@ export interface AdminApiEntitySource {
   shortCodeOf?:
     | ((kind: ShortCodeKind, targetId: string) => string | undefined)
     | undefined;
+  /** openid → QQ 昵称（`PublicProfileService.nicknameOf`）。 */
+  nicknameOf?: ((userId: string) => string | undefined) | undefined;
+  /** openid → 头像地址（`PublicProfileService.avatarUrlOf`）。 */
+  avatarUrlOf?: ((userId: string) => string | undefined) | undefined;
 }
 
 export interface AdminApiEntities {
@@ -85,7 +93,15 @@ export function createAdminApiEntities(
   };
 
   return {
-    user: (userId) => build("user", userId, source.qqOf?.(userId)),
+    user: (userId) => {
+      const nickname = source.nicknameOf?.(userId);
+      const avatarUrl = source.avatarUrlOf?.(userId);
+      return {
+        ...build("user", userId, source.qqOf?.(userId)),
+        ...(nickname !== undefined ? { nickname } : {}),
+        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+      };
+    },
     group: (groupId) => build("group", groupId, source.groupNumberOf?.(groupId)),
     request: (requestId) => build("request", requestId, undefined),
   };

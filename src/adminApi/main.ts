@@ -6,6 +6,7 @@ import { loadSettings } from "../kernel/config.js";
 import { loadEnvFile } from "../kernel/env.js";
 import { connectPersistence } from "../app/persistence.js";
 import { IdentityMapService } from "../modules/identity/identityMap.js";
+import { PublicProfileService } from "../modules/identity/publicProfiles.js";
 import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import { ShortCodeService } from "../modules/identity/shortCodes.js";
 import { adminLoginUrl, loadAdminApiConfig, readAdminApiHotConfig } from "./config.js";
@@ -55,12 +56,18 @@ async function main(): Promise<void> {
   // （`identity_bindings` + `short_codes`），不另造口径。
   const identityMap = new IdentityMapService(persistence.identityBindings);
   const shortCodes = new ShortCodeService(persistence.shortCodes);
-  await Promise.all([identityMap.reload(), shortCodes.load()]);
+  const publicProfiles = new PublicProfileService({
+    repository: persistence.publicProfiles,
+    appId: settings.qqBotAppId,
+  });
+  await Promise.all([identityMap.reload(), shortCodes.load(), publicProfiles.load()]);
   const entities = createAdminApiEntities({
     qqOf: (userId) => identityMap.getQq(userId),
     groupNumberOf: (groupId) => identityMap.getGroupNumber(groupId),
     // 只查不造：巡检进程不该顺手给历史数据发短码
     shortCodeOf: (kind, targetId) => shortCodes.existingCode(kind, targetId),
+    nicknameOf: (userId) => publicProfiles.nicknameOf(userId),
+    avatarUrlOf: (userId) => publicProfiles.avatarUrlOf(userId),
   });
 
   // 平台热配置（定时发言总开关 / 每小时上限等）：只读巡检进程也读同一份
