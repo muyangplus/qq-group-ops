@@ -1,0 +1,248 @@
+import { type CommandResult, formatError, normalize } from "../../bot/commandKit.js";
+import { getLogger } from "../../kernel/logger.js";
+import type { RulesContext } from "./context.js";
+import {
+  DEFAULT_GROUP_ID,
+  type GroupConfigOverride,
+} from "./groupConfigCore.js";
+import { canManageRules } from "./ruleAccess.js";
+import {
+  RULE_KEYWORD_MAX_LENGTH,
+  RULE_LIST_MAX_COUNT,
+  RULE_REGEX_MAX_LENGTH,
+  ruleFieldLabel,
+} from "./ruleFields.js";
+import { formatGlobalRules, formatRules } from "./ruleOverviewCards.js";
+import { parseRuleSetting, requireValidRegex } from "./ruleParsing.js";
+import {
+  GLOBAL_RULES_DENIED,
+  GLOBAL_RULES_SET_USAGE,
+  RULES_ADD_USAGE,
+  RULES_DEL_USAGE,
+  RULES_SET_USAGE,
+} from "./ruleUsage.js";
+
+/** 规则的文本修改：`/rules set|add|del`，按钮开关也走 {@link setRule}。 */
+
+const log = getLogger("admin-commands");
+
+/** 一次修改的目标：改哪个群（或 `__default__`）的哪个字段，值是什么。 */
+export interface RuleEdit {
+  groupId: string;
+  field: string;
+  value: string;
+}
+
+/** 逐条增删的列表字段（§B1 正则 / 白名单）。 */
+export type RuleListField = "regexRules" | "userWhitelist";
+
+const RULE_LIST_FIELDS: Record<string, RuleListField> = {
+  regex: "regexRules",
+  regexrules: "regexRules",
+  正则: "regexRules",
+  正则规则: "regexRules",
+  whitelist: "userWhitelist",
+  userwhitelist: "userWhitelist",
+  白名单: "userWhitelist",
+  用户白名单: "userWhitelist",
+};
+
+const KEYWORD_FIELDS = ["keyword", "keywords", "关键词"];
+
+export function listFieldOf(field: string): RuleListField | undefined {
+  return RULE_LIST_FIELDS[normalize(field)];
+}
+
+/** 整组替换某个列表字段的覆盖。 */
+export function listOverride(
+  groupId: string,
+  field: keyof GroupConfigOverride,
+  items: readonly string[],
+): GroupConfigOverride {
+  return { groupId, [field]: items } as GroupConfigOverride;
+}
+
+const failure = (text: string): CommandResult => ({ ok: false, text });
+
+const MANAGE_DENIED = failure("权限不足：需要群管理员或以上权限。");
+
+/** 设置一个字段（整值替换）；全局默认规则只有平台超管能改。 */
+export function setRule(
+  ctx: RulesContext,
+  userId: string,
+  { groupId, field, value }: RuleEdit,
+): CommandResult {
+  const isGlobal = groupId === DEFAULT_GROUP_ID;
+  if (!canManageRules(ctx, userId, groupId)) {
+    return isGlobal ? failure(GLOBAL_RULES_DENIED) : MANAGE_DENIED;
+  }
+  if (!field || !value) {
+    return failure(isGlobal ? GLOBAL_RULES_SET_USAGE : RULES_SET_USAGE);
+  }
+  let override: GroupConfigOverride;
+  try {
+    override = parseRuleSetting(groupId, field, value.trim(), ctx.configStore);
+  } catch (error) {
+    return failure(`设置失败：${formatError(error)}`);
+  }
+  ctx.configStore.setOverride(override);
+  log.info(isGlobal ? "global rules updated" : "group rules updated", {
+    groupId,
+    userId,
+    field: normalize(field),
+  });
+  return {
+    ok: true,
+    text: isGlobal
+      ? `已更新全局规则（影响所有未单独覆盖的群）。\n\n${formatGlobalRules(ctx)}`
+      : `已更新群规则。\n\n${formatRules(ctx, groupId)}`,
+  };
+}
+
+/** `/rules add <字段> <值>`：关键词 / 正则 / 白名单逐条追加。 */
+export function addRuleEntry(
+  ctx: RulesContext,
+  userId: string,
+  edit: RuleEdit,
+): CommandResult {
+  if (!canManageRules(ctx, userId, edit.groupId)) {
+    return MANAGE_DENIED;
+  }
+  const value = edit.value.trim();
+  const listField = listFieldOf(edit.field);
+  if (!value || !(listField || KEYWORD_FIELDS.includes(edit.field))) {
+    return failure(RULES_ADD_USAGE);
+  }
+  return listField
+    ? addListEntry(ctx, userId, edit.groupId, listField, value)
+    : addKeyword(ctx, userId, edit.groupId, value);
+}
+
+/** `/rules del <字段> <值>`：逐条删除；不存在时明确报错，不静默成功。 */
+export function deleteRuleEntry(
+  ctx: RulesContext,
+  userId: string,
+  edit: RuleEdit,
+): CommandResult {
+  if (!canManageRules(ctx, userId, edit.groupId)) {
+    return MANAGE_DENIED;
+  }
+  const value = edit.value.trim();
+  const listField = listFieldOf(edit.field);
+  if (!value || !(listField || KEYWORD_FIELDS.includes(edit.field))) {
+    return failure(RULES_DEL_USAGE);
+  }
+  return listField
+    ? deleteListEntry(ctx, userId, edit.groupId, listField, value)
+    : deleteKeyword(ctx, userId, edit.groupId, value);
+}
+
+function addKeyword(
+  ctx: RulesContext,
+  userId: string,
+  groupId: string,
+  keyword: string,
+): CommandResult {
+  if (keyword.length > RULE_KEYWORD_MAX_LENGTH) {
+    return failure(`关键词单条不能超过 ${RULE_KEYWORD_MAX_LENGTH} 个字符。`);
+  }
+  const { keywords } = ctx.configStore.get(groupId);
+  if (keywords.includes(keyword)) {
+    return failure(`关键词已存在：${keyword}`);
+  }
+  ctx.configStore.setOverride({ groupId, keywords: [...keywords, keyword] });
+  log.info("rule keyword added", { targetGroupId: groupId, keyword, userId });
+  return keywordsUpdated(ctx, groupId);
+}
+
+function deleteKeyword(
+  ctx: RulesContext,
+  userId: string,
+  groupId: string,
+  keyword: string,
+): CommandResult {
+  const { keywords } = ctx.configStore.get(groupId);
+  if (!keywords.includes(keyword)) {
+    return failure(`关键词不存在：${keyword}`);
+  }
+  ctx.configStore.setOverride({
+    groupId,
+    keywords: keywords.filter((item) => item !== keyword),
+  });
+  log.info("rule keyword deleted", { targetGroupId: groupId, keyword, userId });
+  return keywordsUpdated(ctx, groupId);
+}
+
+function keywordsUpdated(ctx: RulesContext, groupId: string): CommandResult {
+  const scope = groupId === DEFAULT_GROUP_ID ? "全局规则" : "群规则";
+  return {
+    ok: true,
+    text: `已更新${scope}。\n\n${formatRules(ctx, groupId)}`,
+  };
+}
+
+function addListEntry(
+  ctx: RulesContext,
+  userId: string,
+  groupId: string,
+  field: RuleListField,
+  raw: string,
+): CommandResult {
+  const label = ruleFieldLabel(field);
+  const current = ctx.configStore.get(groupId)[field];
+  if (current.length >= RULE_LIST_MAX_COUNT) {
+    return failure(`${label}最多 ${RULE_LIST_MAX_COUNT} 条。`);
+  }
+  if (field === "regexRules") {
+    if (raw.length > RULE_REGEX_MAX_LENGTH) {
+      return failure(`单条正则不能超过 ${RULE_REGEX_MAX_LENGTH} 个字符。`);
+    }
+    try {
+      requireValidRegex(raw, "内容审核正则");
+    } catch (error) {
+      return failure(`正则不合法：${formatError(error)}`);
+    }
+  }
+  const entry =
+    field === "userWhitelist" ? ctx.helpers.resolveUserId(raw) : raw;
+  if (!entry) {
+    return failure("请提供 QQ号 / #用户短码 / userId。");
+  }
+  if (current.includes(entry)) {
+    return failure(`${label}已存在：${entry}`);
+  }
+  ctx.configStore.setOverride(listOverride(groupId, field, [...current, entry]));
+  log.info("rule list entry added", { targetGroupId: groupId, field, entry, userId });
+  return {
+    ok: true,
+    text: `已添加${label}：${entry}\n\n${formatRules(ctx, groupId)}`,
+  };
+}
+
+/** 正则按内容或序号（从 1 开始）删，白名单支持 QQ号 / 短码 / userId。 */
+function deleteListEntry(
+  ctx: RulesContext,
+  userId: string,
+  groupId: string,
+  field: RuleListField,
+  raw: string,
+): CommandResult {
+  const label = ruleFieldLabel(field);
+  const current = ctx.configStore.get(groupId)[field];
+  const removed =
+    field === "userWhitelist"
+      ? current.find((item) => item === (ctx.helpers.resolveUserId(raw) ?? raw))
+      : (current.find((item) => item === raw) ??
+        current[Number.parseInt(raw, 10) - 1]);
+  if (removed === undefined) {
+    return failure(`${label}里没有：${raw}`);
+  }
+  ctx.configStore.setOverride(
+    listOverride(groupId, field, current.filter((item) => item !== removed)),
+  );
+  log.info("rule list entry removed", { targetGroupId: groupId, field, removed, userId });
+  return {
+    ok: true,
+    text: `已删除${label}：${removed}\n\n${formatRules(ctx, groupId)}`,
+  };
+}

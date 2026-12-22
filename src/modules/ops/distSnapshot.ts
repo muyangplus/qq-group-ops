@@ -242,17 +242,6 @@ export function removeSyncStateFiles(root: string = "."): string[] {
   return removed;
 }
 
-/** `removeSyncStateFiles()` 的人话描述（回执与日志用）。 */
-export function describeSyncStateFiles(root: string = "."): string {
-  let names: string[] = [];
-  try {
-    names = readdirSync(root).filter((name) => SYNC_STATE_PATTERN.test(name));
-  } catch {
-    return "";
-  }
-  return names.join(" / ");
-}
-
 function countFiles(path: string): number {
   return readdirSync(path, { recursive: true, withFileTypes: true }).filter(
     (entry) => entry.isFile(),

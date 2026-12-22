@@ -59,7 +59,7 @@ describe("runtime 仓储装配完整性", () => {
     );
     const fakeBlock = source.slice(
       source.indexOf('if (runtime.mode === "fake")'),
-      source.indexOf("// 统一计时"),
+      source.indexOf("createPeriodicTasks(runtime"),
     );
 
     expect(fakeBlock).toContain("adminApiHost?.close()");
@@ -80,17 +80,22 @@ describe("runtime 仓储装配完整性", () => {
       "utf8",
     );
 
+    const deployment = readFileSync(
+      fileURLToPath(new URL("../src/app/boot/deployment.ts", import.meta.url)),
+      "utf8",
+    );
+
     // 安装器的宽限期 / 开关 / 当前版本都要**现取现用**（`/config` 改完立即生效）
     expect(source).toContain("combineDeployControls([deployInstaller, deployWatcher])");
-    expect(source).toContain(
-      'graceMs: () => runtime.platform.get("deployRestartDelayMinutes") * 60_000',
+    expect(deployment).toContain(
+      'graceMs: () => runtime().platform.get("deployRestartDelayMinutes") * 60_000',
     );
-    expect(source).toContain(
-      'autoApply: () => runtime.platform.get("autoRestartOnDeploy")',
+    expect(deployment).toContain(
+      'autoApply: () => runtime().platform.get("autoRestartOnDeploy")',
     );
     // 「发现新版本」卡上的两个按钮必须与逐文件模式共用同一对回调
-    expect(source).toContain('encodeCallback("deploy", "cancel")');
-    expect(source).toContain('encodeCallback("deploy", "now")');
+    expect(deployment).toContain('encodeCallback("deploy", "cancel")');
+    expect(deployment).toContain('encodeCallback("deploy", "now")');
   });
 
   it("重启流程的接线：排好助手后回写部署监测 + 单飞闸（重复重启回归）", () => {    // 背景：真机报「一次部署改版两次」「手动重启后又自己重启一次」（0.25.0 的 P0 BUG，
@@ -98,7 +103,7 @@ describe("runtime 仓储装配完整性", () => {
     // ① 排好 respawn 助手后必须回写 `markScheduled`，否则旧进程退出窗口里部署监测会再排一轮；
     // ② 同一时刻只允许一条流程，免得撞车拉起两个 `scripts/respawn.mjs`、写两条重启回执。
     const source = readFileSync(
-      fileURLToPath(new URL("../src/main.ts", import.meta.url)),
+      fileURLToPath(new URL("../src/app/boot/restartFlow.ts", import.meta.url)),
       "utf8",
     );
     expect(source).toContain("deployWatcher.markScheduled(targetVersion)");
@@ -163,11 +168,15 @@ describe("runtime 仓储装配完整性", () => {
     const importAt = source.indexOf("await importEnvSettingsOnce(");
     expect(checkAt).toBeGreaterThan(0);
     expect(importAt).toBeGreaterThan(checkAt);
-    expect(source).toContain(
+    const importer = readFileSync(
+      fileURLToPath(new URL("../src/app/boot/envImport.ts", import.meta.url)),
+      "utf8",
+    );
+    expect(importer).toContain(
       "env setting import failed (keeping database values)",
     );
-    expect(source).toContain('action: "platform_config_import"');
-    expect(source).toContain("配置已从 .env 导入");
+    expect(importer).toContain('action: "platform_config_import"');
+    expect(importer).toContain("配置已从 .env 导入");
   });
 
   /**
@@ -215,13 +224,13 @@ describe("runtime 仓储装配完整性", () => {
    * `scripts/` 都在工作目录下）。这条守卫盯着「别再被漏掉或写错」。
    */
   it("包安装器的替换根必须显式 = process.cwd()（ADR-0073：报成功却没换产物）", () => {
-    const mainSource = readFileSync(
-      fileURLToPath(new URL("../src/main.ts", import.meta.url)),
+    const deploymentSource = readFileSync(
+      fileURLToPath(new URL("../src/app/boot/deployment.ts", import.meta.url)),
       "utf8",
     );
-    const installerAt = mainSource.indexOf("new DeployInstaller({");
+    const installerAt = deploymentSource.indexOf("new DeployInstaller({");
     expect(installerAt).toBeGreaterThan(0);
-    const body = mainSource.slice(installerAt, mainSource.indexOf("});", installerAt));
+    const body = deploymentSource.slice(installerAt, deploymentSource.indexOf("});", installerAt));
     expect(body).toContain("deployRoot: process.cwd()");
 
     // 选项本身必填（缺省值就是那次事故的成因）—— 类型层面也钉住

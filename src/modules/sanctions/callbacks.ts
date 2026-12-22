@@ -14,16 +14,16 @@ export const sanctionsCallbacks = (
   {
     namespace: "punish",
     health: "sanction",
-    render: async ({ action, args, userId, groupId }) => {
-      const card = await punishCallbackCard(ctx, action, args, userId, groupId);
+    render: async ({ action, args, userId }) => {
+      const card = await punishCallbackCard(ctx, action, args, userId);
       return card?.rich;
     },
   },
   {
     namespace: "appeal",
     health: "sanction",
-    render: async ({ action, args, userId, groupId }) => {
-      const card = await appealCallbackCard(ctx, action, args, userId, groupId);
+    render: async ({ action, args, userId }) => {
+      const card = await appealCallbackCard(ctx, action, args, userId);
       return card?.rich;
     },
   },

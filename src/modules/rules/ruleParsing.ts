@@ -1,0 +1,329 @@
+import {
+  CLEAR_WORDS,
+  normalize,
+  parseDuration,
+  parseListItems,
+  parseToggle,
+} from "../../bot/commandKit.js";
+import { JoinDecisionMode } from "../../kernel/enums.js";
+import type { GroupConfigStore } from "./groupConfig.js";
+import {
+  DEFAULT_GROUP_ID,
+  type GroupConfigOverride,
+  PUNISH_ACTION_KEYS,
+  PUNISH_ACTION_LABELS,
+  type PunishActionKey,
+  type PunishActions,
+} from "./groupConfigCore.js";
+import { RULE_LIST_MAX_COUNT, RULE_REGEX_MAX_LENGTH } from "./ruleFields.js";
+
+/** `/rules set <字段> <值>` 的取值解析（指令层与管理 API 共用）。 */
+
+interface SettingInput {
+  groupId: string;
+  /** 用户写的字段名原文，只用于报错。 */
+  field: string;
+  value: string;
+  /** 值是不是「清空」类词（`clear` / `清空` / `默认` / `reset`）。 */
+  cleared: boolean;
+  configStore: GroupConfigStore;
+}
+
+type SettingPatch = Omit<GroupConfigOverride, "groupId">;
+
+type SettingParser = (input: SettingInput) => SettingPatch;
+
+type FieldsOf<T> = {
+  [K in keyof SettingPatch]-?: Required<SettingPatch>[K] extends T ? K : never;
+}[keyof SettingPatch];
+
+const toggle =
+  (key: FieldsOf<boolean>): SettingParser =>
+  ({ field, value }) => ({ [key]: parseToggle(field, value) });
+
+const list =
+  (key: FieldsOf<readonly string[]>, parse = parseListItems): SettingParser =>
+  ({ value, cleared }) => ({ [key]: cleared ? [] : parse(value) });
+
+/** 文案类：清空 = 回落到上一级的文案（单群 → 全局，全局 → 内置）。 */
+const message =
+  (key: "warningMessage" | "welcomeMessage"): SettingParser =>
+  ({ groupId, value, cleared, configStore }) => {
+    if (!cleared) {
+      return { [key]: value };
+    }
+    const fallback =
+      groupId === DEFAULT_GROUP_ID
+        ? configStore.builtinDefault
+        : configStore.default;
+    return { [key]: fallback[key] };
+  };
+
+/** 字段别名（小写）→ 解析函数。新增规则字段时在这里加一行。 */
+const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
+  (
+    [
+      [["keywords", "keyword", "关键词"], list("keywords")],
+      [
+        ["warning", "warningmessage", "警告", "警告文案"],
+        message("warningMessage"),
+      ],
+      [
+        ["muteduration", "mutedurationseconds", "mute", "禁言时长"],
+        ({ value }) => ({ muteDurationSeconds: parseDuration(value) }),
+      ],
+      [["autoapprove", "autoapprovejoin", "自动通过"], toggle("autoApproveJoin")],
+      [["joinaudit", "joinauditenabled", "入群审核"], toggle("joinAuditEnabled")],
+      [
+        ["wordfilter", "wordfilterenabled", "关键词过滤"],
+        toggle("wordFilterEnabled"),
+      ],
+      [["export", "exportenabled", "导出"], toggle("exportEnabled")],
+      [["enabled", "启用"], toggle("enabled")],
+      // §B2 多选：`/rules set punish 警告,撤回,禁言`（中英文动作名都认，`none`/`清空` = 不处理）
+      [
+        ["punishactions", "punish", "处罚", "违规处理"],
+        ({ value }) => ({ punishActions: parsePunishActions(value) }),
+      ],
+      [
+        ["joindecision", "入群决策"],
+        ({ value }) => ({ joinDecision: parseJoinDecision(value) }),
+      ],
+      [
+        ["joinrequireclass", "requireclass", "要求班级"],
+        toggle("joinRequireClass"),
+      ],
+      [["joinrequirename", "requirename", "要求姓名"], toggle("joinRequireName")],
+      [
+        ["joinanswerpattern", "answerpattern", "入群正则"],
+        ({ value, cleared }) => ({
+          joinAnswerPattern: cleared
+            ? ""
+            : requireValidRegex(value, "入群答案正则"),
+        }),
+      ],
+      [["joinreviewopinion", "审核意见"], toggle("joinReviewOpinion")],
+      [
+        ["notifyautoapproved", "autonotify", "通知自动通过", "通知自动处理"],
+        toggle("notifyAutoApproved"),
+      ],
+      // §H5 迎新（仅群内）：`{成员}` 占位在发送时替换成 @ 该成员
+      [["welcome", "welcomeenabled", "迎新"], toggle("welcomeEnabled")],
+      [
+        ["welcomemessage", "welcomewords", "欢迎语"],
+        message("welcomeMessage"),
+      ],
+      [["allowcolleges", "允许学院", "学院白名单"], list("allowColleges")],
+      [
+        ["denycolleges", "禁止学院", "不允许学院", "学院黑名单"],
+        list("denyColleges"),
+      ],
+      [["allowyears", "允许年级", "年级白名单"], list("allowYears")],
+      [
+        ["denyyears", "禁止年级", "不允许年级", "年级黑名单"],
+        list("denyYears"),
+      ],
+      [
+        ["rawmessageretentiondays", "messageretention", "消息保留天数"],
+        ({ field, value, cleared }) => ({
+          rawMessageRetentionDays: cleared
+            ? 0
+            : parseRetentionDays(field, value),
+        }),
+      ],
+      [
+        ["regexrules", "regex", "正则", "正则规则"],
+        list("regexRules", parseRegexRules),
+      ],
+      // §B1 用户白名单：QQ号 / #短码 / userId
+      [
+        ["userwhitelist", "whitelist", "白名单", "用户白名单"],
+        list("userWhitelist"),
+      ],
+    ] satisfies Array<[string[], SettingParser]>
+  ).flatMap(([aliases, parser]) =>
+    aliases.map((alias): [string, SettingParser] => [alias, parser]),
+  ),
+);
+
+/** 把「字段 + 值」解析成一份局部覆盖；字段未知或值不合法时抛出中文错误。 */
+export function parseRuleSetting(
+  groupId: string,
+  field: string,
+  value: string,
+  configStore: GroupConfigStore,
+): GroupConfigOverride {
+  const parser = SETTING_PARSERS.get(normalize(field));
+  if (!parser) {
+    throw new Error(`未知字段：${field}`);
+  }
+  const cleared = CLEAR_WORDS.has(value.toLowerCase());
+  return { groupId, ...parser({ groupId, field, value, cleared, configStore }) };
+}
+
+/** 原始消息保留天数：`-1` = 永久保留，`0` = 不保存，其余必须是非负整数。 */
+function parseRetentionDays(field: string, value: string): number {
+  const trimmed = value.trim();
+  if (trimmed === "-1") {
+    return -1;
+  }
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!/^\d+$/u.test(trimmed) || !Number.isFinite(parsed)) {
+    throw new Error(`${field} 需要 -1（永久保留）、0（不保存）或正整数（天）`);
+  }
+  return parsed;
+}
+
+/**
+ * §B1 正则规则列表。
+ *
+ * 多条用**顿号 / 换行**分隔（不用逗号/空格，避免把 `a{1,3}` 这类正则拆坏）；
+ * 每条先做长度上限与正则合法性校验，任一条不合法就整体拒绝（不静默丢弃）。
+ * 含顿号的正则请用 `/rules add regex <pattern>` 逐条添加。
+ */
+export function parseRegexRules(value: string): string[] {
+  const patterns = value
+    .split(/[、\n]+/u)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+  if (patterns.length === 0) {
+    throw new Error("正则规则不能为空（清空请用 clear）");
+  }
+  if (patterns.length > RULE_LIST_MAX_COUNT) {
+    throw new Error(`正则规则最多 ${RULE_LIST_MAX_COUNT} 条`);
+  }
+  for (const pattern of patterns) {
+    if (pattern.length > RULE_REGEX_MAX_LENGTH) {
+      throw new Error(`单条正则不能超过 ${RULE_REGEX_MAX_LENGTH} 个字符`);
+    }
+    requireValidRegex(pattern, "内容审核正则");
+  }
+  return patterns;
+}
+
+const PUNISH_NOTHING_WORDS = ["none", "off", "无", "不处理", "清空"];
+
+const PUNISH_ACTION_ALIASES: Record<string, PunishActionKey> = {
+  warn: "warn",
+  warning: "warn",
+  警告: "warn",
+  提醒: "warn",
+  recall: "recall",
+  撤回: "recall",
+  mute: "mute",
+  禁言: "mute",
+  kick: "kick",
+  remove: "kick",
+  踢出: "kick",
+  移出: "kick",
+  blacklist: "blacklist",
+  black: "blacklist",
+  拉黑: "blacklist",
+  黑名单: "blacklist",
+};
+
+/**
+ * 解析违规处理动作（§B2 多选）：`警告,撤回,禁言` / `warn recall mute` / `警告、撤回` 都认。
+ *
+ * - `none` / `off` / `无` / `不处理` → 五个动作全关（什么都不做）；
+ * - 未知动作直接报错，不静默丢弃（避免"设置成功但没生效"）。
+ */
+function parsePunishActions(value: string): PunishActions {
+  const raw = value.trim().toLowerCase();
+  const actions: PunishActions = {
+    warn: false,
+    recall: false,
+    mute: false,
+    kick: false,
+    blacklist: false,
+  };
+  if (raw.length === 0) {
+    throw new Error(`违规处理动作不能为空；可选：${punishActionHelp()}`);
+  }
+  if (PUNISH_NOTHING_WORDS.includes(raw)) {
+    return actions;
+  }
+  const tokens = raw.split(/[\s,，、|/]+/u).filter((token) => token.length > 0);
+  for (const token of tokens) {
+    const key = PUNISH_ACTION_ALIASES[token];
+    if (!key) {
+      throw new Error(
+        `未知的违规处理动作「${token}」；可选：${punishActionHelp()}`,
+      );
+    }
+    actions[key] = true;
+  }
+  return actions;
+}
+
+function punishActionHelp(): string {
+  return PUNISH_ACTION_KEYS.map((key) => PUNISH_ACTION_LABELS[key]).join("/");
+}
+
+const JOIN_DECISION_ALIASES: Record<string, JoinDecisionMode> = {
+  manual: JoinDecisionMode.Manual,
+  人工: JoinDecisionMode.Manual,
+  人工审核: JoinDecisionMode.Manual,
+  auto: JoinDecisionMode.AutoApprove,
+  auto_approve: JoinDecisionMode.AutoApprove,
+  自动通过: JoinDecisionMode.AutoApprove,
+  approve_on_match: JoinDecisionMode.ApproveOnMatch,
+  命中通过: JoinDecisionMode.ApproveOnMatch,
+  reject_on_match: JoinDecisionMode.RejectOnMatch,
+  命中拒绝: JoinDecisionMode.RejectOnMatch,
+  reject_on_mismatch: JoinDecisionMode.RejectOnMismatch,
+  未命中拒绝: JoinDecisionMode.RejectOnMismatch,
+};
+
+function parseJoinDecision(value: string): JoinDecisionMode {
+  const parsed = JOIN_DECISION_ALIASES[value.trim().toLowerCase()];
+  if (!parsed) {
+    throw new Error(
+      "入群决策需要 manual / auto_approve / approve_on_match / reject_on_match / reject_on_mismatch",
+    );
+  }
+  return parsed;
+}
+
+/**
+ * 正则合法性校验（内容审核正则与入群答案正则共用）。
+ *
+ * - 编译标志与引擎一致：`iu`（引擎默认不区分大小写；`u` 缺了会让 `\p{Han}` 这类写法失效）；
+ * - `label` 由调用方给，避免内容审核正则报错写成「入群正则不合法」（真机踩过）；
+ * - 常见写法错误翻成中文提示（`(?i)` 是 PCRE/Python 的写法，JS 不支持），
+ *   后面仍附上 V8 原文（含 pattern 本身，方便当场对照修改）。
+ */
+export function requireValidRegex(
+  value: string,
+  label = "入群答案正则",
+): string {
+  try {
+    new RegExp(value, "iu");
+    return value;
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : String(error);
+    const hint = regexSyntaxHint(value, raw);
+    throw new Error(
+      hint.length > 0
+        ? `${label}不合法：${hint}；原始报错：${raw}`
+        : `${label}不合法：${raw}`,
+    );
+  }
+}
+
+/** 把最常见的几种正则写法错误翻成中文（命中不了就返回空串，只报 V8 原文）。 */
+function regexSyntaxHint(pattern: string, rawError: string): string {
+  if (/Invalid group/u.test(rawError) && /\(\?[a-zA-Z-]/u.test(pattern)) {
+    return "JS 正则不支持内联标志（如 (?i)），直接去掉即可 —— 匹配默认就不区分大小写";
+  }
+  if (/Nothing to repeat/u.test(rawError)) {
+    return "量词前面没有可重复的内容：想匹配字面量 + * ? 请转义成 \\+ \\* \\?";
+  }
+  if (/Unterminated group|Unmatched '\)'|Lone quantifier brackets/u.test(rawError)) {
+    return "括号没有配平";
+  }
+  if (/Invalid escape|Invalid Unicode escape/u.test(rawError)) {
+    return "转义写法不合法（注意 \\p{...} 这类要配合 u 模式，本项目已默认开启）";
+  }
+  return "";
+}

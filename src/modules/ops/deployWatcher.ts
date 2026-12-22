@@ -1,10 +1,17 @@
 import { type Scheduler, SystemScheduler } from "../../kernel/scheduler.js";
-import { encodeCallback } from "../../bot/callbackData.js";
-import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
+import { formatError } from "../../bot/commandKit.js";
 import { getLogger } from "../../kernel/logger.js";
 import { valueOf, type Provider } from "../../kernel/provider.js";
-import { formatDisplayTime } from "../../kernel/timeFormat.js";
 import type { RichMessage } from "../../bot/richMessages.js";
+import type { DeployControl, DeployPending } from "./deployTypes.js";
+import {
+  buildUnchangedCard,
+  newDeployCard,
+  restartRejectedCard,
+} from "./deployWatcherCards.js";
+
+// 模块外（`runtime.ts` / 管理 API / 测试）从这里引用控制面类型
+export type { DeployControl, DeployPending } from "./deployTypes.js";
 
 const log = getLogger("deploy-watcher");
 
@@ -22,33 +29,6 @@ export const DEPLOY_RESTART_ACTOR = "deploy-watcher";
  * 用户明确要求「没配自动重启也要知道有新版本」，到点只是不动手。
  */
 export const DEFAULT_DEPLOY_STABLE_CHECKS = 1;
-
-export interface DeployPending {
-  /** 磁盘上的新版本（部署目标）。 */
-  targetVersion: string;
-  /** 当前进程正在运行的版本。 */
-  currentVersion: string;
-  /** 通过稳定窗口、开始计时的时刻（ISO）。 */
-  detectedAt: string;
-  /** 计划自动重启的时刻（ISO）。 */
-  deadlineAt: string;
-  /**
-   * 这份「新版本」是什么形态：`files` = 产物已经在磁盘上（逐文件上传，重启即生效）；
-   * `package` = 产物包已校验就绪、正在等宽限期（包模式，重启前还要先替换产物）。
-   *
-   * 卡片文案据此区分「立即重启」与「立即应用并重启」；缺省按 `files` 处理。
-   */
-  mode?: "files" | "package" | undefined;
-}
-
-/** 命令层用得到的控制面（`/`按钮 取消 / 立即重启）。 */
-export interface DeployControl {
-  pending(): DeployPending | undefined;
-  /** 取消本次自动重启（同一目标版本不再提醒）。 */
-  cancel(): boolean;
-  /** 立即重启（不等宽限期）。 */
-  restartNow(): boolean;
-}
 
 export interface DeployWatcherOptions {
   /**
@@ -325,7 +305,7 @@ export class DeployWatcher implements DeployControl {
         pid: process.pid,
       },
     );
-    await this.broadcast(this.noticeCard(pending));
+    await this.broadcast(newDeployCard(pending, autoRestart));
   }
 
   /** 过渡期的独立定时器；将来由 `TickScheduler` 调 `runOnce()` 即可去掉。 */
@@ -350,46 +330,6 @@ export class DeployWatcher implements DeployControl {
     }
   }
 
-  /**
-   * 通知卡：说清「发生了什么 / 什么时候重启 / 你能做什么」。
-   *
-   * **两版文案**（ADR-0065：提醒与自动重启解耦）：
-   * - `AUTO_RESTART_ON_DEPLOY` 开着 → 现状（含计划重启时间）；
-   * - 关着 → 明确写「自动重启已关闭，请手动重启加载新版本」，到点**不会**动手；
-   *   按钮仍是「取消自动重启 / 立即重启」（同一目标版本仍然只提醒一次）。
-   */
-  public noticeCard(pending: DeployPending): RichMessage {
-    const rows: CardButton[][] = [
-      [
-        callbackButton("cancel", "取消自动重启", encodeCallback("deploy", "cancel")),
-        callbackButton("now", "立即重启", encodeCallback("deploy", "now")),
-      ],
-      [callbackButton("proc", "进程状态", encodeCallback("status", "proc"))],
-    ];
-    const autoRestart = valueOf(this.enabledProvider);
-    return renderCard({
-      title: "发现新版本",
-      lines: autoRestart
-        ? [
-            `**服务器上**：v${pending.targetVersion}（已就绪）`,
-            `**当前运行**：v${pending.currentVersion}`,
-            `**自动重启**：${formatDisplayTime(new Date(pending.deadlineAt))}`,
-            "",
-            "到点会自动重启加载新版本；重启期间机器人约几秒不可用，重启完成后会私信你一条回执。",
-            "想改期就点「取消自动重启」（同一版本不会再提醒），想马上生效就点「立即重启」。",
-          ]
-        : [
-            `**服务器上**：v${pending.targetVersion}（已就绪）`,
-            `**当前运行**：v${pending.currentVersion}`,
-            "**自动重启已关闭**，到点**不会**自动重启 —— 请手动重启加载新版本。",
-            "",
-            "点下面的「立即重启」现在就能换到新版本；重启期间机器人约几秒不可用，完成后会私信你一条回执。",
-            "想先不动，就点「取消自动重启」（同一版本不会再提醒，部署了更新的版本才会重新提醒）。",
-          ],
-      rows,
-    });
-  }
-
   private fireRestart(pending: DeployPending, trigger: string): boolean {
     const accepted = this.requestRestart({
       requestedBy: DEPLOY_RESTART_ACTOR,
@@ -409,22 +349,7 @@ export class DeployWatcher implements DeployControl {
     const retryAt = new Date(this.clock() + 5 * 60_000).toISOString();
     this.pendingState = { ...pending, deadlineAt: retryAt };
     log.error("deploy auto-restart rejected, retry scheduled", { trigger, retryAt });
-    void this.broadcast(
-      renderCard({
-        title: "自动重启没成功",
-        lines: [
-          `**新版本**：v${pending.targetVersion}（服务器上已就绪）`,
-          "**自动重启失败了**：机器人仍在运行旧版本，会在 5 分钟后重试。",
-          "可以点下面的「立即重启」手动重试，或检查启动日志 / `data/restart-failed.json`。",
-        ],
-        rows: [
-          [
-            callbackButton("now", "立即重启", encodeCallback("deploy", "now")),
-            callbackButton("proc", "进程状态", encodeCallback("status", "proc")),
-          ],
-        ],
-      }),
-    );
+    void this.broadcast(restartRejectedCard(pending.targetVersion));
     return false;
   }
 
@@ -444,7 +369,7 @@ export class DeployWatcher implements DeployControl {
           userId,
           // 配合「new deploy detected」那行的 pid：一眼看出是哪个进程在发这条卡
           pid: process.pid,
-          error: error instanceof Error ? error.message : String(error),
+          error: formatError(error),
         });
       }
     }
@@ -456,7 +381,7 @@ export class DeployWatcher implements DeployControl {
       void this.runOnce()
         .catch((error: unknown) => {
           log.error("deploy watcher run failed", {
-            error: error instanceof Error ? error.message : String(error),
+            error: formatError(error),
           });
         })
         .finally(() => {
@@ -500,39 +425,4 @@ export class DeployWatcher implements DeployControl {
     const now = this.fingerprint();
     return now !== undefined && now === this.bootFingerprint;
   }
-}
-
-/** 回调按钮（本地小工具，避免服务层依赖命令层）。 */
-function callbackButton(
-  id: string,
-  label: string,
-  callbackData: string,
-): CardButton {
-  return { id, label, callbackData };
-}
-
-/**
- * 「版本号变了但 `dist` 指纹没变」的提示卡（ADR-0065 第 6 条：不允许再静默）。
- *
- * 这是**版本号骗人**的典型现场：`package.json` 已经落地，`dist/**` 却还是旧的
- * （0.27.3 真机就这么来的 —— `grep -c boundGroupIds dist/adminApi/backend.js` 是 0）。
- * 所以不再只记一行日志，而是私信超管去查「是不是上传被跳过（回滚过？）」。
- */
-function buildUnchangedCard(targetVersion: string, currentVersion: string): RichMessage {
-  return renderCard({
-    title: "版本号变了，但代码没变",
-    lines: [
-      `**服务器上的版本**：v${targetVersion}`,
-      `**当前运行**：v${currentVersion}（dist/ 指纹与运行时完全一致）`,
-      "",
-      "**可能是上传被跳过（回滚过？），请检查 `dist/`**：现在的 `dist/` 与当前进程加载的产物一模一样，",
-      "说明新版本的代码并没有真的落地（典型是「回滚过 + FTP 同步状态把上传跳过了」）。",
-      "",
-      "发现新版本的功能不会生效，**也不会**为它重启。请在服务器上确认 `dist/` 的内容与版本号对得上",
-      "（`grep -c` 三个关键词），必要时手工清掉 `ftp-sync-state-*.json` 再重新发布。",
-    ],
-    rows: [
-      [callbackButton("proc", "进程状态", encodeCallback("status", "proc"))],
-    ],
-  });
 }
