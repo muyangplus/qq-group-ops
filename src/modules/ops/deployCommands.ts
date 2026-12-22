@@ -148,7 +148,7 @@ export async function deployRollbackCard(
       `**v${target.currentVersion} → v${target.version}**：上一个包已经重新应用并通过指纹自证。`,
       `几秒内机器人会重启到 v${target.version}；重启完成后会私信你一条回执。`,
       "",
-      "回滚会作废 FTP 同步状态，所以下一轮 CD 会自动全量上传（一次性，不是每次都全量）。",
+      "回滚不影响下次发布：每次发布上传的都是完整的包。",
     ].join("\n"),
     { rows },
   );

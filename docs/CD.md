@@ -1,9 +1,9 @@
 # 自动发布（CD）
 
-在 GitHub 发布 Release 后，工作流会构建产物并通过 FTP 传到服务器，机器人自己完成替换和重启。
+在 GitHub 发布 Release 后，工作流会构建产物并通过 SSH（SFTP）传到服务器，机器人自己完成替换和重启。
 服务器的首次安装与日常运维见 [OPERATIONS.md](./OPERATIONS.md)。
 
-工作流文件：[`cd-ftp.yml`](../.github/workflows/cd-ftp.yml)、[`ci.yml`](../.github/workflows/ci.yml)、[`docs-guard.yml`](../.github/workflows/docs-guard.yml)、[`security-audit.yml`](../.github/workflows/security-audit.yml)。
+工作流文件：[`cd-ssh.yml`](../.github/workflows/cd-ssh.yml)、[`ci.yml`](../.github/workflows/ci.yml)、[`docs-guard.yml`](../.github/workflows/docs-guard.yml)、[`security-audit.yml`](../.github/workflows/security-audit.yml)。
 
 ## 目录
 
@@ -13,8 +13,7 @@
 - [4. 安全](#4-安全)
 - [5. 回滚](#5-回滚)
 - [6. 排障速查](#6-排障速查)
-- [7. FTP 被动模式排障（首次联调必看）](#7-ftp-被动模式排障首次联调必看)
-- [8. CI/CD 触发策略](#8-cicd-触发策略)
+- [7. CI/CD 触发策略](#7-cicd-触发策略)
 
 ## 1. 怎么发版
 
@@ -23,13 +22,12 @@
 3. 工作流构建并上传；服务器上的机器人校验通过后，私信超管「发现新版本」卡片；
 4. 默认等 10 分钟后自动替换并重启，也可以在卡片上点「立即应用并重启」或「取消」。
 
-也可以手动触发：Actions → `CD · FTP 发布` → Run workflow。
+也可以手动触发：Actions → `CD · SSH 发布` → Run workflow。
 
 | 参数 | 用途 |
 |---|---|
 | `ref` | 要部署的 tag 或 commit，用来补发或回滚 |
-| `dry_run` | 只试连接、比对差异，不写文件 |
-| `mode` | `package`（默认）传一个部署包；`files` 逐文件上传，用于应急或老版本服务器首次升级 |
+| `dry_run` | 只试连接，试写一个小文件后删除，不上传部署包 |
 | `full_gate` | 不复用 CI 结论，强制重跑全部检查 |
 
 ## 2. 需要在 GitHub 配置什么
@@ -38,14 +36,39 @@
 
 | 名称 | 类型 | 必须 | 说明 |
 |---|---|---|---|
-| `FTP_SERVER` | Secret | ✅ | FTP / FTPS 主机名或 IP |
-| `FTP_USERNAME` | Secret | ✅ | 建议用只能访问目标目录的专用账号 |
-| `FTP_PASSWORD` | Secret | ✅ | 该账号的密码 |
-| `FTP_SERVER_DIR` | Variable | ✅ | 服务器目标目录，以 `/` 开头和结尾，例如 `/apps/qq-group-ops/` |
-| `FTP_PROTOCOL` | Variable | | 默认 `ftps`（显式 TLS）；`ftp` 是明文，不推荐 |
-| `FTP_PORT` | Variable | | 默认 `21` |
+| `SSH_HOST` | Secret | ✅ | 服务器域名或 IP |
+| `SSH_USER` | Secret | ✅ | 上传专用账号 |
+| `SSH_PRIVATE_KEY` | Secret | ✅ | 发版专用私钥，完整粘贴，含首尾两行 |
+| `SSH_KNOWN_HOSTS` | Secret | ✅ | 服务器主机指纹，格式同 `known_hosts`：`<主机> ssh-ed25519 …` |
+| `SSH_PORT` | Variable | | 默认 `22`；不是 22 时，指纹里的主机要写成 `[<主机>]:<端口>` |
 
-部署任务挂在 `production-ftp` 这个 Environment 上。建议在 Settings → Environments 里给它配上审批人，并把三个 Secret 放在这个 Environment 里，这样只有放行后的部署任务才能读到凭据。
+四个 Secret 放在 `production` 这个 Environment 里（Settings → Environments），只有部署任务能读到。需要人工放行时，在同一页给它配审批人。
+
+### 服务器上的上传账号
+
+单独建一个账号，不要用 root 或运行机器人的账号。它只能用 SFTP，只看得到投递目录：
+
+```text
+/srv/qq-deploy/            root 所有，权限 755（chroot 的要求）
+/srv/qq-deploy/incoming/   上传账号可写；属组是运行机器人的用户，权限 2770
+<部署目录>/incoming        软链接，指向上面这个目录
+```
+
+`/etc/ssh/sshd_config.d/` 下加一个文件（账号名按实际替换），`sshd -t` 通过后再 reload：
+
+```text
+Match User <上传账号>
+    ChrootDirectory /srv/qq-deploy
+    ForceCommand internal-sftp -u 0007
+    AuthenticationMethods publickey
+    AuthorizedKeysFile /etc/ssh/authorized_keys.d/%u
+    DisableForwarding yes
+    PermitTTY no
+Match all
+```
+
+指纹要在服务器上直接读 `/etc/ssh/ssh_host_ed25519_key.pub`，不要只信 `ssh-keyscan` 的结果。
+配好后手动运行一次工作流并勾选 `dry_run`，确认能连上。
 
 ## 3. 部署包里有什么、怎么生效
 
@@ -75,14 +98,12 @@ pnpm-lock.yaml      依赖锁定文件
 
 关闭 `autoRestartOnDeploy` 后仍会提醒，但不会自动应用。
 
-> **依赖有变化时要多做一步**：部署包不含 `node_modules`，也不更新服务器上的 `package.json`。生产依赖有增减或升级时，先更新服务器上的 `package.json`（用 `mode=files` 或手工上传），再执行 `pnpm install --prod`。
+> **依赖有变化时要多做一步**：部署包不含 `node_modules`，也不更新服务器上的 `package.json`。生产依赖有增减或升级时，先手工更新服务器上的 `package.json` 和 `pnpm-lock.yaml`，再执行 `pnpm install --prod`。
 
-改工作流时要守住两条（都出过事故，见 ADR-0057）：
+改工作流时要守住两条：
 
-- 四个 FTP 上传步骤的 `state-name` 必须两两不同，否则后一步会把前一步传的文件从服务器删掉；
+- 投递标记必须最后落地，两个文件都先传成 `*.part` 再改名，否则机器人会看到没传完的包；
 - 删除 `.map` 必须在计算构建指纹之前，否则指纹永远对不上。
-
-`mode=files` 上传的是同样的产物，但逐个文件写入，没有整包校验，最后单独传 `package.json` 作为版本标记。它有两个用途：部署包流程出问题时应急；服务器还在运行没有安装器的老版本（0.27.x 及以前）时完成首次升级，步骤见 [OPERATIONS.md](./OPERATIONS.md) 的「首跳」。
 
 ## 4. 安全
 
@@ -91,18 +112,18 @@ pnpm-lock.yaml      依赖锁定文件
 `test/workflows.test.ts` 会检查其中的关键约束：
 
 - 工作流只有 `contents: read`，CD 另有 `actions: read` 用来查询 CI 结论，没有任何写权限；
-- checkout 不保留凭据，FTP 凭据只从 Secrets 读取；
-- 默认加密传输，部署前必须通过检查；
+- checkout 不保留凭据，SSH 凭据只从 Secrets 读取，主机指纹对不上就拒绝连接；
+- 部署前必须通过检查；
 - 同一 ref 的部署排队执行；
-- 只上传白名单内的文件，且不删除服务器上的其它文件；
+- 只上传白名单内的文件；
 - 所有 Action 固定到版本标签，不用 `@main`，不用 `pull_request_target`。
 
 ### 建议在平台和服务器侧再做
 
-1. 服务器支持的话，用 SFTP / SSH 代替 FTP；
-2. FTP 账号只允许访问目标目录，禁用 shell 和匿名登录；
+1. 上传账号只给 SFTP、只能写 `incoming/`（见第 2 节）；
+2. 给 `production` 环境配审批人；
 3. 给 `v*` tag 加保护规则，只有维护者能推；
-4. 定期轮换 FTP 密码，人员变动时立即更换；
+4. 定期更换发版密钥，人员变动时立即更换；
 5. 需要更严格的供应链控制时，把 Action 固定到 commit SHA。
 
 ### Dependabot PR 怎么审
@@ -128,69 +149,16 @@ pnpm-lock.yaml      依赖锁定文件
 | 现象 | 先看 |
 |---|---|
 | 发布了但工作流没跑 | 是否真的发布了 Release（草稿和只推 tag 都不算） |
-| `Timeout when trying to open data connection` | FTP 被动模式问题，见第 7 节 |
-| `缺少配置：FTP_SERVER_DIR(variable)` | 它要配成 Variable，不是 Secret |
-| 连接失败或 TLS 报错 | `FTP_PROTOCOL` 与服务器是否匹配，证书是否有效 |
+| `缺少配置：…` | 四个 Secret 是否都在 `production` 环境里 |
+| `Connection timed out` | 防火墙和云安全组是否放行 SSH 端口；GitHub 的出口 IP 不固定 |
+| `Host key verification failed` | 服务器重装或换过主机密钥：核对新指纹后更新 `SSH_KNOWN_HOSTS` |
+| `Permission denied (publickey)` | 私钥是否完整（含首尾两行），公钥是否装在上传账号上 |
+| 传完报 `Permission denied` | `incoming/` 是否归上传账号可写 |
 | 上传成功但没有收到新版本卡片 | 机器人是否在运行；`incoming/` 里两个文件是否齐全；有没有 `*.failed-*` 文件 |
 | 新版本起不来 | 依赖是否有变化（见第 3 节）；`.env` 是否完整；`node dist/main.js --check` 的输出 |
 | 版本号是新的、行为是旧的 | 用 OPERATIONS 的「三连 `grep -c`」确认产物 |
-| 需要看逐文件传输细节 | 把工作流里的 `log-level` 临时改成 `verbose` |
 
-## 7. FTP 被动模式排障（首次联调必看）
-
-失败长这样：
-
-```
-Making changes to N files/folders to sync server state     ← 登录、列目录、建目录都成功
-Error: None of the available transfer strategies work.
-       Last error response was 'Error: Timeout when trying to open data connection to ***:39575'
-```
-
-**含义**：FTP 的控制连接（21）通、账号有写权限，但**传文件要另开一条数据连接**（被动模式 PASV/EPSV），
-服务器回了端口（示例里的 `39575`）而客户端连不上 → 超时。换 Action 也没用，
-**必须在服务端或网络层修**。（GitHub runner 无法用主动模式 PORT —— runner 不接受入站连接。）
-
-按顺序检查：
-
-1. **服务端被动端口范围已配置**（pure-ftpd 示例）：
-   ```ini
-   PassivePortRange          39000 40000
-   # 服务器在 NAT/路由器后面时**必须**打开下面这行，否则 PASV 回内网地址，客户端连不上
-   # ForcePassiveIP          <服务器公网 IP>
-   ```
-   改完 `systemctl restart pure-ftpd`（宝塔面板改完记得点保存并重启服务）。
-
-2. **防火墙 / 云安全组放行这段 TCP 端口**（只有 21 通是不够的）：
-   ```bash
-   # firewalld
-   firewall-cmd --permanent --add-port=39000-40000/tcp && firewall-cmd --reload
-   # ufw
-   ufw allow 39000:40000/tcp
-   # iptables
-   iptables -I INPUT -p tcp --dport 39000:40000 -j ACCEPT
-   ```
-   **云安全组**（阿里云/腾讯云/宝塔的「安全」页）同样要放行 `39000-40000/tcp`；
-   来源可以先限自己 IP + GitHub Actions 出网 IP（Actions 出口 IP 不固定，最省事是 `0.0.0.0/0` 后按日志再收紧）。
-
-3. **从外部验证数据端口真的通**（在国内机器上执行，或让同事在别的网络试）：
-   ```bash
-   # 先看服务器回哪个 IP/端口（登录后发 PASV）
-   ftp -p <host> 21     # 登录后执行：quote PASV
-   # 再直接连那个端口，能建立 TCP 就算通了
-   nc -vz <host> <PASV 返回的端口>
-   ```
-
-4. **在 Actions 里空跑验证**（不写服务器文件）：
-   Actions → `CD · FTP 发布` → Run workflow → 勾 **`dry_run`** → 观察是否还报数据连接超时。
-   工作流带 `timeout: 120000`，`dry_run` 会走完 PASV 数据连接与差异比对。
-   `log-level` 平时是 `standard`（打包成 2 个文件后日志量没必要那么大，也少占排队时间）；
-   要连 PASV/EPSV 交互细节一起看，临时把它改回 `verbose`。
-
-> 如果这段端口**实在没法开**（例如服务器在严格的内网策略后面），换 **SFTP/SSH** 是更省心的路：
-> 单条连接、无被动端口、无 NAT 伪装问题；代价是要在服务器上放一把部署专用 SSH 公钥，
-> 并给仓库加 `SSH_PRIVATE_KEY` 等 Secrets。
-
-## 8. CI/CD 触发策略
+## 7. CI/CD 触发策略
 
 | 改了什么 | 跑什么 |
 |---|---|

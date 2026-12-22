@@ -13,8 +13,8 @@ import { parse } from "yaml";
  * - 所有 `uses:` 必须钉在版本号上（`@v4` / `@v4.3.5`），不允许 `@main` 这类浮动分支；
  * - 禁用 `pull_request_target`（典型的提权 + secrets 泄露入口）；
  * - CD 工作流必须：最小权限、并发保护、部署前跑 typecheck/test/build、
- *   部署任务进 Environment（可配人工放行）、FTP 凭据只能来自 secrets、
- *   协议默认 FTPS、且有 `.env` / `data` 之类的排除兜底。
+ *   部署任务进 Environment（可配人工放行）、SSH 凭据只能来自 secrets、
+ *   固定主机指纹、投递标记最后落地。
  */
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const WORKFLOW_DIR = join(ROOT, ".github", "workflows");
@@ -75,6 +75,20 @@ function runCommands(workflow: WorkflowFile): string {
     .join("\n");
 }
 
+/** CD 里真正连服务器的任务（跑 `sftp` 的那个）与那一步。 */
+function uploadOf(workflow: WorkflowFile): {
+  job: Record<string, unknown>;
+  step: Record<string, unknown>;
+} {
+  for (const job of Object.values(jobsOf(workflow.doc))) {
+    const step = stepsOf(job).find((item) => /^\s*sftp -b /mu.test(String(item.run ?? "")));
+    if (step) {
+      return { job, step };
+    }
+  }
+  throw new Error("找不到 SFTP 部署任务");
+}
+
 describe("CI/CD 工作流审计", () => {
   const workflows = loadWorkflows();
   const cdWorkflow = workflows.find((workflow) => workflow.name.startsWith("cd-"));
@@ -120,14 +134,10 @@ describe("CI/CD 工作流审计", () => {
     expect(permissions?.contents).toBe("read");
     expect(doc.concurrency).toBeDefined();
 
-    const jobs = jobsOf(doc);
-    const deploy = Object.values(jobs).find((job) =>
-      stepsOf(job).some((step) => String(step.uses ?? "").includes("FTP-Deploy-Action")),
-    );
-    expect(deploy, "找不到 FTP 部署任务").toBeDefined();
+    const deploy = uploadOf(cdWorkflow!).job;
     // 部署任务必须在 build 之后，并挂在 Environment 上（可配 required reviewers）
-    expect(deploy!.needs).toBeDefined();
-    expect(deploy!.environment).toBeDefined();
+    expect(deploy.needs).toBeDefined();
+    expect(deploy.environment).toBeDefined();
 
     // 部署前门禁：类型检查 + 全量测试 + 构建
     const commands = runCommands(cdWorkflow!);
@@ -136,32 +146,23 @@ describe("CI/CD 工作流审计", () => {
     expect(commands).toContain("pnpm build");
   });
 
-  it("keeps FTP credentials in secrets and defaults to FTPS", () => {
-    const deploy = Object.values(jobsOf(cdWorkflow!.doc)).find((job) =>
-      stepsOf(job).some((step) => String(step.uses ?? "").includes("FTP-Deploy-Action")),
-    )!;
-    const ftpSteps = stepsOf(deploy).filter((step) =>
-      String(step.uses ?? "").includes("FTP-Deploy-Action"),
-    );
-    // 每一段（内含应急模式）都必须是「凭据来自 secrets + 默认 FTPS + 排除兜底」
-    for (const step of ftpSteps) {
-      const withInput = (step.with ?? {}) as Record<string, string>;
-      // 服务器 / 账号 / 密码都必须来自 secrets，且不能是硬编码字面量
-      for (const key of ["server", "username", "password"]) {
-        expect(withInput[key], key).toMatch(/^\$\{\{\s*secrets\./u);
-      }
-      // 默认 FTPS（显式 TLS），只在显式配置时才退回明文 ftp
-      expect(withInput.protocol).toContain("ftps");
-      expect(String(withInput["local-dir"])).toMatch(/^\.\/[a-z-]+\/$/u);
-      // 敏感文件与 sourcemap 兜底排除
-      expect(withInput.exclude).toContain("**/.env");
-      expect(withInput.exclude).toContain("**/data/**");
-      expect(withInput.exclude).toContain("**/*.map");
+  it("SSH 凭据只来自 secrets，固定主机指纹，不关校验", () => {
+    const { step } = uploadOf(cdWorkflow!);
+    const env = (step.env ?? {}) as Record<string, string>;
+    for (const key of ["SSH_HOST", "SSH_USER", "SSH_PRIVATE_KEY", "SSH_KNOWN_HOSTS"]) {
+      expect(env[key], key).toBe(`\${{ secrets.${key} }}`);
     }
-    // 只上传 CI 里重新组装的白名单目录（避免直接把仓库根传上去）
-    const dirs = ftpSteps.map((step) => (step.with as Record<string, string>)["local-dir"]);
-    expect(dirs).toContain("./deploy-pkg/");
-    expect(dirs).toContain("./dist-deploy/");
+    const run = String(step.run);
+    expect(run).toContain("StrictHostKeyChecking=yes");
+    expect(run).toContain('UserKnownHostsFile="$work/known_hosts"');
+    // 私钥只落在 runner 的临时目录里，用完即删
+    expect(run).toContain("umask 077");
+    expect(run).toContain("trap 'rm -rf \"$work\"' EXIT");
+    // 现场抓指纹等于没校验；`set -x` 会把命令和变量打进日志
+    expect(cdWorkflow!.text).not.toContain("ssh-keyscan");
+    expect(cdWorkflow!.text).not.toMatch(/set -\w*x/u);
+    // 表达式不直接拼进脚本（防注入），一律走 env
+    expect(run).not.toContain("${{");
   });
 
   it("只把运行产物组进产物包（不把源码 / 文档 / 构建配置传上服务器）", () => {
@@ -193,67 +194,29 @@ describe("CI/CD 工作流审计", () => {
     }
   });
 
-  it("两个文件、两段上传，投递标记最后落地（部署监测 / 安装器靠它认「传完了」）", () => {
-    const deploy = Object.values(jobsOf(cdWorkflow!.doc)).find((job) =>
-      stepsOf(job).some((step) => String(step.uses ?? "").includes("FTP-Deploy-Action")),
-    )!;
-    const ftpSteps = stepsOf(deploy).filter((step) =>
-      String(step.uses ?? "").includes("FTP-Deploy-Action"),
-    );
-    // 包模式两段 + 应急（files）模式两段 = 4 段
-    expect(ftpSteps).toHaveLength(4);
-
-    const text = cdWorkflow!.text;
-    // 两段的位置关系：tgz 那段在 json 那段之前（YAML 数组顺序就是执行顺序，这里再钉一道）
-    expect(text.indexOf("上传产物包 incoming/deploy-*.tgz（第一段）")).toBeLessThan(
-      text.indexOf("上传投递标记 incoming/deploy-*.json（第二段，最后落地）"),
-    );
-    // 应急模式：退回老的逐文件上传（ADR-0057 的两段结构原样保留）
-    expect(text).toContain("上传运行产物（逐文件模式，代码与清单）");
-    expect(text).toContain("上传版本标记 package.json（逐文件模式，最后落地）");
-    expect(text.indexOf("local-dir: ./dist-deploy/")).toBeLessThan(
-      text.indexOf("local-dir: ./dist-marker/"),
-    );
-    expect(text).toContain("ADR-0057");
-    expect(text).toContain("ADR-0065");
-    // dry-run 输入保持不变
-    expect(text).toContain("dry-run: ${{ inputs.dry_run }}");
-    // 应急开关（`workflow_dispatch` 的 mode）默认 package
-    const dispatch = triggersOf(cdWorkflow!.doc).workflow_dispatch as {
-      inputs?: Record<string, { default?: unknown; options?: unknown }>;
-    };
-    expect(dispatch.inputs?.mode?.default).toBe("package");
-    expect(dispatch.inputs?.mode?.options).toEqual(["package", "files"]);
-
-    // **每段必须有自己的 state-name**：共用一份同步状态时，一段会把另一段传过的文件
-    // 判成「本地没有 → 从服务器删掉」—— v0.24.0 发布就这么删掉过服务器的 dist/ scripts/ web/
-    // （见 ADR-0057 的「事故与修正」）。
-    // ⚠️ 0.29.1 的真机事故补上了更强的一条：**四种模式组合（包模式 2 段 + 逐文件 2 段）
-    // 必须两两不同** —— 逐文件模式的 `package.json` 步曾经与包模式的投递标记步共用
-    // `ftp-sync-state-marker.json`，于是「Release 触发包模式 CD」把服务器上的 `package.json`
-    // 删掉了（版本源随即 `unknown`；回执写成 `v0.29.0 → vunknown`）。
-    const stateNames = ftpSteps.map(
-      (step) => (step.with as Record<string, string>)["state-name"],
-    );
-    expect(stateNames.every((name) => typeof name === "string" && name.length > 0)).toBe(true);
-    expect(new Set(stateNames).size, `state-name 必须两两不同：${stateNames.join(", ")}`).toBe(
-      stateNames.length,
-    );
-    // 逐文件模式的版本标记步要能与包模式的投递标记步同时存在（名字不同）
-    expect(stateNames).toContain("ftp-sync-state-files-marker.json");
-    expect(stateNames).toContain("ftp-sync-state-marker.json");
-    // 同时显式关闭 dangerous-clean-slate（默认即 false，写出来是不让人顺手改成 true）
-    for (const step of ftpSteps) {
-      expect((step.with as Record<string, unknown>)["dangerous-clean-slate"]).toBe(false);
-    }
+  it("先包后标记，都先传 .part 再改名（安装器靠标记认「传完了」）", () => {
+    const run = String(uploadOf(cdWorkflow!).step.run);
+    // 重发同一版本时先删旧标记，避免「旧标记 + 新包」被当成坏包
+    const order = [
+      "put deploy-pkg/incoming/${name}.tgz incoming/${name}.tgz.part",
+      "-rm incoming/${name}.json",
+      "rename incoming/${name}.tgz.part incoming/${name}.tgz",
+      "put deploy-pkg/incoming/${name}.json incoming/${name}.json.part",
+      "rename incoming/${name}.json.part incoming/${name}.json",
+    ].map((line) => run.indexOf(line));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it("workflow 注释说清「为什么不再需要同步状态」（ADR-0065）", () => {
-    const text = cdWorkflow!.text;
-    expect(text).toContain("为什么不再需要同步状态");
-    // 机器人自己动过 dist/ 之后会主动作废旧状态（注释与摘要都要能对上）
-    expect(text).toContain("ftp-sync-state");
-    expect(text).toContain("每次都是全量");
+  it("dry_run 只试写探针文件，不碰部署包", () => {
+    const dispatch = triggersOf(cdWorkflow!.doc).workflow_dispatch as {
+      inputs?: Record<string, { default?: unknown }>;
+    };
+    expect(dispatch.inputs?.dry_run?.default).toBe(false);
+    const run = String(uploadOf(cdWorkflow!).step.run);
+    const probe = run.slice(run.indexOf('"$DRY_RUN" = "true"'), run.indexOf("\nelse\n"));
+    expect(probe).toContain("incoming/.cd-probe");
+    expect(probe).not.toContain("deploy-");
   });
 
   it("管理前台随 CD 一起发布：门禁先构建前端，产物路径覆盖 web/dist", () => {
@@ -393,17 +356,5 @@ describe("CI/CD 工作流审计", () => {
     const permissions = cdWorkflow!.doc.permissions as Record<string, unknown>;
     expect(permissions.contents).toBe("read");
     expect(permissions.actions).toBe("read");
-  });
-
-  it("FTP 上传日志量收到 standard（打包成 2 个文件后不再需要 verbose）", () => {
-    const deploy = Object.values(jobsOf(cdWorkflow!.doc)).find((job) =>
-      stepsOf(job).some((step) => String(step.uses ?? "").includes("FTP-Deploy-Action")),
-    )!;
-    for (const step of stepsOf(deploy).filter((item) =>
-      String(item.uses ?? "").includes("FTP-Deploy-Action"),
-    )) {
-      expect((step.with as Record<string, unknown>)["log-level"]).toBe("standard");
-    }
-    expect(cdWorkflow!.text).not.toContain("log-level: verbose");
   });
 });

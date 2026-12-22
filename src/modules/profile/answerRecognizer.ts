@@ -40,7 +40,7 @@ interface ClassEntry {
   /** `prefix` 与专业全称（都不含标注）：写其中任何一个都算写对。 */
   names: string[];
   college: string;
-  /** 括号里的标注（`师范`、`中外合作办学`、`3+4`）。 */
+  /** 标注：括号里的字（`师范`、`3+4`）、班号前的字母（`计算机Z2211`），或名字里自带的同类字样。 */
   tags: string[];
   /** 班号原文（`2211`）；规范名里没有班号时为空。 */
   serial: string;
@@ -89,7 +89,10 @@ export function recognizeAnswer(
   answer: string,
 ): RecognizedAnswer {
   const index = indexOf(roster);
-  const { text, tags } = takeTags(normalize(answer), index.tags);
+  const { text, tags } = takeTags(
+    joinSpacedOut(normalize(answer)),
+    index,
+  );
   const compact = compactOf(text);
   const found = recognizeClass(index, compact, tags);
 
@@ -376,9 +379,11 @@ function resolveMention(
     }
     // 「环工2214」对得上「环境类2214」，但库里另有「环工」的班：可能是写错班号
     const otherName = entries.some((other) => other.names.includes(name));
-    // 「智能2211」既像「智能建造」也像「人工智能」：不看首字也只剩一个才算唯一
-    const similar = sameClass.filter((entry) =>
-      entry.names.some((full) => isSubsequence(name, full)),
+    // 「智能2211」既像「智能建造」也像「人工智能」：名字里连着出现这几个字的也算一个候选
+    const similar = sameClass.filter(
+      (entry) =>
+        isAbbreviation(name, entry) ||
+        entry.names.some((full) => full.includes(name)),
     );
     const entry = similar.length === 1 ? similar[0]! : undefined;
     if (!entry || !clean || otherName || !fitsTags(entry, tags)) {
@@ -432,7 +437,10 @@ function pickByTags(
     const entry = only(usable.filter((item) => fitsTags(item, tags)));
     return entry && { certainty: "exact", entry };
   }
-  const plain = usable.filter((entry) => entry.tags.length === 0);
+  // 「物理师范2211」：标注已经写在名字里，不算漏写
+  const plain = usable.filter((entry) =>
+    entry.tags.every((tag) => name.includes(tag)),
+  );
   const entry = only(plain.length > 0 ? plain : usable);
   return (
     entry && {
@@ -581,8 +589,9 @@ function indexOf(roster: MemberRoster): ClassIndex {
       const own = splitTags(normalize(className));
       const major = splitTags(normalize(info?.major ?? ""));
       const key = compactOf(own.base).text;
-      const [, prefix = "", serial = "", suffix = ""] =
-        /^([^\p{N}]*)(\d{3,5})(.*)$/u.exec(key) ?? [];
+      const [, prefix = "", letters = "", serial = "", suffix = ""] =
+        /^([^\p{N}]*?)((?<=\p{Script=Han})[a-z]+)?(\d{3,5})(.*)$/u.exec(key) ??
+        [];
       return {
         className,
         key,
@@ -591,7 +600,9 @@ function indexOf(roster: MemberRoster): ClassIndex {
           (name) => name.length > 0,
         ),
         college: compactOf(normalize(info?.college ?? "")).text,
-        tags: [...new Set([...own.tags, ...major.tags])],
+        tags: [
+          ...new Set([...own.tags, ...major.tags, ...(letters ? [letters] : [])]),
+        ],
         serial,
         year: serial.slice(0, 2),
         number: serial ? Number(serial.slice(2)) : Number.NaN,
@@ -603,11 +614,20 @@ function indexOf(roster: MemberRoster): ClassIndex {
   const words = [...roster.listMajors(), ...roster.listColleges()].flatMap(
     (word) => [normalize(word), splitTags(normalize(word)).base.trim()],
   );
+  const tags = [...new Set(entries.flatMap((entry) => entry.tags))].sort(
+    (left, right) => right.length - left.length,
+  );
+  // 有的班把标注写进了名字（`学前师范2211`，专业却是「学前教育」）：补成标注，才能和写全称的回答对上
+  for (const entry of entries) {
+    entry.tags.push(
+      ...tags.filter(
+        (tag) => !entry.tags.includes(tag) && entry.prefix.endsWith(tag),
+      ),
+    );
+  }
   const index: ClassIndex = {
     entries,
-    tags: [...new Set(entries.flatMap((entry) => entry.tags))].sort(
-      (left, right) => right.length - left.length,
-    ),
+    tags,
     words: [...new Set(words)]
       .filter((word) => word.length > 0)
       .sort((left, right) => right.length - left.length),
@@ -629,20 +649,37 @@ function splitTags(text: string): { base: string; tags: string[] } {
 /**
  * 取出回答里写到的标注，原位留空格（下标不变）。
  *
- * 标注里常有数字（`3+4`），不先拿掉会和班号混在一起。只认索引里有的标注；没带括号时后面要紧跟班号。
+ * 标注里常有数字（`3+4`），不先拿掉会和班号混在一起。只认索引里有的标注；没带括号时后面要紧跟班号，
+ * 而且不能是名字的一部分（「物理师范2211」本来就叫这个名字）。
  */
 function takeTags(
   answer: string,
-  known: readonly string[],
+  { entries, tags: known }: ClassIndex,
 ): { text: string; tags: string[] } {
   const tags: string[] = [];
   let text = answer;
   for (const tag of known) {
     const pattern = new RegExp(
-      `[([{【〔]\\s*${escapeRegExp(tag)}\\s*[)\\]}】〕]|${escapeRegExp(tag)}(?=\\s*\\p{N})`,
+      `[([{【〔]\\s*${escapeRegExp(tag)}\\s*[)\\]}】〕]|${escapeRegExp(tag)}(?=[^\\p{L}\\p{N}]*\\p{N})`,
       "gu",
     );
-    const next = text.replace(pattern, (whole) => " ".repeat(whole.length));
+    const next = text.replace(pattern, (whole, at: number) => {
+      const upTo = compactOf(text.slice(0, at + whole.length)).text;
+      const longest = (suffixOf: string, ending: string): number =>
+        Math.max(
+          0,
+          ...entries
+            .flatMap((entry) => entry.names)
+            .filter((name) => name.endsWith(ending) && suffixOf.endsWith(name))
+            .map((name) => name.length),
+        );
+      // 「数学与应用数学师范」：去掉标注后对得上更长的专业名，就不是「数学师范」
+      const withTag = whole === tag ? longest(upTo, tag) : 0;
+      const partOfName =
+        withTag > 0 &&
+        longest(upTo.slice(0, -tag.length), "") <= withTag - tag.length;
+      return partOfName ? whole : " ".repeat(whole.length);
+    });
     if (next !== text) {
       tags.push(tag);
       text = next;
@@ -670,6 +707,13 @@ function normalize(text: string): string {
         (ten ? 10 : 0) + (unit ? CHINESE_DIGITS.indexOf(unit) + 1 : 0);
       return `${value}班`;
     });
+}
+
+/** 「材 化 2 2 1 1 张 三」：连续四个以上单字之间的空格去掉。 */
+function joinSpacedOut(text: string): string {
+  return text.replace(/(?<!\S)(?:\S\s+){3,}\S(?!\S)/gu, (run) =>
+    run.replace(/\s+/gu, ""),
+  );
 }
 
 /** 只留文字和数字，同时记住每个字在原文的位置、前面有没有分隔。 */

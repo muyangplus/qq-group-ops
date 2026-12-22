@@ -154,7 +154,7 @@ describe("部署监测的回调卡", () => {
 
   /** 回滚（ADR-0065）：入口在 `/status proc` 卡片上，回调 `cb:deploy:rollback` 执行。 */
   describe("回滚到上一版本", () => {
-    it("有可回滚版本时：回执写清 vX → vY，并说明同步状态会被作废", async () => {
+    it("有可回滚版本时：回执写清 vX → vY，并说明不影响下次发布", async () => {
       const h = context({
         rollback: { version: "0.20.0", currentVersion: "0.21.0", sha256: "abc" },
       });
@@ -164,7 +164,7 @@ describe("部署监测的回调卡", () => {
       expect(h.rollbacks()).toBe(1);
       expect(card.rich.markdown).toContain("v0.21.0 → v0.20.0");
       expect(card.rich.markdown).toContain("指纹自证");
-      expect(card.rich.markdown).toContain("FTP 同步状态");
+      expect(card.rich.markdown).toContain("不影响下次发布");
     });
 
     it("没有可回滚版本时如实说（不假装成功）", async () => {
