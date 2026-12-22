@@ -4,7 +4,9 @@ import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
 import AppIcon, { type IconName } from "@/components/AppIcon.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
-import { applyTheme, saveTheme, themeChoice, type ThemeChoice } from "@/lib/theme";
+import LookSettings from "@/components/LookSettings.vue";
+import PopMenu from "@/components/PopMenu.vue";
+import { applyTheme } from "@/lib/theme";
 import { useQueueStore } from "@/stores/queue";
 import { useSessionStore } from "@/stores/session";
 
@@ -102,13 +104,6 @@ const expiresIn = computed((): string => {
   return minutes >= 60 ? `${Math.round(minutes / 60)} 小时后过期` : `${minutes} 分钟后过期`;
 });
 
-const THEMES: Array<{ value: ThemeChoice; label: string }> = [
-  { value: "auto", label: "跟随系统" },
-  { value: "light", label: "浅色" },
-  { value: "dark", label: "深色" },
-];
-const theme = ref(themeChoice());
-
 /** 选了「跟随系统」时，系统切换明暗要立刻跟上。 */
 let systemTheme: MediaQueryList | undefined;
 const followSystem = (): void => applyTheme();
@@ -128,7 +123,10 @@ async function signOut(): Promise<void> {
   <div class="app" :class="{ 'signed-in': session.signedIn }">
     <aside v-if="session.signedIn" id="sidebar" class="sidebar" :class="{ open: menuOpen }">
       <div class="brand">
-        <RouterLink :to="{ name: 'dashboard' }">QQ 群管后台</RouterLink>
+        <RouterLink :to="{ name: 'dashboard' }">
+          <span class="brand-mark"><AppIcon name="logo" /></span>
+          群管后台
+        </RouterLink>
         <button type="button" class="sidebar-close" aria-label="关闭菜单" @click="menuOpen = false">
           <AppIcon name="close" />
         </button>
@@ -163,19 +161,13 @@ async function signOut(): Promise<void> {
           />
           <em v-if="session.isSuperAdmin">平台超管</em>
         </div>
-        <div class="sidebar-tools">
-          <select
-            v-model="theme"
-            aria-label="界面明暗"
-            @change="saveTheme(theme)"
-          >
-            <option v-for="option in THEMES" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-          <button type="button" :title="expiresIn" @click="signOut">登出</button>
+        <div class="flex gap-1">
+          <PopMenu label="切换界面外观" icon="look" text="外观" plain><LookSettings /></PopMenu>
+          <PopMenu label="账号" icon="account" text="账号">
+            <p v-if="expiresIn" class="muted-text px-3 py-1.5">登录 {{ expiresIn }}</p>
+            <button type="button" @click="signOut">登出</button>
+          </PopMenu>
         </div>
-        <p v-if="expiresIn" class="expires">登录 {{ expiresIn }}</p>
       </div>
     </aside>
 
@@ -187,7 +179,7 @@ async function signOut(): Promise<void> {
 
     <nav v-if="session.signedIn" class="tabbar" aria-label="常用页面">
       <RouterLink v-for="entry in tabs" :key="entry.name" :to="{ name: entry.route ?? entry.name }">
-        <AppIcon :name="entry.name" />
+        <AppIcon :name="entry.name" :size="22" />
         <span>{{ entry.label }}</span>
         <span v-if="entry.count" class="count">{{ entry.count > 99 ? "99+" : entry.count }}</span>
       </RouterLink>
@@ -197,7 +189,7 @@ async function signOut(): Promise<void> {
         :aria-expanded="menuOpen"
         @click="menuOpen = true"
       >
-        <AppIcon name="menu" />
+        <AppIcon name="menu" :size="22" />
         <span>更多</span>
       </button>
     </nav>

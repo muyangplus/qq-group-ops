@@ -48,6 +48,11 @@ const selectedField = computed(() =>
   props.settingFields.find((field) => field.field === draft.value.field),
 );
 
+/** 名额进度条的宽度。 */
+const fill = computed(
+  () => `${Math.min(100, (props.item.registered / (props.item.capacity || 1)) * 100)}%`,
+);
+
 /** 名单导出是**下载**：同源链接直接带会话 cookie，`?full=1` 才含学号 / 班级 / 学院。 */
 function exportUrl(code: string, full: boolean): string {
   return `/api/activities/${encodeURIComponent(code)}/export.csv${full ? "?full=1" : ""}`;
@@ -73,6 +78,7 @@ function exportUrl(code: string, full: boolean): string {
         <strong>{{ item.registered }}</strong><template v-if="item.capacity"> / {{ item.capacity }}</template>
         人报名
       </p>
+      <div v-if="item.capacity" class="meter my-1.5"><span :style="{ width: fill }" /></div>
       <p class="muted-text">
         {{ item.closeAt ? `${formatDateTime(item.closeAt)} 截止` : "没设截止时间" }}
       </p>
@@ -209,9 +215,7 @@ function exportUrl(code: string, full: boolean): string {
 <style scoped>
 .activity {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 190px 150px;
-  align-items: start;
-  gap: 4px 20px;
+  gap: 14px;
 }
 
 .activity-title {
@@ -219,39 +223,34 @@ function exportUrl(code: string, full: boolean): string {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .activity-count {
   font-variant-numeric: tabular-nums;
 }
 
-.activity .actions {
-  justify-content: flex-end;
+.activity-count strong {
+  font-size: 20px;
 }
 
-.activity-edit {
-  grid-column: 1 / -1;
+.activity > .actions > button {
+  flex: 1;
 }
 
 .activity-edit summary {
   display: inline-block;
   color: var(--brand);
-  cursor: pointer;
+  font-weight: 600;
 }
 
 .edit-grid {
   display: grid;
-  grid-template-columns: 70px minmax(0, 1fr);
-  gap: 12px 14px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 10px;
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--sunken);
-}
-
-.edit-grid > .hint {
-  line-height: 36px;
 }
 
 .field-group {
@@ -262,31 +261,42 @@ function exportUrl(code: string, full: boolean): string {
 }
 
 .field-group input {
-  flex: 0 1 280px;
+  flex: 1 1 160px;
   min-width: 0;
 }
 
-@media (max-width: 860px) {
-  .activity {
-    grid-template-columns: minmax(0, 1fr) max-content;
+/* 黑白外观宽屏：标题、人数、按钮排成一行 */
+@media (min-width: 861px) {
+  :root[data-look="mono"] .activity {
+    grid-template-columns: minmax(0, 1fr) 210px 150px;
+    align-items: start;
+    gap: 4px 20px;
   }
 
-  .activity-main {
+  :root[data-look="mono"] .activity-title,
+  :root[data-look="mono"] .activity-count strong {
+    font-size: 15px;
+  }
+
+  :root[data-look="mono"] .activity > .actions {
+    justify-content: flex-end;
+  }
+
+  :root[data-look="mono"] .activity > .actions > button {
+    flex: none;
+  }
+
+  :root[data-look="mono"] .activity-edit {
     grid-column: 1 / -1;
   }
 
-  .edit-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-    padding: 12px;
+  :root[data-look="mono"] .edit-grid {
+    grid-template-columns: 70px minmax(0, 1fr);
+    align-items: center;
   }
 
-  .edit-grid > .hint {
-    line-height: inherit;
-  }
-
-  .field-group input {
-    flex: 1 1 160px;
+  :root[data-look="mono"] .field-group input {
+    flex: 0 1 280px;
   }
 }
 </style>

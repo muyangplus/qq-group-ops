@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { applyTheme, saveTheme, themeChoice } from "@/lib/theme";
+import { applyTheme, look, saveLook, saveTheme, themeChoice } from "@/lib/theme";
 
 const current = (): string | undefined => document.documentElement.dataset["theme"];
 
@@ -26,5 +26,23 @@ describe("界面明暗", () => {
     saveTheme("auto");
     expect(localStorage.length).toBe(0);
     expect(current()).toBe("dark");
+  });
+});
+
+describe("界面外观", () => {
+  afterEach(() => {
+    saveLook("sky");
+    localStorage.clear();
+  });
+
+  it("默认浅蓝卡片；切换后立即生效并记在本机，不影响明暗", () => {
+    saveTheme("dark");
+    expect(look.value).toBe("sky");
+
+    saveLook("mono");
+    expect(look.value).toBe("mono");
+    expect(document.documentElement.dataset["look"]).toBe("mono");
+    expect(current()).toBe("dark");
+    expect(localStorage.getItem("look")).toBe("mono");
   });
 });

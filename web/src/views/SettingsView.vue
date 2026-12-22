@@ -138,9 +138,7 @@ function envDisplay(item: AdminApiEnvItem): string {
       />
 
       <template v-if="view">
-        <ul v-if="view.issues.length > 0" class="issues">
-          <li v-for="issue in view.issues" :key="issue" class="error">{{ issue }}</li>
-        </ul>
+        <p v-for="issue in view.issues" :key="issue" class="error">{{ issue }}</p>
 
         <div class="panel">
           <ul class="queue">
@@ -247,12 +245,6 @@ function envDisplay(item: AdminApiEnvItem): string {
 
 .setting .actions {
   justify-content: flex-end;
-}
-
-.issues {
-  margin: 0 0 14px;
-  padding: 0;
-  list-style: none;
 }
 
 @media (max-width: 860px) {

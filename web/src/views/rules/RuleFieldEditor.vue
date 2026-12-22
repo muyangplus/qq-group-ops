@@ -229,7 +229,7 @@ async function confirmReset(): Promise<void> {
 }
 
 .rule-section header {
-  padding: 14px 20px 12px;
+  padding: 18px 24px 14px;
 }
 
 .rule-row {
@@ -237,7 +237,7 @@ async function confirmReset(): Promise<void> {
   grid-template-columns: minmax(180px, 260px) minmax(0, 1fr) 110px;
   align-items: start;
   gap: 8px 24px;
-  padding: 11px 20px;
+  padding: 13px 24px;
   border-top: 1px solid var(--line);
 }
 
@@ -272,10 +272,10 @@ async function confirmReset(): Promise<void> {
   gap: 10px;
   margin-top: 20px;
   padding: 10px 12px 10px 20px;
-  border-radius: 12px;
-  background: var(--board);
-  color: var(--chalk);
-  box-shadow: var(--shadow);
+  border-radius: min(var(--radius), 18px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
 }
 
 .save-bar span {
@@ -316,7 +316,7 @@ async function confirmReset(): Promise<void> {
   }
 
   .save-bar {
-    bottom: 68px;
+    bottom: 88px;
     padding-left: 14px;
   }
 }

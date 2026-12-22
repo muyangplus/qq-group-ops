@@ -42,7 +42,7 @@ function toggleAction(key: string, on: boolean): void {
       {{ option.label }}
     </option>
   </select>
-  <div v-else-if="def.control === 'actions'" :id="id" class="checks" role="group" :aria-label="def.label">
+  <div v-else-if="def.control === 'actions'" :id="id" class="flex flex-wrap gap-x-5 gap-y-1" role="group" :aria-label="def.label">
     <label v-for="option in def.options" :key="option.value" class="checkbox">
       <input
         type="checkbox"

@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import AppIcon from "@/components/AppIcon.vue";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -49,21 +50,21 @@ async function submit(): Promise<void> {
 
 <template>
   <section class="login">
-    <div class="login-board">
-      <p class="login-name">QQ 群管后台</p>
-      <p>处理入群申请和申诉，管理处罚、活动与群规则。</p>
-    </div>
-    <div class="login-form">
-      <h1>登录</h1>
+    <div class="panel login-form">
+      <span class="brand-mark"><AppIcon name="logo" :size="22" /></span>
+      <div>
+        <h1 class="text-[26px] font-bold leading-tight tracking-tight">登录群管后台</h1>
+        <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。</p>
+      </div>
       <p v-if="expired" class="error">
         登录已失效（到期、机器人重启或密钥更换），请重新登录。
       </p>
-      <ol>
+      <ol class="grid list-decimal gap-1 pl-5">
         <li>私信机器人发送 <code>/admin login</code>。</li>
         <li>点它回的链接就能登录；点不动时，把里面的令牌粘到下面。</li>
       </ol>
 
-      <form @submit.prevent="submit">
+      <form class="grid gap-2" @submit.prevent="submit">
         <label for="token">一次性令牌</label>
         <input
           id="token"
@@ -73,7 +74,7 @@ async function submit(): Promise<void> {
           spellcheck="false"
           placeholder="粘贴令牌"
         />
-        <button type="submit" :disabled="!canSubmit">
+        <button type="submit" class="mt-1.5" :disabled="!canSubmit">
           {{ submitting ? "登录中…" : "登录" }}
         </button>
       </form>
@@ -95,54 +96,23 @@ async function submit(): Promise<void> {
 <style scoped>
 .login {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  place-items: center;
   min-height: 100vh;
-}
-
-.login-board {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 48px;
-  background: var(--board);
-  color: var(--chalk-dim);
-}
-
-.login-name {
-  color: var(--chalk);
-  font-size: 30px;
-  font-weight: 600;
+  padding: 24px 16px;
 }
 
 .login-form {
   display: grid;
-  align-content: center;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   max-width: 460px;
-  margin: 0 auto;
-  padding: 32px 24px;
+  padding: 32px;
 }
 
-.login-form h1 {
-  margin: 0;
-  font-size: 26px;
-}
-
-.login-form ol {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-left: 20px;
-}
-
-.login-form form {
-  display: grid;
-  gap: 8px;
-}
-
-.login-form form button {
-  margin-top: 6px;
+.login-form .brand-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
 }
 
 .login-form p.error {
@@ -150,21 +120,8 @@ async function submit(): Promise<void> {
 }
 
 @media (max-width: 860px) {
-  .login {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: max-content 1fr;
-  }
-
-  .login-board {
-    padding: 28px 24px;
-  }
-
-  .login-name {
-    font-size: 22px;
-  }
-
   .login-form {
-    align-content: start;
+    padding: 24px 20px;
   }
 }
 </style>

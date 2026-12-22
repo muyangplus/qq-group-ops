@@ -38,7 +38,7 @@ function mountView(): ReturnType<typeof mount> {
   };
   const router = createRouter({
     history: createWebHistory(),
-    routes: ["dashboard", "pending", "appeals", "activities", "status"].map((name) => ({
+    routes: ["dashboard", "pending", "appeals", "activities", "reports", "status"].map((name) => ({
       path: `/${name}`,
       name,
       component: { template: "<div />" },

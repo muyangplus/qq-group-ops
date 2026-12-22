@@ -72,7 +72,7 @@ function height(point: AdminApiReportDailyPoint): string {
 .plot {
   position: relative;
   display: flex;
-  height: 160px;
+  height: 180px;
   margin-top: 10px;
   border-top: 1px dashed var(--line);
   border-bottom: 1px solid var(--line-strong);
@@ -99,14 +99,13 @@ function height(point: AdminApiReportDailyPoint): string {
 
 .column {
   width: 100%;
-  max-width: 24px;
-  border-radius: 4px 4px 0 0;
-  background: var(--brand-fill);
-  opacity: 0.6;
+  max-width: 44px;
+  border-radius: 6px 6px 0 0;
+  background: var(--bar-soft);
 }
 
 .slot.active .column {
-  opacity: 1;
+  background: var(--bar);
 }
 
 .axis {

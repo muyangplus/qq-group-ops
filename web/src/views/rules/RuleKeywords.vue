@@ -108,7 +108,7 @@ watch(
 .keywords {
   display: grid;
   gap: 10px;
-  padding: 14px 20px 16px;
+  padding: 16px 24px 20px;
   border-top: 1px solid var(--line);
 }
 

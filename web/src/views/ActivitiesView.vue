@@ -273,29 +273,29 @@ async function createActivity(): Promise<void> {
       <span class="total">共 {{ total }} 个</span>
     </div>
 
-    <div class="panel">
+    <div v-if="items.length === 0" class="panel">
       <PageFeedback
         :loading="loading"
-        :empty="items.length === 0"
+        empty
         :empty-text="error ? '活动没有加载出来。' : '没有符合条件的活动。'"
       />
-      <ul v-if="items.length > 0" class="queue">
-        <li v-for="item in items" :key="item.activityId">
-          <ActivityRow
-            v-model:draft="drafts[item.code]!"
-            :item="item"
-            :can-manage="canManage(item.groupId)"
-            :busy="busyCode === item.code"
-            :setting-fields="settingFields"
-            :bindable-groups="bindableGroups(item)"
-            @status="(action) => changeStatus(item, action)"
-            @save-field="saveField(item)"
-            @bind="bindGroup(item)"
-            @unbind="(groupId) => unbindGroup(item, groupId)"
-          />
-        </li>
-      </ul>
     </div>
+    <ul v-else class="activities">
+      <li v-for="item in items" :key="item.activityId" class="panel">
+        <ActivityRow
+          v-model:draft="drafts[item.code]!"
+          :item="item"
+          :can-manage="canManage(item.groupId)"
+          :busy="busyCode === item.code"
+          :setting-fields="settingFields"
+          :bindable-groups="bindableGroups(item)"
+          @status="(action) => changeStatus(item, action)"
+          @save-field="saveField(item)"
+          @bind="bindGroup(item)"
+          @unbind="(groupId) => unbindGroup(item, groupId)"
+        />
+      </li>
+    </ul>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
 
@@ -327,5 +327,43 @@ async function createActivity(): Promise<void> {
 
 .list-filters {
   margin-top: 20px;
+}
+
+.activities {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  align-items: start;
+  gap: 18px;
+}
+
+.activities > li {
+  min-width: 0;
+  margin: 0;
+  padding: 20px 24px;
+}
+
+/* 黑白外观：一行一个，排成一张表的样子 */
+:root[data-look="mono"] .activities {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+:root[data-look="mono"] .activities > li {
+  padding: 14px 20px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+:root[data-look="mono"] .activities > li + li {
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 860px) {
+  .activities > li {
+    padding: 16px;
+  }
 }
 </style>
