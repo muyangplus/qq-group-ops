@@ -53,7 +53,7 @@ const EXTERNAL_LABELS: Record<AdminApiEntityRef["kind"], string> = {
 };
 
 /**
- * 「详情」里的几行：绑定号 → 短码 → 完整官方 id。
+ * 「详情」里的几行：昵称 → 绑定号 → 短码 → 完整官方 id。
  *
  * 完整 id 永远有（哪怕它是空串：平台级动作的群就是空串，页面自己决定要不要跳过）。
  */
@@ -63,6 +63,9 @@ export function entityDetailRows(
   const rows: EntityDetailRow[] = [];
   if (ref.kind === "group" && ref.officialId === GLOBAL_GROUP_ID) {
     return [{ label: "范围", value: "平台全局（无群号）", mono: false }];
+  }
+  if (ref.nickname) {
+    rows.push({ label: "QQ 昵称", value: ref.nickname });
   }
   if (ref.externalId !== undefined && ref.externalId.length > 0) {
     rows.push({ label: EXTERNAL_LABELS[ref.kind], value: ref.externalId, mono: true });

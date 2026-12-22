@@ -111,6 +111,14 @@ CREATE TABLE IF NOT EXISTS user_profiles (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- QQ 昵称与头像地址：从官方事件里顺带记下，只给管理后台展示；久未出现的按审计保留期清理。
+CREATE TABLE IF NOT EXISTS user_public_profiles (
+  user_id TEXT PRIMARY KEY,
+  nickname TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT NOT NULL DEFAULT '',
+  seen_at TIMESTAMPTZ NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS short_codes (
   code TEXT PRIMARY KEY,
   kind TEXT NOT NULL CHECK (kind IN ('user', 'group', 'join_request')),

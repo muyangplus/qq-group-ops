@@ -48,6 +48,7 @@ export function createRuntime(
     configStore,
     groupMessageMode,
     identityMap,
+    publicProfiles,
     shortCodes,
     display,
     permissions,
@@ -213,6 +214,7 @@ export function createRuntime(
     configStore,
     groupMessageMode,
     identityMap,
+    publicProfiles,
     permissions,
     activity,
     activityCards,
@@ -252,6 +254,7 @@ export function createRuntime(
       joinApproval,
       notifications,
       interactionHandler,
+      publicProfiles,
     ),
     load,
     flush: async () => {

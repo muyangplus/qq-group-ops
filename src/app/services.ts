@@ -18,6 +18,7 @@ import { ExportService } from "../modules/audit/export.js";
 import { BlacklistService } from "../modules/blacklist/blacklist.js";
 import { DisplayNameService } from "../modules/identity/displayNames.js";
 import { IdentityMapService } from "../modules/identity/identityMap.js";
+import { PublicProfileService } from "../modules/identity/publicProfiles.js";
 import {
   reserveGlobalCode,
   SHORT_CODE_LENGTH,
@@ -124,6 +125,11 @@ export function createServices(
     writeQueue,
   );
   const identityMap = new IdentityMapService(repositories.identityBindings);
+  const publicProfiles = new PublicProfileService({
+    repository: repositories.publicProfiles,
+    queue: writeQueue,
+    appId: settings.qqBotAppId,
+  });
   const shortCodes = new ShortCodeService(repositories.shortCodes, writeQueue);
   const display = new DisplayNameService(identityMap, shortCodes);
   const permissions = new PermissionService(
@@ -238,6 +244,8 @@ export function createServices(
     blacklist,
   );
   const joinSync = new JoinRequestSyncService(api, joinAudit, {
+    onApplicantSeen: (userId, nickname) =>
+      publicProfiles.observe(userId, { nickname }),
     onDiscovered: ({ request, applicantName, questions }) =>
       processJoinRequest(
         joinApproval,
@@ -314,6 +322,7 @@ export function createServices(
       await Promise.all([
         reloadPersistedState(),
         identityMap.reload(),
+        publicProfiles.load(),
         notifications.load(),
         activityNotifications.load(),
       ]);
@@ -333,6 +342,7 @@ export function createServices(
     configStore,
     groupMessageMode,
     identityMap,
+    publicProfiles,
     shortCodes,
     display,
     permissions,

@@ -130,6 +130,7 @@ describe("RetentionService", () => {
       punishmentsRemoved: 0,
       messageExcerptsCleared: 0,
       appealsRemoved: 0,
+      publicProfilesRemoved: 0,
     });
     expect(auditLog.all()).toHaveLength(1);
   });

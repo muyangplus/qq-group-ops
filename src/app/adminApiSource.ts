@@ -43,6 +43,7 @@ export function createAdminApi(
     joinAudit,
     configStore,
     identityMap,
+    publicProfiles,
     shortCodes,
     permissions,
     activity,
@@ -111,6 +112,8 @@ export function createAdminApi(
           groupNumberOf: (groupId) => identityMap.getGroupNumber(groupId),
           shortCodeOf: (kind, targetId) =>
             shortCodes.existingCode(kind, targetId),
+          nicknameOf: (userId) => publicProfiles.nicknameOf(userId),
+          avatarUrlOf: (userId) => publicProfiles.avatarUrlOf(userId),
         }),
         tickTasks: dependencies.tickTasks,
         deploy: dependencies.deploy,
