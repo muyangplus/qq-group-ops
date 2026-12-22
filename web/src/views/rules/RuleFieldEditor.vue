@@ -118,59 +118,61 @@ async function confirmReset(): Promise<void> {
 
 <template>
   <template v-if="page.view">
-    <section v-for="section in RULE_SECTIONS" :key="section.title" class="panel rule-section">
-      <header>
-        <h2 class="panel-title">{{ section.title }}</h2>
-        <p v-if="section.hint" class="hint">{{ section.hint }}</p>
-      </header>
-      <div
-        v-for="def in section.fields"
-        :key="def.field"
-        class="rule-row"
-        :class="{ dirty: isDirty(def.field), short: def.control === 'toggle' }"
-      >
-        <div class="rule-name">
-          <label :for="`rule-${def.field}`">{{ def.label }}</label>
-          <p v-if="def.hint" class="muted-text">{{ def.hint }}</p>
+    <div class="rule-sections">
+      <section v-for="section in RULE_SECTIONS" :key="section.title" class="panel rule-section">
+        <header>
+          <h2 class="panel-title">{{ section.title }}</h2>
+          <p v-if="section.hint" class="hint">{{ section.hint }}</p>
+        </header>
+        <div
+          v-for="def in section.fields"
+          :key="def.field"
+          class="rule-row"
+          :class="{ dirty: isDirty(def.field), short: def.control === 'toggle' }"
+        >
+          <div class="rule-name">
+            <label :for="`rule-${def.field}`">{{ def.label }}</label>
+            <p v-if="def.hint" class="muted-text">{{ def.hint }}</p>
+          </div>
+          <div class="rule-value">
+            <RuleControl
+              :def="def"
+              :model-value="textOf(def)"
+              :disabled="!page.canEdit || busy"
+              @update:model-value="(text) => setText(def, text)"
+            />
+          </div>
+          <div class="rule-source">
+            <span v-if="isDirty(def.field)" class="badge warning">未保存</span>
+            <template v-else-if="page.overriddenFields.includes(def.field)">
+              <span>{{ page.isGlobal ? "已改过" : "本群设置" }}</span>
+              <button
+                v-if="page.canWrite"
+                type="button"
+                class="text"
+                :title="page.isGlobal ? '改回内置默认值' : '删掉本群设置，改用全局默认'"
+                @click="resetTarget = def"
+              >
+                恢复
+              </button>
+            </template>
+            <span v-else class="hint">{{ page.isGlobal ? "内置默认" : "全局默认" }}</span>
+          </div>
         </div>
-        <div class="rule-value">
-          <RuleControl
-            :def="def"
-            :model-value="textOf(def)"
-            :disabled="!page.canEdit || busy"
-            @update:model-value="(text) => setText(def, text)"
-          />
-        </div>
-        <div class="rule-source">
-          <span v-if="isDirty(def.field)" class="badge warning">未保存</span>
-          <template v-else-if="page.overriddenFields.includes(def.field)">
-            <span>{{ page.isGlobal ? "已改过" : "本群设置" }}</span>
-            <button
-              v-if="page.canWrite"
-              type="button"
-              class="text"
-              :title="page.isGlobal ? '改回内置默认值' : '删掉本群设置，改用全局默认'"
-              @click="resetTarget = def"
-            >
-              恢复
-            </button>
-          </template>
-          <span v-else class="hint">{{ page.isGlobal ? "内置默认" : "全局默认" }}</span>
-        </div>
-      </div>
-      <!-- 关键词逐条增删，放在消息审核里面 -->
-      <slot v-if="section.title === '消息审核'" name="keywords" />
-    </section>
+        <!-- 关键词逐条增删，放在消息审核里面 -->
+        <slot v-if="section.title === '消息审核'" name="keywords" />
+      </section>
 
-    <section v-if="extraFields.length > 0" class="panel pad">
-      <h2 class="panel-title">其他字段（只读）</h2>
-      <dl class="facts">
-        <template v-for="[name, value] in extraFields" :key="name">
-          <dt><code>{{ name }}</code></dt>
-          <dd>{{ displayRuleValue(value) }}</dd>
-        </template>
-      </dl>
-    </section>
+      <section v-if="extraFields.length > 0" class="panel pad">
+        <h2 class="panel-title">其他字段（只读）</h2>
+        <dl class="facts">
+          <template v-for="[name, value] in extraFields" :key="name">
+            <dt><code>{{ name }}</code></dt>
+            <dd>{{ displayRuleValue(value) }}</dd>
+          </template>
+        </dl>
+      </section>
+    </div>
 
     <div v-if="diff.length > 0" id="rule-save-bar" class="save-bar">
       <span>改了 {{ diff.length }} 项，还没保存</span>
@@ -224,6 +226,30 @@ async function confirmReset(): Promise<void> {
 </template>
 
 <style scoped>
+.rule-sections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.rule-sections > .panel {
+  margin-top: 0;
+}
+
+/* 宽屏排两列，免得名称、控件和来源隔得太远 */
+@media (min-width: 1700px) {
+  .rule-sections {
+    display: block;
+    columns: 2;
+    column-gap: 18px;
+  }
+
+  .rule-sections > .panel {
+    break-inside: avoid;
+    margin-bottom: 18px;
+  }
+}
+
 .rule-section {
   overflow: hidden;
 }
