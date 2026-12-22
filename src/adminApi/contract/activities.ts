@@ -19,6 +19,8 @@ export interface AdminApiActivityItem {
   closeAt?: string | undefined;
   /** 报名附加问题（写法同 `/activity set questions`）；没有就不带。 */
   questions?: string | undefined;
+  /** 开放报名并发卡片时，是否还要在群里 @全体成员（受总开关和每天 1 次限制）。 */
+  mentionAll: boolean;
 }
 
 /** 活动状态写动作。 */
@@ -31,6 +33,10 @@ export interface AdminApiActivityResult {
   groupId: string;
   status: string;
   message: string;
+  /** 开放时要求发卡片才有：各发布群的发送结果。 */
+  delivery?:
+    | { sent: AdminApiEntityRef[]; failed: AdminApiEntityRef[] }
+    | undefined;
 }
 
 /** 活动创建 / 绑定群的结果（P2 写）。 */
@@ -67,6 +73,8 @@ export interface AdminApiActivitiesWriters {
     code: string,
     action: AdminApiActivityAction,
     actorId: string,
+    /** 只对 `open` 有效：是否往发布群发活动卡片；缺省不发。 */
+    options?: { sendCards: boolean },
   ): Promise<AdminApiActivityResult>;
   exportActivityCsv(
     code: string,

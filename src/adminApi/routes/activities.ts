@@ -109,17 +109,22 @@ export function registerActivityRoutes(
     return { ok: true, ...result };
   });
 
-  /** 状态：`open | close | cancel`。 */
+  /** 状态：`open | close | cancel`；`open` 可带 `{ sendCards: true }`，同时往发布群发卡片。 */
   app.post("/api/activities/:code/:action", async (request) => {
     const writers = ctx.writers();
     const { code, action } = paramsOf<"code" | "action">(request);
     if (!isActivityAction(action)) {
       throw badRequest("动作只能是 open / close / cancel。");
     }
+    const { sendCards } = bodyOf(request);
+    if (sendCards !== undefined && typeof sendCards !== "boolean") {
+      throw badRequest("sendCards 只能是 true 或 false。");
+    }
     const result = await writers.setActivityStatus(
       code,
       action,
       ctx.actorOf(request),
+      { sendCards: action === "open" && sendCards === true },
     );
     return { ok: true, ...result };
   });

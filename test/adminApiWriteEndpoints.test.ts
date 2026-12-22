@@ -493,8 +493,24 @@ describe("管理 API 写端点（HTTP 层）", () => {
     expect(ok.statusCode).toBe(200);
     expect(writers.calls[0]).toEqual({
       method: "setActivityStatus",
-      args: ["A1", "open", "op1"],
+      args: ["A1", "open", "op1", { sendCards: false }],
     });
+
+    const open = async (payload: unknown, action = "open") =>
+      app.inject({
+        method: "POST",
+        url: `/api/activities/A1/${action}`,
+        headers: { cookie, "x-admin-request": "1" },
+        payload: payload as Record<string, unknown>,
+      });
+    expect((await open({ sendCards: "yes" })).statusCode).toBe(400);
+    expect(writers.calls).toHaveLength(1);
+    await open({ sendCards: true });
+    await open({ sendCards: true }, "close");
+    expect(writers.calls.slice(1).map((call) => call.args)).toEqual([
+      ["A1", "open", "op1", { sendCards: true }],
+      ["A1", "close", "op1", { sendCards: false }],
+    ]);
     await app.close();
   });
 

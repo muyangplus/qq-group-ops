@@ -233,6 +233,53 @@ describe("ActivitiesView", () => {
     fetch.restore();
   });
 
+  it("开放报名先列出要发往的群，可以改成只开放", async () => {
+    signIn(130);
+    const other = { kind: "group" as const, officialId: "g2", label: "50002" };
+    const fetch = stubFetch((call: StubbedCall) => {
+      if (call.path.startsWith("/api/activities/fields")) {
+        return { body: { fields: FIELDS } };
+      }
+      return call.method === "GET"
+        ? {
+            body: {
+              total: 1,
+              page: 1,
+              pageSize: 20,
+              items: [{ ...activityItem(20), boundGroups: [GROUP_REF, other] }],
+            },
+          }
+        : { body: { ok: true, status: "open", message: "已开放报名。" } };
+    });
+    const wrapper = await mountView();
+    const click = async (label: string): Promise<void> => {
+      await wrapper
+        .findAll("button")
+        .find((button) => button.text() === label)!
+        .trigger("click");
+      await flushPromises();
+    };
+    const writes = (): StubbedCall[] =>
+      fetch.calls.filter((call) => call.method !== "GET");
+
+    await click("开放报名");
+    expect(writes()).toHaveLength(0);
+    expect(wrapper.text()).toContain("发到 2 个群");
+    expect(wrapper.text()).toContain("50001、50002");
+    expect(wrapper.text()).not.toContain("@全体成员");
+    await click("开放并发卡片");
+    expect(writes()[0]).toMatchObject({
+      path: "/api/activities/ACT001/open",
+      body: { sendCards: true },
+    });
+
+    await click("开放报名");
+    await wrapper.findAll('input[type="radio"]')[1]!.setValue();
+    await click("只开放报名");
+    expect(writes()[1]).toMatchObject({ body: { sendCards: false } });
+    fetch.restore();
+  });
+
   it("附加问题逐题编辑，保存成指令写法", async () => {
     signIn(130);
     const fields = [

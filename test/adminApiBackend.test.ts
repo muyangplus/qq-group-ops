@@ -571,6 +571,22 @@ describe("createAdminApiBackend：活动与导出", () => {
     ]);
   });
 
+  it("要求发卡片但这个进程发不了：503，状态不变", async () => {
+    const { activity, backend } = harness();
+    activity.createActivity({
+      groupId: "g1",
+      title: "周末活动",
+      createdBy: "boss",
+      activityId: "a1",
+    });
+    const { code } = activity.getActivity("a1");
+
+    await expect(
+      backend.setActivityStatus(code, "open", "boss", { sendCards: true }),
+    ).rejects.toMatchObject({ statusCode: 503 });
+    expect(activity.getActivity("a1").status).toBe(ActivityStatus.Draft);
+  });
+
   it("活动不存在 / 没有权限：404 与 403", async () => {
     const { activity, backend } = harness();
     activity.createActivity({

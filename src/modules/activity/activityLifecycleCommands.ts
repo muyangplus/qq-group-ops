@@ -10,6 +10,7 @@ import {
 import type { RichMessage } from "../../bot/richMessages.js";
 import type { Activity } from "./activity.js";
 import {
+  isEnabled,
   withManagedActivity,
   type ActivityRequest,
   type EnabledContext,
@@ -27,6 +28,7 @@ import { activityManageNotice, configCardOf } from "./activityCardCommands.js";
 import { code as codeOf } from "./activityCards.js";
 import { formatGroupList } from "./activityFormat.js";
 import { activityNoticeCard, cardResult } from "./activityReplies.js";
+import type { ActivityContext } from "./context.js";
 
 /** 活动的生命周期操作：创建、发布、关闭、取消、重发卡片、释放名额。 */
 
@@ -75,6 +77,49 @@ export function handleActivityCreate(
   }
 }
 
+/** 往各绑定群发卡片的结果；`mentions` 只在活动开了「提醒@全体」时有。 */
+export interface ActivityAnnouncement extends GroupDelivery {
+  mentions?: EveryoneMentionReport | undefined;
+}
+
+/** 已开放的活动对群里发消息：卡片发到所有绑定群，再按设置 @全体（指令与后台共用）。 */
+async function announceOpenActivity(
+  ctx: EnabledContext,
+  opened: Activity,
+  operatorId: string,
+): Promise<ActivityAnnouncement> {
+  // 没有发送通道 = 所有绑定群都没发出去
+  const delivery = (await sendMemberCardToGroups(
+    ctx,
+    opened,
+    operatorId,
+    "publish",
+  )) ?? { sent: [], failed: ctx.activity.listBoundGroups(opened.activityId) };
+  const mentions = opened.mentionAll
+    ? await mentionEveryoneForActivity(ctx, opened, operatorId, delivery.sent)
+    : undefined;
+  return { ...delivery, mentions };
+}
+
+/**
+ * 管理后台「开放报名」选了发卡片时调用：群里收到的与指令一致，结果回给页面。
+ *
+ * 给订阅者的私信可能有很多条，不让页面等它发完（内部已兜住异常）。
+ */
+export async function announceActivityFromAdmin(
+  ctx: ActivityContext,
+  activityId: string,
+  operatorId: string,
+): Promise<ActivityAnnouncement | undefined> {
+  if (!isEnabled(ctx)) {
+    return undefined;
+  }
+  const opened = ctx.activity.getActivity(activityId);
+  const announcement = await announceOpenActivity(ctx, opened, operatorId);
+  void pushNewActivity(ctx, opened);
+  return announcement;
+}
+
 /** 发布：开放报名 → 卡片发到所有绑定群 → 私信操作者回执 → 私信订阅者。 */
 export async function publishActivity(
   ctx: EnabledContext,
@@ -88,17 +133,12 @@ export async function publishActivity(
       const { userId } = request;
       const { activityId } = activity;
       const opened = ctx.activity.openActivity(activityId);
-      // 没有发送通道 = 所有绑定群都没发出去
-      const { sent, failed } = (await sendMemberCardToGroups(
+      const { sent, failed, mentions } = await announceOpenActivity(
         ctx,
         opened,
         userId,
-        "publish",
-      )) ?? { sent: [], failed: ctx.activity.listBoundGroups(activityId) };
+      );
       const published = sent.length > 0 && failed.length === 0;
-      const mentions = opened.mentionAll
-        ? await mentionEveryoneForActivity(ctx, opened, userId, sent)
-        : undefined;
       await ctx.helpers
         .cardSender()
         ?.sendToUser(

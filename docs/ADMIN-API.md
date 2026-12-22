@@ -243,7 +243,8 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `GET /api/activities/fields` | 可改字段的清单与填写提示 |
 | `POST /api/activities { group, title }` | 新建草稿并绑定所属群，不会发消息 |
 | `PUT /api/activities/:code { field, value }` | 改一个字段，写法与 `/activity set` 相同，`clear` 表示清空 |
-| `POST /api/activities/:code/open`、`/close`、`/cancel` | 开放（向发布群发卡）、结束、取消 |
+| `POST /api/activities/:code/open { sendCards? }` | 开放报名。`sendCards: true` 时往所有发布群发活动卡片、私信订阅者，活动设了 `mentionAll` 时再 @全体，结果在 `delivery: { sent, failed }` 和 `message`；不传或 `false` 只改状态 |
+| `POST /api/activities/:code/close`、`/cancel` | 结束、取消 |
 | `POST /api/activities/:code/groups { group }` | 添加发布群，重复添加不报错 |
 | `DELETE /api/activities/:code/groups/:group` | 移除发布群；移除最后一个会回到所属群 |
 | `GET /api/activities/:code/export.csv` | 名单，默认清空学号、班级、学院和附加问题的答案；`full=1` 才带 |

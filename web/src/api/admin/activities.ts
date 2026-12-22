@@ -20,6 +20,8 @@ export interface AdminApiActivityItem {
   closeAt?: string;
   /** 报名附加问题，写法同 `/activity set questions`；没有时缺省。 */
   questions?: string;
+  /** 开放报名并发卡片时，是否还会在群里 @全体成员。 */
+  mentionAll?: boolean;
   group: AdminApiEntityRef;
   /** 发布 / 广播目标群；没有任何绑定行时回落到归属群，至少一项。 */
   boundGroups: AdminApiEntityRef[];
@@ -31,6 +33,8 @@ export interface AdminApiActivityResult {
   groupId: string;
   status: string;
   message: string;
+  /** 开放时选了发卡片才有：各发布群的发送结果。 */
+  delivery?: { sent: AdminApiEntityRef[]; failed: AdminApiEntityRef[] };
 }
 
 /** 活动创建 / 绑定 / 解绑的写结果（`activity` 是回读后的最新快照）。 */
@@ -87,9 +91,12 @@ export const activitiesApi = {
   setActivityStatus: (
     code: string,
     action: AdminApiActivityAction,
+    /** 只对 `open` 有效：`sendCards` 为 true 时往发布群发活动卡片。 */
+    options?: { sendCards: boolean },
   ): Promise<AdminApiActivityResult> =>
     api.post<AdminApiActivityResult>(
       `/api/activities/${encodeURIComponent(code)}/${action}`,
+      options,
     ),
 
   /** 活动字段目录：与指令层 `/activity set` 同一份字段表（登录即可读）。 */

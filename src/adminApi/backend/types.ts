@@ -4,6 +4,7 @@ import type { HealthRegistry } from "../../kernel/health.js";
 import type { TickSchedulerState } from "../../kernel/tickScheduler.js";
 import type { ActivityService } from "../../modules/activity/activity.js";
 import type { ActivityExportService } from "../../modules/activity/activityExport.js";
+import type { ActivityAnnouncement } from "../../modules/activity/activityLifecycleCommands.js";
 import type { ScheduledAnnouncementService } from "../../modules/announcements/scheduledAnnouncements.js";
 import type { AuditLogStore } from "../../modules/audit/audit.js";
 import type { ExportService } from "../../modules/audit/export.js";
@@ -72,6 +73,17 @@ export interface AdminApiBackendDeps {
         field: string,
         value: string,
       ) => Promise<{ ok: boolean; text: string }>)
+    | undefined;
+  /**
+   * 把刚开放的活动发到各绑定群（卡片、按设置 @全体、私信订阅者），与指令「开放报名」同一条路径。
+   *
+   * 活动模块没启用时返回 undefined；只读巡检进程不装配。
+   */
+  announceActivity?:
+    | ((
+        activityId: string,
+        operatorId: string,
+      ) => Promise<ActivityAnnouncement | undefined>)
     | undefined;
   /** 登录令牌仓储（`/api/status` 的 `activeTokens`）；内存模式为 undefined。 */
   adminTokens?: AdminTokenRepository | undefined;

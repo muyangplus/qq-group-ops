@@ -48,6 +48,7 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       "admin_api:activity_create": "新建活动",
       "admin_api:activity_update": "修改活动",
       "admin_api:activity_open": "开放报名",
+      "admin_api:activity_announce": "活动发到群里",
       "admin_api:activity_close": "结束报名",
       "admin_api:activity_cancel": "取消活动",
       "admin_api:activity_bind": "活动绑定群",
