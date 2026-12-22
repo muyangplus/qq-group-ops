@@ -159,7 +159,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 
 | 端点 | 说明 |
 |---|---|
-| `GET /api/pending` | 待审批列表，可按群过滤、分页；填过资料的申请人附 `profile`（学号打码） |
+| `GET /api/pending` | 待审批列表，可按群过滤、分页；填过资料的申请人附 `profile`（学号打码）；离开过本群的附 `left { at, byBot }`，`byBot` 为 `false` 表示 QQ 没说明原因 |
 | `POST /api/pending/:requestId/approve` | 通过。`:requestId` 可以是完整申请 ID 或 `#短码` |
 | `POST /api/pending/:requestId/reject { reason }` | 拒绝，`reason` 可留空 |
 | `POST /api/join/sync { group }` | 拉取官方申请队列，可重复执行 |
@@ -270,9 +270,10 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 
 ### 报表（E1-l）
 
-`GET /api/reports?group=&days=` 返回群活跃、审核量、活动报名、通知投递四块统计；`days` 为 1–90，默认 7，按本地日分组。
+`GET /api/reports?group=&days=` 返回群活跃、审核量、活动报名、通知投递、成员进出五块统计；`days` 为 1–90，默认 7，按本地日分组。
 `GET /api/reports/export.csv` 导出同一份数据。
 「群活跃」统计的是审批、处罚、报名、投递这类管理事件，**不是发言量**（见 ADR-0059）。
+成员进出是 `joined`、`left`（含机器人移出的）和 `totals.removed`（只算机器人移出的），不计入「群活跃」（见 ADR-0088）。
 
 ### 权限与身份（E1-m、E1-n）
 

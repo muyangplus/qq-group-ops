@@ -26,6 +26,14 @@ export interface AdminApiPendingItem {
   request: AdminApiEntityRef;
   /** 申请人资料摘要（学号已脱敏）；没填过资料时缺省。 */
   profile?: AdminApiProfileSummary;
+  /** 申请人最近一次离开这个群；没有记录时缺省。 */
+  left?: AdminApiDeparture;
+}
+
+export interface AdminApiDeparture {
+  at: string;
+  /** 是机器人移出的；为 `false` 时 QQ 没说明是自己退的还是被人移出的。 */
+  byBot: boolean;
 }
 
 export interface AdminApiJoinDecision {

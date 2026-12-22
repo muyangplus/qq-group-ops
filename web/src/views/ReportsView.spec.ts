@@ -42,6 +42,8 @@ const REPORT = {
       punishments: 1,
       registrations: 1,
       deliveries: 1,
+      joined: 3,
+      left: 1,
     },
   ],
   daily: [
@@ -54,6 +56,8 @@ const REPORT = {
       punishments: 1,
       registrations: 0,
       deliveries: 0,
+      joined: 0,
+      left: 0,
     },
     {
       date: "2026-10-02",
@@ -64,6 +68,8 @@ const REPORT = {
       punishments: 0,
       registrations: 1,
       deliveries: 1,
+      joined: 3,
+      left: 1,
     },
   ],
   totals: {
@@ -76,6 +82,9 @@ const REPORT = {
     waitlist: 0,
     deliveries: 1,
     deliveryFailed: 1,
+    joined: 3,
+    left: 1,
+    removed: 1,
     newActivities: 1,
     openActivities: 1,
   },
@@ -107,6 +116,8 @@ describe("ReportsView", () => {
     expect(wrapper.text()).toContain("2026-10-02".slice(5));
     expect(wrapper.text()).toContain("50001");
     expect(wrapper.text()).toContain("春游");
+    expect(wrapper.get(".members .stats").text()).toMatch(/进群\s*3\s*离群\s*1\s*其中机器人移出\s*1/u);
+    expect(wrapper.get(".members").text()).toContain("+2");
     expect(wrapper.text()).toContain("已满");
     // 两份导出链接：脱敏 + 含内部群 ID
     const links = wrapper.findAll("a.button").map((link) => link.attributes("href"));

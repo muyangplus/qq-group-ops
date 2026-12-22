@@ -4,6 +4,7 @@ import type { GroupConfigStore } from "../rules/groupConfig.js";
 import type { JoinApprovalService } from "./joinApproval.js";
 import type { JoinAuditService } from "./joinAudit.js";
 import type { JoinRequestSyncService } from "./joinAuditSync.js";
+import type { MemberChangeService } from "./memberChanges.js";
 import type { JoinRuleEvaluator } from "./joinRules.js";
 
 /** 入群申请推送端口：由通知模块实现（本模块不反向依赖它）。 */
@@ -24,6 +25,7 @@ export interface JoinContext {
   readonly configStore: GroupConfigStore;
   readonly joinApproval: JoinApprovalService;
   readonly joinSync: JoinRequestSyncService;
+  readonly memberChanges: MemberChangeService | undefined;
   readonly joinRules: JoinRuleEvaluator | undefined;
   readonly notifications: JoinRequestNotifier | undefined;
 }

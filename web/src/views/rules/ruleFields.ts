@@ -113,7 +113,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
       { field: "blockGroupNumbers", label: "拦群号", hint: "包括加群链接；机器人管的群的群号不算。", control: "toggle" },
       { field: "blockCards", label: "拦分享卡片", hint: "小程序、名片、图文和视频分享。", control: "toggle" },
       { field: "allowedHosts", label: "放行的网址", hint: "用逗号分隔，例如 docs.qq.com；子域名一起放行。", control: "list" },
-      { field: "adNewcomerDays", label: "只查进群不满", hint: "填 0 表示查所有人。查不到进群时间的（例如被邀请进群、进群较早）按老成员算，不查。", control: "number", unit: "天" },
+      { field: "adNewcomerDays", label: "只查进群不满", hint: "填 0 表示查所有人。查不到进群时间的（多半进群较早）按老成员算，不查。", control: "number", unit: "天" },
       { field: "adActions", label: "发广告后", control: "actions", options: PUNISH_ACTIONS },
     ],
   },

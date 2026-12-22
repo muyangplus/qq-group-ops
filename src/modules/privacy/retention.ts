@@ -2,6 +2,7 @@ import { getLogger } from "../../kernel/logger.js";
 import { valueOf, type Provider } from "../../kernel/provider.js";
 import type { AuditLogStore } from "../audit/audit.js";
 import type { JoinAuditService } from "../join/joinAudit.js";
+import type { MemberChangeService } from "../join/memberChanges.js";
 import type { ActivityNotificationService } from "../activity/activityNotifications.js";
 import type { PublicProfileService } from "../identity/publicProfiles.js";
 import type { PollService } from "../polls/pollService.js";
@@ -45,6 +46,8 @@ export interface RetentionRunResult {
   publicProfilesRemoved: number;
   /** 本次被清理的投票数（连同选票）；进行中的不清。 */
   pollsRemoved: number;
+  /** 本次被清理的群成员进出记录数。 */
+  memberChangesRemoved: number;
 }
 
 /**
@@ -76,6 +79,7 @@ export class RetentionService {
     private readonly appeals?: AppealService,
     private readonly publicProfiles?: PublicProfileService,
     private readonly polls?: PollService,
+    private readonly memberChanges?: MemberChangeService,
   ) {
     // 时钟只在测试里注入，构造时定下来就行（不随热配置变化）
     this.clock =
@@ -98,6 +102,7 @@ export class RetentionService {
       appealsRemoved: 0,
       publicProfilesRemoved: 0,
       pollsRemoved: 0,
+      memberChangesRemoved: 0,
     };
 
     const auditDays = valueOf(options.auditLogRetentionDays);
@@ -113,6 +118,8 @@ export class RetentionService {
       result.publicProfilesRemoved =
         (await this.publicProfiles?.pruneOlderThan(cutoff)) ?? 0;
       result.pollsRemoved = (await this.polls?.pruneOlderThan(cutoff)) ?? 0;
+      result.memberChangesRemoved =
+        (await this.memberChanges?.pruneOlderThan(cutoff)) ?? 0;
     }
     // §B7：消息原文的保留期是**按群**算的（群没显式设过就用平台默认值，`/config` 里那一项），
     // 所以要先问「哪些群还有原文」，再按各群生效值分别清 —— 清空原文后处罚记录仍保留。
@@ -148,7 +155,8 @@ export class RetentionService {
       result.messageExcerptsCleared > 0 ||
       result.appealsRemoved > 0 ||
       result.publicProfilesRemoved > 0 ||
-      result.pollsRemoved > 0
+      result.pollsRemoved > 0 ||
+      result.memberChangesRemoved > 0
     ) {
       log.info("retention cleanup finished", { ...result });
     } else {

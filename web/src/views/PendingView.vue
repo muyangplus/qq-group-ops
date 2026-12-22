@@ -25,6 +25,7 @@ import {
 import JoinBatch from "@/views/pending/JoinBatch.vue";
 import JoinActions from "@/views/pending/JoinActions.vue";
 import JoinDecision from "@/views/pending/JoinDecision.vue";
+import LeftBefore from "@/views/pending/LeftBefore.vue";
 
 /**
  * 待审批入群申请（E2-c）。
@@ -264,6 +265,7 @@ async function sync(): Promise<void> {
       </template>
       <!-- 申请人资料：卡片里填过的字段（学号已脱敏），一项不落；空资料明说「没填资料」 -->
       <template #extra="{ item }">
+        <p v-if="item.left" class="mb-2"><LeftBefore :left="item.left" /></p>
         <ul class="chips">
           <li v-for="tag in profileTags(item)" :key="tag" class="chip">{{ tag }}</li>
           <li v-if="!item.profile" class="chip hint">没填资料</li>
@@ -278,6 +280,14 @@ async function sync(): Promise<void> {
       <template #facts="{ item }">
         <dt>申请时间</dt>
         <dd>{{ formatDateTime(item.createdAt) }}</dd>
+        <template v-if="item.left">
+          <dt>上次离开</dt>
+          <dd>
+            {{ formatDateTime(item.left.at) }}，{{
+              item.left.byBot ? "被机器人移出" : "QQ 不说明是自己退的还是被移出的"
+            }}
+          </dd>
+        </template>
         <dt>申请短码</dt>
         <dd>{{ entityLabel(item.request, "—") }}</dd>
         <dt>申请 ID</dt>

@@ -30,6 +30,7 @@ import { JoinApprovalService } from "../modules/join/joinApproval.js";
 import { JoinAuditService } from "../modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../modules/join/joinAuditSync.js";
 import { JoinRuleEvaluator } from "../modules/join/joinRules.js";
+import { MemberChangeService } from "../modules/join/memberChanges.js";
 import { MessageGuardService } from "../modules/moderation/messageGuard.js";
 import { RuleEngine } from "../modules/moderation/ruleEngine.js";
 import { NotificationService } from "../modules/notifications/notifications.js";
@@ -81,9 +82,17 @@ export function createServices(
     repositories.platformSettings,
     writeQueue,
   );
+  const memberChanges = new MemberChangeService({
+    repository: repositories.memberChanges,
+    queue: writeQueue,
+  });
   const api = instrumentQQOfficialAPI(
     createOfficialApi(settings),
     getLogger("runtime"),
+    {
+      aroundRemoveMember: (groupId, userId, remove) =>
+        memberChanges.trackRemoval(groupId, userId, remove),
+    },
   );
   /** 运行模式：有机器人凭据就是 official，否则 fake（管理 API 的运维页也要显示它）。 */
   const mode: Runtime["mode"] =
@@ -208,6 +217,7 @@ export function createServices(
     display,
     configStore,
     joinRules,
+    memberChanges,
     notifyTopics,
     sender: richMessages,
   });
@@ -251,7 +261,14 @@ export function createServices(
     punishments,
     blacklist,
     {
-      joinedAt: (groupId, userId) => joinAudit.lastApprovedAt(groupId, userId),
+      // 进群事件从 ADR-0088 起才有记录，更早的看入群申请；都有时取较晚的
+      joinedAt: (groupId, userId) => {
+        const joined = memberChanges.lastJoinedAt(groupId, userId);
+        const approved = joinAudit.lastApprovedAt(groupId, userId);
+        return joined && approved
+          ? new Date(Math.max(joined.getTime(), approved.getTime()))
+          : (joined ?? approved);
+      },
       isKnownGroupNumber: (groupNumber) =>
         identityMap.resolveGroupId(groupNumber) !== undefined,
     },
@@ -345,6 +362,7 @@ export function createServices(
         publicProfiles.load(),
         notifications.load(),
         activityNotifications.load(),
+        memberChanges.load(),
         polls.load(),
       ]);
     },
@@ -360,6 +378,7 @@ export function createServices(
     richMessages,
     auditLog,
     joinAudit,
+    memberChanges,
     configStore,
     groupMessageMode,
     identityMap,

@@ -14,6 +14,7 @@ import type { EffectiveGroupConfig } from "../rules/groupConfig.js";
 import type { JoinContext } from "./context.js";
 import type { JoinRequest } from "./joinAudit.js";
 import { evaluateConfiguredJoinRules } from "./joinRules.js";
+import { departureLine } from "./memberChanges.js";
 import {
   canView,
   failureCard,
@@ -102,10 +103,15 @@ function requestLines(
   const code = ctx.helpers.displayRequest(request.requestId);
   const applicant = ctx.helpers.displayUser(request.userId);
   const opinion = reviewOpinion(ctx, request, config);
+  const left = ctx.memberChanges?.lastDeparture(
+    request.groupId,
+    request.userId,
+  );
   return [
     "",
     `**${escapeCardText(code)}** · 申请人：${escapeCardText(applicant)}`,
     `理由：${escapeCardText(request.reason) || "（未填写）"}`,
+    ...(left ? [departureLine(left)] : []),
     ...(opinion ? quoteCardLines(opinion) : []),
   ];
 }

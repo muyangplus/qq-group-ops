@@ -1,4 +1,5 @@
 import type { AuditRecord } from "../kernel/models.js";
+import type { MemberChange } from "../modules/join/memberChangeRepository.js";
 import type { NotificationDelivery } from "../modules/notifications/notificationRepository.js";
 import type { PunishmentRecord } from "../modules/sanctions/punishmentRepository.js";
 import type {
@@ -11,9 +12,9 @@ import type { AdminApiEntityRef } from "./entityRef.js";
 export { buildReportsCsv } from "./reportsCsv.js";
 
 /**
- * 统计报表（E5，非 AI 那半）：**只用已有记录做聚合，不新增埋点**。
+ * 统计报表（E5，非 AI 那半）：只用已有记录做聚合，不为报表另外埋点。
  *
- * 四块口径（ADR-0059）：
+ * 口径（ADR-0059，成员进出见 ADR-0088）：
  * - **群活跃** = 每天的「群内事件」合计：入群审批动作（通过 / 拒绝 / 超时）+ 处罚记录 +
  *   活动报名 + 通知投递。它是**管理事件量**，不是发言量 —— 库里没有消息计数表，
  *   我们不为了报表去加一张只增不减的埋点表；
@@ -22,7 +23,8 @@ export { buildReportsCsv } from "./reportsCsv.js";
  * - **活动报名** = 期间新增的报名记录（`ActivityRegistration.createdAt`）+ 当前候补数
  *   与活动状态；「报名数」与「期间新增」分开给，避免把历史报名算进本期；
  * - **通知投递** = `notification_deliveries` 行（入群申请推送；`sent` / `failed`），
- *   按天与按群聚合。
+ *   按天与按群聚合；
+ * - **成员进出** = QQ 通知的进群与离群次数，不计入「群活跃」。
  *
  * 分桶按**本地日**（`YYYY-MM-DD`），范围含起点与今天；没有事件的那天也补 0 行，
  * 这样图表与 CSV 都不会断档。
@@ -46,6 +48,8 @@ export interface AdminApiReportDailyPoint {
   punishments: number;
   registrations: number;
   deliveries: number;
+  joined: number;
+  left: number;
 }
 
 export interface AdminApiReportTotals {
@@ -60,6 +64,11 @@ export interface AdminApiReportTotals {
   waitlist: number;
   deliveries: number;
   deliveryFailed: number;
+  joined: number;
+  /** 离群次数，含机器人移出的。 */
+  left: number;
+  /** 其中机器人移出的次数。 */
+  removed: number;
   /** 期间新建的活动数。 */
   newActivities: number;
   /** 当前处于「报名中」的活动数。 */
@@ -75,6 +84,8 @@ export interface AdminApiReportGroupRow {
   punishments: number;
   registrations: number;
   deliveries: number;
+  joined: number;
+  left: number;
 }
 
 export interface AdminApiReportActivityRow {
@@ -124,6 +135,7 @@ export interface AdminApiReportsInput {
   /** 指定群 = 本群报表；`undefined` = 全量报表（调用方先判 240）。 */
   groupId?: string | undefined;
   audit: readonly AuditRecord[];
+  memberChanges: readonly MemberChange[];
   punishments: readonly PunishmentRecord[];
   activities: readonly Activity[];
   registrations: readonly ActivityRegistration[];
@@ -141,6 +153,8 @@ interface Bucket {
   punishments: number;
   registrations: number;
   deliveries: number;
+  joined: number;
+  left: number;
 }
 
 function emptyBucket(): Bucket {
@@ -151,6 +165,8 @@ function emptyBucket(): Bucket {
     punishments: 0,
     registrations: 0,
     deliveries: 0,
+    joined: 0,
+    left: 0,
   };
 }
 
@@ -281,6 +297,11 @@ function collectBuckets(
       add(delivery.createdAt, delivery.groupId, "deliveries");
     }
   }
+  for (const change of input.memberChanges) {
+    if (window.inScope(change.groupId) && window.inRange(change.at)) {
+      add(change.at, change.groupId, change.kind === "join" ? "joined" : "left");
+    }
+  }
   return { daily, perGroup };
 }
 
@@ -295,6 +316,8 @@ function dailyPointsOf(daily: Map<string, Bucket>): AdminApiReportDailyPoint[] {
       punishments: bucket.punishments,
       registrations: bucket.registrations,
       deliveries: bucket.deliveries,
+      joined: bucket.joined,
+      left: bucket.left,
     }))
     // 本地日期是 `YYYY-MM-DD`，字典序即时间序
     .sort((left, right) => left.date.localeCompare(right.date));
@@ -314,6 +337,8 @@ function groupRowsOf(
       punishments: bucket.punishments,
       registrations: bucket.registrations,
       deliveries: bucket.deliveries,
+      joined: bucket.joined,
+      left: bucket.left,
     }))
     .sort(
       (left, right) =>
@@ -348,6 +373,14 @@ function totalsOf(
         window.inScope(delivery.groupId) &&
         window.inRange(delivery.createdAt) &&
         delivery.status === "failed",
+    ).length,
+    joined: groups.reduce((sum, row) => sum + row.joined, 0),
+    left: groups.reduce((sum, row) => sum + row.left, 0),
+    removed: input.memberChanges.filter(
+      (change) =>
+        change.kind === "removed" &&
+        window.inScope(change.groupId) &&
+        window.inRange(change.at),
     ).length,
     newActivities: input.activities.filter(
       (activity) => window.inScope(activity.groupId) && window.inRange(activity.createdAt),

@@ -14,6 +14,7 @@ import type { ShortCodeService } from "../../modules/identity/shortCodes.js";
 import type { JoinApprovalService } from "../../modules/join/joinApproval.js";
 import type { JoinAuditService } from "../../modules/join/joinAudit.js";
 import type { JoinRequestSyncService } from "../../modules/join/joinAuditSync.js";
+import type { MemberChangeService } from "../../modules/join/memberChanges.js";
 import type {
   NotificationDeliveryRepository,
   NotificationSubscriptionRepository,
@@ -53,6 +54,8 @@ export interface AdminApiBackendDeps {
   permissions: PermissionService;
   auditLog: AuditLogStore;
   joinAudit: JoinAuditService;
+  /** 群成员进出：待审批里的「曾离开本群」与报表的进出人数。 */
+  memberChanges?: MemberChangeService | undefined;
   joinApproval: JoinApprovalService;
   configStore: GroupConfigStore;
   activity: ActivityService;
