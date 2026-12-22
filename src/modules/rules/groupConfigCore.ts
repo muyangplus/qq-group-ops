@@ -1,12 +1,8 @@
-import {
-  JoinDecisionMode,
-  JoinDecisionMode as JoinDecisionModeType,
-} from "../../kernel/enums.js";
+import { JoinDecisionMode } from "../../kernel/enums.js";
 
 /**
- * groupConfig 的类型、常量与纯函数（从 groupConfig.ts 拆出；主文件会原样再导出公开名字）。
+ * groupConfig 的类型、常量与纯函数（`groupConfig.ts` 会再导出其中的公开名字）。
  */
-
 
 /** 违规处理动作（§B2 多选重构 2026-09-26）：五个动作互相独立、可任意组合。 */
 export interface PunishActions {
@@ -76,11 +72,6 @@ export function describePunishActions(actions: PunishActions): string {
   return labels.join(" + ");
 }
 
-/** 动作集合是否为空（什么都不做）。 */
-export function isEmptyPunishActions(actions: PunishActions): boolean {
-  return PUNISH_ACTION_KEYS.every((key) => !actions[key]);
-}
-
 export interface GroupConfig {
   groupId: string;
   enabled?: boolean;
@@ -103,7 +94,7 @@ export interface GroupConfig {
    */
   punishActions?: PunishActions;
   /** 入群申请的决策模式。 */
-  joinDecision?: JoinDecisionModeType;
+  joinDecision?: JoinDecisionMode;
   /** 入群答案是否必须包含班级库中的班级。 */
   joinRequireClass?: boolean;
   /** 入群答案是否必须包含姓名。 */
@@ -128,35 +119,10 @@ export interface GroupConfig {
   welcomeMessage?: string;
 }
 
-export interface EffectiveGroupConfig {
-  groupId: string;
-  enabled: boolean;
-  joinAuditEnabled: boolean;
-  autoApproveJoin: boolean;
-  keywords: readonly string[];
-  regexRules: readonly string[];
-  userWhitelist: readonly string[];
-  wordFilterEnabled: boolean;
-  exportEnabled: boolean;
-  rawMessageRetentionDays: number;
-  muteDurationSeconds: number;
-  warningMessage: string;
-  punishActions: PunishActions;
-  joinDecision: JoinDecisionModeType;
-  joinRequireClass: boolean;
-  joinRequireName: boolean;
-  joinAnswerPattern: string;
-  joinReviewOpinion: boolean;
-  notifyAutoApproved: boolean;
-  allowColleges: readonly string[];
-  denyColleges: readonly string[];
-  allowYears: readonly string[];
-  denyYears: readonly string[];
-  /** 迎新开关与欢迎语（仅群内欢迎，不发私信）。 */
-  welcomeEnabled: boolean;
-  welcomeMessage: string;
-}
+/** 合并默认值之后的生效配置：每个字段都有值。 */
+export type EffectiveGroupConfig = Required<GroupConfig>;
 
+/** 局部覆盖：只写显式设置的字段，其余继承上一级。 */
 export type GroupConfigOverride = GroupConfig;
 
 /** 全局默认配置使用的保留 group id。 */
@@ -237,43 +203,40 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
   welcomeMessage: "欢迎 {成员} 加入本群！请先看看群规则，有问题可以问管理员。",
 };
 
+/** 列表类字段：写入时统一去空白、去重、排序。 */
+const LIST_FIELDS = [
+  "keywords",
+  "regexRules",
+  "userWhitelist",
+  "allowColleges",
+  "denyColleges",
+  "allowYears",
+  "denyYears",
+] as const satisfies readonly (keyof GroupConfigOverride)[];
+
+/** 去重、去空白并排序，保证内存态与数据库载入态顺序一致。 */
 export function normalizeKeywords(keywords: readonly string[]): string[] {
-  const unique = new Set<string>();
-  for (const keyword of keywords) {
-    const trimmed = keyword.trim();
-    if (trimmed.length > 0) {
-      unique.add(trimmed);
+  const trimmed = keywords.map((keyword) => keyword.trim());
+  return [...new Set(trimmed.filter((keyword) => keyword.length > 0))].sort();
+}
+
+/** 规范化已设置的列表字段，其余字段原样保留。 */
+export function normalizeLists<T extends GroupConfigOverride>(config: T): T {
+  const result = { ...config };
+  for (const field of LIST_FIELDS) {
+    const items = config[field];
+    if (items !== undefined) {
+      result[field] = normalizeKeywords(items);
     }
   }
-  return [...unique].sort();
+  return result;
 }
 
 export function normalizeOverride(override: GroupConfigOverride): GroupConfigOverride {
-  const actions = normalizePunishActions(override.punishActions);
+  const punishActions = normalizePunishActions(override.punishActions);
   return {
-    ...override,
-    ...(actions !== undefined ? { punishActions: actions } : {}),
-    ...(override.keywords !== undefined
-      ? { keywords: normalizeKeywords(override.keywords) }
-      : {}),
-    ...(override.regexRules !== undefined
-      ? { regexRules: normalizeKeywords(override.regexRules) }
-      : {}),
-    ...(override.userWhitelist !== undefined
-      ? { userWhitelist: normalizeKeywords(override.userWhitelist) }
-      : {}),
-    ...(override.allowColleges !== undefined
-      ? { allowColleges: normalizeKeywords(override.allowColleges) }
-      : {}),
-    ...(override.denyColleges !== undefined
-      ? { denyColleges: normalizeKeywords(override.denyColleges) }
-      : {}),
-    ...(override.allowYears !== undefined
-      ? { allowYears: normalizeKeywords(override.allowYears) }
-      : {}),
-    ...(override.denyYears !== undefined
-      ? { denyYears: normalizeKeywords(override.denyYears) }
-      : {}),
+    ...normalizeLists(override),
+    ...(punishActions !== undefined ? { punishActions } : {}),
   };
 }
 
@@ -319,42 +282,23 @@ export const PERSISTED_FIELD_ORDER: readonly (keyof GroupConfigOverride)[] =
   PERSISTED_CONFIG_FIELDS;
 
 export function cloneConfig(config: EffectiveGroupConfig): EffectiveGroupConfig {
-  return {
-    ...config,
-    punishActions: { ...config.punishActions },
-    keywords: [...config.keywords],
-    regexRules: [...config.regexRules],
-    userWhitelist: [...config.userWhitelist],
-    allowColleges: [...config.allowColleges],
-    denyColleges: [...config.denyColleges],
-    allowYears: [...config.allowYears],
-    denyYears: [...config.denyYears],
-  };
+  const clone = { ...config, punishActions: { ...config.punishActions } };
+  for (const field of LIST_FIELDS) {
+    clone[field] = [...config[field]];
+  }
+  return clone;
 }
 
-/** 把局部覆盖合并到全局默认配置上。 */
-export function mergeIntoDefault(
+/** 把局部覆盖叠到一份完整配置上；没设置（或动作集合无效）的字段沿用 `base`。 */
+export function applyOverride(
   base: EffectiveGroupConfig,
   override: GroupConfigOverride,
 ): EffectiveGroupConfig {
   return {
     ...base,
     ...slimOverride(override),
-    groupId: DEFAULT_GROUP_ID,
     punishActions:
       normalizePunishActions(override.punishActions) ?? base.punishActions,
-    keywords:
-      override.keywords !== undefined
-        ? normalizeKeywords(override.keywords)
-        : base.keywords,
-    regexRules:
-      override.regexRules !== undefined
-        ? normalizeKeywords(override.regexRules)
-        : base.regexRules,
-    userWhitelist:
-      override.userWhitelist !== undefined
-        ? normalizeKeywords(override.userWhitelist)
-        : base.userWhitelist,
   };
 }
 
@@ -448,6 +392,6 @@ export function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-export function isJoinDecisionMode(value: unknown): value is JoinDecisionModeType {
+export function isJoinDecisionMode(value: unknown): value is JoinDecisionMode {
   return (Object.values(JoinDecisionMode) as unknown[]).includes(value);
 }
