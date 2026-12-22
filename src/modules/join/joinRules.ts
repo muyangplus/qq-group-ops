@@ -1,8 +1,13 @@
 import { JoinDecisionMode } from "../../kernel/enums.js";
+import {
+  recognizeAnswer,
+  type RecognizedAnswer,
+} from "../profile/answerRecognizer.js";
 import type { ClassAliasService } from "../profile/classAliases.js";
 import type { EffectiveGroupConfig } from "../rules/groupConfig.js";
 import type { MemberRoster } from "../profile/memberRoster.js";
 import { renderJoinOpinion } from "./joinOpinion.js";
+import { applicantRejectReason } from "./joinRejectReason.js";
 
 export { JoinDecisionMode };
 
@@ -42,7 +47,7 @@ export interface JoinEvaluation {
   /** 审核意见；未开启或无需人工审核时为空字符串。 */
   opinion: string;
   /**
-   * 自动拒绝时写给**申请人**的理由。
+   * 写给**申请人**的拒绝理由；没有问题时为空。自动拒绝、以及审核员没写理由时用它。
    *
    * 只说缺什么、怎么改；不带审核意见，也不带自定义正则（否则等于把答案告诉对方）。
    */
@@ -78,7 +83,7 @@ export class JoinRuleEvaluator {
   }
 
   public evaluate(answer: string, settings: JoinRuleSettings): JoinEvaluation {
-    const recognized = this.recognize(answer);
+    const { recognized, detail } = this.recognize(answer);
     const pattern = settings.answerPattern?.trim() ?? "";
     const lists = rosterLists(settings);
     const hasLists = Object.values(lists).some((list) => list.length > 0);
@@ -90,15 +95,21 @@ export class JoinRuleEvaluator {
 
     const missing: string[] = [];
     let configIssue: string | undefined;
+    let patternMissed = false;
     if (settings.requireClass && !recognized.className) {
-      missing.push("班级");
+      missing.push(
+        detail?.certainty === "uncertain"
+          ? `班级（写的是「${detail.written ?? ""}」，对不上唯一的班级）`
+          : "班级",
+      );
     }
     if (settings.requireName && !recognized.name) {
-      missing.push("姓名");
+      missing.push(detail?.nameUncertain ? "姓名（认不准）" : "姓名");
     }
     if (pattern.length > 0) {
       const check = checkPattern(pattern, answer);
       missing.push(...check.missing);
+      patternMissed = check.missing.length > 0;
       configIssue = check.configIssue;
     }
     // 名单是硬约束：命中黑名单或不在白名单内一律拒绝，不能被自动通过类模式绕过
@@ -122,10 +133,15 @@ export class JoinRuleEvaluator {
     }
 
     const matched = configIssue === undefined && missing.length === 0;
-    const action =
+    const decided =
       violations.length > 0 && settings.mode !== JoinDecisionMode.Manual
         ? "reject"
         : decide(settings.mode, matched, configIssue);
+    // 拒绝不能靠猜：识别结果拿不准时交给人工
+    const action =
+      decided === "reject" && isDoubtful(settings, detail, hasLists)
+        ? "manual"
+        : decided;
     const result = {
       matched,
       ...recognized,
@@ -136,29 +152,46 @@ export class JoinRuleEvaluator {
     return {
       ...result,
       opinion: settings.opinionEnabled
-        ? renderJoinOpinion(answer, { ...result, hasRequirements })
+        ? renderJoinOpinion(answer, {
+            ...result,
+            hasRequirements,
+            inferredFrom:
+              detail?.certainty === "inferred" ? detail.written : undefined,
+          })
         : "",
       rejectReason:
-        action === "reject"
-          ? applicantRejectReason(settings, recognized, {
-              violated: violations.length > 0,
-              hasLists,
+        configIssue === undefined && (action === "reject" || missing.length > 0)
+          ? applicantRejectReason({
+              answer,
+              needClass: settings.requireClass || hasLists,
+              needName: settings.requireName,
+              detail,
+              violated: violatedFields(lists, recognized),
+              patternFailed: patternMissed,
             })
           : "",
     };
   }
 
   /** 从回答里识别班级与姓名。别名先展开成规范名（自定义正则仍匹配原始回答）。 */
-  private recognize(answer: string): Recognition {
+  private recognize(answer: string): {
+    recognized: Recognition;
+    detail: RecognizedAnswer | undefined;
+  } {
     const expanded =
       this.aliases?.expand(answer, ["class", "college"]) ?? answer;
-    const match = this.roster?.findClassIn(expanded);
+    const detail = this.roster
+      ? recognizeAnswer(this.roster, expanded)
+      : undefined;
     return {
-      className: match?.className,
-      name: this.roster?.extractName(expanded, match?.className),
-      major: match?.info?.major,
-      college: match?.info?.college,
-      year: match?.info?.year,
+      detail,
+      recognized: {
+        className: detail?.className,
+        name: detail?.name,
+        major: detail?.info?.major,
+        college: detail?.info?.college,
+        year: detail?.info?.year,
+      },
     };
   }
 }
@@ -200,26 +233,50 @@ function checkPattern(
   }
 }
 
-function applicantRejectReason(
+/** 班级是推断的、对不上唯一一个，或姓名认不准：据此拒绝可能误伤。 */
+function isDoubtful(
   settings: JoinRuleSettings,
-  recognized: Recognition,
-  { violated, hasLists }: { violated: boolean; hasLists: boolean },
-): string {
-  const absent = [
-    ...((settings.requireClass || (violated && hasLists)) &&
-    !recognized.className
-      ? ["班级"]
-      : []),
-    ...(settings.requireName && !recognized.name ? ["姓名"] : []),
-  ];
-  if (absent.length > 0) {
-    return `回答里没有识别到${absent.join("和")}，请写完整后重新申请。`;
-  }
-  if (violated) {
-    return "你的学院或年级不在本群的允许范围内。";
-  }
-  return "回答不符合本群的入群要求。";
+  detail: RecognizedAnswer | undefined,
+  hasLists: boolean,
+): boolean {
+  const usesClass = settings.requireClass || hasLists;
+  const classDoubtful =
+    detail?.certainty === "uncertain" || detail?.certainty === "inferred";
+  return (
+    (usesClass && classDoubtful) ||
+    (settings.requireName && detail?.nameUncertain === true)
+  );
 }
+
+/** 识别到了班级、但学院或年级不符合名单：告诉申请人是哪一项。 */
+function violatedFields(
+  lists: RosterLists,
+  recognized: Recognition,
+): Array<"学院" | "年级"> {
+  if (!recognized.className) {
+    return [];
+  }
+  const check = (part: Partial<RosterLists>): boolean =>
+    listViolations({ ...NO_LISTS, ...part }, recognized).length > 0;
+  return [
+    ...(check({
+      allowColleges: lists.allowColleges,
+      denyColleges: lists.denyColleges,
+    })
+      ? ["学院" as const]
+      : []),
+    ...(check({ allowYears: lists.allowYears, denyYears: lists.denyYears })
+      ? ["年级" as const]
+      : []),
+  ];
+}
+
+const NO_LISTS: RosterLists = {
+  allowColleges: [],
+  denyColleges: [],
+  allowYears: [],
+  denyYears: [],
+};
 
 /** 学院 / 年级取自班级库，只有识别到班级才有值。 */
 function listViolations(

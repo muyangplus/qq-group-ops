@@ -327,12 +327,84 @@ describe("JoinRuleEvaluator", () => {
 
     // 关掉审核意见也有理由
     expect(evaluator.evaluate("你好", settings).rejectReason).toBe(
-      "回答里没有识别到班级，请写完整后重新申请。",
+      "没有写班级。请写明班级后重新申请。",
     );
     const wrongPattern = evaluator.evaluate("材化2211", settings);
     expect(wrongPattern.action).toBe("reject");
-    expect(wrongPattern.rejectReason).toBe("回答不符合本群的入群要求。");
+    expect(wrongPattern.rejectReason).toBe("回答不符合入群问题的要求，请看清问题后重新申请。");
     // 不拒绝就没有理由
     expect(evaluator.evaluate("材化2211 暗号1", settings).rejectReason).toBe("");
+  });
+
+  describe("灵活识别与拒绝理由", () => {
+    const flexible = new JoinRuleEvaluator(
+      MemberRoster.fromIndex({
+        classes: ["软件工程2301", "材化2211"],
+        majors: ["软件工程", "材料化学"],
+        classInfo: {
+          软件工程2301: { major: "软件工程", college: "计算机学院", year: "2023" },
+          材化2211: { major: "材料化学", college: "化学学院", year: "2022" },
+        },
+      }),
+    );
+    const strict = {
+      ...classAndName,
+      mode: JoinDecisionMode.RejectOnMismatch,
+    };
+
+    it("简称唯一对得上时算满足要求，意见里写明是推断的", () => {
+      const result = flexible.evaluate("软工2301 张三", {
+        ...classAndName,
+        mode: JoinDecisionMode.ApproveOnMatch,
+      });
+      expect(result.action).toBe("approve");
+      expect(result.opinion).toContain("按「软工2301」推断");
+    });
+
+    it("拿不准的班级不自动拒绝，也不自动通过", () => {
+      for (const mode of [
+        JoinDecisionMode.RejectOnMismatch,
+        JoinDecisionMode.ApproveOnMatch,
+      ]) {
+        const result = flexible.evaluate("材花2211 张三", {
+          ...classAndName,
+          mode,
+        });
+        expect(result.action, mode).toBe("manual");
+        expect(result.opinion).toContain("写的是「材花2211」");
+      }
+    });
+
+    it("不凭推断出来的班级去拒绝", () => {
+      const lists = {
+        ...classAndName,
+        mode: JoinDecisionMode.ApproveOnMatch,
+        denyColleges: ["计算机学院"],
+      };
+      expect(flexible.evaluate("软工2301 张三", lists).action).toBe("manual");
+      const certain = flexible.evaluate("软件工程2301 张三", lists);
+      expect(certain.action).toBe("reject");
+      expect(certain.rejectReason).toBe(
+        "按你填写的班级，学院不在本群允许范围内。",
+      );
+      expect(
+        flexible.evaluate("软工2301 张三", {
+          ...classAndName,
+          mode: JoinDecisionMode.RejectOnMatch,
+        }).action,
+      ).toBe("manual");
+    });
+
+    it.each([
+      ["", "没有填写回答，请写明班级和姓名后重新申请。"],
+      ["让我进去", "没有写班级。请写明班级和姓名后重新申请。"],
+      ["材料化学 张三", "只写了专业或学院，没有写班级。请写明班级和姓名后重新申请。"],
+      ["材化0911 张三", "没有找到你写的班级。请写明班级和姓名后重新申请。"],
+      ["材化2211", "没有识别到姓名。请写明班级和姓名后重新申请。"],
+    ])("拒绝理由写明具体原因：%s", (answer, reason) => {
+      const result = flexible.evaluate(answer, strict);
+      expect(result.action).toBe("reject");
+      expect(result.rejectReason).toBe(reason);
+    });
   });
 });

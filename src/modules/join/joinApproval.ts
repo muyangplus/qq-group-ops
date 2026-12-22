@@ -6,7 +6,10 @@ import type {
   EffectiveGroupConfig,
   GroupConfigStore,
 } from "../rules/groupConfig.js";
-import type { JoinRuleEvaluator } from "./joinRules.js";
+import {
+  evaluateConfiguredJoinRules,
+  type JoinRuleEvaluator,
+} from "./joinRules.js";
 import {
   type JoinAuditService,
   JoinReviewConflictError,
@@ -178,6 +181,20 @@ export class JoinApprovalService {
       failureLog: "auto join decision failed, keeping manual review",
       logFields: { mode },
     });
+  }
+
+  /** 审核员没写拒绝理由时，按入群规则说明缺什么；规则看不出问题时为空。 */
+  public suggestRejectReason(requestId: string): string {
+    if (!this.joinRules || !this.joinAudit.has(requestId)) {
+      return "";
+    }
+    const { groupId, reason } = this.joinAudit.get(requestId);
+    return evaluateConfiguredJoinRules(
+      this.joinRules,
+      this.configStore.get(groupId),
+      reason,
+      false,
+    ).rejectReason;
   }
 
   public async approve(
