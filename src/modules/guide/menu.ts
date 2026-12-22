@@ -34,7 +34,7 @@ export const MENU_SECTIONS: readonly MenuSection[] = [
   "super",
 ];
 
-const SECTION_ALIASES: Record<string, MenuSection> = {
+const SECTION_ALIASES = new Map<string, MenuSection>(Object.entries({
   main: "main",
   menu: "main",
   主菜单: "main",
@@ -60,13 +60,13 @@ const SECTION_ALIASES: Record<string, MenuSection> = {
   operation: "ops",
   运营: "ops",
   活动运营: "ops",
-};
+} as const));
 
 export function findMenuSection(input: string | undefined): MenuSection | undefined {
   if (!input) {
     return undefined;
   }
-  return SECTION_ALIASES[input.trim().toLowerCase()];
+  return SECTION_ALIASES.get(input.trim().toLowerCase());
 }
 
 export interface MenuContext {

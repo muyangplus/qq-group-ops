@@ -3,6 +3,5 @@ export * from "./appealCards.js";
 export {
   describePunishmentActions,
   excerptLines,
-  formatDuration,
 } from "./cardParts.js";
 export * from "./punishmentCards.js";

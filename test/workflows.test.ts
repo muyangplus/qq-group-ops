@@ -352,6 +352,9 @@ describe("CI/CD 工作流审计", () => {
       const step = steps.find((item) => item.name === name);
       expect(step?.if, name).toBeUndefined();
     }
+    // 构建自证与部署来源写检出的 commit，不写工作流所在分支的
+    expect(text).not.toMatch(/process\.env\.GITHUB_SHA|\$\{GITHUB_SHA\}/u);
+    expect(text).toContain("DEPLOY_SHA: ${{ steps.commit.outputs.sha }}");
     // 查 CI 结论需要 actions: read（最小权限：仍然没有写权限）
     const permissions = cdWorkflow!.doc.permissions as Record<string, unknown>;
     expect(permissions.contents).toBe("read");

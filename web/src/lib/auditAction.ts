@@ -36,6 +36,8 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       "admin_api:appeal_reject": "驳回申诉",
       "blacklist:add:group": "加入本群黑名单",
       "blacklist:add:global": "加入全局黑名单",
+      "blacklist:remove:group": "解除本群黑名单",
+      "blacklist:remove:global": "解除全局黑名单",
       "admin_api:blacklist_add": "加入黑名单",
       "admin_api:blacklist_remove": "解除黑名单",
     },

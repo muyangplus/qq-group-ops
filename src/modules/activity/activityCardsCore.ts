@@ -57,6 +57,7 @@ export interface ActivityStatsLike {
     activity: Activity,
     registrations: readonly ActivityRegistration[],
     profiles?: ReadonlyMap<string, UserProfile> | undefined,
+    waitlistCount?: number,
   ): Promise<Buffer | undefined>;
   /** 把渲染好的 PNG 发到活动群；失败返回 `{ ok: false }`，调用方降级。 */
   sendImageToGroup?(
@@ -174,13 +175,15 @@ export function commandButton(
   id: string,
   label: string,
   command: string,
-  options: { style?: CardButtonStyle | undefined } = {},
+  /** `fillOnly`：指令还缺参数，只填进输入框，不直接发送。 */
+  options: { style?: CardButtonStyle | undefined; fillOnly?: boolean } = {},
 ): CardButton {
   return {
     id,
     label,
     command,
     permission: { type: 2 },
+    ...(options.fillOnly ? { fillOnly: true } : {}),
     ...(options.style !== undefined ? { style: options.style } : {}),
   };
 }

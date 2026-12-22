@@ -51,7 +51,8 @@ ORDER BY activity_id ASC, user_id ASC, kind ASC
 const UPSERT_SQL = `
 INSERT INTO activity_notifications (activity_id, user_id, kind, created_at)
 VALUES ($1, $2, $3, $4)
-ON CONFLICT (activity_id, user_id, kind) DO NOTHING
+ON CONFLICT (activity_id, user_id, kind) DO UPDATE SET
+  created_at = EXCLUDED.created_at
 `.trim();
 
 const COUNT_SINCE_SQL = `
@@ -108,7 +109,8 @@ function toKind(value: string): ActivityNotificationKind {
     value === "changed" ||
     value === "cancelled" ||
     value === "promoted" ||
-    value === "full"
+    value === "full" ||
+    value === "remind"
     ? value
     : "changed";
 }

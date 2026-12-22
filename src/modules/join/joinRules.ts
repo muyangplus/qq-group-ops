@@ -136,7 +136,9 @@ export class JoinRuleEvaluator {
     const decided =
       violations.length > 0 && settings.mode !== JoinDecisionMode.Manual
         ? "reject"
-        : decide(settings.mode, matched, configIssue);
+        : hasLists && !this.roster
+          ? "manual" // 没有班级库就查不了名单，自动通过也不能放行
+          : decide(settings.mode, matched, configIssue);
     // 拒绝不能靠猜：识别结果拿不准时交给人工
     const action =
       decided === "reject" && isDoubtful(settings, detail, hasLists)
