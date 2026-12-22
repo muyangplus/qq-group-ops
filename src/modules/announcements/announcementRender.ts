@@ -91,6 +91,7 @@ export function renderAnnouncementPreview(
       : ["", "⚠️ 定时发言的**总开关**关着，这条任务不会触发。"]),
     "",
     "**即将发出的内容**：",
+    ...(content.image ? ["（先发一张图片）"] : []),
     content.text,
     ...(content.quote !== undefined ? quoteCardLines(content.quote) : []),
   ];
@@ -108,6 +109,9 @@ function settingLines(options: AnnouncementPreviewOptions): string[] {
     `**形态**：${shape}${buttons.length > 0 ? ` + ${buttons.length} 个按钮` : ""}`,
     `**状态**：${enabled ? "已启用" : "已停用"}`,
   ];
+  if (content.image) {
+    lines.push(`**图片**：${Math.ceil(content.image.bytes / 1_024)} KB，在管理后台看和换`);
+  }
   if (quote !== undefined) {
     lines.push(`**引用块**：${quote.split("\n")[0] ?? ""}`);
   }

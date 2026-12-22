@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AdminApiAnnouncementItem } from "@/api/admin";
+import { announcementImageUrl } from "@/api/admin/announcements";
 import DetailFold from "@/components/DetailFold.vue";
 import PopMenu from "@/components/PopMenu.vue";
 import { entityLabel } from "@/lib/entity";
@@ -17,6 +18,9 @@ const emit = defineEmits<{
 
 function shapeOf(item: AdminApiAnnouncementItem): string {
   const parts = [item.mode === "card" ? "卡片" : "纯文本"];
+  if (item.image) {
+    parts.push("图片");
+  }
   if (item.quote !== undefined) {
     parts.push("引用块");
   }
@@ -37,6 +41,9 @@ function shapeOf(item: AdminApiAnnouncementItem): string {
         <div class="content">
           <p v-if="item.mode === 'card' && item.title" class="strong">{{ item.title }}</p>
           <p class="body">{{ item.text }}</p>
+          <a v-if="item.image" :href="announcementImageUrl(item)" target="_blank" rel="noopener">
+            <img :src="announcementImageUrl(item)" alt="随发言一起发的图片" class="thumb" loading="lazy" />
+          </a>
           <p class="muted-text">{{ shapeOf(item) }}</p>
         </div>
 
@@ -126,6 +133,13 @@ function shapeOf(item: AdminApiAnnouncementItem): string {
 .body {
   overflow-wrap: anywhere;
   white-space: pre-line;
+}
+
+.thumb {
+  max-width: 160px;
+  max-height: 96px;
+  margin: 6px 0;
+  object-fit: contain;
 }
 
 @media (max-width: 1080px) {

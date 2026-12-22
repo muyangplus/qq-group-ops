@@ -19,6 +19,8 @@ const content = (input: AnnouncementContentInput): PatchResult => ({
   patch: { content: input },
 });
 
+const CLEAR_WORDS = new Set(["clear", "-", "清空"]);
+
 /** `set` 支持的字段（含中文别名）→ 解析函数。 */
 const FIELD_PARSERS: ReadonlyMap<string, FieldParser> = new Map(
   (
@@ -30,6 +32,7 @@ const FIELD_PARSERS: ReadonlyMap<string, FieldParser> = new Map(
       [["mode", "形态"], parseMode],
       [["ref", "引用回复"], parseReference],
       [["btn", "按钮"], parseButtons],
+      [["image", "图片"], parseImage],
     ] satisfies [string[], FieldParser][]
   ).flatMap(([names, parser]) =>
     names.map((name): [string, FieldParser] => [name, parser]),
@@ -45,7 +48,7 @@ export function toPatch(
   const parser = FIELD_PARSERS.get(field);
   if (!parser) {
     return fail(
-      `不认识的字段「${field}」。可用：cron / text / title / quote / mode / ref / btn` +
+      `不认识的字段「${field}」。可用：cron / text / title / quote / mode / ref / btn / image` +
         `（例：/announce set 1 cron=0 9 * * *）`,
     );
   }
@@ -77,10 +80,17 @@ function parseReference(value: string): PatchResult {
   return fail("引用回复要写 on / off。");
 }
 
+/** 指令里收不到图片文件，只能去掉。 */
+function parseImage(value: string): PatchResult {
+  return CLEAR_WORDS.has(value.toLowerCase())
+    ? content({ image: null })
+    : fail("图片要在管理后台「定时发言」页上传；这里只能用 image=clear 去掉。");
+}
+
 /** `btn=` 的值：`<按钮文字> <指令>` 追加一个；`clear` / `-` 清空。 */
 function parseButtons(value: string, task: ScheduledAnnouncement): PatchResult {
   const trimmed = value.trim();
-  if (["clear", "-", "清空"].includes(trimmed.toLowerCase())) {
+  if (CLEAR_WORDS.has(trimmed.toLowerCase())) {
     return content({ buttons: [] });
   }
   // 值已去掉首尾空白，所以只要中间有空白，两边就都非空

@@ -2,20 +2,23 @@ import { getLogger } from "../../kernel/logger.js";
 import {
   ANNOUNCEMENT_NEXT_TIMES,
   DEFAULT_ANNOUNCEMENT_HOURLY_LIMIT,
+  type AnnouncementMutationResult,
   type ScheduledAnnouncement,
   type ScheduledAnnouncementService,
+  imageMimeOf,
   minuteKeyOf,
   nextTimesOfCron,
   parseCronExpression,
 } from "../../modules/announcements/scheduledAnnouncements.js";
 import type {
   AdminApiAnnouncementItem,
+  AdminApiAnnouncementResult,
   AdminApiAnnouncementsReaders,
   AdminApiAnnouncementsView,
   AdminApiAnnouncementsWriters,
 } from "../contract/index.js";
 import type { AdminApiEntities } from "../entityRef.js";
-import { badRequest } from "../errors.js";
+import { badRequest, notFound } from "../errors.js";
 import { requireService, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
@@ -66,6 +69,22 @@ export function createAnnouncementsBackend(
     }
     requireGroupAdmin(input.actorId, task.groupId, action);
     return { service, task };
+  };
+
+  const imageResult = (
+    result: AnnouncementMutationResult,
+    message: string,
+  ): AdminApiAnnouncementResult => {
+    if (!result.ok) {
+      throw badRequest(result.error);
+    }
+    const task = result.announcement;
+    return {
+      ok: true,
+      message,
+      announcement: announcementItemOf({ task, entities }),
+      announcements: announcementsView(task.groupId),
+    };
   };
 
   return {
@@ -136,6 +155,31 @@ export function createAnnouncementsBackend(
         announcement: announcementItemOf({ task: updated.announcement, entities }),
         announcements: announcementsView(task.groupId),
       };
+    },
+
+    setAnnouncementImage: async (input) => {
+      const { service } = requireTask(input, "修改定时发言");
+      return imageResult(
+        await service.setImage(input.id, input.data, input.actorId),
+        "图片已保存。",
+      );
+    },
+
+    removeAnnouncementImage: async (input) => {
+      const { service } = requireTask(input, "修改定时发言");
+      return imageResult(
+        service.update(input.id, { content: { image: null } }, input.actorId),
+        "图片已去掉。",
+      );
+    },
+
+    announcementImage: async (input) => {
+      const { service } = requireTask(input, "查看定时发言的图片");
+      const image = await service.readImage(input.id);
+      if (!image) {
+        throw notFound("图片不在了，请重新上传。");
+      }
+      return { contentType: imageMimeOf(image.file), data: image.data };
     },
 
     /** 删除一条（本群 130）：不可逆，界面要二次确认。 */
@@ -214,6 +258,7 @@ export function announcementItemOf(options: {
       command: button.command,
       reply: button.reply === true,
     })),
+    ...(task.content.image ? { image: task.content.image } : {}),
     reference: task.content.reference,
     nextTimes: nextTimesOfCron(task.cron, now, ANNOUNCEMENT_NEXT_TIMES).map(
       minuteKeyOf,

@@ -12,6 +12,7 @@ export const ANNOUNCE_USAGE = [
   "  /announce set <编号> quote=要引用的原文    加引用块（Markdown 引用段落）",
   "  /announce set <编号> btn=查看 /activity   加按钮（最多 5 个；btn=clear 清空）",
   "  /announce set <编号> ref=on              发送时引用回复上一条机器人消息（尽力而为）",
+  "  /announce set <编号> image=clear          去掉图片（图片在管理后台上传）",
   "  /announce on|off <编号>                  启用 / 停用",
   "  /announce show <编号>                    预览（含**后五次执行时间**）",
   "  /announce send <编号>                    立即发一条试试（计入每小时上限）",

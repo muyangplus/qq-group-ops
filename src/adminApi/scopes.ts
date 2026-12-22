@@ -125,6 +125,7 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "GET", url: "/api/identities", scope: "read:identity" },
   { method: "GET", url: "/api/tokens", scope: "read:token" },
   { method: "GET", url: "/api/scheduled-announcements", scope: "read:announce" },
+  { method: "GET", url: "/api/scheduled-announcements/:id/image", scope: "read:announce" },
   { method: "GET", url: "/api/activities", scope: "read:activity" },
   { method: "GET", url: "/api/activities/fields", scope: "read:activity" },
   { method: "GET", url: "/api/activities/:code/export.csv", scope: "read:activity" },
@@ -159,6 +160,8 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "POST", url: "/api/scheduled-announcements", scope: "write:announce" },
   { method: "PUT", url: "/api/scheduled-announcements/:id", scope: "write:announce" },
   { method: "DELETE", url: "/api/scheduled-announcements/:id", scope: "write:announce" },
+  { method: "POST", url: "/api/scheduled-announcements/:id/image", scope: "write:announce" },
+  { method: "DELETE", url: "/api/scheduled-announcements/:id/image", scope: "write:announce" },
   { method: "POST", url: "/api/scheduled-announcements/:id/send", scope: "write:announce" },
   // 部署回滚（ADR-0065）：与卡片上的「回滚上一版」同一套安装器
   { method: "POST", url: "/api/deploy/rollback", scope: "write:deploy" },
