@@ -1,8 +1,10 @@
 import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import { getLogger, type Logger } from "../kernel/logger.js";
 
@@ -18,6 +20,7 @@ import { getLogger, type Logger } from "../kernel/logger.js";
  *   —— 这是 SPA 的标准做法（等价于 `try_files $uri $uri/ /index.html`）；
  *   **带扩展名的请求不回退**，避免 `GET /assets/missing.js` 拿到一坨 HTML；
  * - 站点目录不存在就**完全不注册**（没构建前端 / 老部署的行为不变：404 + 一句提示）；
+ * - 文本类文件（脚本、样式、页面等）在浏览器支持时用 gzip 发送，压缩结果留在内存里复用；
  * - 路径穿越（`..`、绝对路径、NUL 字节）全部挡掉。
  *
  * 想继续交给 nginx 托管也完全没问题：把 `ADMIN_API_WEB_DIR` 留空即可。
@@ -51,6 +54,25 @@ const MIME_TYPES: Record<string, string> = {
   ".webmanifest": "application/manifest+json",
 };
 
+const gzipAsync = promisify(gzip);
+
+/** 值得压缩的文本类文件；图片与 woff 字体本身已压缩，再压只费 CPU。 */
+const COMPRESSIBLE = new Set([
+  ".html",
+  ".js",
+  ".mjs",
+  ".css",
+  ".json",
+  ".map",
+  ".svg",
+  ".ttf",
+  ".txt",
+  ".webmanifest",
+]);
+
+/** 小于这个大小（字节）的文件一个网络包就能发完，不压缩。 */
+const MIN_COMPRESS_BYTES = 1024;
+
 /** 注册成功返回 `true`；目录不存在（没构建前端）或显式留空时返回 `false`。 */
 export function registerWebUi(app: FastifyInstance, options: WebUiOptions): boolean {
   const log = options.logger ?? getLogger("admin-api");
@@ -69,8 +91,9 @@ export function registerWebUi(app: FastifyInstance, options: WebUiOptions): bool
     return false;
   }
 
+  const gzipped = new GzipCache();
   const handler = async (
-    request: { method: string; raw: { url?: string | undefined } },
+    request: FastifyRequest,
     reply: FastifyReply,
   ): Promise<unknown> => {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -103,13 +126,13 @@ export function registerWebUi(app: FastifyInstance, options: WebUiOptions): bool
 
     const file = await pickFile(candidate, limit);
     if (file) {
-      return sendFile(reply, request.method === "HEAD", file, root, log);
+      return sendFile(request, reply, file, root, gzipped, log);
     }
     // 导航请求（无扩展名）回退 index.html；带扩展名的按 404 处理
     if (extname(decoded).length === 0) {
       const index = await pickFile(join(root, "index.html"), limit);
       if (index) {
-        return sendFile(reply, request.method === "HEAD", index, root, log);
+        return sendFile(request, reply, index, root, gzipped, log);
       }
     }
     return reply.callNotFound();
@@ -147,21 +170,69 @@ async function pickFile(path: string, limit: number): Promise<string | undefined
   return undefined;
 }
 
+/**
+ * 压缩结果按文件路径缓存，内容变了（重新部署前端）就重新压。
+ *
+ * 每次仍会读原文件并比对内容，所以不会发出旧内容；条目数不超过站点目录里的文件数。
+ */
+class GzipCache {
+  private readonly entries = new Map<string, { source: Buffer; packed: Promise<Buffer> }>();
+
+  get(file: string, source: Buffer): Promise<Buffer> {
+    const cached = this.entries.get(file);
+    if (cached?.source.equals(source)) {
+      return cached.packed;
+    }
+    const packed = gzipAsync(source);
+    this.entries.set(file, { source, packed });
+    return packed;
+  }
+}
+
+/** 客户端是否接受 gzip：认 `q=0`（明确拒绝）与 `*`；点名的 gzip 优先于 `*`。 */
+function acceptsGzip(header: string | string[] | undefined): boolean {
+  let wildcard = false;
+  for (const part of String(header ?? "").toLowerCase().split(",")) {
+    const [name = "", ...params] = part.split(";").map((piece) => piece.trim());
+    const q = params.find((param) => param.startsWith("q="));
+    const accepted = q === undefined || Number(q.slice(2)) > 0;
+    if (name === "gzip") {
+      return accepted;
+    }
+    if (name === "*") {
+      wildcard = accepted;
+    }
+  }
+  return wildcard;
+}
+
 async function sendFile(
+  request: FastifyRequest,
   reply: FastifyReply,
-  headOnly: boolean,
   file: string,
   root: string,
+  gzipped: GzipCache,
   log: Logger,
 ): Promise<unknown> {
   try {
-    const body = await readFile(file);
+    const source = await readFile(file);
+    const compressible =
+      source.length >= MIN_COMPRESS_BYTES && COMPRESSIBLE.has(extname(file).toLowerCase());
+    const useGzip = compressible && acceptsGzip(request.headers["accept-encoding"]);
+    const body = useGzip ? await gzipped.get(file, source) : source;
     reply.header(
       "content-type",
       MIME_TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
     );
     reply.header("cache-control", cacheControl(file, root));
-    return headOnly ? reply.send() : reply.send(body);
+    if (compressible) {
+      // 没压缩的那份也要带，否则中间缓存会把它发给所有人
+      reply.header("vary", "Accept-Encoding");
+    }
+    if (useGzip) {
+      reply.header("content-encoding", "gzip");
+    }
+    return request.method === "HEAD" ? reply.send() : reply.send(body);
   } catch (error) {
     log.warn("admin web ui read failed", {
       file,
