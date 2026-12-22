@@ -1,8 +1,9 @@
 import { getLogger } from "../../kernel/logger.js";
 import type { AuditRecord } from "../../kernel/models.js";
 import type { AdminApiAuditRecord, AdminApiAuditWriters } from "../contract/index.js";
+import { selectAuditRecords } from "../auditFilters.js";
 import type { AdminApiEntities } from "../entityRef.js";
-import { requireService, type AdminApiBackendContext } from "./context.js";
+import { requireService, sliceOf, type AdminApiBackendContext } from "./context.js";
 import type { AdminApiBackend } from "./types.js";
 
 const log = getLogger("admin-api");
@@ -10,7 +11,7 @@ const log = getLogger("admin-api");
 export function createAuditBackend(
   ctx: AdminApiBackendContext,
 ): AdminApiAuditWriters &
-  Pick<AdminApiBackend, "audit" | "auditDenied"> {
+  Pick<AdminApiBackend, "audit" | "auditPage" | "auditDenied"> {
   const {
     deps,
     entities,
@@ -21,9 +22,22 @@ export function createAuditBackend(
 
   return {
     audit: async () =>
-      [...deps.auditLog.all()]
-        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
-        .map((record) => auditRecordOf(record, entities)),
+      latestFirst(deps.auditLog.all()).map((record) =>
+        auditRecordOf(record, entities),
+      ),
+
+    auditPage: async (filters, range) => {
+      const records = selectAuditRecords(deps.auditLog.all(), filters, {
+        actor: (record) => entities.user(record.actorId),
+        target: (record) =>
+          record.targetUserId === undefined
+            ? undefined
+            : entities.user(record.targetUserId),
+      });
+      return sliceOf(latestFirst(records), range, (record) =>
+        auditRecordOf(record, entities),
+      );
+    },
 
     auditDenied: (input) => {
       audit({
@@ -88,6 +102,13 @@ export function createAuditBackend(
       };
     },
   };
+}
+
+/** 新 → 旧；同一时刻的保持写入顺序。 */
+function latestFirst(records: readonly AuditRecord[]): AuditRecord[] {
+  return [...records].sort(
+    (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+  );
 }
 
 /** 审计记录 → API 形状（机器人进程与只读巡检共用）。 */

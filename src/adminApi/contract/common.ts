@@ -1,3 +1,15 @@
+/** 列表里要取的一段：跳过 `offset` 条，最多 `limit` 条。 */
+export interface AdminApiRange {
+  offset: number;
+  limit: number;
+}
+
+/** 列表里的一段，外加符合条件的总条数。 */
+export interface AdminApiSlice<T> {
+  total: number;
+  items: T[];
+}
+
 /** 活动名单 CSV。 */
 export interface AdminApiCsvExport {
   filename: string;

@@ -10,7 +10,7 @@ import type {
   AdminApiSanctionsWriters,
 } from "../contract/index.js";
 import { conflict, notFound } from "../errors.js";
-import { requireService, truncate, type AdminApiBackendContext } from "./context.js";
+import { requireService, sliceOf, truncate, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
 
@@ -149,19 +149,27 @@ export function createSanctionsBackend(
     await notifier.notifyAppealHandled(appeal, punishment, accepted, actorId);
   };
 
+  /** 符合条件的处罚记录（新 → 旧）。 */
+  const selectPunishments = (options: {
+    group?: string | undefined;
+    status?: string | undefined;
+  }): PunishmentRecord[] => {
+    const service = requirePunishments();
+    const records =
+      options.group === undefined
+        ? service.listAll()
+        : service.listByGroup(options.group, Number.MAX_SAFE_INTEGER);
+    return options.status === undefined
+      ? records
+      : records.filter((record) => record.status === options.status);
+  };
+
   return {
-    punishments: async (options) => {
-      const service = requirePunishments();
-      const records =
-        options.group === undefined
-          ? service.listAll()
-          : service.listByGroup(options.group, Number.MAX_SAFE_INTEGER);
-      const filtered =
-        options.status === undefined
-          ? records
-          : records.filter((record) => record.status === options.status);
-      return filtered.map(punishmentItem);
-    },
+    punishments: async (options) =>
+      selectPunishments(options).map(punishmentItem),
+
+    punishmentPage: async (options, range) =>
+      sliceOf(selectPunishments(options), range, punishmentItem),
 
     appeals: async (options) => {
       const service = requireAppeals();

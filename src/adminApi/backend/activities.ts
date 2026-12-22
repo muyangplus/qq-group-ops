@@ -43,7 +43,7 @@ export function createActivitiesBackend(
     const activity = deps.activity.getActivity(activityId);
     return activityItemOf(activity, {
       code: activity.code,
-      registered: deps.activity.listRegistrations(activityId).length,
+      registered: deps.activity.countRegistrations(activityId),
       boundGroupIds: deps.activity.listBoundGroups(activityId),
       entities,
     });

@@ -59,7 +59,12 @@ export class MessageJudge {
   /** 按群缓存的规则引擎，避免每条消息都重建；关键词 / 正则变化时自动失效。 */
   private readonly engines = new Map<
     string,
-    { key: string; engine: RuleEngine }
+    {
+      keywords: readonly string[];
+      regexRules: readonly string[];
+      key: string;
+      engine: RuleEngine;
+    }
   >();
 
   public constructor(
@@ -84,7 +89,7 @@ export class MessageJudge {
     if (matches.length === 0) {
       return { hit: false, reason: "no_match" };
     }
-    const action = engine.highestAction(message.content);
+    const action = RuleEngine.highestOf(matches);
     return { hit: true, action, matches, plan: planFor(action, config), config };
   }
 
@@ -106,9 +111,16 @@ export class MessageJudge {
 
   /** 静态规则 + 本群关键词 + 本群正则（§B1）合并成一个引擎。 */
   private engineFor(config: EffectiveGroupConfig): RuleEngine {
-    const key = `${config.keywords.join("\u0000")}\u0001${config.regexRules.join("\u0000")}`;
+    const { keywords, regexRules } = config;
     const cached = this.engines.get(config.groupId);
+    // 配置没改过时，两份列表还是同一个数组：不用再拼整份关键词去比较
+    if (cached?.keywords === keywords && cached.regexRules === regexRules) {
+      return cached.engine;
+    }
+    const key = `${config.keywords.join("\u0000")}\u0001${config.regexRules.join("\u0000")}`;
     if (cached?.key === key) {
+      cached.keywords = keywords;
+      cached.regexRules = regexRules;
       return cached.engine;
     }
     const engine = new RuleEngine([
@@ -116,7 +128,7 @@ export class MessageJudge {
       ...RuleEngine.fromKeywords(config.keywords).rules,
       ...RuleEngine.fromRegex(config.regexRules).rules,
     ]);
-    this.engines.set(config.groupId, { key, engine });
+    this.engines.set(config.groupId, { keywords, regexRules, key, engine });
     return engine;
   }
 }
