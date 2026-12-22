@@ -6,6 +6,7 @@ import { RULE_KEYWORD_MAX_LENGTH } from "./ruleFields.js";
 
 const RULE_FIELDS_HELP = [
   "  keywords 广告,刷屏 / keywords clear",
+  "  exceptions 体操,操场 / exceptions clear   例外词：关键词出现在这些词里时不算",
   "  warning <文案> / warning clear",
   "  muteDuration <秒>",
   "  wordFilter on|off",
@@ -34,12 +35,13 @@ export const RULES_SET_USAGE = [
   "私信中使用：/rules set <group_openid> <字段> <值>",
 ].join("\n");
 
-/** `/rules add` 的用法（关键词 / 正则 / 白名单逐条增删，§C）。 */
+/** `/rules add` 的用法（关键词 / 例外词 / 正则 / 白名单逐条增删，§C）。 */
 export const RULES_ADD_USAGE = [
   "用法：/rules add keyword <词>",
+  "      /rules add exception <词>        例外词（关键词出现在这个词里时不算）",
   "      /rules add regex <正则>          消息侧正则（§B1，命中与关键词同一条处罚管道）",
   "      /rules add whitelist <QQ号|#短码|userId>   用户白名单（豁免关键词 / 正则判断）",
-  "私信：/rules add <群号|#群短码> <keyword|regex|whitelist> <值>",
+  "私信：/rules add <群号|#群短码> <keyword|exception|regex|whitelist> <值>",
   "全局：/rules add all <字段> <值>（仅超管）",
   `关键词会 trim、去重、按字典序保存，单条不超过 ${RULE_KEYWORD_MAX_LENGTH} 字；`,
   "正则会校验合法性、单条不超过 200 字；白名单按用户解析成内部 id。",
@@ -47,9 +49,10 @@ export const RULES_ADD_USAGE = [
 
 export const RULES_DEL_USAGE = [
   "用法：/rules del keyword <词>",
+  "      /rules del exception <词>",
   "      /rules del regex <序号|正则>     删除一条正则（序号见规则子卡）",
   "      /rules del whitelist <QQ号|#短码|userId>   移出用户白名单",
-  "私信：/rules del <群号|#群短码> <keyword|regex|whitelist> <值>",
+  "私信：/rules del <群号|#群短码> <keyword|exception|regex|whitelist> <值>",
   "全局：/rules del all <字段> <值>（仅超管）",
 ].join("\n");
 
@@ -85,6 +88,7 @@ export function formatEffectiveConfig(
     `启用：${config.enabled}`,
     `关键词过滤：${config.wordFilterEnabled}`,
     `关键词：${keywordSummary(config.keywords)}`,
+    `例外词：${config.keywordExceptions.length > 0 ? `共 ${config.keywordExceptions.length} 条` : "（未配置）"}`,
     `违规处理：${describePunishActions(config.punishActions)}`,
     `入群审核：${config.joinAuditEnabled}`,
     `入群决策：${config.joinDecision}`,

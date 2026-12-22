@@ -3,6 +3,12 @@ import {
   RiskLevel,
 } from "../../kernel/enums.js";
 import type { RuleMatch } from "../../kernel/models.js";
+import {
+  compileKeyword,
+  type Keyword,
+  type KeywordHit,
+  KeywordText,
+} from "./keywordMatcher.js";
 
 const ACTION_PRIORITY: Record<ModerationAction, number> = {
   [ModerationAction.Allow]: 0,
@@ -22,6 +28,8 @@ export interface ModerationRule {
   isRegex?: boolean;
   enabled?: boolean;
   caseSensitive?: boolean;
+  /** 例外词：关键词出现在这些词里面时不算命中（只对关键词生效，正则不看）。 */
+  exceptions?: readonly string[];
 }
 
 interface ResolvedRule {
@@ -33,8 +41,9 @@ interface ResolvedRule {
   isRegex: boolean;
   enabled: boolean;
   caseSensitive: boolean;
-  /** 小写后的 `pattern`：不区分大小写的关键词用它匹配，免得每条消息都重算。 */
-  loweredPattern: string;
+  exceptions: readonly string[];
+  /** 预先算好的关键词；不区分大小写时已转成小写。 */
+  keyword: Keyword;
 }
 
 export class RuleEngine {
@@ -42,17 +51,22 @@ export class RuleEngine {
   private readonly compiled = new Map<string, RegExp>();
 
   public constructor(rules: readonly ModerationRule[] = []) {
-    this.resolvedRules = rules.map((rule) => ({
-      ruleId: rule.ruleId,
-      pattern: rule.pattern,
-      action: rule.action ?? ModerationAction.Warn,
-      reason: rule.reason ?? "命中规则",
-      risk: rule.risk ?? RiskLevel.Medium,
-      isRegex: rule.isRegex ?? false,
-      enabled: rule.enabled ?? true,
-      caseSensitive: rule.caseSensitive ?? false,
-      loweredPattern: rule.pattern.toLowerCase(),
-    }));
+    this.resolvedRules = rules.map((rule) => {
+      const fold = (text: string): string =>
+        rule.caseSensitive ? text : text.toLowerCase();
+      return {
+        ruleId: rule.ruleId,
+        pattern: rule.pattern,
+        action: rule.action ?? ModerationAction.Warn,
+        reason: rule.reason ?? "命中规则",
+        risk: rule.risk ?? RiskLevel.Medium,
+        isRegex: rule.isRegex ?? false,
+        enabled: rule.enabled ?? true,
+        caseSensitive: rule.caseSensitive ?? false,
+        exceptions: (rule.exceptions ?? []).map(fold),
+        keyword: compileKeyword(fold(rule.pattern)),
+      };
+    });
 
     for (const rule of this.resolvedRules) {
       if (!rule.isRegex) {
@@ -78,11 +92,31 @@ export class RuleEngine {
     return this.resolvedRules;
   }
 
+  /**
+   * 命中的规则。一条明确的命中都没有、只有疑似时，返回疑似的那些：
+   * `suspect` 为真、动作是「转人工看」。
+   */
   public evaluate(content: string): RuleMatch[] {
     const matches: RuleMatch[] = [];
-    const lowered = content.toLowerCase();
+    const suspects: RuleMatch[] = [];
+    const original = new KeywordText(content);
+    const lowered = new KeywordText(content.toLowerCase());
     for (const rule of this.resolvedRules) {
-      if (!rule.enabled || !this.matches(rule, content, lowered)) {
+      const hit = rule.enabled
+        ? this.match(rule, content, original, lowered)
+        : "none";
+      if (hit === "none") {
+        continue;
+      }
+      if (hit === "suspect") {
+        suspects.push({
+          ruleId: rule.ruleId,
+          pattern: rule.pattern,
+          action: ModerationAction.Review,
+          reason: `疑似${rule.reason}（夹在两个词中间，没有处理）`,
+          risk: RiskLevel.Low,
+          suspect: true,
+        });
         continue;
       }
       matches.push({
@@ -93,7 +127,7 @@ export class RuleEngine {
         risk: rule.risk,
       });
     }
-    return matches;
+    return matches.length > 0 ? matches : suspects;
   }
 
   public highestAction(content: string): ModerationAction {
@@ -112,7 +146,11 @@ export class RuleEngine {
 
   public static fromKeywords(
     keywords: readonly string[],
-    options: { action?: ModerationAction; risk?: RiskLevel } = {},
+    options: {
+      action?: ModerationAction;
+      risk?: RiskLevel;
+      exceptions?: readonly string[];
+    } = {},
   ): RuleEngine {
     return new RuleEngine(
       keywords
@@ -123,6 +161,9 @@ export class RuleEngine {
           action: options.action ?? ModerationAction.Warn,
           reason: `命中关键词：${keyword}`,
           risk: options.risk ?? RiskLevel.Medium,
+          exceptions: (options.exceptions ?? []).filter((phrase) =>
+            phrase.toLowerCase().includes(keyword.toLowerCase()),
+          ),
         })),
     );
   }
@@ -160,17 +201,18 @@ export class RuleEngine {
     return new RuleEngine(valid);
   }
 
-  private matches(
+  private match(
     rule: ResolvedRule,
     content: string,
-    lowered: string,
-  ): boolean {
+    original: KeywordText,
+    lowered: KeywordText,
+  ): KeywordHit {
     if (rule.isRegex) {
-      return this.compiled.get(rule.ruleId)?.test(content) ?? false;
+      return this.compiled.get(rule.ruleId)?.test(content) ? "hit" : "none";
     }
-    if (rule.caseSensitive) {
-      return content.includes(rule.pattern);
-    }
-    return lowered.includes(rule.loweredPattern);
+    return (rule.caseSensitive ? original : lowered).find(
+      rule.keyword,
+      rule.exceptions,
+    );
   }
 }

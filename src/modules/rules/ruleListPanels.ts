@@ -46,7 +46,7 @@ export function keywordPanel(
   ctx: RulesContext,
   { groupId, notice, page: requested }: RulePanelRequest,
 ): CardResult {
-  const { keywords } = ctx.configStore.get(groupId);
+  const { keywords, keywordExceptions } = ctx.configStore.get(groupId);
   const paged = paginate(keywords, requested, RULE_KEYWORD_PAGE_SIZE);
   const { items, page, pageCount, offset } = paged;
 
@@ -101,6 +101,7 @@ export function keywordPanel(
     [
       ...ctx.helpers.renderNotice(notice),
       ...summary,
+      `**例外词**：${keywordExceptions.length > 0 ? `共 ${keywordExceptions.length} 条` : "（未配置）"} · 误判时用 \`/rules add exception <词>\` 添加`,
       "",
       ruleInheritanceLine(ctx, groupId, "keywords"),
     ].join("\n"),

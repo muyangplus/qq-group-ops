@@ -78,6 +78,8 @@ export interface GroupConfig {
   joinAuditEnabled?: boolean;
   autoApproveJoin?: boolean;
   keywords?: readonly string[];
+  /** 例外词：关键词出现在这些词里面时不算命中（如关键词「操」、例外词「体操」）。 */
+  keywordExceptions?: readonly string[];
   /** 消息侧正则规则：每条一个正则，命中后与关键词走同一条处罚管道（§B1）。 */
   regexRules?: readonly string[];
   /** 用户白名单：这些 userId 不做关键词 / 正则判断（审核员豁免之外的补充，§B1）。 */
@@ -144,6 +146,7 @@ export const SQL_FIELDS = [
 /** 存在 `group_settings` 键值表里的扩展字段（可以随时新增，不需要迁移）。 */
 export const SETTING_FIELDS = [
   "punishActions",
+  "keywordExceptions",
   "regexRules",
   "userWhitelist",
   "joinDecision",
@@ -181,6 +184,7 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
   joinAuditEnabled: true,
   autoApproveJoin: false,
   keywords: [],
+  keywordExceptions: [],
   regexRules: [],
   userWhitelist: [],
   wordFilterEnabled: true,
@@ -206,6 +210,7 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
 /** 列表类字段：写入时统一去空白、去重、排序。 */
 const LIST_FIELDS = [
   "keywords",
+  "keywordExceptions",
   "regexRules",
   "userWhitelist",
   "allowColleges",
@@ -371,6 +376,7 @@ export function applySettingField(
       target.joinAnswerPattern = value;
       return true;
     }
+    case "keywordExceptions":
     case "regexRules":
     case "userWhitelist":
     case "allowColleges":
