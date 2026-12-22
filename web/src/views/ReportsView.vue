@@ -6,8 +6,11 @@ import {
   type AdminApiReportDailyPoint,
   type AdminApiReportsView,
 } from "@/api/admin";
-import { ApiError } from "@/api/client";
 import EntityLabel from "@/components/EntityLabel.vue";
+import GroupSelect from "@/components/GroupSelect.vue";
+import { useGroupScope } from "@/composables/useGroupScope";
+import { useTask } from "@/composables/useTask";
+import { formatLocaleTime } from "@/lib/format";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 
 /**
@@ -25,41 +28,26 @@ import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
  */
 const session = useSessionStore();
 
+const { groupsAt } = useGroupScope();
+const manageableGroups = computed(() => groupsAt(GROUP_ADMIN_LEVEL));
+
 const view = ref<AdminApiReportsView | null>(null);
-const loading = ref(false);
 const error = ref("");
 /** 平台超管默认看全量；其他人必须选一个自己够 130 的群。 */
-const groupFilter = ref(session.isSuperAdmin ? "" : firstManageableGroup());
-const days = ref(7);
+const groupFilter = ref(session.isSuperAdmin ? "" : (manageableGroups.value[0] ?? ""));
 const DAY_OPTIONS = [7, 30, 90];
+const days = ref(7);
+/** 列表与 CSV 导出共用的筛选。 */
+const filter = computed(() => ({
+  group: groupFilter.value.length > 0 ? groupFilter.value : undefined,
+  days: days.value,
+}));
 
-const groupOptions = computed(() =>
-  (session.identity?.permissions?.groups ?? []).map((group) => group.groupId),
-);
-const manageableGroups = computed(() =>
-  groupOptions.value.filter(
-    (groupId) => session.levelIn(groupId) >= GROUP_ADMIN_LEVEL,
-  ),
-);
+const { pending: loading, run } = useTask((text) => {
+  error.value = text;
+});
 
-function firstManageableGroup(): string {
-  return (
-    (session.identity?.permissions?.groups ?? [])
-      .map((group) => group.groupId)
-      .find((groupId) => session.levelIn(groupId) >= GROUP_ADMIN_LEVEL) ?? ""
-  );
-}
-
-function groupLabel(groupId: string): string {
-  return session.groupLabelIn(groupId);
-}
-
-function formatTime(value: string): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
-
-/** 数字列统一右对齐显示（`0` 也要出，方便一眼看出「这天没有事件」）。 */
+/** 日期列只出 `MM-DD`（年份在工具栏的范围里）。 */
 function dayLabel(date: string): string {
   return date.slice(5);
 }
@@ -70,28 +58,16 @@ async function load(): Promise<void> {
     error.value = "你名下没有达到群管理员（130）的群，看不了报表。";
     return;
   }
-  loading.value = true;
-  try {
-    view.value = await adminApi.reports({
-      group: groupFilter.value.length > 0 ? groupFilter.value : undefined,
-      days: days.value,
-    });
+  await run(async () => {
+    view.value = await adminApi.reports(filter.value);
     error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
+  });
 }
 
 onMounted(load);
 
 function exportUrl(full: boolean): string {
-  return adminApi.reportsExportUrl({
-    group: groupFilter.value.length > 0 ? groupFilter.value : undefined,
-    days: days.value,
-    full,
-  });
+  return adminApi.reportsExportUrl({ ...filter.value, full });
 }
 
 /** 日序列里的最大值：给条形图当分母（没有数据时给 1，避免除 0）。 */
@@ -116,12 +92,13 @@ function barWidth(point: AdminApiReportDailyPoint): string {
 
     <div class="toolbar">
       <label for="report-group">群</label>
-      <select id="report-group" v-model="groupFilter" @change="load">
-        <option v-if="session.isSuperAdmin" value="">（全部群 / 全量）</option>
-        <option v-for="groupId in manageableGroups" :key="groupId" :value="groupId">
-          {{ groupLabel(groupId) }}
-        </option>
-      </select>
+      <GroupSelect
+        id="report-group"
+        v-model="groupFilter"
+        :group-ids="manageableGroups"
+        :empty-label="session.isSuperAdmin ? '（全部群 / 全量）' : undefined"
+        @change="load"
+      />
       <label for="report-days">范围</label>
       <select id="report-days" v-model.number="days" @change="load">
         <option v-for="option in DAY_OPTIONS" :key="option" :value="option">
@@ -141,7 +118,7 @@ function barWidth(point: AdminApiReportDailyPoint): string {
         导出完整 CSV
       </a>
       <span v-if="view" class="hint">
-        {{ formatTime(view.range.from) }} → {{ formatTime(view.range.to) }} ·
+        {{ formatLocaleTime(view.range.from) }} → {{ formatLocaleTime(view.range.to) }} ·
         {{ view.range.days }} 天
       </span>
     </div>

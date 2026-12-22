@@ -6,7 +6,8 @@ import {
   type AdminApiIdentitiesView,
   type AdminApiIdentityItem,
 } from "@/api/admin";
-import { ApiError } from "@/api/client";
+import { useTask } from "@/composables/useTask";
+import { formatLocaleTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -21,9 +22,11 @@ import { useSessionStore } from "@/stores/session";
 const session = useSessionStore();
 
 const view = ref<AdminApiIdentitiesView | null>(null);
-const loading = ref(false);
 const error = ref("");
 const filter = ref("");
+const { pending: loading, run } = useTask((text) => {
+  error.value = text;
+});
 
 const allowed = computed(() => session.isSuperAdmin);
 
@@ -41,31 +44,23 @@ function matches(row: AdminApiIdentityItem): boolean {
 
 const users = computed(() => (view.value?.users ?? []).filter(matches));
 const groups = computed(() => (view.value?.groups ?? []).filter(matches));
+/** 两张表列结构一样，只有标题与列名不同。 */
+const sections = computed(() => [
+  { title: "QQ号 ↔ openid", external: "QQ号", official: "openid", rows: users.value },
+  { title: "群号 ↔ 群 ID", external: "群号", official: "群 ID", rows: groups.value },
+]);
 
 async function load(): Promise<void> {
   if (!allowed.value) {
     return;
   }
-  loading.value = true;
-  try {
+  await run(async () => {
     view.value = await adminApi.identities();
     error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
+  });
 }
 
 onMounted(load);
-
-function formatTime(value: string | undefined): string {
-  if (value === undefined) {
-    return "—";
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
 </script>
 
 <template>
@@ -98,47 +93,30 @@ function formatTime(value: string | undefined): string {
       <p v-if="loading" class="hint">加载中…</p>
       <p v-if="error" class="error">{{ error }}</p>
 
-      <div class="section-title">QQ号 ↔ openid</div>
-      <p v-if="users.length === 0" class="hint">还没有绑定（或都被过滤掉了）。</p>
-      <table v-else class="table">
-        <thead>
-          <tr>
-            <th>QQ号</th>
-            <th>openid</th>
-            <th>首次绑定</th>
-            <th>最近改绑</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in users" :key="row.officialId">
-            <td>{{ row.externalId }}</td>
-            <td class="mono">{{ row.officialId }}</td>
-            <td class="nowrap">{{ formatTime(row.createdAt) }}</td>
-            <td class="nowrap">{{ formatTime(row.updatedAt) }}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div class="section-title">群号 ↔ 群 ID</div>
-      <p v-if="groups.length === 0" class="hint">还没有绑定（或都被过滤掉了）。</p>
-      <table v-else class="table">
-        <thead>
-          <tr>
-            <th>群号</th>
-            <th>群 ID</th>
-            <th>首次绑定</th>
-            <th>最近改绑</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in groups" :key="row.officialId">
-            <td>{{ row.externalId }}</td>
-            <td class="mono">{{ row.officialId }}</td>
-            <td class="nowrap">{{ formatTime(row.createdAt) }}</td>
-            <td class="nowrap">{{ formatTime(row.updatedAt) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <template v-for="section in sections" :key="section.title">
+        <div class="section-title">{{ section.title }}</div>
+        <p v-if="section.rows.length === 0" class="hint">
+          还没有绑定（或都被过滤掉了）。
+        </p>
+        <table v-else class="table">
+          <thead>
+            <tr>
+              <th>{{ section.external }}</th>
+              <th>{{ section.official }}</th>
+              <th>首次绑定</th>
+              <th>最近改绑</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in section.rows" :key="row.officialId">
+              <td>{{ row.externalId }}</td>
+              <td class="mono">{{ row.officialId }}</td>
+              <td class="nowrap">{{ formatLocaleTime(row.createdAt) }}</td>
+              <td class="nowrap">{{ formatLocaleTime(row.updatedAt) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </template>
     </template>
   </section>
 </template>

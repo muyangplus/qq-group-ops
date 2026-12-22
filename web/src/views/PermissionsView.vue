@@ -6,9 +6,10 @@ import {
   type AdminApiPermissionGrantsView,
   type AdminApiPermissionRoleList,
 } from "@/api/admin";
-import { ApiError } from "@/api/client";
 import EntityLabel from "@/components/EntityLabel.vue";
+import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -31,17 +32,26 @@ const ROLE_OPTIONS = [
 ];
 
 const view = ref<AdminApiPermissionGrantsView | null>(null);
-const loading = ref(false);
 const error = ref("");
 const notice = ref("");
 const groupFilter = ref("");
 const role = ref("group_admin");
 const target = ref("");
-const saving = ref(false);
 /** 待确认的动作（弹窗期间保持，确认后才发请求）。 */
 const pending = ref<{ action: "grant" | "revoke" } | null>(null);
 
+const { pending: loading, run: runLoad } = useTask((text) => {
+  error.value = text;
+});
+const { pending: saving, run: runSave } = useTask((text) => {
+  error.value = text;
+});
+
 const allowed = computed(() => session.isSuperAdmin);
+/** 群下拉来自服务端的「有授权的群」，不是登录者自己的群。 */
+const grantedGroups = computed(() =>
+  (view.value?.groups ?? []).map((item) => item.groupId),
+);
 const needsGroup = computed(
   () => ROLE_OPTIONS.find((option) => option.role === role.value)?.needsGroup ?? true,
 );
@@ -53,32 +63,27 @@ const scopeLabel = computed(() =>
   needsGroup.value ? session.groupLabelIn(groupFilter.value) : "全局",
 );
 
-function groupLabel(groupId: string): string {
-  return session.groupLabelIn(groupId);
-}
-
 async function load(): Promise<void> {
   if (!allowed.value) {
     return;
   }
-  loading.value = true;
-  try {
-    const result = await adminApi.permissions(
-      groupFilter.value.length > 0 ? { group: groupFilter.value } : {},
-    );
-    view.value = result;
+  await runLoad(async () => {
+    const result = await fetchGrants();
     // 第一次拿到列表时自动选第一个有授权的群（超管大部分时候是在管群）
     if (groupFilter.value.length === 0 && result.groups[0]) {
       groupFilter.value = result.groups[0].groupId;
-      await load();
-      return;
+      await fetchGrants();
     }
     error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
+  });
+}
+
+async function fetchGrants(): Promise<AdminApiPermissionGrantsView> {
+  const result = await adminApi.permissions(
+    groupFilter.value.length > 0 ? { group: groupFilter.value } : {},
+  );
+  view.value = result;
+  return result;
 }
 
 onMounted(load);
@@ -125,8 +130,7 @@ async function confirm(): Promise<void> {
   if (!action) {
     return;
   }
-  saving.value = true;
-  try {
+  await runSave(async () => {
     const result = await adminApi.setPermission({
       action,
       role: role.value,
@@ -136,11 +140,7 @@ async function confirm(): Promise<void> {
     notice.value = result.message;
     target.value = "";
     await load();
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    saving.value = false;
-  }
+  });
 }
 </script>
 
@@ -158,16 +158,13 @@ async function confirm(): Promise<void> {
     <template v-else>
       <div class="toolbar">
         <label for="perm-group">群</label>
-        <select id="perm-group" v-model="groupFilter" @change="load">
-          <option value="">（只看全局超管）</option>
-          <option
-            v-for="item in view?.groups ?? []"
-            :key="item.groupId"
-            :value="item.groupId"
-          >
-            {{ groupLabel(item.groupId) }}
-          </option>
-        </select>
+        <GroupSelect
+          id="perm-group"
+          v-model="groupFilter"
+          :group-ids="grantedGroups"
+          empty-label="（只看全局超管）"
+          @change="load"
+        />
         <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
       </div>
 
