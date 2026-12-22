@@ -194,6 +194,20 @@ describe("EventRouter", () => {
     expect(api.sentMessages).toHaveLength(0);
   });
 
+  it("没有正文的消息也查分享卡片，但只在开了之后", async () => {
+    configStore.setOverride({ groupId: "g1", blockCards: true });
+    const result = await router.handle({
+      type: "group_message",
+      groupId: "g1",
+      userId: "member",
+      messageId: "m1",
+      content: "",
+      cards: [{ type: "miniapp" }],
+    });
+    expect(result.action).toBe(ModerationAction.Recall);
+    expect(api.recalledMessages).toEqual([["g1", "m1"]]);
+  });
+
   it("still returns the main menu for an empty group mention", async () => {
     const result = await router.handle({
       type: "group_message",

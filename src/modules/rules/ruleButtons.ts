@@ -190,7 +190,7 @@ export function ruleRestoreButton(
   groupId: string,
   panel: RulePanelId,
   options: {
-    fields?: readonly RuleField[];
+    fields?: readonly RuleField[] | "all";
     page?: number;
     mode?: RosterMode;
   } = {},
@@ -205,7 +205,7 @@ export function ruleRestoreButton(
       "resetPage",
       groupId,
       panel,
-      fields.join(","),
+      fields === "all" ? fields : fields.join(","),
       page,
       mode,
     ),

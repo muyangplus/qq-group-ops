@@ -32,7 +32,7 @@ export interface PunishmentRecord {
   userId: string;
   /** 执行者：`bot` / `bot:auto` / 审核员 userId。 */
   actorId: string;
-  /** 来源：`keyword` / `manual` / `card`。 */
+  /** 来源：`keyword` / `flood` / `ad` / `manual` / `card`。 */
   source: string;
   /** 命中的规则说明（卡片上展示）。 */
   ruleReason: string;

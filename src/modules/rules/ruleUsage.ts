@@ -1,5 +1,5 @@
 import type { EffectiveGroupConfig } from "./groupConfigCore.js";
-import { describePunishActions } from "./groupConfigCore.js";
+import { describeEscalationSteps, describePunishActions } from "./groupConfigCore.js";
 import { formatDuration } from "../../kernel/duration.js";
 import { RULE_KEYWORD_MAX_LENGTH, ruleValueLabel } from "./ruleFields.js";
 
@@ -16,6 +16,14 @@ const RULE_FIELDS_HELP = [
   "  export on|off",
   "  enabled on|off",
   "  punish 警告,撤回,禁言                  违规处理（**多选**；none = 全关；不自动踢人）",
+  "  flood on|off                          刷屏处理（同时可设 floodMaxMessages / floodWindowSeconds / floodMaxRepeats / floodActions）",
+  "  blockLinks / blockGroupNumbers / blockCards on|off   拦外部链接 / 群号 / 分享卡片",
+  "  allowedHosts <网址列表> / clear        放行的网址（子域名一起放行）",
+  "  adNewcomerDays <天数>                 只查进群不满几天的人（0 = 所有人）",
+  "  adActions 警告,撤回                    发广告后的处理",
+  "  escalation on|off                     屡犯加重",
+  "  escalationDays <天数>                 统计最近多少天",
+  "  escalationSteps 警告,600,86400        第 1、2、3 次分别怎么处理（数字 = 禁言秒数，可写 踢出）",
   "  joinDecision manual|auto_approve|approve_on_match|reject_on_match|reject_on_mismatch",
   "  joinRequireClass on|off               入群答案必须包含班级库中的班级",
   "  joinRequireName on|off                入群答案必须包含姓名",
@@ -77,6 +85,17 @@ export const keywordSummary = (keywords: readonly string[]): string =>
 const joinOr = (items: readonly string[], empty: string): string =>
   items.length > 0 ? items.join("、") : empty;
 
+function describeAdTargets(config: EffectiveGroupConfig): string {
+  const targets = [
+    config.blockLinks ? "外部链接" : "",
+    config.blockGroupNumbers ? "群号" : "",
+    config.blockCards ? "分享卡片" : "",
+  ].filter((target) => target !== "");
+  return targets.length > 0
+    ? `${targets.join("、")} → ${describePunishActions(config.adActions)}`
+    : "关";
+}
+
 const onOff = (value: boolean): string => (value ? "开" : "关");
 
 export function formatEffectiveConfig(
@@ -93,6 +112,9 @@ export function formatEffectiveConfig(
     `关键词：${keywordSummary(config.keywords)}`,
     `例外词：${config.keywordExceptions.length > 0 ? `共 ${config.keywordExceptions.length} 条` : "（未配置）"}`,
     `违规处理：${describePunishActions(config.punishActions)}`,
+    `连发处理：${config.floodEnabled ? `${config.floodWindowSeconds} 秒 ${config.floodMaxMessages} 条 → ${describePunishActions(config.floodActions)}` : "关"}`,
+    `拦广告：${describeAdTargets(config)}`,
+    `屡犯加重：${config.escalationEnabled ? `${config.escalationDays} 天内 ${describeEscalationSteps(config.escalationSteps)}` : "关"}`,
     `入群审核：${onOff(config.joinAuditEnabled)}`,
     `入群决策：${ruleValueLabel("joinDecision", config.joinDecision)}`,
     `入群要求：班级 ${onOff(config.joinRequireClass)} · 姓名 ${onOff(config.joinRequireName)}${pattern}`,

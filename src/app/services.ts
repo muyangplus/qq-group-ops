@@ -248,6 +248,11 @@ export function createServices(
     richMessages,
     punishments,
     blacklist,
+    {
+      joinedAt: (groupId, userId) => joinAudit.lastApprovedAt(groupId, userId),
+      isKnownGroupNumber: (groupNumber) =>
+        identityMap.resolveGroupId(groupNumber) !== undefined,
+    },
   );
   const joinApproval = new JoinApprovalService(
     api,
