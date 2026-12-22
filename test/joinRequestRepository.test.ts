@@ -71,7 +71,6 @@ describe("SqlJoinRequestRepository", () => {
       JoinRequestStatus.Rejected,
       "admin",
       reviewedAt,
-      "资料不完整",
     );
 
     expect(db.calls[0]?.text).toContain("UPDATE join_requests");
@@ -80,8 +79,9 @@ describe("SqlJoinRequestRepository", () => {
       "rejected",
       "admin",
       reviewedAt.toISOString(),
-      "资料不完整",
     ]);
+    // reason 是申请人的回答，审批时不能被改写
+    expect(db.calls[0]?.text).not.toContain("reason");
   });
 
   it("returns null for unknown requests", async () => {

@@ -1,5 +1,6 @@
 import { getLogger } from "../../kernel/logger.js";
 import type { QQEvent } from "../../kernel/events.js";
+import { parseJoinVerifyInfo } from "./joinVerifyInfo.js";
 
 const log = getLogger("qq-official-event-mapper");
 
@@ -398,10 +399,6 @@ function mapPrivateMessage(data: unknown): QQEvent | null {
 /**
  * 用户申请加群事件（官方 `GROUP_JOIN_REQUEST`）。
  *
- * 入群验证有两种方式，答案字段不一样：
- * - `verify_info.method = verify_message`：答案在 `verify_info.verify_message`；
- * - `verify_info.method = admin_review_qa`：答案在 `verify_info.review_qa_list[].answer`。
- *
  * 被邀请入群（`apply_source = invited`）没有验证信息，此时不带 `reason`。
  */
 function mapJoinRequest(data: unknown): QQEvent | null {
@@ -416,30 +413,7 @@ function mapJoinRequest(data: unknown): QQEvent | null {
   }
 
   const verifyInfo = isRecord(data.verify_info) ? data.verify_info : undefined;
-  const method = trimmed(asString(verifyInfo?.method));
-  const verifyMessage = trimmed(asString(verifyInfo?.verify_message));
-
-  const questions: string[] = [];
-  const answers: string[] = [];
-  const qaList = Array.isArray(verifyInfo?.review_qa_list)
-    ? verifyInfo.review_qa_list
-    : [];
-  for (const item of qaList) {
-    if (!isRecord(item)) {
-      continue;
-    }
-    const question = trimmed(asString(item.question));
-    const answer = trimmed(asString(item.answer));
-    if (question !== undefined) {
-      questions.push(question);
-    }
-    if (answer !== undefined) {
-      answers.push(answer);
-    }
-  }
-
-  const reason =
-    verifyMessage ?? (answers.length > 0 ? answers.join("  ") : undefined);
+  const { method, answer: reason, questions } = parseJoinVerifyInfo(verifyInfo);
   if (reason === undefined) {
     // 字段名不对时只记录「有哪些字段」，不打印答案原文（避免把个人信息写进日志）
     log.debug("join request has no answer", {
@@ -447,7 +421,7 @@ function mapJoinRequest(data: unknown): QQEvent | null {
       applySource: asString(data.apply_source),
       hasVerifyInfo: verifyInfo !== undefined,
       verifyKeys: verifyInfo ? Object.keys(verifyInfo) : [],
-      qaCount: qaList.length,
+      qaCount: questions.length,
     });
   }
 

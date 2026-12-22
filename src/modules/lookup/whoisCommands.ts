@@ -1,6 +1,6 @@
 import { PlatformLevel } from "../../kernel/enums.js";
 import { renderCard } from "../../bot/cardTemplate.js";
-import { EXPIRY_ACTOR_ID } from "../join/joinAudit.js";
+import { reviewerLabel } from "../join/joinReview.js";
 import type { LookupContext } from "./context.js";
 import {
   type CardResult,
@@ -89,13 +89,7 @@ export function handleWhois(
           }
           if (request.reviewerId) {
             lines.push(
-              `处理人：${
-                request.reviewerId === EXPIRY_ACTOR_ID
-                  ? "系统（自动过期）"
-                  : request.reviewerId === "bot:auto"
-                    ? "机器人（按入群规则自动处理）"
-                    : ctx.helpers.displayUser(request.reviewerId)
-              }`,
+              `处理人：${reviewerLabel(request.reviewerId, ctx.helpers.displayUser)}`,
             );
           }
           lines.push(

@@ -1,6 +1,9 @@
 import { JoinRequestStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
-import type { JoinRequest } from "../../modules/join/joinAudit.js";
+import {
+  JoinReviewConflictError,
+  type JoinRequest,
+} from "../../modules/join/joinAudit.js";
 import type {
   AdminApiJoinReaders,
   AdminApiJoinWriters,
@@ -80,10 +83,8 @@ export function createJoinBackend(
     approveJoin: async (rawRequestId, actorId) => {
       const request = requirePending(rawRequestId);
       requireGroupAdmin(actorId, request.groupId, "通过入群申请");
-      await deps.joinApproval.approve(
-        request.groupId,
-        request.requestId,
-        actorId,
+      await review(() =>
+        deps.joinApproval.approve(request.groupId, request.requestId, actorId),
       );
       audit({
         groupId: request.groupId,
@@ -108,11 +109,13 @@ export function createJoinBackend(
       const request = requirePending(rawRequestId);
       requireGroupAdmin(actorId, request.groupId, "拒绝入群申请");
       const trimmed = reason.trim();
-      await deps.joinApproval.reject(
-        request.groupId,
-        request.requestId,
-        actorId,
-        trimmed,
+      await review(() =>
+        deps.joinApproval.reject(
+          request.groupId,
+          request.requestId,
+          actorId,
+          trimmed,
+        ),
       );
       audit({
         groupId: request.groupId,
@@ -167,6 +170,18 @@ export function createJoinBackend(
       };
     },
   };
+}
+
+/** 撞上别人正在处理 / 已处理时返回 409，其余错误原样抛出。 */
+async function review(run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof JoinReviewConflictError) {
+      throw conflict(error.message);
+    }
+    throw error;
+  }
 }
 
 /** 待审批申请 → API 形状（机器人进程与只读巡检共用；资料摘要由调用方补）。 */

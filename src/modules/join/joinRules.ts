@@ -41,6 +41,12 @@ export interface JoinEvaluation {
   action: JoinAction;
   /** 审核意见；未开启或无需人工审核时为空字符串。 */
   opinion: string;
+  /**
+   * 自动拒绝时写给**申请人**的理由。
+   *
+   * 只说缺什么、怎么改；不带审核意见，也不带自定义正则（否则等于把答案告诉对方）。
+   */
+  rejectReason: string;
 }
 
 /**
@@ -132,6 +138,13 @@ export class JoinRuleEvaluator {
       opinion: settings.opinionEnabled
         ? renderJoinOpinion(answer, { ...result, hasRequirements })
         : "",
+      rejectReason:
+        action === "reject"
+          ? applicantRejectReason(settings, recognized, {
+              violated: violations.length > 0,
+              hasLists,
+            })
+          : "",
     };
   }
 
@@ -185,6 +198,27 @@ function checkPattern(
       }`,
     };
   }
+}
+
+function applicantRejectReason(
+  settings: JoinRuleSettings,
+  recognized: Recognition,
+  { violated, hasLists }: { violated: boolean; hasLists: boolean },
+): string {
+  const absent = [
+    ...((settings.requireClass || (violated && hasLists)) &&
+    !recognized.className
+      ? ["班级"]
+      : []),
+    ...(settings.requireName && !recognized.name ? ["姓名"] : []),
+  ];
+  if (absent.length > 0) {
+    return `回答里没有识别到${absent.join("和")}，请写完整后重新申请。`;
+  }
+  if (violated) {
+    return "你的学院或年级不在本群的允许范围内。";
+  }
+  return "回答不符合本群的入群要求。";
 }
 
 /** 学院 / 年级取自班级库，只有识别到班级才有值。 */

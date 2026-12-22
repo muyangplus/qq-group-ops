@@ -1,4 +1,6 @@
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
+import { parseJoinVerifyInfo } from "../../infra/qq/joinVerifyInfo.js";
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { JoinAuditService, JoinRequest } from "./joinAudit.js";
 
@@ -7,7 +9,16 @@ const log = getLogger("join-sync");
 /** 两次同步同一群的最小间隔，避免频繁调用官方接口。 */
 export const DEFAULT_SYNC_INTERVAL_MS = 30_000;
 
+/** 同步时才发现的申请（事件丢失，或机器人离线期间提交的）。 */
+export interface DiscoveredJoinRequest {
+  request: JoinRequest;
+  applicantName?: string | undefined;
+  questions: readonly string[];
+}
+
 export interface JoinRequestSyncOptions {
+  /** 每发现一条新申请调用一次（按规则处理、按需推送）；失败只记日志，申请仍在待审批里。 */
+  onDiscovered?: (found: DiscoveredJoinRequest) => Promise<unknown>;
   minIntervalMs?: number;
   clock?: () => number;
 }
@@ -22,6 +33,7 @@ export class JoinRequestSyncService {
   private readonly lastSyncAt = new Map<string, number>();
   private readonly minIntervalMs: number;
   private readonly clock: () => number;
+  private readonly onDiscovered: JoinRequestSyncOptions["onDiscovered"];
 
   public constructor(
     private readonly api: QQOfficialAPI,
@@ -30,6 +42,7 @@ export class JoinRequestSyncService {
   ) {
     this.minIntervalMs = options.minIntervalMs ?? DEFAULT_SYNC_INTERVAL_MS;
     this.clock = options.clock ?? Date.now;
+    this.onDiscovered = options.onDiscovered;
   }
 
   /** 距离下次允许同步还剩多少毫秒；0 表示可以立即同步。 */
@@ -50,9 +63,14 @@ export class JoinRequestSyncService {
     }
     this.lastSyncAt.set(groupId, this.clock());
 
-    const rawRequests = await this.api.getJoinRequests(groupId);
+    let truncated = false;
+    const rawRequests = await this.api.getJoinRequests(groupId, {
+      onTruncated: () => {
+        truncated = true;
+      },
+    });
     log.debug("sync start", { groupId, remoteCount: rawRequests.length });
-    let added = 0;
+    const discovered: DiscoveredJoinRequest[] = [];
     const remoteIds = new Set<string>();
     for (const item of rawRequests) {
       const requestId = firstString(
@@ -68,35 +86,57 @@ export class JoinRequestSyncService {
         "user_id",
         "user_openid",
       );
-      const reason =
-        firstString(item, "reason", "comment") ??
-        firstString(
-          isRecord(item.verify_info) ? item.verify_info : {},
-          "verify_message",
-        ) ??
-        "";
       if (!requestId || !userId) {
         continue;
       }
       remoteIds.add(requestId);
-      try {
-        this.joinAudit.submit(groupId, userId, reason, requestId);
-        added += 1;
-      } catch {
-        // 已同步过的申请不重复写入。
+      if (this.joinAudit.has(requestId)) {
+        continue;
       }
+      const verify = parseJoinVerifyInfo(item.verify_info);
+      const reason =
+        firstString(item, "reason", "comment") ?? verify.answer ?? "";
+      discovered.push({
+        request: this.joinAudit.submit(groupId, userId, reason, requestId),
+        applicantName: firstString(item, "username"),
+        questions: verify.questions,
+      });
     }
-    // 对账：官方列表已不再返回、且已存在一段时间的本地待审批申请 → 标记过期
-    const expired = this.joinAudit.expireMissingFromRemote(groupId, remoteIds);
+    // 对账：官方列表已不再返回、且已存在一段时间的本地待审批申请 → 标记过期。
+    // 列表没拉完时不能对账：没看到不等于官方没有。
+    if (truncated) {
+      log.warn("join request list truncated, reconcile skipped", {
+        groupId,
+        remoteCount: rawRequests.length,
+      });
+    }
+    const expired = truncated
+      ? 0
+      : this.joinAudit.expireMissingFromRemote(groupId, remoteIds);
+    for (const found of discovered) {
+      await this.announce(found);
+    }
     const pending = this.joinAudit.pending(groupId);
     log.info("sync done", {
       groupId,
       remoteCount: rawRequests.length,
-      added,
+      added: discovered.length,
       expired,
       pending: pending.length,
     });
     return pending;
+  }
+
+  private async announce(found: DiscoveredJoinRequest): Promise<void> {
+    try {
+      await this.onDiscovered?.(found);
+    } catch (error) {
+      log.warn("process discovered join request failed", {
+        groupId: found.request.groupId,
+        requestId: found.request.requestId,
+        error: formatError(error),
+      });
+    }
   }
 }
 
@@ -115,8 +155,4 @@ function firstString(
     }
   }
   return undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

@@ -219,4 +219,78 @@ describe("JoinApprovalService", () => {
     const manual = await service.applyJoinRules("g1", "r3");
     expect(manual).toMatchObject({ action: "manual", notify: true });
   });
+
+  describe("并发与重投", () => {
+    /** 让官方审批接口停在半路，直到调用 `release`。 */
+    function holdOfficial(): { release: () => void } {
+      const original = api.approveJoinRequest.bind(api);
+      let release = (): void => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      api.approveJoinRequest = async (...args) => {
+        await gate;
+        await original(...args);
+      };
+      return { release };
+    }
+
+    it("两个审核员同时处理：只有第一个生效，第二个得到「正在处理中」", async () => {
+      joinAudit.submit("g1", "u1", "想加入", "r1");
+      const official = holdOfficial();
+
+      const first = service.approve("g1", "r1", "admin");
+      await expect(service.reject("g1", "r1", "admin2")).rejects.toThrow(
+        /正在处理中/u,
+      );
+      official.release();
+
+      await expect(first).resolves.toMatchObject({
+        status: JoinRequestStatus.Approved,
+        reviewerId: "admin",
+      });
+      expect(api.joinRequestReviews).toHaveLength(1);
+      expect(auditLog.all()).toHaveLength(1);
+    });
+
+    it("等官方返回期间，过期与对账都不会动这条申请", async () => {
+      joinAudit.submit("g1", "u1", "想加入", "r1");
+      const official = holdOfficial();
+      const later = Date.now() + 30 * 24 * 60 * 60 * 1_000;
+
+      const review = service.approve("g1", "r1", "admin");
+      expect(joinAudit.expireStalePending(later)).toBe(0);
+      expect(
+        joinAudit.expireMissingFromRemote("g1", new Set(), { now: later }),
+      ).toBe(0);
+      official.release();
+
+      await review;
+      expect(joinAudit.get("r1").status).toBe(JoinRequestStatus.Approved);
+    });
+
+    it("官方失败后释放占用，可以重试", async () => {
+      joinAudit.submit("g1", "u1", "想加入", "r1");
+      api.failJoinRequestApprovals = true;
+      await expect(service.approve("g1", "r1", "admin")).rejects.toThrow();
+      api.failJoinRequestApprovals = false;
+
+      await expect(service.approve("g1", "r1", "admin")).resolves.toMatchObject({
+        status: JoinRequestStatus.Approved,
+      });
+    });
+
+    it("事件重投不会把人工拒绝的申请再自动通过，也不再推送", async () => {
+      joinAudit.submit("g1", "u1", "想加入", "r1");
+      await service.reject("g1", "r1", "admin", "资料不完整");
+      configStore.setOverride({ groupId: "g1", autoApproveJoin: true });
+
+      await expect(service.applyJoinRules("g1", "r1")).resolves.toMatchObject({
+        action: "reject",
+        notify: false,
+      });
+      expect(api.joinRequestReviews).toHaveLength(1);
+      expect(joinAudit.get("r1").status).toBe(JoinRequestStatus.Rejected);
+    });
+  });
 });
