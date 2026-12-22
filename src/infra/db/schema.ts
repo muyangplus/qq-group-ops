@@ -135,6 +135,18 @@ CREATE TABLE IF NOT EXISTS class_aliases (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 私信常见问答：平台超管在后台写，所有群共用；keywords 是 JSON 字符串数组。
+CREATE TABLE IF NOT EXISTS private_faqs (
+  faq_id TEXT PRIMARY KEY,
+  question TEXT NOT NULL,
+  keywords TEXT NOT NULL DEFAULT '[]',
+  answer TEXT NOT NULL,
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL,
+  updated_by TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS group_message_modes (
   group_id TEXT PRIMARY KEY,
   mode TEXT NOT NULL CHECK (mode IN ('all', 'at_only')),

@@ -82,6 +82,8 @@ export interface MenuContext {
   /** 本群是否已绑定群号；私信时为 undefined。 */
   groupBound?: boolean | undefined;
   permissions: PermissionService;
+  /** 有没有启用中的常见问答（没有就不给入口）。 */
+  hasFaq?: boolean | undefined;
 }
 
 export interface MenuAccess {
@@ -229,6 +231,11 @@ function denial(reason: string): SpecResult {
 function mainCard(context: MenuContext, access: MenuAccess): CardSpec {
 
   const rows: CardButton[][] = [];
+  // 问答只在私信里回复，群里不放入口
+  const faq =
+    context.hasFaq === true && context.groupId === undefined
+      ? [cmdButton("faq", "常见问答", "/faq")]
+      : [];
   if (context.bound) {
     rows.push([
       cmdButton("help", "帮助", "/help"),
@@ -238,11 +245,13 @@ function mainCard(context: MenuContext, access: MenuAccess): CardSpec {
     rows.push([
       menuButton("activity", "活动", "activity"),
       cmdButton("appeal", "申诉", "/appeal list"),
+      ...faq,
     ]);
   } else {
     rows.push([
       cmdButton("help", "帮助", "/help"),
       button("bind", "绑定账号", "/bind qq 你的QQ号"),
+      ...faq,
     ]);
   }
 

@@ -21,6 +21,7 @@ import type {
   AdminApiPermissionsReaders,
   AdminApiPermissionsWriters,
 } from "./permissions.js";
+import type { AdminApiPrivateReaders, AdminApiPrivateWriters } from "./private.js";
 import type { AdminApiReportsReaders, AdminApiReportsWriters } from "./reports.js";
 import type { AdminApiRulesReaders, AdminApiRulesWriters } from "./rules.js";
 import type {
@@ -42,6 +43,7 @@ export type * from "./notify.js";
 export type * from "./ops.js";
 export type * from "./people.js";
 export type * from "./permissions.js";
+export type * from "./private.js";
 export type * from "./reports.js";
 export type * from "./rules.js";
 export type * from "./sanctions.js";
@@ -72,6 +74,7 @@ export interface AdminApiReaders
     AdminApiOpsReaders,
     AdminApiPeopleReaders,
     AdminApiPermissionsReaders,
+    AdminApiPrivateReaders,
     AdminApiReportsReaders,
     AdminApiRulesReaders,
     AdminApiSanctionsReaders,
@@ -94,6 +97,7 @@ export interface AdminApiWriters
     AdminApiNotifyWriters,
     AdminApiOpsWriters,
     AdminApiPermissionsWriters,
+    AdminApiPrivateWriters,
     AdminApiReportsWriters,
     AdminApiRulesWriters,
     AdminApiSanctionsWriters,

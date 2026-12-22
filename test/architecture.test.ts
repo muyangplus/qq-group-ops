@@ -43,6 +43,7 @@ const MODULE_ORDER = [
   "announcements",
   "privacy",
   "lookup",
+  "faq",
   "guide",
   "ops",
 ];

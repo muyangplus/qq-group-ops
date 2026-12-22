@@ -71,6 +71,9 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       "admin_api:notify_test": "发送测试通知",
       "admin_api:alias_set": "设置别名",
       "admin_api:alias_remove": "删除别名",
+      "admin_api:faq_create": "新增私信问答",
+      "admin_api:faq_update": "修改私信问答",
+      "admin_api:faq_remove": "删除私信问答",
     },
   },
   {

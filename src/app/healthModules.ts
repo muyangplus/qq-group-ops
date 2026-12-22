@@ -20,6 +20,7 @@ export function createHealthRegistry(
     activity,
     userProfiles,
     classAliases,
+    privateFaq,
     notifyTopics,
     announcementStore,
     notifications,
@@ -68,6 +69,7 @@ export function createHealthRegistry(
     { key: "profile", load: () => userProfiles.load() },
     { key: "alias", load: () => classAliases.load() },
     { key: "announce", load: () => announcementStore.load() },
+    { key: "faq", load: () => privateFaq.load() },
     { key: "menu", load: () => menuState.load() },
   ]);
 }

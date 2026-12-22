@@ -249,7 +249,14 @@ export class EventRouter {
           // （未绑定用户那张卡自带绑定提示），之后不再打扰。
           return { kind: "private_message", ok: true, text: "" };
         }
-        return { kind: "private_message", ok: true, text: "" };
+        // 指令之外的话先找常见问答；没找到就保持安静（首次私信由 `gatewayRunner` 补菜单）
+        const answer = this.commands.answerPrivate(content);
+        return {
+          kind: "private_message",
+          ok: true,
+          text: answer?.text ?? "",
+          rich: answer,
+        };
       }
       case "admin_command": {
         const result = await this.commands.handle(

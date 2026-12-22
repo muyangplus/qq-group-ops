@@ -14,6 +14,7 @@ import type {
   ActivityExportLike,
   ActivityStatsLike,
 } from "../modules/activity/activityCards.js";
+import { answerPrivateQuestion } from "../modules/faq/faqCards.js";
 import {
   mainMenu,
   unknownCommandResult,
@@ -114,6 +115,14 @@ export class CommandService {
       return (await this.handle(event.groupId, event.userId, command)).rich;
     });
     return renderers;
+  }
+
+  /** 私信里不是指令的话：有匹配的常见问答就回答，没有返回 `undefined`。 */
+  public answerPrivate(text: string): RichMessage | undefined {
+    const { health } = this.options;
+    return health && !health.isAvailable("faq")
+      ? undefined
+      : answerPrivateQuestion(this.context, text);
   }
 
   /** 主菜单（首次私信推送用）。 */
