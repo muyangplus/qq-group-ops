@@ -20,6 +20,8 @@ export interface AdminApiAnnouncementItem {
   text: string;
   quote?: string;
   buttons: Array<{ label: string; command: string; reply: boolean }>;
+  /** 随发言一起发的图片；换图后 `file` 会变。 */
+  image?: { file: string; bytes: number };
   reference: boolean;
   /** 后五次执行时间（`YYYY-MM-DD HH:mm`，本地时区）。 */
   nextTimes: string[];
@@ -57,6 +59,21 @@ export interface AdminApiAnnouncementResult {
   announcements: AdminApiAnnouncementsView;
 }
 
+const itemPath = (id: string): string =>
+  `/api/scheduled-announcements/${encodeURIComponent(id)}`;
+
+/** 写端点回 `{ ok, result }`，页面只要里面的回执。 */
+async function resultOf(
+  response: Promise<{ result: AdminApiAnnouncementResult }>,
+): Promise<AdminApiAnnouncementResult> {
+  return (await response).result;
+}
+
+/** 预览图地址；带上文件名，换图后浏览器会重新取。 */
+export function announcementImageUrl(item: AdminApiAnnouncementItem): string {
+  return `${itemPath(item.id)}/image${query({ v: item.image?.file ?? "" })}`;
+}
+
 export const announcementsApi = {
   /**
    * 定时发言列表（本群群管 130）：与群里 `/announce` 同一份数据，
@@ -73,31 +90,30 @@ export const announcementsApi = {
     cron: string,
     content: AdminApiAnnouncementInput,
   ): Promise<AdminApiAnnouncementResult> =>
-    api.post<AdminApiAnnouncementResult>("/api/scheduled-announcements", {
-      group,
-      cron,
-      ...content,
-    }),
+    resultOf(api.post("/api/scheduled-announcements", { group, cron, ...content })),
 
   /** 改一条（只传要改的：`cron` / `enabled` / 内容字段）。 */
   updateAnnouncement: (
     id: string,
     patch: AdminApiAnnouncementInput & { cron?: string; enabled?: boolean },
+  ): Promise<AdminApiAnnouncementResult> => resultOf(api.put(itemPath(id), patch)),
+
+  /** 加图片或换一张；`data` 是 base64。 */
+  setAnnouncementImage: (
+    id: string,
+    data: string,
   ): Promise<AdminApiAnnouncementResult> =>
-    api.put<AdminApiAnnouncementResult>(
-      `/api/scheduled-announcements/${encodeURIComponent(id)}`,
-      patch,
-    ),
+    resultOf(api.post(`${itemPath(id)}/image`, { data })),
+
+  /** 去掉图片。 */
+  removeAnnouncementImage: (id: string): Promise<AdminApiAnnouncementResult> =>
+    resultOf(api.del(`${itemPath(id)}/image`)),
 
   /** 删除一条（不可逆；页面要二次确认）。 */
   removeAnnouncement: (id: string): Promise<AdminApiAnnouncementResult> =>
-    api.del<AdminApiAnnouncementResult>(
-      `/api/scheduled-announcements/${encodeURIComponent(id)}`,
-    ),
+    resultOf(api.del(itemPath(id))),
 
   /** 立即发一条试试（真实发送，计入每小时上限）。 */
   sendAnnouncement: (id: string): Promise<AdminApiAnnouncementResult> =>
-    api.post<AdminApiAnnouncementResult>(
-      `/api/scheduled-announcements/${encodeURIComponent(id)}/send`,
-    ),
+    resultOf(api.post(`${itemPath(id)}/send`)),
 };

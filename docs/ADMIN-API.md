@@ -249,7 +249,10 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `GET /api/scheduled-announcements?group=` | 列表，附后五次执行时间、总开关状态和每小时上限 |
 | `POST /api/scheduled-announcements` | 新建，字段为 `group`、`cron`、`text`，可选 `mode`、`title`、`quote`、`buttons`、`reference`；默认停用 |
 | `PUT /api/scheduled-announcements/:id` | 只传要改的字段，`enabled` 控制启停 |
-| `DELETE /api/scheduled-announcements/:id` | 删除 |
+| `POST /api/scheduled-announcements/:id/image { data }` | 加图片或换一张，`data` 是 base64；只收 png / jpg，最大 5 MB |
+| `GET /api/scheduled-announcements/:id/image` | 原图，供页面预览 |
+| `DELETE /api/scheduled-announcements/:id/image` | 去掉图片 |
+| `DELETE /api/scheduled-announcements/:id` | 删除，图片一起删 |
 | `POST /api/scheduled-announcements/:id/send` | 立即发一条。**群里真的会收到**，也计入每小时上限 |
 
 ### 通知（E1-i、E1-j、E1-p）

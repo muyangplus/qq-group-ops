@@ -101,4 +101,22 @@ watch(rows, (drafts) => (value.value = toText(drafts)), { deep: true, immediate:
   gap: 4px;
   white-space: nowrap;
 }
+
+/* 手机上一道题占两行：题目 + 选填 + 删除，选项单独一行 */
+@media (max-width: 640px) {
+  .question {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .question > input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .question > input + input {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
 </style>

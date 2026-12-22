@@ -60,6 +60,9 @@ function parseBody(text: string): unknown {
 
 /** 响应里没有中文原因时的说法；502–504 是反代在、机器人没应答（多半正在重启）。 */
 function fallbackMessage(status: number): string {
+  if (status === 413) {
+    return "文件太大，被网站的反向代理挡下了。请联系服务器管理员把上传上限调到 8 MB。";
+  }
   return status >= 502 && status <= 504
     ? `机器人暂时没有响应（HTTP ${status}），可能正在重启，稍后再试。`
     : `请求失败（HTTP ${status}）`;

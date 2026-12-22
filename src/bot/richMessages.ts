@@ -176,6 +176,42 @@ export class RichMessageSender {
     }
   }
 
+  /**
+   * 主动发一张群图片（先上传，再发一条富媒体消息）。
+   *
+   * 静默检查放在上传之前：停机静默时连上传都不做。
+   */
+  public async sendImageToGroup(
+    groupId: string,
+    fileName: string,
+    data: Uint8Array,
+  ): Promise<{ ok: boolean; detail: string }> {
+    const guarded = this.guardResult("group", groupId);
+    if (guarded) {
+      return guarded;
+    }
+    try {
+      const { file_info: fileInfo } = await this.api.uploadGroupImage(
+        groupId,
+        fileName,
+        data,
+      );
+      if (typeof fileInfo !== "string" || fileInfo.length === 0) {
+        return { ok: false, detail: "上传响应缺少 file_info" };
+      }
+      await this.api.sendGroupImage(groupId, fileInfo);
+      return { ok: true, detail: "" };
+    } catch (error) {
+      const { text } = describeError(error);
+      return {
+        ok: false,
+        detail: isUnknownOutcomeError(error)
+          ? `${text}（没等到响应，图片可能已经发出）`
+          : text,
+      };
+    }
+  }
+
   /** 主动发一条**纯文本**私聊消息（同样用于内嵌格式）。 */
   public async sendPlainToUser(
     userOpenid: string,

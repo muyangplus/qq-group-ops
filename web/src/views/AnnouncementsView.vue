@@ -13,6 +13,7 @@ import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
+import { errorText } from "@/lib/errors";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL } from "@/stores/session";
 import AnnouncementForm from "@/views/announcements/AnnouncementForm.vue";
@@ -21,6 +22,7 @@ import {
   draftFromItem,
   draftToRequest,
   emptyDraft,
+  type DraftImage,
 } from "@/views/announcements/announcementDraft";
 
 /**
@@ -103,6 +105,23 @@ function startEdit(item: AdminApiAnnouncementItem): void {
   form.value?.focus();
 }
 
+/** 图片在文字之后单独存；存不上时返回原因（文字已经保存了，不当成整次失败）。 */
+async function saveImage(
+  item: AdminApiAnnouncementItem,
+  image: DraftImage,
+): Promise<string | undefined> {
+  try {
+    if (image.data !== undefined) {
+      view.value = (await adminApi.setAnnouncementImage(item.id, image.data)).announcements;
+    } else if (image.url === "" && item.image) {
+      view.value = (await adminApi.removeAnnouncementImage(item.id)).announcements;
+    }
+    return undefined;
+  } catch (cause) {
+    return `文字已保存，图片没存上：${errorText(cause)}`;
+  }
+}
+
 async function submit(): Promise<void> {
   const request = draftToRequest(draft.value);
   if (typeof request === "string") {
@@ -110,12 +129,23 @@ async function submit(): Promise<void> {
     return;
   }
   const { cron, content } = request;
+  const { image } = draft.value;
   await runWrite(async () => {
-    applyResult(
+    const saved =
       editingId.value.length > 0
         ? await adminApi.updateAnnouncement(editingId.value, { ...content, cron })
-        : await adminApi.createAnnouncement(groupFilter.value, cron, content),
-    );
+        : await adminApi.createAnnouncement(groupFilter.value, cron, content);
+    applyResult(saved);
+    const item = saved.announcement;
+    if (item) {
+      const problem = await saveImage(item, image);
+      if (problem !== undefined) {
+        // 留在「修改」状态：再点一次保存就行，不会重复新建
+        editingId.value = item.id;
+        report(problem, false);
+        return;
+      }
+    }
     resetForm();
   });
 }

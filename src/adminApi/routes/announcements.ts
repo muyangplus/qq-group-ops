@@ -1,7 +1,10 @@
 import type { FastifyInstance } from "fastify";
 
 import { PermissionLevel } from "../../kernel/enums.js";
-import type { AnnouncementContentInput } from "../../modules/announcements/scheduledAnnouncements.js";
+import {
+  ANNOUNCEMENT_IMAGE_MAX_BYTES,
+  type AnnouncementContentInput,
+} from "../../modules/announcements/scheduledAnnouncements.js";
 import { badRequest } from "../errors.js";
 import {
   bodyOf,
@@ -12,6 +15,9 @@ import {
   type AdminApiBody,
 } from "../http/request.js";
 import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
+
+/** base64 比原图大三分之一，再留一点给 JSON 外壳。 */
+const IMAGE_BODY_LIMIT = Math.ceil((ANNOUNCEMENT_IMAGE_MAX_BYTES * 4) / 3) + 1_024;
 
 /** 定时发言（本群群管 130 自治）：与机器人 `/announce` 同一份数据、同一份校验。 */
 export function registerAnnouncementRoutes(
@@ -74,6 +80,51 @@ export function registerAnnouncementRoutes(
       actorId: ctx.actorOf(request),
     });
     return { ok: result.ok, result };
+  });
+
+  /** 图片：`{ data: <base64> }`。只有这个端点放宽请求体上限。 */
+  app.post(
+    "/api/scheduled-announcements/:id/image",
+    { bodyLimit: IMAGE_BODY_LIMIT },
+    async (request) => {
+      const writers = ctx.writers();
+      const { id } = paramsOf<"id">(request);
+      const data = requireText(
+        bodyOf(request).data,
+        "需要 data（图片内容，base64）。",
+      );
+      const result = await writers.setAnnouncementImage({
+        id: id.trim(),
+        data: Buffer.from(data, "base64"),
+        actorId: ctx.actorOf(request),
+      });
+      return { ok: result.ok, result };
+    },
+  );
+
+  app.delete("/api/scheduled-announcements/:id/image", async (request) => {
+    const writers = ctx.writers();
+    const { id } = paramsOf<"id">(request);
+    const result = await writers.removeAnnouncementImage({
+      id: id.trim(),
+      actorId: ctx.actorOf(request),
+    });
+    return { ok: result.ok, result };
+  });
+
+  /** 原图预览（页面里的 `<img>` 直接用这个地址，凭登录会话访问）。 */
+  app.get("/api/scheduled-announcements/:id/image", async (request, reply) => {
+    const writers = ctx.writers();
+    const { id } = paramsOf<"id">(request);
+    const image = await writers.announcementImage({
+      id: id.trim(),
+      actorId: ctx.actorOf(request),
+    });
+    return reply
+      .header("content-type", image.contentType)
+      .header("x-content-type-options", "nosniff")
+      .header("cache-control", "private, no-store")
+      .send(Buffer.from(image.data));
   });
 
   /** 删除：不可逆，界面要二次确认。 */

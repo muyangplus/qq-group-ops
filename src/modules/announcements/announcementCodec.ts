@@ -1,11 +1,13 @@
 /** 定时发言在 `group_settings` 里的 JSON 解码：形状不对的条目跳过，不让坏数据拖垮启动。 */
 
 import { getLogger } from "../../kernel/logger.js";
+import { isAnnouncementImageFile } from "./announcementImages.js";
 import {
   DEFAULT_ANNOUNCEMENT_TITLE,
   type AnnouncementButton,
   type AnnouncementContent,
   type AnnouncementFireRecord,
+  type AnnouncementImage,
   type ScheduledAnnouncement,
 } from "./announcementModel.js";
 
@@ -101,6 +103,7 @@ function parseContent(raw: unknown): AnnouncementContent | undefined {
   if (!isObject(raw) || typeof raw.text !== "string") {
     return undefined;
   }
+  const image = parseImage(raw.image);
   return {
     mode: raw.mode === "card" ? "card" : "text",
     title:
@@ -114,8 +117,17 @@ function parseContent(raw: unknown): AnnouncementContent | undefined {
     buttons: Array.isArray(raw.buttons)
       ? raw.buttons.map(parseButton).filter((button) => button !== undefined)
       : [],
+    ...(image ? { image } : {}),
     reference: raw.reference === true,
   };
+}
+
+function parseImage(raw: unknown): AnnouncementImage | undefined {
+  return isObject(raw) &&
+    isAnnouncementImageFile(raw.file) &&
+    typeof raw.bytes === "number"
+    ? { file: raw.file, bytes: raw.bytes }
+    : undefined;
 }
 
 function parseButton(raw: unknown): AnnouncementButton | undefined {
