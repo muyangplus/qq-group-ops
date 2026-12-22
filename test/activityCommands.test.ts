@@ -1,27 +1,28 @@
+import { activityCallbackCard } from "../src/modules/activity/activityCommands.js";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { ActivityService } from "../src/services/activity.js";
-import { ActivityCardService } from "../src/services/activityCards.js";
-import { AdminCommandService } from "../src/services/adminCommands.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { DisplayNameService } from "../src/services/displayNames.js";
-import { GroupConfigStore } from "../src/services/groupConfig.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { JoinRequestSyncService } from "../src/services/joinAuditSync.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
-import { PermissionService } from "../src/services/permissions.js";
-import { RichMessageSender } from "../src/services/richMessages.js";
-import { ShortCodeService } from "../src/services/shortCodes.js";
-import { UserProfileService } from "../src/services/userProfiles.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { ActivityCardService } from "../src/modules/activity/activityCards.js";
+import { CommandService } from "../src/app/commandService.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { DisplayNameService } from "../src/modules/identity/displayNames.js";
+import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinRequestSyncService } from "../src/modules/join/joinAuditSync.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
+import { RichMessageSender } from "../src/bot/richMessages.js";
+import { ShortCodeService } from "../src/modules/identity/shortCodes.js";
+import { UserProfileService } from "../src/modules/profile/userProfiles.js";
 
 describe("activity & profile commands", () => {
   let api: FakeQQOfficialAPI;
   let activity: ActivityService;
   let userProfiles: UserProfileService;
-  let service: AdminCommandService;
+  let service: CommandService;
   let codes: string[];
 
   beforeEach(() => {
@@ -63,7 +64,7 @@ describe("activity & profile commands", () => {
       generateCode: () => codes.shift() ?? "ACT999",
     });
     const sender = new RichMessageSender(api);
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -212,8 +213,7 @@ describe("activity & profile commands", () => {
     expect(signups.text).toContain("小明");
     expect(signups.text).toContain("材化2211");
     expect(signups.text).not.toContain("22123456789");
-    const fullSignups = await service.activityCallbackCard(
-      "signups",
+    const fullSignups = await activityCallbackCard(service.context, "signups",
       ["#ACT001", "1", "full"],
       "admin",
       "g1",
@@ -221,8 +221,7 @@ describe("activity & profile commands", () => {
     expect(fullSignups.text).toContain("22123456789");
 
     // 管理卡正文给出报名进度（详情卡本身不含隐私字段）
-    const info = await service.activityCallbackCard(
-      "manage",
+    const info = await activityCallbackCard(service.context, "manage",
       ["#ACT001"],
       "admin",
       "g1",

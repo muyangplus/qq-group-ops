@@ -17,9 +17,9 @@ import { describe, expect, it } from "vitest";
  * - `services/messageGuard.ts`：**群内**关键词命中卡上的「我要申诉」（只允许当事人点，群里生效）。
  */
 const ALLOWED_FILES = new Set([
-  "src/adapters/qqOfficialPayload.ts",
-  "src/adapters/qqOfficialTypes.ts",
-  "src/services/messageGuard.ts",
+  "src/infra/qq/qqOfficialPayload.ts",
+  "src/infra/qq/qqOfficialTypes.ts",
+  "src/modules/moderation/messageGuard.ts",
 ]);
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));

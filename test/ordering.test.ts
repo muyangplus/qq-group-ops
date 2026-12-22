@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { newestFirst } from "../src/core/ordering.js";
+import { newestFirst } from "../src/kernel/ordering.js";
 
 /**
  * 列表「最新在前」的统一口径：同毫秒也不能抖。

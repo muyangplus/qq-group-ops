@@ -1,8 +1,10 @@
+import { migrateRefreshCard } from "../../src/modules/ops/migrateCommands.js";
+import { migrateRunCard } from "../../src/modules/ops/migrateCommands.js";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { confirmMigrateModal } from "../../src/services/commands/migrateCommands.js";
-import { DataMigrationService } from "../../src/services/dataMigration.js";
+import { CommandService } from "../../src/app/commandService.js";
+import { confirmMigrateModal } from "../../src/modules/ops/migrateCommands.js";
+import { DataMigrationService } from "../../src/modules/ops/dataMigration.js";
 import {
   auditLog,
   configStore,
@@ -11,7 +13,7 @@ import {
   joinAudit,
   joinSync,
   permissions,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 import { FakeGroupSettingsRepository } from "../helpers/fakeGroupConfigRepositories.js";
 import {
   FakeMigrationActivityDetailsRepository,
@@ -25,14 +27,14 @@ import {
  * 预览卡是只读扫描，真正改写走 `cb:migrate:run`（带 modal 二次确认），
  * 执行结果写审计（平台级动作，不挂在任何群上）。
  */
-describe("AdminCommandService · /migrate", () => {
+describe("CommandService · /migrate", () => {
   let settings: FakeGroupSettingsRepository;
   let migration: DataMigrationService;
-  let service: AdminCommandService;
+  let service: CommandService;
   let reloads: number;
 
-  function buildService(): AdminCommandService {
-    return new AdminCommandService({
+  function buildService(): CommandService {
+    return new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -53,7 +55,7 @@ describe("AdminCommandService · /migrate", () => {
       activityDetails: new FakeMigrationActivityDetailsRepository(),
       shortCodes: new FakeMigrationShortCodeRepository(),
       generateCode: () => "AAA111",
-      // 执行前自动备份（真实现见 src/services/dbBackup.ts）
+      // 执行前自动备份（真实现见 src/modules/ops/dbBackup.ts）
       backup: () => ({
         ok: true,
         path: "data/qq-group-ops_20260929_114503.db",
@@ -126,7 +128,7 @@ describe("AdminCommandService · /migrate", () => {
   });
 
   it("执行前自动备份，并在结果卡上写明备份文件", async () => {
-    const result = await service.migrateRunCard("root", undefined);
+    const result = await migrateRunCard(service.context, "root", undefined);
     expect(result.rich.markdown).toContain("已自动备份");
     expect(result.rich.markdown).toContain("qq-group-ops_20260929_114503.db");
   });
@@ -141,7 +143,7 @@ describe("AdminCommandService · /migrate", () => {
   });
 
   it("回调 `cb:migrate:run` 才真正改写，并写审计", async () => {
-    const result = await service.migrateRunCard("root", undefined);
+    const result = await migrateRunCard(service.context, "root", undefined);
     expect(result.ok).toBe(true);
     expect(result.rich.markdown).toContain("数据迁移完成");
     expect(result.rich.markdown).toContain("本次改写：");
@@ -172,11 +174,11 @@ describe("AdminCommandService · /migrate", () => {
   });
 
   it("回调同样只认全局超管与私信", async () => {
-    const denied = await service.migrateRunCard("admin", undefined);
+    const denied = await migrateRunCard(service.context, "admin", undefined);
     expect(denied.ok).toBe(false);
     expect(denied.text).toContain("只有全局超管");
 
-    const inGroup = await service.migrateRunCard("root", "g1");
+    const inGroup = await migrateRunCard(service.context, "root", "g1");
     expect(inGroup.ok).toBe(false);
     expect(inGroup.text).toContain("请在私信中执行");
 
@@ -185,14 +187,14 @@ describe("AdminCommandService · /migrate", () => {
   });
 
   it("重新扫描确认已经转好", async () => {
-    await service.migrateRunCard("root", undefined);
-    const again = await service.migrateRefreshCard("root", undefined);
+    await migrateRunCard(service.context, "root", undefined);
+    const again = await migrateRefreshCard(service.context, "root", undefined);
     expect(again.ok).toBe(true);
     expect(again.rich.markdown).toContain("已经是现行格式");
   });
 
   it("没连接数据库时明确拒绝", async () => {
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,

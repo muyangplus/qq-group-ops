@@ -1,15 +1,15 @@
 ﻿import { describe, expect, it } from "vitest";
 
-import { pageCallback } from "../src/services/callbackData.js";
-import type { InteractionEvent } from "../src/services/eventRouter.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { pageCallback } from "../src/bot/callbackData.js";
+import type { InteractionEvent } from "../src/kernel/events.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 import {
   TEST_MENU_PAGE_COUNT,
   TestMenuService,
   buildTestMenuCard,
   clampTestMenuPage,
   parseTestMenuCallback,
-} from "../src/services/testMenu.js";
+} from "../src/modules/guide/testMenu.js";
 
 function createPermissions(): PermissionService {
   return new PermissionService({ superAdminIds: new Set(["root"]) });

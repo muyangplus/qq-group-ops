@@ -6,18 +6,18 @@ import { describe, expect, it } from "vitest";
 import {
   FileBotCacheStore,
   MemoryBotCacheStore,
-} from "../src/adapters/botCache.js";
+} from "../src/infra/qq/botCache.js";
 import {
   DEFAULT_ENDPOINTS,
   QQOfficialAPIError,
   QQOfficialClient,
-} from "../src/adapters/qqOfficial.js";
+} from "../src/infra/qq/qqOfficial.js";
 import type {
   AsyncTransport,
   HttpResponse,
   JsonValue,
-} from "../src/adapters/qqOfficial.js";
-import { SendThrottle } from "../src/adapters/sendThrottle.js";
+} from "../src/infra/qq/qqOfficial.js";
+import { SendThrottle } from "../src/infra/qq/sendThrottle.js";
 
 interface CallRecord {
   method: string;

@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  formatBytes,
+  formatCadence,
+  formatDateTime,
+  formatLocaleTime,
+  formatUptime,
+  orDash,
+} from "@/lib/format";
+
+describe("展示层格式化", () => {
+  it("formatDateTime：ISO / 毫秒数 / 数字字符串同一个结果，按本地时间", () => {
+    const local = new Date(2026, 9, 3, 4, 5, 6);
+    const expected = "2026-10-03 04:05:06";
+
+    expect(formatDateTime(local.toISOString())).toBe(expected);
+    expect(formatDateTime(local.getTime())).toBe(expected);
+    expect(formatDateTime(String(local.getTime()))).toBe(expected);
+  });
+
+  it("缺省给「—」，解析不出来时原样显示（不出 Invalid Date）", () => {
+    expect(formatDateTime(undefined)).toBe("—");
+    expect(formatDateTime("不是时间")).toBe("不是时间");
+    expect(formatLocaleTime(undefined)).toBe("—");
+    expect(formatLocaleTime("不是时间")).toBe("不是时间");
+    expect(orDash("  ")).toBe("—");
+    expect(orDash(undefined)).toBe("—");
+    expect(orDash(" 刷屏 ")).toBe("刷屏");
+  });
+
+  it("时长 / 字节 / 任务节拍", () => {
+    expect(formatUptime(30_000)).toBe("0 分钟");
+    expect(formatUptime(93_784_000)).toBe("1 天 2 小时 3 分钟");
+    expect(formatBytes(128 * 1024 * 1024)).toBe("128.0 MB");
+    expect(formatBytes(1280 * 1024 * 1024)).toBe("1.25 GB");
+    expect(formatCadence(0, 60_000)).toBe("每轮（60 秒）");
+    expect(formatCadence(7_200_000, 60_000)).toBe("2 小时");
+    expect(formatCadence(300_000, 60_000)).toBe("5 分钟");
+    expect(formatCadence(1_500, 60_000)).toBe("2 秒");
+  });
+});

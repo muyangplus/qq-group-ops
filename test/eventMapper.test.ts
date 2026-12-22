@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { JsonEventMapper } from "../src/adapters/eventMapper.js";
+import { JsonEventMapper } from "../src/infra/qq/eventMapper.js";
 
 describe("JsonEventMapper", () => {
   const mapper = new JsonEventMapper();

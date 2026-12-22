@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { ClassAliasService } from "../src/services/classAliases.js";
-import { JoinRuleEvaluator } from "../src/services/joinRules.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
+import { ClassAliasService } from "../src/modules/profile/classAliases.js";
+import { JoinRuleEvaluator } from "../src/modules/join/joinRules.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 
 const roster = MemberRoster.fromIndex({
   classes: ["材化2211", "计科2201"],

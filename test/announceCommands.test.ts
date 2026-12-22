@@ -2,31 +2,31 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { FakeGroupSettingsRepository } from "./helpers/fakeGroupConfigRepositories.js";
 import { FakeAnnouncementSender } from "./helpers/fakeAnnouncementSender.js";
-import { WriteQueue } from "../src/db/writeQueue.js";
-import { AdminCommandService } from "../src/services/adminCommands.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { DisplayNameService } from "../src/services/displayNames.js";
-import { GroupConfigStore } from "../src/services/groupConfig.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { JoinRequestSyncService } from "../src/services/joinAuditSync.js";
-import { PlatformSettingsStore } from "../src/services/platformSettings.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
+import { CommandService } from "../src/app/commandService.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { DisplayNameService } from "../src/modules/identity/displayNames.js";
+import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinRequestSyncService } from "../src/modules/join/joinAuditSync.js";
+import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 import {
   ScheduledAnnouncementService,
   ScheduledAnnouncementStore,
-} from "../src/services/scheduledAnnouncements.js";
-import { ShortCodeService } from "../src/services/shortCodes.js";
-import { loadSettings } from "../src/config.js";
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+} from "../src/modules/announcements/scheduledAnnouncements.js";
+import { ShortCodeService } from "../src/modules/identity/shortCodes.js";
+import { loadSettings } from "../src/kernel/config.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 
 /**
  * `/announce`（机器人定时发言）的指令层行为：
  * 门槛（本群 130）· 新增/改/启停/删除 · 每次回「后五次执行时间」· 试发真的发出去。
  */
 describe("/announce 指令", () => {
-  let service: AdminCommandService;
+  let service: CommandService;
   let sender: FakeAnnouncementSender;
 
   beforeEach(() => {
@@ -66,7 +66,7 @@ describe("/announce 指令", () => {
       hourlyLimit: () => 1,
       groupLabel: (groupId) => groupId,
     });
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,

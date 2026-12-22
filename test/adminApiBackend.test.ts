@@ -1,24 +1,24 @@
 ﻿import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
-import { loadSettings } from "../src/config.js";
-import { PlatformSettingsStore } from "../src/services/platformSettings.js";
+import { loadSettings } from "../src/kernel/config.js";
+import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
 import {
   createAdminApiEntities,
   type AdminApiEntities,
 } from "../src/adminApi/entityRef.js";
-import { ActivityStatus, AuditStatus, JoinRequestStatus } from "../src/core/enums.js";
-import { ActivityService } from "../src/services/activity.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/services/groupConfig.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { ActivityStatus, AuditStatus, JoinRequestStatus } from "../src/kernel/enums.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
-import type { InstallerControl } from "../src/services/deployInstaller.js";
+import type { InstallerControl } from "../src/modules/ops/deployInstaller.js";
 
 /**
  * 管理 API 的**写端点后端**（E1-d）。

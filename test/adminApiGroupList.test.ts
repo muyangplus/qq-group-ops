@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
-import { ActivityService } from "../src/services/activity.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/services/groupConfig.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { PermissionService } from "../src/services/permissions.js";
-import type { IdentityBindingRepository } from "../src/db/identityBindingRepository.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
+import type { IdentityBindingRepository } from "../src/modules/identity/identityBindingRepository.js";
 
 /**
  * 后台「群列表」的口径（`/auth/me` 的 `permissions.groups`）。

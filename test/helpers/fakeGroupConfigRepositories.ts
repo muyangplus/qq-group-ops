@@ -1,10 +1,10 @@
-import type { GroupConfigRepository } from "../../src/db/groupConfigRepository.js";
-import { GROUP_CONFIG_COLUMNS } from "../../src/db/groupConfigRepository.js";
+import type { GroupConfigRepository } from "../../src/modules/rules/groupConfigRepository.js";
+import { GROUP_CONFIG_COLUMNS } from "../../src/modules/rules/groupConfigRepository.js";
 import type {
   GroupSetting,
   GroupSettingsRepository,
-} from "../../src/db/groupSettingsRepository.js";
-import type { GroupConfigOverride } from "../../src/services/groupConfig.js";
+} from "../../src/modules/rules/groupSettingsRepository.js";
+import type { GroupConfigOverride } from "../../src/modules/rules/groupConfig.js";
 
 /**
  * 规则持久化的内存替身，行为与 SQL 仓储一致：

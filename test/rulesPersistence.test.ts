@@ -1,18 +1,18 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { JoinDecisionMode, KeywordPunish } from "../src/core/enums.js";
-import { AdminCommandService } from "../src/services/adminCommands.js";
-import { AuditLogStore } from "../src/services/audit.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { JoinDecisionMode, KeywordPunish } from "../src/kernel/enums.js";
+import { CommandService } from "../src/app/commandService.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
 import {
   DEFAULT_GROUP_ID,
   GroupConfigStore,
-} from "../src/services/groupConfig.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { JoinRequestSyncService } from "../src/services/joinAuditSync.js";
-import { PermissionService } from "../src/services/permissions.js";
+} from "../src/modules/rules/groupConfig.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinRequestSyncService } from "../src/modules/join/joinAuditSync.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 import {
   FakeGroupConfigRepository,
   FakeGroupSettingsRepository,
@@ -28,7 +28,7 @@ describe("rule configuration persistence", () => {
   let configRepo: FakeGroupConfigRepository;
   let settingsRepo: FakeGroupSettingsRepository;
   let configStore: GroupConfigStore;
-  let service: AdminCommandService;
+  let service: CommandService;
   let identityMap: IdentityMapService;
 
   beforeEach(() => {
@@ -51,7 +51,7 @@ describe("rule configuration persistence", () => {
     identityMap.bindUser("root", "10001");
     identityMap.bindUser("admin", "10002");
     identityMap.bindGroup("g1", "654321");
-    service = new AdminCommandService({
+    service = new CommandService({
       permissions,
       joinAudit,
       configStore,

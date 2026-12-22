@@ -4,7 +4,7 @@ import { extname, isAbsolute, join, relative, resolve } from "node:path";
 
 import type { FastifyInstance, FastifyReply } from "fastify";
 
-import { getLogger, type Logger } from "../core/logger.js";
+import { getLogger, type Logger } from "../kernel/logger.js";
 
 /**
  * 由管理 API 直接托管管理前台（`web/dist`）——「同源」的最省事形态。

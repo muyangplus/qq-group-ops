@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { compareLabels, usingChineseCollation } from "../src/core/collation.js";
+import { compareLabels, usingChineseCollation } from "../src/kernel/collation.js";
 
 /**
  * 确定性排序回归（CI 上翻过车）。

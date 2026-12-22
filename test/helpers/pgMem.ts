@@ -1,6 +1,6 @@
 import { newDb } from "pg-mem";
 
-import { PgQueryable } from "../../src/db/pgQueryable.js";
+import { PgQueryable } from "../../src/infra/db/pgQueryable.js";
 
 /** 用 pg-mem（内存 PostgreSQL 实现）构造一个可执行真实 SQL 的 Queryable。 */
 export function createPgMemQueryable(): PgQueryable {

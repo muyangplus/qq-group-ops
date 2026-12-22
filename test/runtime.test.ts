@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { FakeEventGateway } from "../src/adapters/fakeEventGateway.js";
-import { loadSettings } from "../src/config.js";
-import { attachGateway } from "../src/gatewayRunner.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
-import { createRuntime } from "../src/runtime.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { FakeEventGateway } from "../src/infra/qq/fakeEventGateway.js";
+import { loadSettings } from "../src/kernel/config.js";
+import { attachGateway } from "../src/app/gatewayRunner.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
+import { createRuntime } from "../src/app/runtime.js";
 import { FakeIdentityBindingRepository } from "./helpers/fakeIdentityBindingRepository.js";
 
 describe("createRuntime", () => {
@@ -167,7 +167,7 @@ describe("createRuntime", () => {
   /**
    * §B4 端到端：群里手输 `/activity join` → 群内静默、结果私信。
    *
-   * 覆盖 `AdminCommandService` → `EventRouter`（透传 `silent`）→ `gatewayRunner`
+   * 覆盖 `CommandService` → `EventRouter`（透传 `silent`）→ `gatewayRunner`
    * （`silent === true` 时跳过一次 `sendReply`）的整条链路。
    *
    * ⚠️ ADR-0074 起，群里只有**本群审核员（120）及以上**会被响应，所以报名人设为该群审核员；

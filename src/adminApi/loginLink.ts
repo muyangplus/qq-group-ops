@@ -1,6 +1,6 @@
-import { PlatformLevel } from "../core/enums.js";
-import type { AdminTokenRepository } from "../db/adminTokenRepository.js";
-import type { PermissionService } from "../services/permissions.js";
+import { PlatformLevel } from "../kernel/enums.js";
+import type { AdminTokenRepository } from "./adminTokenRepository.js";
+import type { PermissionService } from "../modules/permissions/permissions.js";
 import { adminLoginUrl, type AdminApiConfig } from "./config.js";
 
 export interface AdminApiLinkServiceOptions {

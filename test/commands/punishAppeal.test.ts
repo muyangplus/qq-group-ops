@@ -1,13 +1,15 @@
+import { appealCallbackCard } from "../../src/modules/sanctions/appealCommands.js";
+import { punishCallbackCard } from "../../src/modules/sanctions/punishCommands.js";
 import { describe, expect, it } from "vitest";
 
-import { KeywordPunish } from "../../src/core/enums.js";
-import { newIncomingMessage } from "../../src/core/models.js";
+import { KeywordPunish } from "../../src/kernel/enums.js";
+import { newIncomingMessage } from "../../src/kernel/models.js";
 import {
   MessageGuardService,
   RAW_MESSAGE_EXCERPT_MAX,
-} from "../../src/services/messageGuard.js";
-import { RuleEngine } from "../../src/services/moderation.js";
-import { RichMessageSender } from "../../src/services/richMessages.js";
+} from "../../src/modules/moderation/messageGuard.js";
+import { RuleEngine } from "../../src/modules/moderation/ruleEngine.js";
+import { RichMessageSender } from "../../src/bot/richMessages.js";
 import {
   api,
   appeals,
@@ -17,7 +19,7 @@ import {
   privateText,
   punishments,
   service,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
  * §A5 / §B7 / §B8 的指令与卡片路径（共享夹具）。
@@ -39,7 +41,7 @@ function createPunishment(userId: string, messageExcerpt = "") {
   });
 }
 
-describe("AdminCommandService · blacklist / punish / appeal", () => {
+describe("CommandService · blacklist / punish / appeal", () => {
   it("lets moderators manage the group blacklist but not the global one", async () => {
     const denied = await service.handle("g1", "member", "/blacklist");
     expect(denied.ok).toBe(false);
@@ -104,7 +106,7 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
     expect(String(reviewerCard?.markdown)).toContain("申诉通知");
 
     const appeal = appeals.pendingByPunishment(record.recordId)[0]!;
-    const accepted = await service.appealCallbackCard("accept", [appeal.appealId], "mod");
+    const accepted = await appealCallbackCard(service.context, "accept", [appeal.appealId], "mod");
     expect(accepted?.text).toContain("申诉已通过");
     expect(api.mutedMembers).toContainEqual(["g1", "member", 0]);
     expect(punishments.get(record.recordId)?.status).toBe("released");
@@ -114,13 +116,12 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
   it("lets reviewers adjust the mute duration from the card callbacks", async () => {
     const record = await createPunishment("member");
 
-    const options = await service.punishCallbackCard("mute", [record.recordId], "mod");
+    const options = await punishCallbackCard(service.context, "mute", [record.recordId], "mod");
     expect(options?.text).toContain("修改禁言时长");
     expect(options?.text).toContain("当前：禁言 10 分钟");
     expect(JSON.stringify(options?.rich.keyboard)).toContain("1小时");
 
-    const updated = await service.punishCallbackCard(
-      "setmute",
+    const updated = await punishCallbackCard(service.context, "setmute",
       [record.recordId, "3600"],
       "mod",
     );
@@ -128,7 +129,7 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
     expect(api.mutedMembers.at(-1)).toEqual(["g1", "member", 3600]);
     expect(punishments.get(record.recordId)?.actions.muteDurationSeconds).toBe(3600);
 
-    const denied = await service.punishCallbackCard("release", [record.recordId], "member");
+    const denied = await punishCallbackCard(service.context, "release", [record.recordId], "member");
     expect(denied?.text).toContain("权限不足");
   });
 
@@ -137,7 +138,7 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
     // 沙箱 / 没私聊过机器人：任何私信都发不出去
     api.failPrivateMessages = true;
     try {
-      const result = await service.appealCallbackCard("new", [record.recordId], "member");
+      const result = await appealCallbackCard(service.context, "new", [record.recordId], "member");
       // 群里回一条不含申诉内容的提示
       expect(result?.ok).toBe(true);
       expect(result?.text).toContain("申诉已提交");
@@ -198,7 +199,7 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
     const record = await createPunishment("member");
 
     // 回调「直接提交」：不经过客户端发送，被禁言也能用
-    const receipt = await service.appealCallbackCard("submit", [record.recordId], "member");
+    const receipt = await appealCallbackCard(service.context, "submit", [record.recordId], "member");
     expect(receipt?.ok).toBe(true);
     expect(receipt?.text).toContain("申诉已提交");
     expect(JSON.stringify(receipt?.rich?.keyboard)).toContain("补充理由");
@@ -207,7 +208,7 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
 
     // 别人的处罚不能替人申诉（不产生任何卡片）
     const other = await createPunishment("other");
-    const denied = await service.appealCallbackCard("submit", [other.recordId], "member");
+    const denied = await appealCallbackCard(service.context, "submit", [other.recordId], "member");
     expect(denied).toBeUndefined();
   });
 
@@ -223,12 +224,12 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
     expect(privateText("member")).toContain("已有待处理申诉");
 
     // 私信卡片的「直接提交」按钮同样被拦
-    const viaButton = await service.appealCallbackCard("submit", [record.recordId], "member");
+    const viaButton = await appealCallbackCard(service.context, "submit", [record.recordId], "member");
     expect(viaButton?.ok).toBe(false);
     expect(viaButton?.text).toContain("已有待处理");
 
     // 群内「我要申诉」也不再重复发引导卡
-    await service.appealCallbackCard("new", [record.recordId], "member");
+    await appealCallbackCard(service.context, "new", [record.recordId], "member");
     expect(privateText("member")).toContain("已有待处理申诉");
 
     // 全程只有一条待处理申诉，理由没被覆盖
@@ -244,7 +245,7 @@ describe("AdminCommandService · blacklist / punish / appeal", () => {
     const appeal = appeals.pendingByPunishment(record.recordId)[0]!;
 
     // 驳回 → 申诉人自己收到结果
-    await service.appealCallbackCard("reject", [appeal.appealId], "mod");
+    await appealCallbackCard(service.context, "reject", [appeal.appealId], "mod");
     expect(privateText("member")).toContain("申诉已驳回");
     expect(privateText("member")).toContain("驳回");
   });

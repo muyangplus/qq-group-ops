@@ -1,7 +1,7 @@
 import type {
   AnnouncementSender,
-} from "../../src/services/scheduledAnnouncements.js";
-import type { RichMessage, RichSendResult } from "../../src/services/richMessages.js";
+} from "../../src/modules/announcements/scheduledAnnouncements.js";
+import type { RichMessage, RichSendResult } from "../../src/bot/richMessages.js";
 
 /**
  * 定时发言的假发送通道：记录每一次群发 / 纯文本 / 私信，并可按需失败。

@@ -16,7 +16,7 @@ import {
   backupDatabase,
   backupNameFor,
   backupSqliteDatabase,
-} from "../src/services/dbBackup.js";
+} from "../src/modules/ops/dbBackup.js";
 
 /**
  * `/migrate` 执行前的自动备份。

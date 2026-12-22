@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import type { Scheduler } from "../src/adapters/reconnectingWebSocketGateway.js";
-import { AuditStatus, JoinRequestStatus } from "../src/core/enums.js";
-import { utcNow } from "../src/core/models.js";
-import type { AuditRecord } from "../src/core/models.js";
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import type { AuditRepository } from "../src/db/auditRepository.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { BlacklistService } from "../src/services/blacklist.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { PunishmentService } from "../src/services/punishments.js";
-import { RetentionService } from "../src/services/retention.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
+import { AuditStatus, JoinRequestStatus } from "../src/kernel/enums.js";
+import { utcNow } from "../src/kernel/models.js";
+import type { AuditRecord } from "../src/kernel/models.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import type { AuditRepository } from "../src/modules/audit/auditRepository.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { PunishmentService } from "../src/modules/sanctions/punishments.js";
+import { RetentionService } from "../src/modules/privacy/retention.js";
 
 class FakeAuditRepository implements AuditRepository {
   public readonly deletedCutoffs: Date[] = [];

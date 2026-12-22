@@ -1,0 +1,134 @@
+import { extractPageToken } from "../../bot/callbackData.js";
+import {
+  type CommandResult,
+  isGlobalTarget,
+  normalize,
+} from "../../bot/commandKit.js";
+import type { RulesContext } from "./context.js";
+import { DEFAULT_GROUP_ID } from "./groupConfigCore.js";
+import {
+  addRuleEntry,
+  deleteRuleEntry,
+  type RuleEdit,
+  setRule,
+} from "./ruleEdits.js";
+import { ruleOverridesCard, rulesCard } from "./ruleOverviewCards.js";
+import { rulesPanelCard } from "./rulePanels.js";
+
+export * from "./ruleActions.js";
+export { ruleOverridesCard, rulesCard } from "./ruleOverviewCards.js";
+export { rulesPanelCard } from "./rulePanels.js";
+
+/** `/rules` 指令：识别动作与目标群，具体修改在 `ruleEdits.ts`，卡片在 `rule*Cards / *Panels`。 */
+
+const SET_GROUP_REQUIRED =
+  "私信中设置规则需要提供已绑定的群号或 #群短码。用法：/rules set <群号|#群短码> <字段> <值>";
+const ENTRY_GROUP_REQUIRED =
+  "私信中需要提供已绑定的群号或 #群短码：/rules add <群号|#群短码> keyword <词>";
+const KEYWORD_GROUP_REQUIRED =
+  "私信中需要提供已绑定的群号或 #群短码：/rules keyword <群号|#群短码> +页码";
+
+export async function handleRules(
+  ctx: RulesContext,
+  groupId: string | undefined,
+  userId: string,
+  parts: readonly string[],
+): Promise<CommandResult> {
+  const args = parts.slice(2);
+  switch (normalize(parts[1])) {
+    case "set":
+    case "设置": {
+      const edit = parseRuleEdit(ctx, groupId, args);
+      return edit
+        ? setRule(ctx, userId, edit)
+        : { ok: false, text: SET_GROUP_REQUIRED };
+    }
+    case "add":
+    case "新增":
+    case "加": {
+      const edit = parseRuleEdit(ctx, groupId, args);
+      return edit
+        ? addRuleEntry(ctx, userId, edit)
+        : { ok: false, text: ENTRY_GROUP_REQUIRED };
+    }
+    case "del":
+    case "delete":
+    case "删除": {
+      const edit = parseRuleEdit(ctx, groupId, args);
+      return edit
+        ? deleteRuleEntry(ctx, userId, edit)
+        : { ok: false, text: ENTRY_GROUP_REQUIRED };
+    }
+    case "overrides":
+    case "覆盖":
+      return ruleOverridesCard(ctx, userId, pageOf(args));
+    case "keyword":
+    case "keywords":
+    case "关键词":
+      return handleKeywordPage(ctx, groupId, userId, parts);
+    default:
+      return rulesCard(ctx, groupId, userId, parts);
+  }
+}
+
+/**
+ * `set / add / del` 的目标解析：
+ *
+ * - 全局：`all <字段> <值>`；
+ * - 群内：`<字段> <值>`；
+ * - 私信：`<群号|#群短码> <字段> <值>`，群解析不出来时返回 `undefined`。
+ */
+function parseRuleEdit(
+  ctx: RulesContext,
+  groupId: string | undefined,
+  args: readonly string[],
+): RuleEdit | undefined {
+  const edit = (target: string, [field = "", ...value]: readonly string[]) => ({
+    groupId: target,
+    field,
+    value: value.join(" "),
+  });
+  if (isGlobalTarget(args[0])) {
+    return edit(DEFAULT_GROUP_ID, args.slice(1));
+  }
+  if (groupId) {
+    return edit(groupId, args);
+  }
+  const target = ctx.helpers.resolveTargetGroupId(undefined, args[0]);
+  return target ? edit(target, args.slice(1)) : undefined;
+}
+
+/** `/rules keyword [群] [+页码]`：打开关键词子卡的指定页。 */
+function handleKeywordPage(
+  ctx: RulesContext,
+  groupId: string | undefined,
+  userId: string,
+  parts: readonly string[],
+): CommandResult {
+  const args = parts.slice(2);
+  if (groupId) {
+    return rulesPanelCard(ctx, "keyword", groupId, userId, undefined, pageOf(args));
+  }
+  // 私信里允许 `<群号|#群短码>` 前缀；纯页码（如 `+2`）不算群参数
+  const [target] = args;
+  if (target === undefined || /^\+?\d+$/u.test(target)) {
+    return rulesCard(ctx, groupId, userId, parts);
+  }
+  const targetGroupId = ctx.helpers.resolveTargetGroupId(undefined, target);
+  if (!targetGroupId) {
+    return { ok: false, text: KEYWORD_GROUP_REQUIRED };
+  }
+  return rulesPanelCard(
+    ctx,
+    "keyword",
+    targetGroupId,
+    userId,
+    undefined,
+    pageOf(args.slice(1)),
+  );
+}
+
+/** 取 `+<页码>`；`extractPageToken` 会跳过第一个元素（动作名），这里补一个占位。 */
+function pageOf(args: readonly string[]): number {
+  return extractPageToken(["", ...args]).page;
+}

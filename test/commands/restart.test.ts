@@ -1,17 +1,19 @@
+import { restartNowCard } from "../../src/modules/ops/restartCommands.js";
+import { startupCheckCard } from "../../src/modules/ops/restartCommands.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { AdminCommandContext } from "../../src/services/commands/context.js";
+import type { AdminCommandContext } from "../../src/bot/context.js";
 import {
   restartCard,
   restartCheckCard,
-} from "../../src/services/commands/restartCommands.js";
-import { PermissionService } from "../../src/services/permissions.js";
-import { createRestartHook } from "../../src/services/restart.js";
-import { restartRequests, service } from "../helpers/adminCommandsHarness.js";
+} from "../../src/modules/ops/restartCommands.js";
+import { PermissionService } from "../../src/modules/permissions/permissions.js";
+import { createRestartHook } from "../../src/modules/ops/restart.js";
+import { restartRequests, service } from "../helpers/commandHarness.js";
 
 /**
  * `/restart`：只打开**确认卡**，真正重启走 `cb:restart:go`；
@@ -20,7 +22,7 @@ import { restartRequests, service } from "../helpers/adminCommandsHarness.js";
  * 另外两条用户口径：自检没过时要把 `data/startup-check.json` 发过来（卡上一个按钮），
  * 且**手动重试不限次数**（只有部署监测的自动重试对同一版本只试一次）。
  */
-describe("AdminCommandService · /restart", () => {
+describe("CommandService · /restart", () => {
   it("只有全局超管能用", async () => {
     const denied = await service.handle("g1", "admin", "/restart");
     expect(denied.ok).toBe(false);
@@ -51,7 +53,7 @@ describe("AdminCommandService · /restart", () => {
   });
 
   it("回调 `cb:restart:go` 才真正请求重启，并把发起人记下来", async () => {
-    const card = service.restartNowCard("root", "g1");
+    const card = restartNowCard(service.context, "root", "g1");
     expect(card.ok).toBe(true);
     expect(restartRequests).toEqual([
       { requestedBy: "root", reason: "manual" },
@@ -119,7 +121,7 @@ describe("AdminCommandService · /restart", () => {
 });
 
 /** 回调 `cb:restart:detail`：把 `data/startup-check.json` 原文发过来。 */
-describe("AdminCommandService · 自检结果", () => {
+describe("CommandService · 自检结果", () => {
   function tempCheckFile(payload: unknown): string {
     const file = join(tmpdir(), `qqops-startup-check-${process.pid}.json`);
     writeFileSync(file, JSON.stringify(payload), "utf8");
@@ -133,7 +135,7 @@ describe("AdminCommandService · 自检结果", () => {
       error: "database is not open",
     });
 
-    const card = service.startupCheckCard("root", file);
+    const card = startupCheckCard(service.context, "root", { file });
 
     expect(card.ok).toBe(false);
     expect(card.rich.markdown).toContain("自检结果");
@@ -144,9 +146,8 @@ describe("AdminCommandService · 自检结果", () => {
   });
 
   it("读不到文件时明确说清（而不是发一张空卡）", () => {
-    const card = service.startupCheckCard(
-      "root",
-      join(tmpdir(), "qqops-startup-check-missing.json"),
+    const card = startupCheckCard(service.context, "root",
+      { file: join(tmpdir(), "qqops-startup-check-missing.json") },
     );
 
     expect(card.rich.markdown).toContain("读不到自检结果");
@@ -156,7 +157,7 @@ describe("AdminCommandService · 自检结果", () => {
   it("非超管拒绝（服务端判定，不靠界面隐藏）", () => {
     const file = tempCheckFile({ ok: true });
 
-    const card = service.startupCheckCard("admin", file);
+    const card = startupCheckCard(service.context, "admin", { file });
 
     expect(card.ok).toBe(false);
     expect(card.rich.markdown).toContain("只有全局超管");

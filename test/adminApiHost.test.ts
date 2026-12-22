@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadAdminApiConfig } from "../src/adminApi/config.js";
 import { startAdminApiHost } from "../src/adminApi/host.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
-import type { AdminTokenRepository } from "../src/db/adminTokenRepository.js";
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 
 /**
  * 同进程回环监听口（E1-d）。

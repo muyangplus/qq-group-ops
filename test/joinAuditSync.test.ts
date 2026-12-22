@@ -1,9 +1,9 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { JoinRequestSyncService } from "../src/services/joinAuditSync.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinRequestSyncService } from "../src/modules/join/joinAuditSync.js";
 
 describe("JoinRequestSyncService", () => {
   let api: FakeQQOfficialAPI;

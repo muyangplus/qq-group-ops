@@ -342,7 +342,7 @@
 | 0.30.0 | `VACUUM INTO` 原子备份 | SQLite 备份改单文件一致快照（热库安全、恢复只要一个文件）；兜底路径如实标注「不是原子快照」 | CHANGELOG `[0.30.0]`、ADR-0071、OPERATIONS |
 | 0.30.0 | 全局规则「已覆盖」重启前后一致（B6b） | 只落**显式配过**的字段：重启后不再虚报；顺带修「清字段抹掉别的覆盖」「清关键词重启又回来」 | CHANGELOG `[0.30.0]`、ADR-0072 |
 | 0.30.0 | 跨模式 `state-name` 修复 | 包模式 CD 曾把服务器根 `package.json` 删掉（0.29.1 发布时）→ 四个 FTP 步骤状态名两两不同；服务器已补回 | CHANGELOG `[0.30.0]`、docs/CD.md、ADR-0057「后续」 |
-| 0.29.1 | 版本号优先读产物自证 | 包模式部署后 `/status proc` 不再停在旧版本（`onDiskVersion()` 先读 `dist/build-info.json`） | CHANGELOG `[0.29.1]`、`src/core/buildInfo.ts` |
+| 0.29.1 | 版本号优先读产物自证 | 包模式部署后 `/status proc` 不再停在旧版本（`onDiskVersion()` 先读 `dist/build-info.json`） | CHANGELOG `[0.29.1]`、`src/kernel/buildInfo.ts` |
 | 0.29.0 | **发布流程包化**（P0） | 两个文件两段上传 + 机器人自解 + 备份/回滚 + 整目录替换（首跳已执行；耗时 14s+16s 取代 8m33s） | CHANGELOG `[0.29.0]`、ADR-0065、OPERATIONS「手工救急」 |
 | 0.29.0 | **精简 `.env`**（P0） | 只留核心项；热改项默认值搬进代码、一次性导入库、读点现取现用（真机 6 条见 §4.8） | CHANGELOG `[0.29.0]`、ADR-0066、OPERATIONS「配置搬家」 |
 | 0.29.0 | **CI/CD 触发次数收敛**（P1） | concurrency + 路径拆分与文档守卫 + CD 复用 CI 结论 + 本地不推送 | ADR-0067、[docs/CD.md](./docs/CD.md) §8 |

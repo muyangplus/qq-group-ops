@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { FakeGroupSettingsRepository } from "./helpers/fakeGroupConfigRepositories.js";
 import { FakeAnnouncementSender } from "./helpers/fakeAnnouncementSender.js";
-import { AuditStatus } from "../src/core/enums.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { WriteQueue } from "../src/db/writeQueue.js";
+import { AuditStatus } from "../src/kernel/enums.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
 import {
   ANNOUNCEMENT_SETTING_KEY,
   cronMatches,
@@ -17,7 +17,7 @@ import {
   renderAnnouncementMessage,
   ScheduledAnnouncementService,
   ScheduledAnnouncementStore,
-} from "../src/services/scheduledAnnouncements.js";
+} from "../src/modules/announcements/scheduledAnnouncements.js";
 
 interface Harness {
   repository: FakeGroupSettingsRepository;

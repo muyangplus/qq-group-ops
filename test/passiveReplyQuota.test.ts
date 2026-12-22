@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PassiveReplyQuota } from "../src/adapters/passiveReplyQuota.js";
+import { PassiveReplyQuota } from "../src/infra/qq/passiveReplyQuota.js";
 
 function createClock(): { now: () => number; advance: (ms: number) => void } {
   let current = 1_000;

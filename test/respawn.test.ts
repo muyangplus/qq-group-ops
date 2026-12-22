@@ -9,14 +9,14 @@ import {
   respawnCommand,
   respawnHelperPath,
   spawnRespawnHelper,
-} from "../src/services/respawn.js";
+} from "../src/modules/ops/respawn.js";
 
 const sleep = (ms: number): Promise<void> =>
   new Promise((done) => setTimeout(done, ms));
 
 /**
  * 假「机器人入口」：`--check` 时按参数决定自检成败（并写结果文件），正常启动时写下 marker。
- * 真实入口 `dist/main.js` 也是这个契约（`src/startupCheck.ts`）。
+ * 真实入口 `dist/main.js` 也是这个契约（`src/modules/ops/startupCheck.ts`）。
  */
 function fakeApp(dir: string, marker: string): string {
   const file = join(dir, "fake-app.mjs");

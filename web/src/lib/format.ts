@@ -1,0 +1,77 @@
+/** 展示层的格式化函数：各页面共用同一套写法，不各写一份。 */
+
+/** 正文字段缺省时的兜底：空串给「—」，别让单元格看起来像坏了。 */
+export function orDash(value: string | undefined): string {
+  const trimmed = value?.trim() ?? "";
+  return trimmed.length > 0 ? trimmed : "—";
+}
+
+/**
+ * 本地时间 `YYYY-MM-DD HH:MM:SS`。
+ *
+ * 入参可能是 ISO 字符串，也可能是毫秒数（或数字字符串）；缺省给「—」，
+ * 解析不出来时原样显示（不出 `Invalid Date`）。
+ */
+export function formatDateTime(value: string | number | undefined): string {
+  if (value === undefined) {
+    return "—";
+  }
+  const date = new Date(
+    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value,
+  );
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+  const pad = (part: number): string => String(part).padStart(2, "0");
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    ` ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  );
+}
+
+/** 按浏览器语言显示的时间；缺省给「—」，解析不出来时原样显示。 */
+export function formatLocaleTime(value: string | undefined): string {
+  if (value === undefined) {
+    return "—";
+  }
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+/** 毫秒 → `1 天 2 小时 3 分钟`（为 0 的天 / 小时不出，分钟总是出）。 */
+export function formatUptime(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return [
+    days > 0 ? `${days} 天` : "",
+    hours > 0 ? `${hours} 小时` : "",
+    `${minutes} 分钟`,
+  ]
+    .filter((part) => part.length > 0)
+    .join(" ");
+}
+
+/** 字节数 → `128.0 MB` / `1.25 GB`（与机器人 `/status proc` 同一套写法）。 */
+export function formatBytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
+}
+
+/**
+ * 任务节拍：`0` = 每轮都跑（跟统一扫描周期同频），否则换算成秒 / 分 / 小时。
+ * 全项目只有一个定时器，每个任务只是「到点才真的执行」。
+ */
+export function formatCadence(minIntervalMs: number, scanIntervalMs: number): string {
+  if (minIntervalMs <= 0) {
+    return `每轮（${Math.round(scanIntervalMs / 1000)} 秒）`;
+  }
+  if (minIntervalMs % 3_600_000 === 0) {
+    return `${minIntervalMs / 3_600_000} 小时`;
+  }
+  if (minIntervalMs % 60_000 === 0) {
+    return `${minIntervalMs / 60_000} 分钟`;
+  }
+  return `${Math.round(minIntervalMs / 1000)} 秒`;
+}

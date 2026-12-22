@@ -2,15 +2,15 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../../src/adapters/fakeQqOfficial.js";
-import { loadSettings } from "../../src/config.js";
-import { WriteQueue } from "../../src/db/writeQueue.js";
-import type { AdminCommandContext } from "../../src/services/commands/context.js";
-import { processCard } from "../../src/services/commands/statusCommands.js";
-import { JoinAuditService } from "../../src/services/joinAudit.js";
-import { NotificationService } from "../../src/services/notifications.js";
-import { PermissionService } from "../../src/services/permissions.js";
-import { service } from "../helpers/adminCommandsHarness.js";
+import { FakeQQOfficialAPI } from "../../src/infra/qq/fakeQqOfficial.js";
+import { loadSettings } from "../../src/kernel/config.js";
+import { WriteQueue } from "../../src/infra/db/writeQueue.js";
+import type { AdminCommandContext } from "../../src/bot/context.js";
+import { processCard } from "../../src/modules/ops/statusCommands.js";
+import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
+import { NotificationService } from "../../src/modules/notifications/notifications.js";
+import { PermissionService } from "../../src/modules/permissions/permissions.js";
+import { service } from "../helpers/commandHarness.js";
 
 /** 手工拼一个只含 `/status proc` 需要的那几项的上下文（测试用）。 */
 function contextWith(env: NodeJS.ProcessEnv): AdminCommandContext {
@@ -28,7 +28,7 @@ function contextWith(env: NodeJS.ProcessEnv): AdminCommandContext {
 /**
  * `/status` 的进程维度：群状态卡带**一行精简**进程信息，`/status proc` 出**全套详情**（仅全局超管）。
  */
-describe("AdminCommandService · /status 进程信息", () => {
+describe("CommandService · /status 进程信息", () => {
   it("群状态卡带精简进程行；「进程」按钮只对超管渲染", async () => {
     const mod = await service.handle("g1", "mod", "/status");
     expect(mod.ok).toBe(true);

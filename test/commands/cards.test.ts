@@ -1,3 +1,4 @@
+import { syncCard } from "../../src/modules/join/reviewCommands.js";
 import {
   describe,
   expect,
@@ -8,13 +9,13 @@ import {
   api,
   service,
   withSender,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · cards（8 个用例）。
+ * CommandService 集成测试 · cards（8 个用例）。
  */
 
-describe("AdminCommandService · cards", () => {
+describe("CommandService · cards", () => {
   it("renders /status as a card with refresh and action buttons", async () => {
     const result = await service.handle("g1", "mod", "/status");
 
@@ -79,7 +80,7 @@ describe("AdminCommandService · cards", () => {
   });
 
   it("reports the sync operator in the result card", async () => {
-    const result = await service.syncCard("g1", "mod", "g1");
+    const result = await syncCard(service.context, "g1", "mod", "g1");
 
     expect(result.ok).toBe(true);
     expect(result.rich.markdown).toContain("<@!mod>");

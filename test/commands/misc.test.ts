@@ -1,4 +1,6 @@
-import { JoinRequestStatus } from "../../src/core/enums.js";
+import { approveCard } from "../../src/modules/join/reviewCommands.js";
+import { notifyToggleCard } from "../../src/modules/notifications/notifyCommands.js";
+import { JoinRequestStatus } from "../../src/kernel/enums.js";
 import {
   describe,
   expect,
@@ -16,13 +18,13 @@ import {
   withShortCodes,
   withProfiles,
   scopedShortCodeLabel,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · misc（21 个用例）。
+ * CommandService 集成测试 · misc（21 个用例）。
  */
 
-describe("AdminCommandService · misc", () => {
+describe("CommandService · misc", () => {
   it("supports topic aliases and leading slash", async () => {
     const alias = await service.handle("g1", "admin", "/help 规则");
     expect(alias.ok).toBe(true);
@@ -149,14 +151,14 @@ describe("AdminCommandService · misc", () => {
 
   it("subscribes a specific group through the menu callback", async () => {
     // 统一菜单后不再有 `/notify <群> on`；回调带上群 id，直接订该群
-    const result = await service.notifyToggleCard("join", "g1", true, "admin", "g1");
+    const result = await notifyToggleCard(service.context, "join", "g1", true, "admin", "g1");
     expect(result.ok).toBe(true);
     expect(notifications.isSubscribed("admin", "g1", "join")).toBe(true);
   });
 
   it("refuses subscribing to a group where the user has no role", async () => {
     identityMap.bindGroup("g2", "777777");
-    const result = await service.notifyToggleCard("join", "g2", true, "admin", "g1");
+    const result = await notifyToggleCard(service.context, "join", "g2", true, "admin", "g1");
     expect(result.ok).toBe(false);
     expect(result.rich.markdown).toContain("权限不足");
   });
@@ -183,7 +185,7 @@ describe("AdminCommandService · misc", () => {
   it("completes approvals via callback with operator feedback", async () => {
     joinAudit.submit("g1", "u1", "理由", "r1");
 
-    const result = await service.approveCard("g1", "r1", "admin", 1, "g1");
+    const result = await approveCard(service.context, "g1", "r1", "admin", 1, "g1");
 
     expect(result.ok).toBe(true);
     expect(result.rich.markdown).toContain("已通过");
@@ -194,7 +196,7 @@ describe("AdminCommandService · misc", () => {
 
     // 私聊回复不 @（操作人就是接收者本人）
     joinAudit.submit("g1", "u2", "理由2", "r2");
-    const inPrivate = await service.approveCard("g1", "r2", "admin");
+    const inPrivate = await approveCard(service.context, "g1", "r2", "admin");
     expect(inPrivate.rich.markdown).not.toContain("<@!");
   });
 

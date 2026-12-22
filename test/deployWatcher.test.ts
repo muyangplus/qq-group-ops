@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DeployWatcher } from "../src/services/deployWatcher.js";
-import type { RichMessage } from "../src/services/richMessages.js";
+import { DeployWatcher } from "../src/modules/ops/deployWatcher.js";
+import type { RichMessage } from "../src/bot/richMessages.js";
 
 /**
  * 部署监测（P0）：磁盘版本变化 + 连续稳定 → 通知超管「计划 1 小时后重启」，

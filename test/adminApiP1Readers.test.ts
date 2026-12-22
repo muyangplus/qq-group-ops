@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
 import { createAdminApiEntities } from "../src/adminApi/entityRef.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
-import { loadSettings } from "../src/config.js";
-import { AuditStatus } from "../src/core/enums.js";
-import type { NotificationDeliveryRepository } from "../src/db/notificationRepository.js";
-import { WriteQueue } from "../src/db/writeQueue.js";
-import { ActivityService } from "../src/services/activity.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
-import { AppealService } from "../src/services/appeals.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { BlacklistService } from "../src/services/blacklist.js";
-import { ExportService } from "../src/services/export.js";
-import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/services/groupConfig.js";
-import { HealthRegistry } from "../src/services/health.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { JoinRequestSyncService } from "../src/services/joinAuditSync.js";
-import { PermissionService } from "../src/services/permissions.js";
-import { PlatformSettingsStore } from "../src/services/platformSettings.js";
-import { PunishmentService } from "../src/services/punishments.js";
-import { UserProfileService } from "../src/services/userProfiles.js";
+import { loadSettings } from "../src/kernel/config.js";
+import { AuditStatus } from "../src/kernel/enums.js";
+import type { NotificationDeliveryRepository } from "../src/modules/notifications/notificationRepository.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { AppealService } from "../src/modules/sanctions/appeals.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
+import { ExportService } from "../src/modules/audit/export.js";
+import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
+import { HealthRegistry } from "../src/kernel/health.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinRequestSyncService } from "../src/modules/join/joinAuditSync.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
+import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
+import { PunishmentService } from "../src/modules/sanctions/punishments.js";
+import { UserProfileService } from "../src/modules/profile/userProfiles.js";
 
 /**
  * 管理后台 **P1 只读补齐**（处罚 / 黑名单 / 申诉 / 投递 / 运维 / 同步 / 审计导出）。

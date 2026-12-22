@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { BlacklistService } from "../src/services/blacklist.js";
-import { GroupConfigStore } from "../src/services/groupConfig.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { BlacklistService } from "../src/modules/blacklist/blacklist.js";
+import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 
 /**
  * §A5 黑名单：本群 / 全局作用域、踢人、官方群拉黑接口、入群审批最高优先级拦截。

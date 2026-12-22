@@ -1,13 +1,14 @@
-import type { AuditRecord } from "../core/models.js";
-import type { NotificationDelivery } from "../db/notificationRepository.js";
-import type { PunishmentRecord } from "../db/punishmentRepository.js";
+import type { AuditRecord } from "../kernel/models.js";
+import type { NotificationDelivery } from "../modules/notifications/notificationRepository.js";
+import type { PunishmentRecord } from "../modules/sanctions/punishmentRepository.js";
 import type {
   Activity,
   ActivityRegistration,
   ActivityWaitlistEntry,
-} from "../services/activity.js";
-import { renderCsv } from "../services/export.js";
+} from "../modules/activity/activity.js";
 import type { AdminApiEntityRef } from "./entityRef.js";
+
+export { buildReportsCsv } from "./reportsCsv.js";
 
 /**
  * 统计报表（E5，非 AI 那半）：**只用已有记录做聚合，不新增埋点**。
@@ -178,49 +179,83 @@ const APPROVE_ACTIONS = new Set(["approve_join_request"]);
 const REJECT_ACTIONS = new Set(["reject_join_request"]);
 const EXPIRE_ACTIONS = new Set(["expire_join_request"]);
 
+/** 本次报表的统计范围：时间窗 + 可选的单群过滤。 */
+interface ReportWindow {
+  days: number;
+  from: Date;
+  to: Date;
+  inScope(groupId: string): boolean;
+  inRange(at: Date): boolean;
+}
+
+/** 同一批事件的两层计数：按日期、按群。 */
+interface ReportBuckets {
+  daily: Map<string, Bucket>;
+  perGroup: Map<string, Bucket>;
+}
+
 export function buildAdminApiReports(
   input: AdminApiReportsInput,
 ): AdminApiReportsView {
+  const window = reportWindow(input);
+  const buckets = collectBuckets(input, window);
+  const daily = dailyPointsOf(buckets.daily);
+  const groups = groupRowsOf(buckets.perGroup, input.entities);
+  return {
+    range: {
+      days: window.days,
+      from: window.from.toISOString(),
+      to: window.to.toISOString(),
+    },
+    ...(input.groupId !== undefined
+      ? { group: input.entities.group(input.groupId) }
+      : {}),
+    groups,
+    daily,
+    totals: totalsOf(input, window, groups, daily),
+    activities: activityRowsOf(input, window),
+  };
+}
+
+function reportWindow(input: AdminApiReportsInput): ReportWindow {
   const days = normalizeReportDays(input.days);
   const to = input.now;
   const from = startOfLocalDay(
     new Date(to.getTime() - (days - 1) * 24 * 60 * 60 * 1000),
   );
   const scope = input.groupId;
-  const inScope = (groupId: string): boolean =>
-    scope === undefined || groupId === scope;
-  const inRange = (at: Date): boolean => at >= from && at <= to;
+  return {
+    days,
+    from,
+    to,
+    inScope: (groupId) => scope === undefined || groupId === scope,
+    inRange: (at) => at >= from && at <= to,
+  };
+}
 
-  // 先按「日期 → 计数器」与「群 → 计数器」铺两层，事件逐类累加。
+/** 逐类累加范围内的事件；没有事件的日期也先铺好 0 行。 */
+function collectBuckets(
+  input: AdminApiReportsInput,
+  window: ReportWindow,
+): ReportBuckets {
   const daily = new Map<string, Bucket>();
-  for (let offset = 0; offset < days; offset += 1) {
-    const day = new Date(from.getTime() + offset * 24 * 60 * 60 * 1000);
+  for (let offset = 0; offset < window.days; offset += 1) {
+    const day = new Date(window.from.getTime() + offset * 24 * 60 * 60 * 1000);
     daily.set(localDateKey(day), emptyBucket());
   }
   const perGroup = new Map<string, Bucket>();
-  const bucketOf = (groupId: string): Bucket => {
-    const existing = perGroup.get(groupId);
-    if (existing) {
-      return existing;
-    }
-    const created = emptyBucket();
-    perGroup.set(groupId, created);
-    return created;
-  };
-  const add = (
-    at: Date,
-    groupId: string,
-    field: keyof Bucket,
-  ): void => {
+  const add = (at: Date, groupId: string, field: keyof Bucket): void => {
     const day = daily.get(localDateKey(at));
     if (day) {
       day[field] += 1;
     }
-    bucketOf(groupId)[field] += 1;
+    const group = perGroup.get(groupId) ?? emptyBucket();
+    group[field] += 1;
+    perGroup.set(groupId, group);
   };
 
   for (const record of input.audit) {
-    if (!inScope(record.groupId) || !inRange(record.createdAt)) {
+    if (!window.inScope(record.groupId) || !window.inRange(record.createdAt)) {
       continue;
     }
     if (APPROVE_ACTIONS.has(record.action)) {
@@ -232,23 +267,26 @@ export function buildAdminApiReports(
     }
   }
   for (const record of input.punishments) {
-    if (inScope(record.groupId) && inRange(record.createdAt)) {
+    if (window.inScope(record.groupId) && window.inRange(record.createdAt)) {
       add(record.createdAt, record.groupId, "punishments");
     }
   }
   for (const registration of input.registrations) {
-    if (inScope(registration.groupId) && inRange(registration.createdAt)) {
+    if (window.inScope(registration.groupId) && window.inRange(registration.createdAt)) {
       add(registration.createdAt, registration.groupId, "registrations");
     }
   }
   for (const delivery of input.deliveries) {
-    if (inScope(delivery.groupId) && inRange(delivery.createdAt)) {
+    if (window.inScope(delivery.groupId) && window.inRange(delivery.createdAt)) {
       add(delivery.createdAt, delivery.groupId, "deliveries");
     }
   }
+  return { daily, perGroup };
+}
 
-  const dailyPoints: AdminApiReportDailyPoint[] = [...daily.entries()].map(
-    ([date, bucket]) => ({
+function dailyPointsOf(daily: Map<string, Bucket>): AdminApiReportDailyPoint[] {
+  return [...daily.entries()]
+    .map(([date, bucket]) => ({
       date,
       events: eventsOf(bucket),
       approvals: bucket.approvals,
@@ -257,15 +295,19 @@ export function buildAdminApiReports(
       punishments: bucket.punishments,
       registrations: bucket.registrations,
       deliveries: bucket.deliveries,
-    }),
-  );
-  // 本地日期是 `YYYY-MM-DD`，字典序即时间序
-  dailyPoints.sort((left, right) => left.date.localeCompare(right.date));
+    }))
+    // 本地日期是 `YYYY-MM-DD`，字典序即时间序
+    .sort((left, right) => left.date.localeCompare(right.date));
+}
 
-  const groups: AdminApiReportGroupRow[] = [...perGroup.entries()]
+function groupRowsOf(
+  perGroup: Map<string, Bucket>,
+  entities: AdminApiReportsInput["entities"],
+): AdminApiReportGroupRow[] {
+  return [...perGroup.entries()]
     .map(([groupId, bucket]) => ({
       groupId,
-      group: input.entities.group(groupId),
+      group: entities.group(groupId),
       events: eventsOf(bucket),
       approvals: bucket.approvals,
       rejections: bucket.rejections,
@@ -277,8 +319,15 @@ export function buildAdminApiReports(
       (left, right) =>
         right.events - left.events || left.groupId.localeCompare(right.groupId),
     );
+}
 
-  const totals: AdminApiReportTotals = {
+function totalsOf(
+  input: AdminApiReportsInput,
+  window: ReportWindow,
+  groups: AdminApiReportGroupRow[],
+  dailyPoints: AdminApiReportDailyPoint[],
+): AdminApiReportTotals {
+  return {
     events: groups.reduce((sum, row) => sum + row.events, 0),
     approvals: groups.reduce((sum, row) => sum + row.approvals, 0),
     rejections: groups.reduce((sum, row) => sum + row.rejections, 0),
@@ -289,34 +338,40 @@ export function buildAdminApiReports(
       const activity = input.activities.find(
         (candidate) => candidate.activityId === entry.activityId,
       );
-      return activity !== undefined && inScope(activity.groupId);
+      return activity !== undefined && window.inScope(activity.groupId);
     }).length,
     deliveries: groups.reduce((sum, row) => sum + row.deliveries, 0),
     deliveryFailed: input.deliveries.filter(
       (delivery) =>
-        inScope(delivery.groupId) &&
-        inRange(delivery.createdAt) &&
+        window.inScope(delivery.groupId) &&
+        window.inRange(delivery.createdAt) &&
         delivery.status === "failed",
     ).length,
     newActivities: input.activities.filter(
-      (activity) => inScope(activity.groupId) && inRange(activity.createdAt),
+      (activity) => window.inScope(activity.groupId) && window.inRange(activity.createdAt),
     ).length,
     openActivities: input.activities.filter(
-      (activity) => inScope(activity.groupId) && activity.status === "open",
+      (activity) => window.inScope(activity.groupId) && activity.status === "open",
     ).length,
   };
+}
 
+/** 活动排行：期间新增多的在前，没人报名的活动不列。 */
+function activityRowsOf(
+  input: AdminApiReportsInput,
+  window: ReportWindow,
+): AdminApiReportActivityRow[] {
   const registeredByActivity = new Map<string, number>();
   const registeredInRangeByActivity = new Map<string, number>();
   for (const registration of input.registrations) {
-    if (!inScope(registration.groupId)) {
+    if (!window.inScope(registration.groupId)) {
       continue;
     }
     registeredByActivity.set(
       registration.activityId,
       (registeredByActivity.get(registration.activityId) ?? 0) + 1,
     );
-    if (inRange(registration.createdAt)) {
+    if (window.inRange(registration.createdAt)) {
       registeredInRangeByActivity.set(
         registration.activityId,
         (registeredInRangeByActivity.get(registration.activityId) ?? 0) + 1,
@@ -330,8 +385,8 @@ export function buildAdminApiReports(
       (waitlistByActivity.get(entry.activityId) ?? 0) + 1,
     );
   }
-  const activities: AdminApiReportActivityRow[] = input.activities
-    .filter((activity) => inScope(activity.groupId))
+  return input.activities
+    .filter((activity) => window.inScope(activity.groupId))
     .map((activity) => {
       const registered = registeredByActivity.get(activity.activityId) ?? 0;
       return {
@@ -357,113 +412,4 @@ export function buildAdminApiReports(
         left.code.localeCompare(right.code),
     )
     .slice(0, REPORT_ACTIVITY_LIMIT);
-
-  return {
-    range: {
-      days,
-      from: from.toISOString(),
-      to: to.toISOString(),
-    },
-    ...(scope !== undefined ? { group: input.entities.group(scope) } : {}),
-    groups,
-    daily: dailyPoints,
-    totals,
-    activities,
-  };
-}
-
-/**
- * 报表 CSV：**长表**（`section,metric,bucket,group,value`），页面上的四块都能从这里还原。
- *
- * - 默认（脱敏）：群只出展示标签（群号 / 短码），不含内部群 ID；
- * - `full=1`（平台 240）：多一列 `group_id`（内部群 ID），便于脚本 join 回库。
- */
-export function buildReportsCsv(
-  view: AdminApiReportsView,
-  options: { full: boolean },
-): string {
-  const scopeLabel =
-    view.group?.label ?? (options.full ? "all" : "（全量）");
-  const headers = options.full
-    ? ["section", "metric", "bucket", "group", "group_id", "value"]
-    : ["section", "metric", "bucket", "group", "value"];
-  const rows: string[][] = [];
-  const scopeId = view.group?.officialId ?? "";
-  const push = (
-    section: string,
-    metric: string,
-    bucket: string,
-    group: string,
-    groupId: string,
-    value: number | string,
-  ): void => {
-    rows.push(
-      options.full
-        ? [section, metric, bucket, group, groupId, String(value)]
-        : [section, metric, bucket, group, String(value)],
-    );
-  };
-
-  push("range", "days", "", scopeLabel, scopeId, view.range.days);
-  push("range", "from", "", scopeLabel, scopeId, view.range.from);
-  push("range", "to", "", scopeLabel, scopeId, view.range.to);
-  for (const [metric, value] of [
-    ["events", view.totals.events],
-    ["approvals", view.totals.approvals],
-    ["rejections", view.totals.rejections],
-    ["expired", view.totals.expired],
-    ["punishments", view.totals.punishments],
-    ["registrations", view.totals.registrations],
-    ["waitlist", view.totals.waitlist],
-    ["deliveries", view.totals.deliveries],
-    ["delivery_failed", view.totals.deliveryFailed],
-    ["new_activities", view.totals.newActivities],
-    ["open_activities", view.totals.openActivities],
-  ] as const) {
-    push("total", metric, "", scopeLabel, scopeId, value);
-  }
-  for (const point of view.daily) {
-    for (const [metric, value] of [
-      ["events", point.events],
-      ["approvals", point.approvals],
-      ["rejections", point.rejections],
-      ["expired", point.expired],
-      ["punishments", point.punishments],
-      ["registrations", point.registrations],
-      ["deliveries", point.deliveries],
-    ] as const) {
-      push("daily", metric, point.date, scopeLabel, scopeId, value);
-    }
-  }
-  for (const row of view.groups) {
-    for (const [metric, value] of [
-      ["events", row.events],
-      ["approvals", row.approvals],
-      ["rejections", row.rejections],
-      ["punishments", row.punishments],
-      ["registrations", row.registrations],
-      ["deliveries", row.deliveries],
-    ] as const) {
-      push("group", metric, "", row.group.label, row.groupId, value);
-    }
-  }
-  for (const row of view.activities) {
-    for (const [metric, value] of [
-      ["registered", row.registered],
-      ["registered_in_range", row.registeredInRange],
-      ["waitlist", row.waitlist],
-      ["capacity", row.capacity ?? ""],
-      ["full", row.full ? 1 : 0],
-    ] as const) {
-      push(
-        "activity",
-        metric,
-        `${row.code} ${row.title}`,
-        scopeLabel,
-        scopeId,
-        value,
-      );
-    }
-  }
-  return renderCsv(headers, rows);
 }

@@ -1,18 +1,18 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { ModerationAction } from "../src/core/enums.js";
-import { AdminCommandService } from "../src/services/adminCommands.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { EventRouter } from "../src/services/eventRouter.js";
-import { GroupConfigStore } from "../src/services/groupConfig.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { JoinRequestSyncService } from "../src/services/joinAuditSync.js";
-import { MessageGuardService } from "../src/services/messageGuard.js";
-import { RuleEngine } from "../src/services/moderation.js";
-import { NotificationService } from "../src/services/notifications.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { ModerationAction } from "../src/kernel/enums.js";
+import { CommandService } from "../src/app/commandService.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { EventRouter } from "../src/app/eventRouter.js";
+import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinRequestSyncService } from "../src/modules/join/joinAuditSync.js";
+import { MessageGuardService } from "../src/modules/moderation/messageGuard.js";
+import { RuleEngine } from "../src/modules/moderation/ruleEngine.js";
+import { NotificationService } from "../src/modules/notifications/notifications.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 
 describe("EventRouter", () => {
   let api: FakeQQOfficialAPI;
@@ -43,7 +43,7 @@ describe("EventRouter", () => {
     const joinSync = new JoinRequestSyncService(api, joinAudit, {
       minIntervalMs: 0,
     });
-    const adminCommands = new AdminCommandService({
+    const commandService = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -56,7 +56,7 @@ describe("EventRouter", () => {
       messageGuard,
       permissions,
       joinAudit,
-      adminCommands,
+      commandService,
       joinApproval,
       notifications,
     );

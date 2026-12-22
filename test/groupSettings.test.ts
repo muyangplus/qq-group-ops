@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { JoinDecisionMode } from "../src/core/enums.js";
-import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/services/groupConfig.js";
+import { JoinDecisionMode } from "../src/kernel/enums.js";
+import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
 import {
   FakeGroupConfigRepository,
   FakeGroupSettingsRepository,

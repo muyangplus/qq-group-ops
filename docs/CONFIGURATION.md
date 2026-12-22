@@ -685,9 +685,9 @@ QQ 端的系统交互菜单，三级结构：主菜单 → 管理 / 超管菜单
 
 管理卡的「统计图片」与名单卡的「导出 CSV」是两个**可选能力**：
 
-- 统计图 = `ActivityStatsService`（`src/services/activityStats.ts`）：宽度固定 720、高度按内容自适应，
+- 统计图 = `ActivityStatsService`（`src/modules/activity/activityStats.ts`）：宽度固定 720、高度按内容自适应，
   内容为标题、`报名 X/Y`、`候补 N`、`待释放名额 M`、`截止`、学院分布与年级分布（横向条形 + 人数）；
-- 导出 = `ActivityExportService`（`src/services/activityExport.ts`）：列固定为
+- 导出 = `ActivityExportService`（`src/modules/activity/activityExport.ts`）：列固定为
   `序号,姓名,学号,班级,学院,备注,候补`，以代码块**私信给操作者本人**（群里不回执内容）。
 
 依赖与字体（**任一项拿不到就降级为文字统计卡，绝不影响启动**）：
@@ -792,7 +792,7 @@ pnpm db:up     # docker compose --profile postgres up -d db
 
 切换数据库不会自动迁移历史数据；SQLite 与 PostgreSQL 的数据文件/库需要各自备份。
 
-启动时会自动执行 `src/db/schema.ts` 中的迁移。以下状态都会持久化并在启动时载入：
+启动时会自动执行 `src/infra/db/schema.ts` 中的迁移。以下状态都会持久化并在启动时载入：
 
 | 表 | 内容 | 服务 |
 |---|---|---|

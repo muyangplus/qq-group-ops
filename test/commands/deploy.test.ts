@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { AdminCommandContext } from "../../src/services/commands/context.js";
+import type { AdminCommandContext } from "../../src/bot/context.js";
 import {
   deployCancelCard,
   deployRestartNowCard,
   deployRollbackCard,
-} from "../../src/services/commands/deployCommands.js";
-import type { DeployPending } from "../../src/services/deployWatcher.js";
-import { PermissionService } from "../../src/services/permissions.js";
+} from "../../src/modules/ops/deployCommands.js";
+import type { DeployPending } from "../../src/modules/ops/deployWatcher.js";
+import { PermissionService } from "../../src/modules/permissions/permissions.js";
 
 function context(options: {
   pending?: DeployPending | undefined;

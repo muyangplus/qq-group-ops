@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SqlIdentityBindingRepository } from "../src/db/identityBindingRepository.js";
+import { SqlIdentityBindingRepository } from "../src/modules/identity/identityBindingRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 describe("SqlIdentityBindingRepository", () => {

@@ -1,178 +1,87 @@
 # 架构设计（Architecture）
 
-> 分层、组件、目录与关键决策。指令层拆分见 [DEVELOPMENT.md](./DEVELOPMENT.md)，环境配置见 [CONFIGURATION.md](./CONFIGURATION.md)。
-## 目录
-
-- 设计原则
-- 组件
-- 目录说明
-- 项目结构
-- 架构概览
-- 关键决策
-- 待验证的架构风险
-
----
+> 分层、模块边界与关键决策。日常开发步骤见 [DEVELOPMENT.md](./DEVELOPMENT.md)，环境配置见 [CONFIGURATION.md](./CONFIGURATION.md)。
+> 这里描述的依赖方向由 `test/architecture.test.ts` 强制检查，不是约定俗成。
 
 ## 设计原则
 
 1. **仅使用官方 API**：不引入任何个人号协议端。
-2. **适配层隔离**：事件接入与官方 REST 调用分开，便于替换和测试。
-3. **业务逻辑可测试**：规则引擎、审核状态机、权限模型不依赖 QQ 平台即可单元测试。
-4. **数据最小化**：默认不保存消息原文（开启 `rawMessageRetentionDays` 后才短期保存触发处罚的那条，到期只清原文）；审计日志使用内部 ID，不默认保存敏感内容。
-5. **渐进式实现**：先在测试群验证官方能力，再实现依赖这些能力的功能。
+2. **按功能分模块**：一个功能的服务、仓储、指令、回调都在同一个目录里，改一个功能只动一个目录。
+3. **依赖单向**：分层自上而下引用，模块之间按固定顺序引用，不允许成环。
+4. **显式依赖**：模块在自己的 `context.ts` 里列出需要什么，由 `app/` 注入，不存在「什么都拿得到」的全局上下文。
+5. **业务逻辑可测试**：不连 QQ 平台、不连数据库也能单元测试。
+6. **数据最小化**：默认不保存消息原文；审计日志使用内部 ID。
 
-## 组件
-
-```text
-QQ 官方开放平台
-      │
-      │ WebSocket（默认）/ Webhook（§D5，`EVENT_MODE` 二选一）
-      ▼
-QQ Group Ops 官方接入层
-  ├── adapters/eventGateway.ts     事件网关接口
-  ├── adapters/fakeEventGateway.ts 测试网关
-  ├── adapters/webSocketGateway.ts WebSocket 网关骨架
-  ├── adapters/reconnectingWebSocketGateway.ts 自动重连网关
-  ├── adapters/webhookEventGateway.ts Webhook 回调（Fastify，Ed25519 验签 + 先回 ACK）
-  ├── adapters/qqWebhookSignature.ts Ed25519 密钥派生 / 验签 / 握手下签名
-  ├── adapters/eventMapper.ts      通用事件映射器
-  ├── adapters/qqOfficialEventMapper.ts 官方事件映射器
-  ├── adapters/standardWebSocketFactory.ts 标准 WebSocket 工厂
-  ├── adapters/nativeWebSocketFactory.ts   原生 WebSocket 工厂
-  ├── adapters/qqOfficialGateway.ts 官方 WebSocket 协议网关（intent 含 INTERACTION 互动事件）
-  └── gatewayRunner.ts             网关到事件路由的绑定
-      │
-      ▼
-TypeScript 核心服务
-  ├── services/moderation.ts     规则引擎
-  ├── services/messageGuard.ts   消息审核执行
-  ├── services/eventRouter.ts    事件路由
-  ├── services/joinAudit.ts      入群审核状态机
-  ├── services/joinAuditSync.ts  官方申请同步（按群节流）
-  ├── services/joinApproval.ts   入群审批（先官方接口后本地状态）
-  ├── services/joinRules.ts      入群规则引擎（班级+姓名解析、决策模式、审核意见）
-  ├── services/memberRoster.ts   班级/专业索引加载与姓名抽取
-  ├── services/joinRequestCard.ts 入群申请推送卡片（Markdown + 指令按钮）
-  ├── services/notifications.ts  入群申请推送（订阅、权限过滤、三级降级、投递去重）
-  ├── services/blacklist.ts      黑名单（本群 / 全局；踢出 + 官方群拉黑，审批最高优先级拦截）
-  ├── services/punishments.ts    处罚记录与卡片动作（解除 / 改禁言时长 / 踢出 / 拉黑）
-  ├── services/appeals.ts        申诉记录（同一处罚的同一人只保留一条待处理）
-  ├── services/moderationNotifier.ts 处罚 / 申诉私信推送（`punish` 频道，按接收者渲染卡片）
-  ├── services/moderationCards.ts 处罚通知 / 申诉通知 / 时长子卡 / 申诉引导卡渲染
-  ├── services/shortCodes.ts     随机短码（数字+大写字母，生成/解析/持久化，替代系统 id 展示）
-  ├── services/displayNames.ts   统一展示与命令参数解析（QQ号/群号/短码）
-  ├── services/userProfiles.ts   个人资料（班级/学院/姓名/学号，学号 11 位 + 年级推导）
-  ├── services/activity.ts       活动发布/报名/管理（短码、链接、学院年级白黑名单）
-  ├── services/activityCards.ts  活动卡片（Markdown + 报名/取消/详情/名单按钮）
-  ├── services/richMessages.ts   富消息发送与三级降级（Markdown+按钮 → Markdown → 文本）
-  ├── services/cardTemplate.ts   统一卡片模板（标题+正文+按钮行，集中校验官方限制）
-  ├── services/menu.ts           QQ 端三级交互菜单（系统/管理/超管，按权限过滤）
-  ├── services/firstMenuPush.ts  私信首次主菜单去重（dev 内存 / 正式入库）
-  ├── services/testMenu.ts       回调按钮翻页试验（互动事件回包 + 被动回复下一页）
-  ├── services/callbackData.ts   回调 data 编码/解析（cb:<namespace>:<action>[:args]）
-  ├── services/callbackRouter.ts 互动事件总入口：回包 → renderer 渲染 → 主动发送
-  ├── services/adminCommands.ts  管理员命令（含 /rules set、/audit、/sync、/menu）
-  ├── services/groupConfig.ts    多群配置
-  ├── services/activity.ts       活动报名
-  ├── services/export.ts         信息导出
-  ├── services/audit.ts          审计日志
-  ├── services/permissions.ts    权限模型（全局超管 / 本群超管 / 群管理员 / 审核员）
-  ├── services/identityMap.ts    OpenID ↔ QQ号/群号 映射（内存缓存 + 写穿透）
-  ├── adapters/qqOfficial.ts     官方 REST 客户端与传输抽象
-  ├── adapters/fetchTransport.ts 原生 fetch 传输
-  ├── adapters/fakeQqOfficial.ts 官方 API 测试替身
-  ├── db/queryable.ts            数据库查询抽象
-  ├── db/sqliteQueryable.ts      SQLite 适配（占位符与方言转换）
-  ├── db/sqliteDatabase.ts       SQLite 连接与 PRAGMA
-  ├── db/pgQueryable.ts          PostgreSQL 连接池适配
-  ├── db/migrate.ts              数据库迁移入口
-  ├── db/schema.ts               数据库 schema
-  ├── db/writeQueue.ts           顺序写穿透队列
-  ├── db/auditRepository.ts      审计仓储
-  ├── db/joinRequestRepository.ts 入群申请仓储
-  ├── db/groupConfigRepository.ts 群配置仓储
-  ├── db/identityBindingRepository.ts 绑定关系仓储
-  ├── db/permissionRepository.ts 权限仓储
-  ├── db/groupMessageModeRepository.ts 全量消息模式仓储
-  ├── db/activityRepository.ts   活动与报名仓储
-  ├── db/menuDeliveryRepository.ts 主菜单首次推送去重仓储
-  ├── db/blacklistRepository.ts  黑名单仓储（本群 / 全局）
-  ├── db/punishmentRepository.ts 处罚记录仓储（动作 JSON；可选保存触发处罚的消息原文，受保留期控制）
-  ├── db/appealRepository.ts     申诉记录仓储
-  └── persistence.ts             数据库连接、迁移与仓储装配
-      │
-      ▼
-Web 管理 API + 管理后台（Phase 2）
-```
-
-## 目录说明
-
-| 目录 | 职责 |
-|---|---|
-| `src/adapters/` | 官方 API 鉴权、HTTP 调用、错误映射、事件网关、测试替身 |
-| `src/core/` | 领域模型、枚举、通用类型、日志与接口调试包装 |
-| `src/services/` | 规则引擎、审核流程、审计、权限、活动报名、信息导出、命令 |
-| `src/db/` | 数据库 schema、查询抽象、方言适配、写穿透队列与仓储 |
-| `src/persistence.ts` | 数据库目标解析、连接、迁移与仓储装配 |
-| `src/config.ts` | **核心**环境变量加载与校验（密钥 / 引导 / 进程与网络 / 日志 / 路径）+ 热改项的代码内置默认值（ADR-0066）|
-| `src/services/platformSettings.ts` | 热改项注册表（校验 / 展示 / 生效值 + 库覆盖）|
-| `src/services/settingsImport.ts` | 启动时把 `.env` 里的热改项**一次性导入**库（ADR-0066）|
-| `src/core/logger.ts` | 结构化日志：控制台 + 文件 |
-| `src/core/instrumentation.ts` | 官方 API、HTTP、数据库、事件网关的调试包装 |
-| `src/runtime.ts` | 运行时装配：按配置选择真实/测试 API、注入仓储、提供 `load()` / `flush()` |
-| `src/dev.ts` | 开发入口，默认启用 debug 日志 |
-| `src/main.ts` | 生产入口 |
-| `test/` | Vitest 单元测试与集成测试 |
-| `docs/` | 架构、路线图、验证和合规文档 |
-
-## 项目结构
+## 分层
 
 ```text
-.
-├── .github/workflows/       # CI
-├── docs/                    # 架构、路线图、配置与合规文档
-├── src/
-│   ├── adapters/            # 官方 API 客户端、fetch transport、测试替身
-│   ├── core/                # 领域模型与枚举
-│   ├── db/                  # schema、迁移、SQLite/PostgreSQL 适配、写穿透队列与仓储
-│   ├── services/            # 规则、审核、权限、活动、导出、命令
-│   ├── config.ts            # 核心环境配置 + 热改项的内置默认值（ADR-0066）
-│   ├── persistence.ts       # 数据库目标解析、连接与仓储装配
-│   └── main.ts              # 入口
-├── test/                    # Vitest 测试
-├── scripts/
-│   └── build-class-index.mjs # pnpm class:index：data/class.json → class-index.json + .sqlite
-├── data/                    # 本地数据（gitignored）：class.json、class-index.json / .sqlite、SQLite 文件、
-│                            #   统计图字体缓存（data/fonts/，不随包提交）
-├── package.json
-├── tsconfig.json
-├── vitest.config.ts
-├── Dockerfile
-└── docker-compose.yml
+main.ts / dev.ts            进程入口
+   │
+app/                        装配：建服务、列模块、接网关、启动与关闭
+   │
+adminApi/                   管理 API（同进程回环监听口 + 只读巡检进程）
+   │
+modules/<功能>/             业务功能
+   │
+bot/                        机器人交互框架：模块契约、指令路由、回调路由、卡片、富消息
+   │
+infra/                      外部世界：qq/（官方接口与网关）、db/（SQLite / PostgreSQL）
+   │
+kernel/                     与业务无关的基础：事件类型、日志、配置、枚举、模块健康、定时器
 ```
 
-## 架构概览
+只能引用同层或更低层。下层需要上层能力时，在下层声明一个最小接口，由 `app/` 注入实现。
+
+## 功能模块
+
+顺序就是依赖方向：每个模块只能引用排在它**前面**的模块。
+
+| 模块 | 职责 | 指令 |
+|---|---|---|
+| `permissions` | 全局 / 本群角色与档位判定 | `/perm` `/myperm` |
+| `identity` | OpenID ↔ QQ 号 / 群号、短码、展示名、目标解析 | `/bind` |
+| `profile` | 个人资料、班级别名、班级库 | `/profile` `/alias` |
+| `audit` | 审计写入、查询、脱敏导出 | `/audit` `/export` |
+| `settings` | 平台热配置、`.env` 一次性导入 | `/config` |
+| `rules` | 群规则：全局默认 + 单群覆盖、全量消息模式 | `/rules` |
+| `blacklist` | 黑名单（本群 / 全局） | `/blacklist` |
+| `join` | 入群申请状态机、规则评估、审批、官方对账 | `/pending` `/approve` `/reject` `/sync` |
+| `notifications` | 话题订阅、门槛、去重与私信投递 | `/notify` |
+| `sanctions` | 处罚记录、卡片改处罚、申诉与派单 | `/punish` `/appeal` |
+| `moderation` | 群消息审查：规则引擎与处置执行 | （由事件触发） |
+| `activity` | 活动发布、报名、候补、通知、统计、导出 | `/activity` |
+| `announcements` | 定时发言 | `/announce` |
+| `privacy` | 个人数据导出 / 匿名化、保留期清理 | `/data` |
+| `lookup` | 跨模块只读查询 | `/whois` |
+| `guide` | 帮助、菜单、欢迎语、自检 | `/help` `/menu` `/test*` |
+| `ops` | 状态、重启、停机、部署、备份、数据迁移 | `/status` `/restart` `/stop` `/start` `/migrate` |
+
+### 模块目录长什么样
 
 ```text
-QQ 官方开放平台
-      │ WebSocket / Webhook（§D5 二选一，EVENT_MODE）
-      ▼
-官方接入层（Phase 1 实现：WebSocket 网关 / Webhook 回调，共用事件映射器）
-      │
-      ▼
-QQ Group Ops 核心服务
-  ├── 入群审核 / 同步 / 规则引擎（班级库）
-  ├── 入群申请推送（Markdown 卡片 + 快捷按钮）
-  ├── 黑名单（本群 / 全局）· 处罚记录与卡片改处罚 · 申诉
-  ├── 规则引擎 / 消息审核
-  ├── 管理员命令
-  ├── 活动报名
-  ├── 信息导出
-  └── 审计日志
-      │
-      ├── 持久化（默认 SQLite，可选 PostgreSQL）
-      └── Web 管理 API（Phase 2）
+modules/<功能>/
+├── index.ts          createXxxModule(ctx)：声明指令（名字、别名、标题、闸门、绑定要求）
+├── callbacks.ts      按钮回调（cb:<namespace>:…）
+├── context.ts        本模块指令 / 回调需要的依赖（只列真正用到的）
+├── *Commands.ts      指令与卡片
+├── *Repository.ts    持久化
+└── 其余 *.ts          领域服务与纯函数
 ```
+
+`index.ts`、`callbacks.ts`、`context.ts`、`*Commands.ts` 是模块私有的，别的模块不能引用；
+领域服务与类型可以被排在后面的模块引用。
+
+## 一条消息怎么走
+
+```text
+官方网关（infra/qq） → QQEvent（kernel/events） → EventRouter（app）
+   ├── 群消息：先判响应门槛（ADR-0074）→ 审查（moderation）
+   ├── 指令：CommandRouter（bot）：查表 → 功能闸门 → 绑定检查 → 模块处理 → 卡片兜底
+   ├── 按钮：CallbackRouter（bot）：先回包 → 功能闸门 → 模块渲染 → 发新卡片
+   └── 入群申请：join 评估 → 需要人工时 notifications 推送
+```
+
+指令表、别名、卡片标题、功能闸门都来自各模块的声明；重名会在启动时直接报错。
 
 ## 关键决策
 

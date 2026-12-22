@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { AdminApiLinkService } from "../../src/adminApi/loginLink.js";
 import { loadAdminApiConfig } from "../../src/adminApi/config.js";
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import type { AdminTokenRepository } from "../../src/db/adminTokenRepository.js";
+import { CommandService } from "../../src/app/commandService.js";
+import type { AdminTokenRepository } from "../../src/adminApi/adminTokenRepository.js";
 import {
   appeals,
   auditLog,
@@ -17,7 +17,7 @@ import {
   notifications,
   permissions,
   punishments,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
  * `/admin login`（E1-b）：只在私信、只有平台超管；签出一次性令牌与登录链接。
@@ -48,7 +48,7 @@ function memoryTokens(): AdminTokenRepository {
 }
 
 function build(config = ENABLED_CONFIG, tokens?: AdminTokenRepository) {
-  return new AdminCommandService({
+  return new CommandService({
     permissions,
     joinAudit,
     configStore,

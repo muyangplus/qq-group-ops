@@ -1,7 +1,8 @@
+import { notifyToggleCard } from "../src/modules/notifications/notifyCommands.js";
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { JoinRequestStatus, ModerationAction } from "../src/core/enums.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { JoinRequestStatus, ModerationAction } from "../src/kernel/enums.js";
 import { createPersistentRuntime } from "./helpers/persistenceRuntime.js";
 import { createSqliteTestDatabase } from "./helpers/testDatabases.js";
 
@@ -23,8 +24,7 @@ describe("acceptance dry run (sqlite)", () => {
       await runtime.identityMap.bindGroup("g1", "654321");
 
       // 管理员开启推送（统一订阅菜单的回调入口）
-      const subscribed = await runtime.adminCommands.notifyToggleCard(
-        "join",
+      const subscribed = await notifyToggleCard(runtime.commandService.context, "join",
         "g1",
         true,
         "root",

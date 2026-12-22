@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { renderCard } from "../src/services/cardTemplate.js";
-import { alreadyMentioned, withGroupMention } from "../src/services/groupMention.js";
+import { renderCard } from "../src/bot/cardTemplate.js";
+import { alreadyMentioned, withGroupMention } from "../src/bot/groupMention.js";
 
 /**
  * §F1：群内回复首行 @ 发起人（只在卡片 markdown 里加，纯文本降级不加）。

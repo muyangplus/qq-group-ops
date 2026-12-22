@@ -4,16 +4,16 @@ import {
   SETTING_DEFINITIONS,
   definitionOf,
   isEnvBacked,
-} from "../src/services/platformSettings.js";
+} from "../src/modules/settings/platformSettings.js";
 import { describe, expect, it } from "vitest";
 
-import { loadSettings } from "../src/config.js";
-import type { PlatformSettingsRepository } from "../src/db/platformSettingsRepository.js";
-import type { Scheduler } from "../src/adapters/reconnectingWebSocketGateway.js";
-import type { AuditLogStore } from "../src/services/audit.js";
-import { PlatformSettingsStore } from "../src/services/platformSettings.js";
-import { RetentionService } from "../src/services/retention.js";
-import { TickScheduler } from "../src/services/tickScheduler.js";
+import { loadSettings } from "../src/kernel/config.js";
+import type { PlatformSettingsRepository } from "../src/modules/settings/platformSettingsRepository.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
+import type { AuditLogStore } from "../src/modules/audit/audit.js";
+import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
+import { RetentionService } from "../src/modules/privacy/retention.js";
+import { TickScheduler } from "../src/kernel/tickScheduler.js";
 
 class FakeRepository implements PlatformSettingsRepository {
   public readonly rows = new Map<string, string>();

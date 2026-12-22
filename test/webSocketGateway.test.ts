@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { JsonEventMapper } from "../src/adapters/eventMapper.js";
-import type { QQEvent } from "../src/services/eventRouter.js";
+import { JsonEventMapper } from "../src/infra/qq/eventMapper.js";
+import type { QQEvent } from "../src/kernel/events.js";
 import {
   WebSocketGateway,
   type WebSocketEventName,
   type WebSocketLike,
   type WebSocketListener,
-} from "../src/adapters/webSocketGateway.js";
+} from "../src/infra/qq/webSocketGateway.js";
 
 class FakeSocket implements WebSocketLike {
   public closed = false;

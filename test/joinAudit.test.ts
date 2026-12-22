@@ -1,8 +1,8 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { AuditStatus, JoinRequestStatus } from "../src/core/enums.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
+import { AuditStatus, JoinRequestStatus } from "../src/kernel/enums.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 
 describe("JoinAuditService", () => {
   let auditLog: AuditLogStore;

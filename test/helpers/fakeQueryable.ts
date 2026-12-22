@@ -1,4 +1,4 @@
-import type { Queryable, QueryResult } from "../../src/db/queryable.js";
+import type { Queryable, QueryResult } from "../../src/infra/db/queryable.js";
 
 export class FakeQueryable implements Queryable {
   public readonly calls: Array<{ text: string; values?: readonly unknown[] }> = [];

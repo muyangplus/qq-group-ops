@@ -1,11 +1,11 @@
+import { service } from "./helpers/commandHarness.js";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { HealthRegistry } from "../src/services/health.js";
+import { HealthRegistry } from "../src/kernel/health.js";
 import {
-  moduleForCallback,
   moduleStatusLines,
   startupReportText,
-} from "../src/services/commands/healthCommands.js";
+} from "../src/modules/ops/healthCommands.js";
 
 /**
  * 层 1（模块隔离加载）：一个模块失败不影响其它模块与进程启动。
@@ -124,12 +124,18 @@ describe("module status visibility", () => {
   });
 
   it("maps callback namespaces to modules but leaves diagnostics ungated", () => {
-    expect(moduleForCallback("activity")).toBe("activity");
-    expect(moduleForCallback("punish")).toBe("sanction");
-    expect(moduleForCallback("rules")).toBe("config");
+    const gates = new Map(
+      service.modules
+        .flatMap((module) => module.callbacks ?? [])
+        .map((callback) => [callback.namespace, callback.health]),
+    );
+    expect(gates.get("activity")).toBe("activity");
+    expect(gates.get("punish")).toBe("sanction");
+    expect(gates.get("rules")).toBe("config");
     // 诊断 / 恢复入口不受闸门影响
     for (const namespace of ["help", "menu", "status", "health", "restart"]) {
-      expect(moduleForCallback(namespace), namespace).toBeUndefined();
+      expect(gates.has(namespace), namespace).toBe(true);
+      expect(gates.get(namespace), namespace).toBeUndefined();
     }
   });
 });

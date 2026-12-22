@@ -11,13 +11,13 @@ import {
   service,
   withProfiles,
   privateText,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
- * AdminCommandService 集成测试 · perm（18 个用例）。
+ * CommandService 集成测试 · perm（18 个用例）。
  */
 
-describe("AdminCommandService · perm", () => {
+describe("CommandService · perm", () => {
   it("requires permission for /test", async () => {
     const result = await service.handle("g1", "member", "/test");
     expect(result.ok).toBe(false);

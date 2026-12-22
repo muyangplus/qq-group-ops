@@ -1,6 +1,9 @@
+import { stopGoCard } from "../../src/modules/ops/stopCommands.js";
+import { stopResumeCard } from "../../src/modules/ops/stopCommands.js";
+import { stopSilenceCallbackCard } from "../../src/modules/ops/stopCommands.js";
 import { describe, expect, it } from "vitest";
 
-import { AdminCommandService } from "../../src/services/adminCommands.js";
+import { CommandService } from "../../src/app/commandService.js";
 import {
   auditLog,
   configStore,
@@ -12,14 +15,14 @@ import {
   service,
   stopRequests,
   stopService,
-} from "../helpers/adminCommandsHarness.js";
+} from "../helpers/commandHarness.js";
 
 /**
  * `/stop` 家族（ADR-0070，用户 2026-10-12 提出）：
  * `/stop` 停进程（带二次确认）、`/stop <时长|forever>` 静默、`/start` 恢复；
  * 只有全局超管、只在私信，每个动作写审计。
  */
-describe("AdminCommandService · /stop 与 /start", () => {
+describe("CommandService · /stop 与 /start", () => {
   it("只有全局超管能用", async () => {
     for (const userId of ["member", "mod", "admin"]) {
       const result = await service.handle(undefined, userId, "/stop");
@@ -78,7 +81,7 @@ describe("AdminCommandService · /stop 与 /start", () => {
   });
 
   it("确认停止 → 请求停机（不真的退进程）+ 审计 platform_stop", async () => {
-    const result = service.stopGoCard("root");
+    const result = stopGoCard(service.context, "root");
 
     expect(result.ok).toBe(true);
     expect(result.text).toContain("正在停机");
@@ -112,11 +115,11 @@ describe("AdminCommandService · /stop 与 /start", () => {
   });
 
   it("卡片按钮：`cb:stop:silence:1h` 静默、`cb:stop:resume` 恢复", async () => {
-    const silenced = service.stopSilenceCallbackCard("root", "1h");
+    const silenced = stopSilenceCallbackCard(service.context, "root", "1h");
     expect(silenced.ok).toBe(true);
     expect(stopService.silenced()).toBe(true);
 
-    const resumed = service.stopResumeCard("root");
+    const resumed = stopResumeCard(service.context, "root");
     expect(resumed.ok).toBe(true);
     expect(stopService.silenced()).toBe(false);
   });
@@ -132,7 +135,7 @@ describe("AdminCommandService · /stop 与 /start", () => {
   });
 
   it("没装配停机状态时明确拒绝", async () => {
-    const bare = new AdminCommandService({
+    const bare = new CommandService({
       permissions,
       joinAudit,
       configStore,
@@ -148,7 +151,7 @@ describe("AdminCommandService · /stop 与 /start", () => {
   });
 
   it("没装配停机钩子时：仍然能静默，但卡片上没有「确认停止」", async () => {
-    const bare = new AdminCommandService({
+    const bare = new CommandService({
       permissions,
       joinAudit,
       configStore,

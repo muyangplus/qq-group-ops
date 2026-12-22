@@ -7,7 +7,7 @@ import {
   signWebhookPayload,
   signWebhookValidation,
   verifyWebhookSignature,
-} from "../src/adapters/qqWebhookSignature.js";
+} from "../src/infra/qq/qqWebhookSignature.js";
 
 /**
  * §D5：QQ 官方 Webhook 的 Ed25519 签名（已按官方《安全和授权》正文与 Demo 向量核对）。

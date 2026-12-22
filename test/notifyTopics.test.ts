@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { PermissionLevel, PlatformLevel } from "../src/core/enums.js";
-import { WriteQueue } from "../src/db/writeQueue.js";
-import { DEFAULT_GROUP_ID } from "../src/services/groupConfig.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { PermissionLevel, PlatformLevel } from "../src/kernel/enums.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
+import { DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
 import {
   NotificationService,
   NOTIFY_SCOPE_ALL,
-} from "../src/services/notifications.js";
+} from "../src/modules/notifications/notifications.js";
 import {
   defaultNotifyTopicLevels,
   meetsNotifyLevel,
@@ -16,8 +16,8 @@ import {
   NotifyTopicLevelStore,
   parseNotifyTopicLevels,
   type NotifyChannel,
-} from "../src/services/notifyTopics.js";
-import { PermissionService } from "../src/services/permissions.js";
+} from "../src/modules/notifications/notifyTopics.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 import { FakeGroupSettingsRepository } from "./helpers/fakeGroupConfigRepositories.js";
 
 const EVENT_TOPICS: readonly NotifyChannel[] = [

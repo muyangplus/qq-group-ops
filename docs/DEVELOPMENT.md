@@ -39,7 +39,7 @@
 
 | 文件 / 落点 | 角色 | 进 Git？ | 随 CD 上传？ |
 |---|---|---|---|
-| `src/config.ts` 的 `DEFAULT_*` + `platformSettings.ts` 的 `SETTING_DEFINITIONS` | **热改项**的唯一落点（默认值 + 校验 + 展示） | ✅ | ✅（在 `dist/` 里） |
+| `src/kernel/config.ts` 的 `DEFAULT_*` + `settingDefinitions.ts` 的 `SETTING_DEFINITIONS` | **热改项**的唯一落点（默认值 + 校验 + 展示） | ✅ | ✅（在 `dist/` 里） |
 | `.env.example` | 模板与文档（**只列留在 `.env` 里的核心项** + 末尾注释列出热改项名字） | ✅ | ✅（部署白名单里有它）→ **只放占位符** |
 | `.env` | 本地调试实际生效的那份（核心项） | ❌ | ❌ |
 | `data/.env` | 线上配置的母本 | ❌（`data/` 整体忽略） | ❌ |
@@ -51,8 +51,8 @@
 新增一项 = 改三处**代码**，`test/hotSettings.test.ts` 会守着不让漏（漏了的表现是
 「配置页里根本没有这一项、`/config` 报未知项」）：
 
-1. `src/config.ts`：加 `DEFAULT_<名字>` + `Settings` 字段（默认值）；
-2. `src/services/platformSettings.ts`：加进 `HOT_SETTING_KEYS` **并且**在 `SETTING_DEFINITIONS` 里
+1. `src/kernel/config.ts`：加 `DEFAULT_<名字>` + `Settings` 字段（默认值）；
+2. `src/modules/settings/settingDefinitions.ts`：加进 `HOT_SETTING_KEYS` **并且**在 `SETTING_DEFINITIONS` 里
    加定义（`envKey` 只是历史来源键，用于说明「以前在哪配」与迁移）；
 3. 用它：服务里保留**取值函数**（`() => platform.get("<名字>")`），在**用的时候**读 ——
    这样 `/config` 改完立即生效、不用重启。
@@ -83,82 +83,64 @@ comm -13 /tmp/ex.txt /tmp/real.txt   # 真实配置有、模板没有：
 
 ## 2. 目录结构
 
-```
+分层与模块边界见 [ARCHITECTURE.md](./ARCHITECTURE.md)。依赖方向由 `test/architecture.test.ts` 检查。
+
+```text
 src/
-├── adapters/     官方 API 客户端、WebSocket 网关、事件映射（对外部世界只在这里）
-│                 qqOfficial.ts 只做 barrel：Types / Client / Payload 三个模块
-├── adminApi/     管理 API：config / session / rateLimit / server（HTTP 层）
-│                 host.ts（同进程回环监听口）+ backend.ts（接真实服务图）+ main.ts（只读巡检进程）
-├── core/         领域无关的基础设施：日志、模型、枚举、instrumentation
-├── db/           schema 与仓储（同一套 SQL 通过 Queryable 适配 SQLite / PostgreSQL）
-├── services/     业务服务（权限、审核、活动、规则、推送、短码、别名、个人资料…）
-│   └── commands/ 指令层子模块（按域拆分）
-├── runtime.ts    依赖装配 + 回调 renderer 注册
-├── gatewayRunner.ts / eventRouter.ts  事件 → 指令 → 回复
-└── main.ts       进程入口
-
-web/              管理后台（Vite + Vue 3 + TS，独立依赖，见 docs/ADMIN-API.md）
-├── src/api/      最小 HTTP 客户端（同源、写操作带 CSRF 头、统一抛 ApiError）
-├── src/stores/   pinia：会话与权限画像（两轴折算与后端一致）
-└── src/views/    页面（E2-c 逐项落地）
-
-test/
-├── commands/     指令层用例（按域分文件）
-└── helpers/      共享夹具与替身（含 adminCommandsHarness.ts）
+├── kernel/       事件、日志、配置、枚举、模块健康、定时器（不依赖任何业务）
+├── infra/qq/     官方 API 客户端、网关、事件映射
+├── infra/db/     schema、迁移、方言适配、写队列
+├── bot/          模块契约、指令 / 回调路由、卡片、富消息
+├── modules/      业务功能，一个功能一个目录
+├── adminApi/     管理 API
+├── app/          装配：`services.ts` 建服务图、`modules.ts` 列模块、`runtime.ts` 接起来；`boot/` 是启动、周期任务、网关与重启流程
+└── main.ts       进程入口：只写启动顺序
+web/              管理后台（Vite + Vue 3 + TS，独立依赖，见 docs/ADMIN-API.md）：接口按业务域在 `src/api/admin/`，长页面的区块在 `src/views/<页面>/`，共用逻辑在 `src/composables/`
+test/             commands/ 指令层用例；helpers/ 共享夹具与替身
 ```
 
-## 3. 指令层：门面 + 领域子模块
+## 3. 常见改动
 
-`AdminCommandService`（`src/services/adminCommands.ts`，约 900 行）是**门面**：它保留全部对外 API
-（`handle()`、各 `xxxCard()`），把「路由、装依赖、`ensureCard` 兜底」留给自己，领域逻辑都在
-`src/services/commands/*`：
+### 给已有功能加一条指令
 
-| 文件 | 职责 |
-|---|---|
-| `commands/support.ts` | 纯工具与常量：按钮构造、解析/格式化、用法文案、字段标签、`CommandResult`/`CardResult` 类型 |
-| `commands/context.ts` | `AdminCommandContext`（各服务的只读依赖）+ `CommandHelpers`（门面暴露的小工具：`cardify`、`mention`、展示名、目标解析、`renderNotice`、活动实例态访问器） |
-| `commands/displayHelpers.ts`、`commands/targetResolvers.ts` | 展示名与目标参数解析 |
-| `commands/<domain>Commands.ts` | 领域逻辑，导出 `fn(ctx, …)` 形式；不直接依赖门面类，避免循环引用 |
+1. 在 `modules/<功能>/` 的 `*Commands.ts` 写处理函数，返回 `CommandResult`（优先自带卡片）；
+2. 在同目录 `index.ts` 的 `commands` 里加一条声明：名字与别名、标题、`health`（依赖哪个功能域）、
+   `binding`（缺省要求发起人与群都已绑定）；
+3. 需要按钮回调就在 `callbacks.ts` 加一项，**处理函数里要重新校验权限**。
 
-**已拆出的领域模块（19 个）**：`support`、`context`、`displayHelpers`、`targetResolvers`、
-`help`、`menu`、`status`、`test`、`whois`、`profile`、`alias`、`bind`、`perm`、`review`、
-`notify`、`rule`、`activity`、`activityCard`、`activityFlow`。
+不需要改路由、门面、标题表或闸门表。
 
-### 服务层的同类约定
+### 需要一个新依赖
 
-- **大服务 = 主类文件 + `<name>Core.ts`**：类型、常量、纯函数放 Core，主类文件只留类并从 Core
-  import；公开名字由主类文件原样再导出，外部 import 路径不变（`activity` / `activityCards` /
-  `activityStats` / `groupConfig` 都按这个结构，单向依赖无环）。
-- **推送统一走 `services/pushService.ts`**：入群申请推送与活动通知共用
-  「按 key 去重 → 可选每日封顶 → 发送 → 记录 → 汇总」骨架，各自只提供自己的 `PushStore` 适配器、
-  发送通道与记录形状；两者语义差异用选项表达（`recordOnFailure`、`dailyLimit`）。
+在本模块的 `context.ts` 里加字段。`app/appContext.ts` 会自动带上它，`app/runtime.ts` 没有提供时类型检查会报错。
+如果提供者排在本模块**后面**，就在本模块声明一个最小接口（例如 `join/context.ts` 的 `JoinRequestNotifier`），不要反向引用。
 
-其中活动域按三层拆分（单向依赖）：`activityCardCommands` ← `activityFlowCommands` ← `activityCommands`。
+### 新增一个功能模块
 
-### 新增一个领域模块的步骤
+1. 建 `modules/<功能>/`，写 `context.ts` 与 `index.ts`；
+2. 在 `app/modules.ts` 加一行、`app/appContext.ts` 并入它的上下文；
+3. 在 `test/architecture.test.ts` 的 `MODULE_ORDER` 里放到合适位置，并更新 ARCHITECTURE.md 的模块表；
+4. 有启动加载时，在 `app/healthModules.ts` 登记，失败只降级自己。
 
-1. 在 `src/services/commands/<domain>Commands.ts` 里写 `export function xxxCard(ctx: AdminCommandContext, …): CommandResult`；
-2. 需要新依赖就往 `AdminCommandContext` 加字段，需要新工具就往 `CommandHelpers` 加签名并在门面 `context()` 里实现；
-3. 门面对外的方法保留成**一行包装**：`public xxxCard(...) { return xxxCard(this.context(), ...); }`
-   —— 这样 `runtime.ts` 的回调 renderer 与测试都不用改；
-4. `dispatchCommand` 里的 `case` 直接调模块函数；
-5. 纯搬迁：**不改文案、按钮 id、回调 data、权限与行为**；测试只允许「搬家」不允许改弱。
+### 文件大小
+
+单个文件超过约 500 行就按子主题拆开，纯函数与类型先拆出去；推送统一走 `modules/notifications/pushService.ts`。
 
 ## 4. 测试：按域分文件 + 共享夹具
 
 - 指令层用例放 `test/commands/*.test.ts`（按域分文件，单文件控制在 400 行内）；
-- 共享装配放 `test/helpers/`。`adminCommandsHarness.ts` 用**活绑定**模式：
+- 共享装配放 `test/helpers/`。`commandHarness.ts` 用**活绑定**模式：
 
   ```ts
-  // test/helpers/adminCommandsHarness.ts
+  // test/helpers/commandHarness.ts
   import { beforeEach } from "vitest";
-  export let service: AdminCommandService;
+  export let service: CommandService;
   beforeEach(() => {
-    service = new AdminCommandService({ ... });
+    service = new CommandService({ ... });
   });
   ```
 
-  测试文件只需 `import { service, api, withShortCodes } from "../helpers/adminCommandsHarness.js";`
+  测试文件只需 `import { service, api, withShortCodes } from "../helpers/commandHarness.js";`
   即可读到每次用例前重新装配的夹具——**测试体不用改**，多文件共享同一套装配逻辑。
   （`export let` 的绑定是活的，赋值只发生在 helper 内部；测试里不要给 import 的夹具赋值。）
 - 替身（如 `canvasStub.ts`、`fakeActivityNotificationRepository.ts`）同样放 `test/helpers/`。

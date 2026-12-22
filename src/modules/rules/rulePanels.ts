@@ -1,0 +1,308 @@
+import {
+  actionButton,
+  type CardResult,
+  viewButton,
+} from "../../bot/commandKit.js";
+import type { RulesContext } from "./context.js";
+import {
+  describePunishActions,
+  PUNISH_ACTION_LABELS,
+  type PunishActionKey,
+} from "./groupConfigCore.js";
+import { denyUnlessManager } from "./ruleAccess.js";
+import {
+  ruleBackButton,
+  type RuleButtonField,
+  ruleChoiceButton,
+  rulePanelButton,
+  ruleRestoreButton,
+  ruleToggleButton,
+} from "./ruleButtons.js";
+import {
+  normalizeRulePanel,
+  type RosterMode,
+  type RulePanelId,
+} from "./ruleFields.js";
+import { keywordPanel, regexPanel, rosterPanel } from "./ruleListPanels.js";
+import {
+  overrideLabel,
+  ruleInheritanceLine,
+  rulePanelCard,
+  type RulePanelRequest,
+} from "./rulePanelKit.js";
+
+/**
+ * 群规则子卡（§C）：开关 / 入群审核 / 违规处理 / 迎新 / 更多，以及列表类子卡的分发。
+ *
+ * 按钮语义统一为**显示当前状态**（`关键词过滤 开`）；开关是回调，点击即切换并回到同一子卡；
+ * 每张子卡底部是「恢复本页继承」（二次确认，清本页字段的覆盖）与返回。
+ */
+
+type PanelRenderer = (
+  ctx: RulesContext,
+  request: RulePanelRequest,
+) => CardResult;
+
+const PANELS: Record<RulePanelId, PanelRenderer> = {
+  toggle: togglePanel,
+  decision: decisionPanel,
+  punish: punishPanel,
+  keyword: keywordPanel,
+  regex: regexPanel,
+  roster: rosterPanel,
+  welcome: welcomePanel,
+  more: morePanel,
+};
+
+/** 打开一张子卡（按 id 分发，群管理员起）。 */
+export function rulesPanelCard(
+  ctx: RulesContext,
+  panel: string,
+  targetGroupId: string,
+  userId: string,
+  notice?: string,
+  page = 1,
+  mode: RosterMode = "allow",
+): CardResult {
+  return (
+    denyUnlessManager(ctx, userId, targetGroupId, "修改规则") ??
+    PANELS[normalizeRulePanel(panel)](ctx, {
+      groupId: targetGroupId,
+      notice,
+      page,
+      mode,
+    })
+  );
+}
+
+/** 子卡：开关设置（一行 2 个，正文逐条列出「字段：当前值（来源）」）。 */
+function togglePanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
+  const { groupId } = request;
+  const config = ctx.configStore.get(groupId);
+  const switches = [
+    { field: "wordFilterEnabled", label: "过滤" },
+    { field: "joinAuditEnabled", label: "入群审核" },
+    { field: "exportEnabled", label: "导出" },
+  ] as const;
+  const [wordFilter, joinAudit, exporting] = switches.map(({ field, label }) =>
+    ruleToggleButton(groupId, {
+      id: field,
+      label,
+      field,
+      panel: "toggle",
+      enabled: config[field],
+    }),
+  );
+  return rulePanelCard(
+    ctx,
+    request,
+    "群规则 · 开关设置",
+    switches.map(
+      ({ field, label }) =>
+        `${label}：${config[field] ? "开" : "关"}（${overrideLabel(ctx, groupId, field)}）`,
+    ),
+    [
+      [wordFilter!, joinAudit!],
+      [exporting!],
+      [ruleRestoreButton(groupId, "toggle"), ruleBackButton(groupId)],
+    ],
+  );
+}
+
+/** 子卡：入群审核（5 个决策枚举 + 要求班级/姓名，`●` 标当前值）。 */
+function decisionPanel(
+  ctx: RulesContext,
+  request: RulePanelRequest,
+): CardResult {
+  const { groupId } = request;
+  const config = ctx.configStore.get(groupId);
+  const choice = (id: string, label: string, value: string) =>
+    ruleChoiceButton(groupId, {
+      id: `decision-${id}`,
+      label,
+      field: "joinDecision",
+      panel: "decision",
+      value,
+      selected: config.joinDecision === value,
+    });
+  return rulePanelCard(
+    ctx,
+    request,
+    "群规则 · 入群审核",
+    [
+      ruleInheritanceLine(ctx, groupId, "joinDecision"),
+      `**回答正则**：${config.joinAnswerPattern || "（未设置，用指令按钮设置）"}`,
+    ],
+    [
+      [
+        choice("manual", "人工", "manual"),
+        choice("match", "命中通过", "approve_on_match"),
+        choice("reject", "命中拒绝", "reject_on_match"),
+      ],
+      [
+        choice("auto", "全自动", "auto_approve"),
+        choice("mismatch", "未命中拒绝", "reject_on_mismatch"),
+      ],
+      [
+        ruleToggleButton(groupId, {
+          id: "requireClass",
+          label: "要求班级",
+          field: "joinRequireClass",
+          panel: "decision",
+          enabled: config.joinRequireClass,
+        }),
+        ruleToggleButton(groupId, {
+          id: "requireName",
+          label: "要求姓名",
+          field: "joinRequireName",
+          panel: "decision",
+          enabled: config.joinRequireName,
+        }),
+      ],
+      [
+        ruleRestoreButton(groupId, "decision", {
+          fields: ["joinDecision", "joinRequireClass", "joinRequireName"],
+        }),
+        ruleBackButton(groupId),
+      ],
+    ],
+  );
+}
+
+/** 子卡：违规处理（**多选** 警告 / 撤回 / 禁言 / 踢出 / 拉黑 + 禁言时长）。 */
+function punishPanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
+  const { groupId } = request;
+  const { punishActions, muteDurationSeconds } = ctx.configStore.get(groupId);
+  // 动作开关走独立回调 `punishToggle`：一次只翻转五个动作里的一个
+  const action = (key: PunishActionKey) =>
+    viewButton(
+      `punish-${key}`,
+      `${PUNISH_ACTION_LABELS[key]} ${punishActions[key] ? "开" : "关"}`,
+      "rules",
+      "punishToggle",
+      groupId,
+      key,
+    );
+  const duration = (seconds: number, label: string) =>
+    ruleChoiceButton(groupId, {
+      id: `mute-${seconds}`,
+      label,
+      field: "muteDurationSeconds",
+      panel: "punish",
+      value: String(seconds),
+      selected: muteDurationSeconds === seconds,
+    });
+  return rulePanelCard(
+    ctx,
+    request,
+    "群规则 · 违规处理",
+    [
+      ruleInheritanceLine(ctx, groupId, "punishActions"),
+      `**当前动作**：${describePunishActions(punishActions)}（点按钮切换，可多选）`,
+      `**禁言时长**：${muteDurationSeconds} 秒`,
+      "**拉黑**：只落本群黑名单并尝试官方拉黑，**不会自动踢人**（官方要求目标不在群中）。",
+    ],
+    [
+      [action("warn"), action("recall"), action("mute")],
+      [action("kick"), action("blacklist")],
+      [duration(60, "60秒"), duration(600, "600秒"), duration(3600, "1小时")],
+      [rulePanelButton(groupId, "regex", "正则白名单", "regex-panel")],
+      [ruleRestoreButton(groupId, "punish"), ruleBackButton(groupId)],
+    ],
+  );
+}
+
+/**
+ * 子卡：迎新（§H5，**仅群内**欢迎，不发私信）。
+ *
+ * 单独一张子卡是因为「更多设置」已经占满 5 行（卡片键盘上限）。
+ */
+function welcomePanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
+  const { groupId } = request;
+  const { welcomeEnabled, welcomeMessage } = ctx.configStore.get(groupId);
+  return rulePanelCard(
+    ctx,
+    request,
+    "群规则 · 迎新",
+    [
+      `**迎新**：${welcomeEnabled ? "开" : "关"}（仅群内欢迎，不发私信）`,
+      `**欢迎语**：${welcomeMessage || "（未设置）"}`,
+      "`{成员}` 会替换成 @ 该成员；发送时先走纯文本通道，再补一张欢迎卡（两条都失败只记日志）。",
+    ],
+    [
+      [
+        ruleToggleButton(groupId, {
+          id: "welcome",
+          label: "迎新",
+          field: "welcomeEnabled",
+          panel: "welcome",
+          enabled: welcomeEnabled,
+        }),
+        actionButton("welcome-message", "欢迎语", "/rules set welcomeMessage "),
+      ],
+      [
+        ruleRestoreButton(groupId, "welcome"),
+        rulePanelButton(groupId, "more", "返回更多", "back"),
+      ],
+    ],
+  );
+}
+
+/** 子卡：更多设置（其它子卡放不下的字段）。 */
+function morePanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
+  const { groupId } = request;
+  const config = ctx.configStore.get(groupId);
+  const toggle = (
+    id: string,
+    label: string,
+    field: RuleButtonField,
+    enabled: boolean,
+  ) => ruleToggleButton(groupId, { id, label, field, panel: "more", enabled });
+  return rulePanelCard(
+    ctx,
+    request,
+    "群规则 · 更多设置",
+    [
+      ruleInheritanceLine(ctx, groupId, "enabled"),
+      `**警告文案**：${config.warningMessage}`,
+      `**禁言时长**：${config.muteDurationSeconds} 秒 · **回答正则**：${config.joinAnswerPattern || "（未设置）"}`,
+      `**消息保留**：${
+        config.rawMessageRetentionDays > 0
+          ? `${config.rawMessageRetentionDays} 天`
+          : "不保留原始消息"
+      }`,
+      "要求班级 / 要求姓名在「入群审核」子卡；关键词在「关键词」子卡；迎新在「迎新」子卡。",
+    ],
+    [
+      [
+        toggle("enabled", "机器人", "enabled", config.enabled),
+        toggle("autoApprove", "自动通过", "autoApprove", config.autoApproveJoin),
+      ],
+      [
+        toggle(
+          "notifyAuto",
+          "处理通知",
+          "notifyAutoApproved",
+          config.notifyAutoApproved,
+        ),
+        toggle(
+          "joinNotify",
+          "审核意见",
+          "joinReviewOpinion",
+          config.joinReviewOpinion,
+        ),
+      ],
+      [
+        actionButton("warning", "警告文案", "/rules set warning "),
+        actionButton("keyword-manual", "关键词", "/rules set keywords "),
+        rulePanelButton(groupId, "welcome", "迎新"),
+      ],
+      [
+        actionButton("mute-custom", "禁言时长", "/rules set muteDuration "),
+        actionButton("answer-pattern", "回答正则", "/rules set joinAnswerPattern "),
+        actionButton("retention", "消息保留", "/rules set rawMessageRetentionDays "),
+      ],
+      [ruleRestoreButton(groupId, "more"), ruleBackButton(groupId)],
+    ],
+  );
+}

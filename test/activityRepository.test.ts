@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { utcNow } from "../src/core/models.js";
-import { SqlActivityRepository } from "../src/db/activityRepository.js";
+import { utcNow } from "../src/kernel/models.js";
+import { SqlActivityRepository } from "../src/modules/activity/activityRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 describe("SqlActivityRepository", () => {

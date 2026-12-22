@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { QQOfficialEventMapper } from "../src/adapters/qqOfficialEventMapper.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { QQOfficialEventMapper } from "../src/infra/qq/qqOfficialEventMapper.js";
 import {
   DEFAULT_RECONNECT_POLICY,
   QQOfficialGateway,
-} from "../src/adapters/qqOfficialGateway.js";
-import { QQOfficialAPIError } from "../src/adapters/qqOfficialError.js";
-import type { Scheduler } from "../src/adapters/reconnectingWebSocketGateway.js";
+} from "../src/infra/qq/qqOfficialGateway.js";
+import { QQOfficialAPIError } from "../src/infra/qq/qqOfficialError.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
 import type {
   WebSocketEventName,
   WebSocketLike,
   WebSocketListener,
-} from "../src/adapters/webSocketGateway.js";
-import type { QQEvent } from "../src/services/eventRouter.js";
+} from "../src/infra/qq/webSocketGateway.js";
+import type { QQEvent } from "../src/kernel/events.js";
 
 class FakeSocket implements WebSocketLike {
   public readonly sent: string[] = [];

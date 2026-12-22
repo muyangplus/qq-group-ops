@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { Scheduler } from "../src/adapters/reconnectingWebSocketGateway.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { JoinRequestStatus } from "../src/core/enums.js";
-import { TickScheduler } from "../src/services/tickScheduler.js";
+import type { Scheduler } from "../src/kernel/scheduler.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinRequestStatus } from "../src/kernel/enums.js";
+import { TickScheduler } from "../src/kernel/tickScheduler.js";
 
 class FakeScheduler implements Scheduler {
   public readonly callbacks: Array<{ callback: () => void; delayMs: number }> = [];

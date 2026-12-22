@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -56,11 +56,15 @@ describe("端点 → scope 登记", () => {
     expect(requiredScopeFor("POST", "/api/reports")).toBe("write");
   });
 
-  it("server.ts 里每个受保护的端点都在登记表里（防止新端点忘了声明）", () => {
-    const source = readFileSync(
-      fileURLToPath(new URL("../src/adminApi/server.ts", import.meta.url)),
-      "utf8",
-    );
+  it("每个受保护的端点都在登记表里（防止新端点忘了声明）", () => {
+    // 端点按业务域拆在 routes/ 里；server.ts 只做装配，一并扫是为了防止有人把端点加回去
+    const root = fileURLToPath(new URL("../src/adminApi/", import.meta.url));
+    const source = [
+      "server.ts",
+      ...readdirSync(`${root}routes`).map((file) => `routes/${file}`),
+    ]
+      .map((file) => readFileSync(`${root}${file}`, "utf8"))
+      .join("\n");
     const declared = new Set(
       ADMIN_API_ROUTE_SCOPES.map((rule) => `${rule.method} ${rule.url}`),
     );

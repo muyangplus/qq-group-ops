@@ -1,0 +1,66 @@
+import { HealthRegistry } from "../kernel/health.js";
+import type { FirstMenuPushState } from "../modules/guide/firstMenuPush.js";
+import type { Services } from "./services.js";
+
+/** 模块健康：单个模块加载失败只降级它自己（层 1），它的功能域由闸门拦住（层 2）。 */
+export function createHealthRegistry(
+  services: Services,
+  menuState: FirstMenuPushState,
+): HealthRegistry {
+  const {
+    platform,
+    auditLog,
+    joinAudit,
+    configStore,
+    groupMessageMode,
+    identityMap,
+    shortCodes,
+    permissions,
+    activity,
+    userProfiles,
+    classAliases,
+    notifyTopics,
+    announcementStore,
+    notifications,
+    blacklist,
+    punishments,
+    appeals,
+    activityNotifications,
+  } = services;
+  return new HealthRegistry([
+    { key: "platform", load: () => platform.load() },
+    { key: "identity", load: () => identityMap.reload() },
+    { key: "audit", load: () => auditLog.load() },
+    { key: "join", load: () => joinAudit.load() },
+    { key: "config", load: () => configStore.load() },
+    {
+      key: "notify",
+      load: async () => {
+        await notifyTopics.load();
+        await notifications.load();
+      },
+    },
+    { key: "permissions", load: () => permissions.load() },
+    { key: "groupmessage", load: () => groupMessageMode.load() },
+    {
+      key: "activity",
+      load: async () => {
+        await activity.load();
+        await activityNotifications.load();
+      },
+    },
+    {
+      key: "sanction",
+      load: async () => {
+        await punishments.load();
+        await appeals.load();
+      },
+    },
+    { key: "blacklist", load: () => blacklist.load() },
+    { key: "shortcode", load: () => shortCodes.load() },
+    { key: "profile", load: () => userProfiles.load() },
+    { key: "alias", load: () => classAliases.load() },
+    { key: "announce", load: () => announcementStore.load() },
+    { key: "menu", load: () => menuState.load() },
+  ]);
+}

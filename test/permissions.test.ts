@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { PermissionLevel, PlatformLevel } from "../src/core/enums.js";
+import { PermissionLevel, PlatformLevel } from "../src/kernel/enums.js";
 import {
   PermissionDeniedError,
   PermissionService,
-} from "../src/services/permissions.js";
+} from "../src/modules/permissions/permissions.js";
 
 describe("PermissionService", () => {
   const service = new PermissionService({

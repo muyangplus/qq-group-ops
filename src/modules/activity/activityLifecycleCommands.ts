@@ -1,0 +1,267 @@
+import { PermissionLevel } from "../../kernel/enums.js";
+import { getLogger } from "../../kernel/logger.js";
+import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
+import {
+  formatError,
+  viewButton,
+  type CardResult,
+  type CommandResult,
+} from "../../bot/commandKit.js";
+import type { RichMessage } from "../../bot/richMessages.js";
+import type { Activity } from "./activity.js";
+import {
+  withManagedActivity,
+  type ActivityRequest,
+  type EnabledContext,
+} from "./activityAccess.js";
+import {
+  notifyActivityCancelled,
+  notifyPromoted,
+  pushNewActivity,
+  sendMemberCardToGroups,
+  type GroupDelivery,
+} from "./activityBroadcasts.js";
+import { activityManageNotice, configCardOf } from "./activityCardCommands.js";
+import { code as codeOf } from "./activityCards.js";
+import { formatGroupList } from "./activityFormat.js";
+import { activityNoticeCard, cardResult } from "./activityReplies.js";
+
+/** 活动的生命周期操作：创建、发布、关闭、取消、重发卡片、释放名额。 */
+
+const log = getLogger("admin-commands");
+
+const STATUS_DENIED = "只有群管理员或活动发布者可以操作活动。";
+
+/** `/activity create <标题>`；私信里要先写群号。成功后直接返回配置卡。 */
+export function handleActivityCreate(
+  ctx: EnabledContext,
+  groupId: string | undefined,
+  userId: string,
+  args: readonly string[],
+): CommandResult {
+  let targetGroupId = groupId;
+  let titleParts = args;
+  if (!targetGroupId && args.length > 1) {
+    targetGroupId = ctx.helpers.resolveTargetGroupId(undefined, args[0]);
+    titleParts = args.slice(1);
+  }
+  if (!targetGroupId) {
+    return {
+      ok: false,
+      text: "用法：群内 /activity create <标题>；私信 /activity create <群号|#群短码> <标题>",
+    };
+  }
+  if (
+    !ctx.permissions.meetsInGroup(userId, targetGroupId, PermissionLevel.GroupAdmin)
+  ) {
+    return { ok: false, text: "权限不足：发布活动需要群管理员或以上权限。" };
+  }
+  const title = titleParts.join(" ").trim();
+  if (title.length === 0) {
+    return { ok: false, text: "请提供活动标题：/activity create <标题>" };
+  }
+  try {
+    const activity = ctx.activity.createActivity({
+      groupId: targetGroupId,
+      title,
+      createdBy: userId,
+      groupNumber: ctx.identityMap?.getGroupNumber(targetGroupId) ?? "",
+    });
+    return cardResult(configCardOf(ctx, activity, userId));
+  } catch (error) {
+    return { ok: false, text: `创建失败：${formatError(error)}` };
+  }
+}
+
+/** 发布：开放报名 → 卡片发到所有绑定群 → 私信操作者回执 → 私信订阅者。 */
+export async function publishActivity(
+  ctx: EnabledContext,
+  request: ActivityRequest,
+): Promise<CardResult> {
+  return withManagedActivity(
+    ctx,
+    request,
+    "发布活动需要群管理员或活动发布者权限。",
+    async (activity) => {
+      const { userId } = request;
+      const { activityId } = activity;
+      const opened = ctx.activity.openActivity(activityId);
+      // 没有发送通道 = 所有绑定群都没发出去
+      const { sent, failed } = (await sendMemberCardToGroups(
+        ctx,
+        opened,
+        userId,
+        "publish",
+      )) ?? { sent: [], failed: ctx.activity.listBoundGroups(activityId) };
+      const published = sent.length > 0 && failed.length === 0;
+      await ctx.helpers
+        .cardSender()
+        ?.sendToUser(userId, publishReceiptCard(ctx, opened, { sent, failed }))
+        .catch(() => undefined);
+      log.info("activity published", {
+        activityId,
+        groupId: opened.groupId,
+        by: userId,
+        published,
+      });
+      await pushNewActivity(ctx, opened);
+      return activityNoticeCard(
+        ctx,
+        request,
+        published
+          ? `**结果**：活动已开放报名，活动卡片已发送到 ${sent.length} 个绑定群。`
+          : `**结果**：活动已开放报名，卡片发送结果：成功 ${sent.length} 个 / 失败 ${failed.length} 个。`,
+      );
+    },
+  );
+}
+
+/** 操作者私信回执：各群发送结果 + 「@全体不可用」提示 + 重发 / 关停入口。 */
+function publishReceiptCard(
+  ctx: EnabledContext,
+  activity: Activity,
+  { sent, failed }: GroupDelivery,
+): RichMessage {
+  const code = codeOf(activity);
+  const groupList = (groupIds: readonly string[]): string =>
+    formatGroupList(groupIds, (id) => ctx.helpers.displayGroup(id)) || "（无）";
+  return renderCard({
+    title: `活动已发布 ${code}`,
+    lines: [
+      `**活动**：${escapeCardText(activity.title)}`,
+      `**绑定群**：${sent.length + failed.length} 个`,
+      `**成功**：${groupList(sent)}`,
+      `**失败**：${groupList(failed)}`,
+      "",
+      activity.mentionAll
+        ? "你开启了「提醒@全体」：**机器人无法 @全体成员**，如需通知全群请手动 @ 一条。"
+        : "机器人无法 @全体成员；如需通知全群请手动 @ 一条。",
+    ],
+    rows: [
+      [
+        viewButton("resend", "重发卡片", "activity", "resend", code),
+        viewButton("close", "关闭报名", "activity", "status", code, "close"),
+      ],
+      [viewButton("info", "查看详情", "activity", "info", code)],
+    ],
+  });
+}
+
+/** `/activity close` 与管理卡「关闭报名」。 */
+export function closeActivity(
+  ctx: EnabledContext,
+  request: ActivityRequest,
+): CardResult {
+  return withManagedActivity(ctx, request, STATUS_DENIED, ({ activityId }) => {
+    ctx.activity.closeActivity(activityId);
+    return activityManageNotice(ctx, request, activityId, {
+      ok: true,
+      text: "**结果**：已关闭报名（不再接受新的报名）。",
+    });
+  });
+}
+
+/** `/activity cancel` 与「取消活动」按钮：私信所有已报名与候补同学。 */
+export async function cancelActivity(
+  ctx: EnabledContext,
+  request: ActivityRequest,
+): Promise<CardResult> {
+  return withManagedActivity(
+    ctx,
+    request,
+    STATUS_DENIED,
+    async ({ activityId }) => {
+      const cancelled = ctx.activity.cancelActivity(activityId);
+      await notifyActivityCancelled(ctx, cancelled);
+      const notified =
+        ctx.activity.listRegistrations(activityId).length +
+        ctx.activity.listWaitlist(activityId).length;
+      return activityNoticeCard(
+        ctx,
+        request,
+        `**结果**：已取消活动 ${codeOf(cancelled)}，已私信通知 ${notified} 位同学。`,
+      );
+    },
+  );
+}
+
+/** `cb:activity:resend:<短码>`：把成员卡重发到所有绑定群（例如原来那条被刷屏冲走）。 */
+export async function resendActivityCard(
+  ctx: EnabledContext,
+  request: ActivityRequest,
+): Promise<CardResult> {
+  return withManagedActivity(
+    ctx,
+    request,
+    "重发卡片需要群管理员或活动发布者权限。",
+    async (activity) => {
+      const delivery = await sendMemberCardToGroups(
+        ctx,
+        activity,
+        request.userId,
+        "resend",
+      );
+      if (!delivery) {
+        return activityNoticeCard(
+          ctx,
+          request,
+          "**结果**：发送通道未启用，无法重发卡片。",
+        );
+      }
+      const { sent, failed } = delivery;
+      const failedList = formatGroupList(failed, (id) => ctx.helpers.displayGroup(id));
+      return activityNoticeCard(
+        ctx,
+        request,
+        `**结果**：已重发活动卡片（成功 ${sent.length} 个 / 失败 ${failed.length} 个）${
+          failed.length > 0 ? `：失败群 ${failedList}` : "。"
+        }`,
+      );
+    },
+  );
+}
+
+/**
+ * `cb:activity:release:<短码>`：释放一个冻结名额（手动递补模式）。
+ *
+ * 有候补 → 递补第一位并私信本人；没有候补 → 名额放回公开池。
+ */
+export async function releaseSlot(
+  ctx: EnabledContext,
+  request: ActivityRequest,
+): Promise<CardResult> {
+  return withManagedActivity(
+    ctx,
+    request,
+    "释放名额需要群管理员或活动发布者权限。",
+    async (activity) => {
+      const { activityId, capacity } = activity;
+      const notice = (ok: boolean, text: string): CardResult =>
+        activityManageNotice(ctx, request, activityId, { ok, text });
+      const released = ctx.activity.releaseHeldSlot(activityId);
+      if (!released) {
+        return notice(false, "**结果**：没有待释放的名额（可能已经被释放）。");
+      }
+      log.info("activity held slot released", {
+        activityId,
+        released: released.released,
+        operator: request.userId,
+        promoted: released.promoted?.userId,
+      });
+      if (!released.promoted) {
+        return notice(
+          true,
+          "**结果**：已释放名额，当前没有候补，名额放回公开池（先到先得）。",
+        );
+      }
+      await notifyPromoted(ctx, activity, released.promoted);
+      const total = ctx.activity.listRegistrations(activityId).length;
+      return notice(
+        true,
+        `**结果**：已释放名额并递补候补第一位（当前 ${total}${
+          capacity ? ` / ${capacity}` : ""
+        }），已私信通知本人。`,
+      );
+    },
+  );
+}

@@ -7,7 +7,7 @@ import {
   isHandledEventType,
   QQOfficialEventMapper,
   stripBotMention,
-} from "../src/adapters/qqOfficialEventMapper.js";
+} from "../src/infra/qq/qqOfficialEventMapper.js";
 
 describe("QQOfficialEventMapper", () => {
   const mapper = new QQOfficialEventMapper();

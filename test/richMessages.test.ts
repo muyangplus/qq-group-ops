@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import {
   classifyKeyboardFailure,
   RichMessageSender,
   type RichMessage,
-} from "../src/services/richMessages.js";
+} from "../src/bot/richMessages.js";
 
 const menuMessage: RichMessage = {
   markdown: "## 系统菜单",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { IdentityMapService } from "../src/services/identityMap.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
 import { FakeIdentityBindingRepository } from "./helpers/fakeIdentityBindingRepository.js";
 
 describe("IdentityMapService", () => {
