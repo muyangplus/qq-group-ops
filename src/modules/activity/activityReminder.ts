@@ -1,7 +1,7 @@
 import { ActivityStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
-import type { Activity } from "./activity.js";
-import { ActivityService } from "./activity.js";
+import type { Activity, ActivityService } from "./activity.js";
+import { formatMonthDayTime } from "./activityCardsCore.js";
 import type { ActivityNotificationService } from "./activityNotifications.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 
@@ -90,17 +90,11 @@ export class ActivityReminderService {
       lines.push(`当前报名：${registered} / ${capacity}`);
     }
     if (activity.closeAt !== undefined) {
-      lines.push(`报名截止：${formatTime(activity.closeAt)}`);
+      lines.push(`报名截止：${formatMonthDayTime(activity.closeAt)}`);
     }
     return {
       markdown: `## 活动提醒\n${lines.join("\n")}`,
       text: `活动提醒\n${lines.join("\n")}`,
     };
   }
-}
-
-/** 本地时间 `MM-DD HH:mm`（与卡片里其它时间展示一致）。 */
-function formatTime(date: Date): string {
-  const pad = (value: number): string => String(value).padStart(2, "0");
-  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
