@@ -527,7 +527,7 @@ describe("ActivityExportService", () => {
     expect(String(dm?.content)).toContain("22123456789");
   });
 
-  it("tells the operator to use /export when the CSV is too long", async () => {
+  it("tells the operator to use the admin console when the CSV is too long", async () => {
     const api = new FakeQQOfficialAPI();
     const service = new ActivityExportService({
       sender: new RichMessageSender(api),
@@ -542,9 +542,9 @@ describe("ActivityExportService", () => {
     });
 
     expect(result.ok).toBe(true);
-    expect(result.text).toContain("/export");
+    expect(result.text).toContain("管理后台「活动」页导出");
     const content = String(api.sentPrivateMessages[0]?.content ?? "");
-    expect(content).toContain("/export #ACT001");
+    expect(content).toContain("管理后台「活动」页导出");
     // 超长时不再塞 CSV 本体
     expect(content).not.toContain("序号,姓名");
   });
