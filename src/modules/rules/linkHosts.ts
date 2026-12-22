@@ -9,7 +9,7 @@ export function hostOf(url: string): string | undefined {
         : `https://${url}`,
     );
     return /^https?:$/u.test(protocol) && hostname.includes(".")
-      ? hostname.replace(/\.$/u, "")
+      ? hostname.replace(/[.-]+$/u, "")
       : undefined;
   } catch {
     return undefined;

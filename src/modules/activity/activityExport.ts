@@ -198,10 +198,10 @@ function countRows(input: ActivityExportInput): number {
 function rowToCells(row: ActivityExportRow): string[] {
   return [
     String(row.serial),
-    row.name,
+    safeCell(row.name),
     row.studentId,
     row.className,
-    row.college,
+    safeCell(row.college),
     safeCell(row.note),
     row.waitlisted ? "候补" : "",
     ...row.answers.map(safeCell),
