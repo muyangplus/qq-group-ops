@@ -7,7 +7,7 @@ import {
   type AdminApiSettingItem,
   type AdminApiSettingsView,
 } from "@/api/admin";
-import { ApiError } from "@/api/client";
+import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -22,13 +22,19 @@ import { useSessionStore } from "@/stores/session";
  */
 const session = useSessionStore();
 const view = ref<AdminApiSettingsView | null>(null);
-const loading = ref(false);
 const error = ref("");
 const notice = ref("");
 /** 正在编辑的项（key）与它当前的输入值。 */
 const editingKey = ref("");
 const draft = ref("");
-const saving = ref(false);
+
+function fail(text: string): void {
+  error.value = text;
+}
+
+const { pending: loading, run: runLoad } = useTask(fail);
+/** 校验失败（400）的中文原因直接给用户看：后端就是按展示文案写的。 */
+const { pending: saving, run: runSave } = useTask(fail);
 
 const allowed = computed(() => session.isSuperAdmin);
 const envItems = computed(() => view.value?.env ?? []);
@@ -37,15 +43,10 @@ async function load(): Promise<void> {
   if (!allowed.value) {
     return;
   }
-  loading.value = true;
-  try {
+  await runLoad(async () => {
     view.value = await adminApi.settings();
     error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
+  });
 }
 
 onMounted(load);
@@ -63,32 +64,21 @@ function cancelEdit(): void {
 }
 
 async function save(item: AdminApiSettingItem): Promise<void> {
-  saving.value = true;
-  try {
-    const result = await adminApi.updateSetting(item.key, draft.value);
-    applyItem(result.setting);
-    notice.value = `${item.label} 已生效：${result.setting.display}`;
+  await runSave(async () => {
+    const { setting } = await adminApi.updateSetting(item.key, draft.value);
+    applyItem(setting);
+    notice.value = `${item.label} 已生效：${setting.display}`;
     cancelEdit();
-  } catch (err) {
-    // 校验失败（400）的中文原因直接给用户看：后端就是按展示文案写的
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    saving.value = false;
-  }
+  });
 }
 
 async function reset(item: AdminApiSettingItem): Promise<void> {
-  saving.value = true;
-  try {
-    const result = await adminApi.clearSetting(item.key);
-    applyItem(result.setting);
-    notice.value = resetNotice(item, result.setting.display);
+  await runSave(async () => {
+    const { setting } = await adminApi.clearSetting(item.key);
+    applyItem(setting);
+    notice.value = resetNotice(item, setting.display);
     cancelEdit();
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    saving.value = false;
-  }
+  });
 }
 
 /** 就地替换一项（避免整页重新拉取导致编辑状态丢失）。 */

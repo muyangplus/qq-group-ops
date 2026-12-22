@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { onMounted, ref } from "vue";
 
 import { adminApi, type AdminApiAppealItem } from "@/api/admin";
-import { ApiError } from "@/api/client";
+import DetailFold from "@/components/DetailFold.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
+import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
+import { useTask } from "@/composables/useTask";
+import { formatDateTime, orDash } from "@/lib/format";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
 
 /**
@@ -18,69 +22,35 @@ import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
  * 两种结果都会私信申诉人。界面只按本群 120 禁用按钮，服务端仍会再判一次。
  */
 const session = useSessionStore();
+const { groupIds } = useGroupScope();
+const { groupFilter, ensureGroup } = useRequiredGroupFilter(
+  MODERATOR_LEVEL,
+  "你在任何群里都没有审核员（120）权限，看不到申诉队列。",
+);
+const statusFilter = ref("");
 
 const items = ref<AdminApiAppealItem[]>([]);
 const holdMinutes = ref(0);
 const pendingCount = ref(0);
-const groupFilter = ref("");
-const statusFilter = ref("");
-const loading = ref(false);
 const error = ref("");
 /** 复核成功回执（通过 / 驳回都走这里）。 */
 const notice = ref("");
 
-/** 通过 / 驳回各一个确认弹窗：驳回要填理由、通过不用，所以不共用状态。 */
-const approveTarget = ref<AdminApiAppealItem | null>(null);
-const rejectTarget = ref<AdminApiAppealItem | null>(null);
-const rejectNote = ref("");
-const busy = ref(false);
-
-const groupOptions = computed(() =>
-  (session.identity?.permissions?.groups ?? []).map((group) => group.groupId),
-);
-
-/** 申诉状态的中文口径：'—' 只会在后端加了新状态时出现，不做静默兜底。 */
-const STATUS_LABEL: Record<string, string> = {
-  pending: "待处理",
-  accepted: "已通过",
-  rejected: "已驳回",
-};
-
-/** 群下拉的**展示文本**；`option` 的 `value` 仍是内部 `groupId`（过滤器要发给后端）。 */
-function groupLabel(groupId: string): string {
-  return session.groupLabelIn(groupId);
+function fail(text: string): void {
+  error.value = text;
 }
 
-/** 正文字段缺省时的兜底：空串给「—」，别让单元格看起来像坏了。 */
-function orDash(value: string): string {
-  const trimmed = value?.trim() ?? "";
-  return trimmed.length > 0 ? trimmed : "—";
-}
-
-/**
- * 复核按钮的启用口径：本群审核员 120（平台超管的平台档会折算进 `levelIn`）。
- * 真正能不能干由服务端判（不满足 403），这里只避免点出一个注定失败的请求。
- */
-function canReview(item: AdminApiAppealItem): boolean {
-  return session.levelIn(item.groupId) >= MODERATOR_LEVEL;
-}
+const { pending: loading, run: runLoad } = useTask(fail);
 
 async function load(): Promise<void> {
-  // 非超管不选群会被服务端 400：先默认挑一个自己够 120 的群（跟审计页同一套）。
-  if (!session.isSuperAdmin && groupFilter.value === "") {
-    const first = groupOptions.value.find(
-      (groupId) => session.levelIn(groupId) >= MODERATOR_LEVEL,
-    );
-    if (first === undefined) {
-      error.value = "你在任何群里都没有审核员（120）权限，看不到申诉队列。";
-      items.value = [];
-      pendingCount.value = 0;
-      return;
-    }
-    groupFilter.value = first;
+  const blocked = ensureGroup();
+  if (blocked !== undefined) {
+    error.value = blocked;
+    items.value = [];
+    pendingCount.value = 0;
+    return;
   }
-  loading.value = true;
-  try {
+  await runLoad(async () => {
     const result = await adminApi.appeals({
       group: groupFilter.value || undefined,
       status: statusFilter.value || undefined,
@@ -89,98 +59,24 @@ async function load(): Promise<void> {
     holdMinutes.value = result.holdMinutes;
     pendingCount.value = result.pendingCount;
     error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
+  });
 }
 
 onMounted(load);
 
-async function reload(): Promise<void> {
-  await load();
-}
-
-function openApprove(item: AdminApiAppealItem): void {
-  notice.value = "";
-  approveTarget.value = item;
-}
-
-function openReject(item: AdminApiAppealItem): void {
-  notice.value = "";
-  rejectNote.value = "";
-  rejectTarget.value = item;
-}
-
-/** 通过 = 撤销该处罚；`load()` 用的还是当前 `status`，所以「只看待处理」的过滤会保持。 */
-async function confirmApprove(): Promise<void> {
-  const item = approveTarget.value;
-  if (item === null) {
-    return;
-  }
-  busy.value = true;
-  try {
-    const response = await adminApi.decideAppeal(item.code, "accept");
-    notice.value = response.result.message;
-    error.value = "";
-    approveTarget.value = null;
-    await load();
-  } catch (err) {
-    // 失败不关弹窗：错误留在页面上，用户可以直接重试或取消
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    busy.value = false;
-  }
-}
-
-/** 驳回理由可空：留空时由后端用「已驳回」，所以这里不拼默认文案。 */
-async function confirmReject(): Promise<void> {
-  const item = rejectTarget.value;
-  if (item === null) {
-    return;
-  }
-  const note = rejectNote.value.trim();
-  busy.value = true;
-  try {
-    const response = await adminApi.decideAppeal(
-      item.code,
-      "reject",
-      note === "" ? {} : { note },
-    );
-    notice.value = response.result.message;
-    error.value = "";
-    rejectTarget.value = null;
-    await load();
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    busy.value = false;
-  }
-}
+/** 申诉状态的中文口径：'—' 只会在后端加了新状态时出现，不做静默兜底。 */
+const STATUS_LABEL: Record<string, string> = {
+  pending: "待处理",
+  accepted: "已通过",
+  rejected: "已驳回",
+};
 
 /**
- * 时间列：`createdAt` 可能是 ISO 字符串，也可能是毫秒数，
- * 两种都按**本地时间**显示成 `YYYY-MM-DD HH:MM:SS`；解析不出来时原样显示（不出 `Invalid Date`）。
+ * 复核按钮的启用口径：本群审核员 120（平台超管的平台档会折算进 `levelIn`）。
+ * 真正能不能干由服务端判（不满足 403），这里只避免点出一个注定失败的请求。
  */
-function formatTime(value: string | number): string {
-  const iso =
-    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
-  const date = new Date(iso);
-  const time = date.getTime();
-  if (Number.isNaN(time)) {
-    return String(value);
-  }
-  const pad = (part: number): string => String(part).padStart(2, "0");
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    ` ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-  );
-}
-
-/** 可选时间：没有就「—」（已处理的申诉没有 `reviewedAt` 才会走到这）。 */
-function formatOptionalTime(value: string | undefined): string {
-  return value === undefined ? "—" : formatTime(value);
+function canReview(item: AdminApiAppealItem): boolean {
+  return session.levelIn(item.groupId) >= MODERATOR_LEVEL;
 }
 
 /**
@@ -198,6 +94,53 @@ function holdText(item: AdminApiAppealItem): string {
     ? "—"
     : `还剩 ${item.holdRemainingMinutes} 分钟`;
 }
+
+/** 通过 / 驳回各一个确认弹窗：驳回要填理由、通过不用，所以不共用状态。 */
+const approveTarget = ref<AdminApiAppealItem | null>(null);
+const rejectTarget = ref<AdminApiAppealItem | null>(null);
+const rejectNote = ref("");
+const { pending: busy, run: runDecision } = useTask(fail);
+
+function openApprove(item: AdminApiAppealItem): void {
+  notice.value = "";
+  approveTarget.value = item;
+}
+
+function openReject(item: AdminApiAppealItem): void {
+  notice.value = "";
+  rejectNote.value = "";
+  rejectTarget.value = item;
+}
+
+/** 提交复核；失败不关弹窗：错误留在页面上，用户可以直接重试或取消。 */
+async function decide(
+  item: AdminApiAppealItem,
+  decision: "accept" | "reject",
+  body: { note?: string } = {},
+): Promise<void> {
+  await runDecision(async () => {
+    const response = await adminApi.decideAppeal(item.code, decision, body);
+    notice.value = response.result.message;
+    error.value = "";
+    approveTarget.value = null;
+    rejectTarget.value = null;
+    await load();
+  });
+}
+
+async function confirmApprove(): Promise<void> {
+  if (approveTarget.value !== null) {
+    await decide(approveTarget.value, "accept");
+  }
+}
+
+/** 驳回理由可空：留空时由后端用「已驳回」，所以这里不拼默认文案。 */
+async function confirmReject(): Promise<void> {
+  if (rejectTarget.value !== null) {
+    const note = rejectNote.value.trim();
+    await decide(rejectTarget.value, "reject", note === "" ? {} : { note });
+  }
+}
 </script>
 
 <template>
@@ -212,20 +155,21 @@ function holdText(item: AdminApiAppealItem): string {
 
     <div class="toolbar">
       <label for="appeal-group">群</label>
-      <select id="appeal-group" v-model="groupFilter" @change="reload">
-        <option v-if="session.isSuperAdmin" value="">（全部群）</option>
-        <option v-for="groupId in groupOptions" :key="groupId" :value="groupId">
-          {{ groupLabel(groupId) }}
-        </option>
-      </select>
+      <GroupSelect
+        id="appeal-group"
+        v-model="groupFilter"
+        :group-ids="groupIds"
+        :empty-label="session.isSuperAdmin ? '（全部群）' : undefined"
+        @change="load"
+      />
       <label for="appeal-status">状态</label>
-      <select id="appeal-status" v-model="statusFilter" @change="reload">
+      <select id="appeal-status" v-model="statusFilter" @change="load">
         <option value="">（全部）</option>
         <option value="pending">待处理</option>
         <option value="accepted">已通过</option>
         <option value="rejected">已驳回</option>
       </select>
-      <button type="button" class="link" :disabled="loading" @click="reload">
+      <button type="button" class="link" :disabled="loading" @click="load">
         刷新
       </button>
     </div>
@@ -258,7 +202,7 @@ function holdText(item: AdminApiAppealItem): string {
       </thead>
       <tbody>
         <tr v-for="item in items" :key="item.appealId">
-          <td class="nowrap">{{ formatTime(item.createdAt) }}</td>
+          <td class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
           <td>
             <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
             <EntityLabel
@@ -294,27 +238,24 @@ function holdText(item: AdminApiAppealItem): string {
           </td>
           <!-- 详情：内部 id / 处理备注 / 完整官方长码只在这里出现 -->
           <td>
-            <details>
-              <summary>详情</summary>
-              <dl class="detail-list">
-                <dt>申诉短码</dt>
-                <dd class="mono">{{ item.code }}</dd>
-                <dt>申诉 ID</dt>
-                <dd class="mono">{{ item.appealId }}</dd>
-                <dt>处罚 ID</dt>
-                <dd class="mono">{{ item.punishmentId }}</dd>
-                <dt>处理备注</dt>
-                <dd>{{ orDash(item.note) }}</dd>
-                <dt>处理时间</dt>
-                <dd>{{ formatOptionalTime(item.reviewedAt) }}</dd>
-                <dt>申诉人</dt>
-                <dd class="mono">{{ item.userId }}</dd>
-                <dt>处理人</dt>
-                <dd class="mono">{{ orDash(item.reviewerId) }}</dd>
-                <dt>群 ID</dt>
-                <dd class="mono">{{ item.groupId }}</dd>
-              </dl>
-            </details>
+            <DetailFold>
+              <dt>申诉短码</dt>
+              <dd class="mono">{{ item.code }}</dd>
+              <dt>申诉 ID</dt>
+              <dd class="mono">{{ item.appealId }}</dd>
+              <dt>处罚 ID</dt>
+              <dd class="mono">{{ item.punishmentId }}</dd>
+              <dt>处理备注</dt>
+              <dd>{{ orDash(item.note) }}</dd>
+              <dt>处理时间</dt>
+              <dd>{{ formatDateTime(item.reviewedAt) }}</dd>
+              <dt>申诉人</dt>
+              <dd class="mono">{{ item.userId }}</dd>
+              <dt>处理人</dt>
+              <dd class="mono">{{ orDash(item.reviewerId) }}</dd>
+              <dt>群 ID</dt>
+              <dd class="mono">{{ item.groupId }}</dd>
+            </DetailFold>
           </td>
           <!-- 只有待处理的才有复核按钮：已处理的行不给（后端也会回「已经处理过了」） -->
           <td>
@@ -402,24 +343,3 @@ function holdText(item: AdminApiAppealItem): string {
     </ModalDialog>
   </section>
 </template>
-
-<style scoped>
-/* 详情折叠区的排版：标签靠左、长 id 允许折行（否则 32 位十六进制会撑破列宽） */
-.detail-list {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 10px;
-  margin: 4px 0 0;
-  max-width: 42ch;
-}
-
-.detail-list dt {
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.detail-list dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-</style>
