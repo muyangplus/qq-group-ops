@@ -1013,6 +1013,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "    `deployRestartDelayMinutes` / `deployCheckIntervalMs` / `joinSyncIntervalMs`",
       "  · 定时发言：`scheduledAnnounceEnabled` / `scheduledAnnounceHourlyLimit`",
       "  · 数据库备份（仅 SQLite）：`dbBackupIntervalHours`（0 = 关闭）/ `dbBackupKeep`（保留份数）",
+      "  · 小结：`digestHour`（每日 / 每周小结几点发，在 /notify 里订阅）",
       "  · 管理后台：`adminApiSessionTtlMinutes` / `adminApiTokenTtlMinutes` / `adminApiRateLimitPerMinute`",
       "  · 其它：`activityStatsFontUrl` / `displayTimezone`（唯一默认值仍来自 `.env` 的 `TZ`）",
       "",

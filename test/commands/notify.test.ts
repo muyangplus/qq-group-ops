@@ -33,6 +33,11 @@ describe("CommandService · notify", () => {
     expect(keyboard).toContain("cb:notify:set:activity:g1:on");
     expect(keyboard).toContain(`cb:notify:set:join:${NOTIFY_SCOPE_ALL}:on`);
     expect(keyboard).toContain("cb:notify:test:activity");
+
+    // 第二页只剩每周小结，没有超管专属话题
+    const second = notifyCard(service.context, "g1", "admin", undefined, 2);
+    expect(second.rich.markdown).toContain("**每周小结**");
+    expect(second.rich.markdown).not.toContain("机器人");
   });
 
   it("subscribes and unsubscribes a channel for the current group", async () => {
@@ -147,7 +152,7 @@ describe("CommandService · notify", () => {
   it("超管专属话题不对普通群管理员显示", async () => {
     const result = await service.handle("g1", "admin", "/notify");
 
-    expect(result.rich.markdown).toContain("通知中心（1/1）");
+    expect(result.rich.markdown).toContain("通知中心（1/2）");
     expect(result.rich.markdown).not.toContain("机器人入群");
     expect(result.rich.markdown).not.toContain("未定义事件");
     const keyboard = JSON.stringify(result.rich.keyboard);
