@@ -1,3 +1,4 @@
+import { runInBackground } from "../../kernel/backgroundTasks.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { AppealRecord } from "../../modules/sanctions/appealRepository.js";
 import type { AppealService } from "../../modules/sanctions/appeals.js";
@@ -270,13 +271,16 @@ export function createSanctionsBackend(
         throw notFound(`未找到申诉记录：${input.code}`);
       }
       if (punishment) {
-        await notifyAppealOutcome({
-          appeal: updated,
-          punishment,
-          accepted,
-          actorId,
-          message,
-        });
+        // 逐个私信要等 QQ 接口（线上约 2 秒），结论已经落定，不让页面跟着等
+        runInBackground(`appeal-notify:${appeal.appealId}`, () =>
+          notifyAppealOutcome({
+            appeal: updated,
+            punishment,
+            accepted,
+            actorId,
+            message,
+          }),
+        );
       }
       audit({
         groupId: appeal.groupId,

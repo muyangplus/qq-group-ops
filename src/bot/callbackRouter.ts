@@ -61,22 +61,23 @@ export class CallbackRouter implements InteractionHandler {
       };
     }
 
-    const acked = await this.ack(event.interactionId);
-    const suffix = acked ? "" : "_ack_failed";
+    // 回应点击与准备卡片同时进行：两者互不依赖，串行会让每次点按钮多等一个来回
+    const ack = this.ack(event.interactionId);
+    const suffixOf = async (): Promise<string> => ((await ack) ? "" : "_ack_failed");
     const renderer = this.renderers.get(parsed.namespace);
     if (!renderer) {
       log.debug("no renderer for callback", {
         namespace: parsed.namespace,
         action: parsed.action,
       });
-      return { handled: false, detail: `no_route:${parsed.namespace}${suffix}` };
+      return { handled: false, detail: `no_route:${parsed.namespace}${await suffixOf()}` };
     }
 
     const card = await renderer(parsed, event);
     if (!card) {
       return {
         handled: false,
-        detail: `${parsed.namespace}:${parsed.action}_no_card${suffix}`,
+        detail: `${parsed.namespace}:${parsed.action}_no_card${await suffixOf()}`,
       };
     }
     const mode = await this.send(event, card, {
@@ -86,7 +87,7 @@ export class CallbackRouter implements InteractionHandler {
     });
     return {
       handled: true,
-      detail: `${parsed.namespace}:${parsed.action}_${mode}${suffix}`,
+      detail: `${parsed.namespace}:${parsed.action}_${mode}${await suffixOf()}`,
     };
   }
 

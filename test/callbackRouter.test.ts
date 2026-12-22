@@ -64,6 +64,27 @@ describe("CallbackRouter", () => {
     expect(api.sentMessages[0]?.keyboard).toBeDefined();
   });
 
+  it("准备卡片不等点击回应返回；回应失败仍记进结果", async () => {
+    const { api, router } = createRouter({
+      demo: async () => {
+        // 此刻回应还没返回：串行实现会永远等在这里之前
+        failAck();
+        return demoCard;
+      },
+    });
+    let failAck!: () => void;
+    api.respondInteraction = () =>
+      new Promise<void>((_resolve, reject) => {
+        failAck = () => reject(new Error("ack timeout"));
+      });
+
+    const outcome = await router.handle(interactionEvent());
+
+    expect(outcome.handled).toBe(true);
+    expect(outcome.detail).toContain("ack_failed");
+    expect(api.sentMessages).toHaveLength(1);
+  });
+
   it("passes the parsed callback to the renderer", async () => {
     let seen: unknown;
     const { router } = createRouter({
