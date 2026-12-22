@@ -27,6 +27,9 @@ export function renderMemberCard(view: CardView, input: ActivityCardInput): Rich
     `候补：${(input.waitlist ?? []).length} 人`,
     `截止：${formatCloseAt(activity, view.now)}`,
     ...formatRules(activity),
+    ...(activity.questions?.length
+      ? [`报名时要填：${activity.questions.map(({ label }) => escapeCardText(label)).join("、")}`]
+      : []),
     ...formatLinks(activity),
   ];
 

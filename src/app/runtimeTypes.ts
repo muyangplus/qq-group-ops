@@ -16,6 +16,7 @@ import { ActivityNotificationService } from "../modules/activity/activityNotific
 import type { ActivityRepository } from "../modules/activity/activityRepository.js";
 import type { ActivitySettingsRepository } from "../modules/activity/activitySettingsRepository.js";
 import type { ActivitySubscriptionRepository } from "../modules/activity/activitySubscriptionRepository.js";
+import type { ActivityAnswerRepository } from "../modules/activity/activityAnswerRepository.js";
 import type { ActivityWaitlistRepository } from "../modules/activity/activityWaitlistRepository.js";
 import { ScheduledAnnouncementService } from "../modules/announcements/scheduledAnnouncements.js";
 import { AuditLogStore } from "../modules/audit/audit.js";
@@ -204,6 +205,7 @@ export interface RuntimeRepositories {
   activities?: ActivityRepository;
   activityDetails?: ActivityDetailsRepository;
   activityWaitlist?: ActivityWaitlistRepository;
+  activityAnswers?: ActivityAnswerRepository;
   activitySettings?: ActivitySettingsRepository;
   activitySubscriptions?: ActivitySubscriptionRepository;
   activityNotifications?: ActivityNotificationRepository;

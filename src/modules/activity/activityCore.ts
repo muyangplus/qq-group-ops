@@ -1,12 +1,17 @@
 import { ActivityStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
+import {
+  parseStoredQuestions,
+  type ActivityAnswer,
+  type ActivityQuestion,
+} from "./activitySignupForm.js";
 import type { ActivityWaitlistEntry } from "./activityWaitlistRepository.js";
 
 /**
  * 活动的类型、常量与纯函数（公开名字由 activity.ts 再导出）。
  */
 
-export type { ActivityWaitlistEntry };
+export type { ActivityAnswer, ActivityQuestion, ActivityWaitlistEntry };
 
 export const log = getLogger("activity");
 
@@ -62,6 +67,8 @@ export interface Activity {
   closeAt?: Date;
   /** 定时提醒时间：到点后由 `ActivityReminderService` 在所有绑定群广播一次报名提醒。 */
   remindAt?: Date;
+  /** 报名时要填的附加问题；缺省 = 没有。 */
+  questions?: readonly ActivityQuestion[];
   createdAt: Date;
 }
 
@@ -118,6 +125,7 @@ export interface UpdateActivityInput {
   waitlistPromotion?: WaitlistPromotionMode;
   closeAt?: Date | undefined;
   remindAt?: Date | undefined;
+  questions?: readonly ActivityQuestion[] | undefined;
 }
 
 export interface RegisterActivityInput {
@@ -125,6 +133,8 @@ export interface RegisterActivityInput {
   userId: string;
   displayName?: string;
   note?: string;
+  /** 附加问题的答案（已校验）。 */
+  answers?: readonly ActivityAnswer[];
   registrationId?: string;
 }
 
@@ -196,6 +206,7 @@ export const ACTIVITY_SETTING_KEYS = {
   waitlistPromotion: "waitlistPromotion",
   heldSlots: "heldSlots",
   remindAt: "remindAt",
+  questions: "questions",
 } as const;
 
 /** 把 KV 设置应用到活动对象上（缺省值：不 @全体、不通知、无截止、无提醒、**手动释放名额**）。 */
@@ -206,6 +217,7 @@ export function applySettings(activity: Activity, bucket: ReadonlyMap<string, st
   const promotion = bucket.get(ACTIVITY_SETTING_KEYS.waitlistPromotion);
   const heldSlots = Number.parseInt(bucket.get(ACTIVITY_SETTING_KEYS.heldSlots) ?? "", 10);
   const remindAt = bucket.get(ACTIVITY_SETTING_KEYS.remindAt);
+  const questions = parseStoredQuestions(bucket.get(ACTIVITY_SETTING_KEYS.questions) ?? "");
   const parsedCloseAt = closeAt ? new Date(closeAt) : undefined;
   const parsedRemindAt = remindAt ? new Date(remindAt) : undefined;
   return {
@@ -228,6 +240,7 @@ export function applySettings(activity: Activity, bucket: ReadonlyMap<string, st
       : activity.remindAt !== undefined
         ? { remindAt: activity.remindAt }
         : {}),
+    ...(questions.length > 0 ? { questions } : {}),
   };
 }
 
@@ -247,6 +260,10 @@ export function settingEntries(
       activity.heldSlots > 0 ? String(activity.heldSlots) : undefined,
     ],
     [ACTIVITY_SETTING_KEYS.remindAt, activity.remindAt?.toISOString()],
+    [
+      ACTIVITY_SETTING_KEYS.questions,
+      activity.questions?.length ? JSON.stringify(activity.questions) : undefined,
+    ],
   ];
 }
 
@@ -307,7 +324,7 @@ export function applyPatch(activity: Activity, patch: UpdateActivityInput): Acti
   next.mentionAll = patch.mentionAll ?? next.mentionAll;
   next.notifyCreator = patch.notifyCreator ?? next.notifyCreator;
   next.waitlistPromotion = patch.waitlistPromotion ?? next.waitlistPromotion;
-  // 下面三项可以被清掉：键存在且值为 `undefined` = 清除（名额 = 不限），键不存在 = 不改
+  // 下面几项可以被清掉：键存在且值为 `undefined` = 清除（名额 = 不限），键不存在 = 不改
   if ("capacity" in patch) {
     assertCapacity(patch.capacity);
     assignOrClear(next, "capacity", patch.capacity);
@@ -318,10 +335,13 @@ export function applyPatch(activity: Activity, patch: UpdateActivityInput): Acti
   if ("remindAt" in patch) {
     assignOrClear(next, "remindAt", patch.remindAt);
   }
+  if ("questions" in patch) {
+    assignOrClear(next, "questions", patch.questions);
+  }
   return next;
 }
 
-function assignOrClear<K extends "capacity" | "closeAt" | "remindAt">(
+function assignOrClear<K extends "capacity" | "closeAt" | "remindAt" | "questions">(
   activity: Activity,
   key: K,
   value: Activity[K] | undefined,

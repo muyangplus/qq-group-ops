@@ -232,4 +232,45 @@ describe("ActivitiesView", () => {
     expect(writes[0]).toMatchObject({ path: "/api/activities/ACT001/cancel", csrf: true });
     fetch.restore();
   });
+
+  it("附加问题逐题编辑，保存成指令写法", async () => {
+    signIn(130);
+    const fields = [
+      {
+        field: "questions",
+        label: "报名附加问题",
+        kind: "questions",
+        aliases: ["questions"],
+        clearable: true,
+        hint: "",
+        notifiesParticipants: false,
+      },
+    ];
+    const fetch = stubFetch((call: StubbedCall) => {
+      if (call.path.startsWith("/api/activities/fields")) {
+        return { body: { fields } };
+      }
+      return call.method === "GET"
+        ? {
+            body: {
+              total: 1,
+              page: 1,
+              pageSize: 20,
+              items: [{ ...activityItem(20), questions: "组别=A组/B组" }],
+            },
+          }
+        : { body: { fieldLabel: "报名附加问题", before: "", after: "", message: "" } };
+    });
+    const wrapper = await mountView();
+    await wrapper.get("#activity-field-ACT001").setValue("questions");
+    expect(wrapper.text()).toContain("报名时要填：组别=A组/B组");
+    await wrapper.findAll("button").find((button) => button.text() === "加一道题")!.trigger("click");
+    await wrapper.get('[aria-label="第 2 题"]').setValue("备注");
+    await wrapper.findAll('input[type="checkbox"]').at(-1)!.setValue(true);
+    await wrapper.get("#activity-field-save-ACT001").trigger("click");
+    await flushPromises();
+    const write = fetch.calls.find((call) => call.method === "PUT")!;
+    expect(write.body).toEqual({ field: "questions", value: "组别=A组/B组；备注（选填）" });
+    fetch.restore();
+  });
 });

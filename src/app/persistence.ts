@@ -26,6 +26,10 @@ import {
   type ActivityNotificationRepository,
 } from "../modules/activity/activityNotificationRepository.js";
 import {
+  SqlActivityAnswerRepository,
+  type ActivityAnswerRepository,
+} from "../modules/activity/activityAnswerRepository.js";
+import {
   SqlActivityWaitlistRepository,
   type ActivityWaitlistRepository,
 } from "../modules/activity/activityWaitlistRepository.js";
@@ -248,6 +252,7 @@ export interface RepositorySet {
   permissions: PermissionRepository;
   activities: ActivityRepository;
   activityWaitlist: ActivityWaitlistRepository;
+  activityAnswers: ActivityAnswerRepository;
   activitySettings: ActivitySettingsRepository;
   activitySubscriptions: ActivitySubscriptionRepository;
   activityNotifications: ActivityNotificationRepository;
@@ -290,6 +295,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     permissions: new SqlPermissionRepository(db),
     activities: new SqlActivityRepository(db),
     activityWaitlist: new SqlActivityWaitlistRepository(db),
+    activityAnswers: new SqlActivityAnswerRepository(db),
     activitySettings: new SqlActivitySettingsRepository(db),
     activitySubscriptions: new SqlActivitySubscriptionRepository(db),
     activityNotifications: new SqlActivityNotificationRepository(db),

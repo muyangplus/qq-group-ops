@@ -147,6 +147,7 @@ export function createServices(
       waitlistRepository: repositories.activityWaitlist,
       settingsRepository: repositories.activitySettings,
       groupRepository: repositories.activityGroups,
+      answerRepository: repositories.activityAnswers,
     },
   );
   const activityCards = new ActivityCardService({

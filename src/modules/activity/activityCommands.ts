@@ -17,7 +17,12 @@ import {
 } from "./activityLifecycleCommands.js";
 import { signupsCard } from "./activityReportCommands.js";
 import { handleActivitySet } from "./activitySettingCommands.js";
-import { joinActivity, quitActivity, toCommandResult } from "./activitySignupCommands.js";
+import {
+  answerQuestion,
+  joinActivity,
+  quitActivity,
+  toCommandResult,
+} from "./activitySignupCommands.js";
 import type { ActivityContext } from "./context.js";
 
 export { applyActivitySetting } from "./activitySettingCommands.js";
@@ -71,6 +76,18 @@ export async function handleActivity(
           code,
           note: parts.slice(3).join(" ").trim(),
         }),
+      );
+    case "answer":
+    case "回答":
+      return toCommandResult(
+        await answerQuestion(
+          ctx,
+          { groupId, userId, code },
+          {
+            index: Number.parseInt(parts[3] ?? "", 10) - 1,
+            answer: parts.slice(4).join(" "),
+          },
+        ),
       );
     case "quit":
     case "取消报名":

@@ -1,5 +1,5 @@
 import { getLogger } from "../../kernel/logger.js";
-import type { Activity, ActivityRegistration, ActivityWaitlistEntry } from "./activity.js";
+import type { Activity, ActivityAnswer, ActivityRegistration, ActivityWaitlistEntry } from "./activity.js";
 import { code as activityCode } from "./activityCards.js";
 import type { RichMessageSender } from "../../bot/richMessages.js";
 import type { UserProfile } from "../profile/userProfiles.js";
@@ -23,6 +23,8 @@ export interface ActivityExportRow {
   college: string;
   note: string;
   waitlisted: boolean;
+  /** 附加问题的答案，顺序与 `answerColumns` 一致；脱敏时为空串。 */
+  answers: string[];
 }
 
 export interface ActivityExportInput {
@@ -30,9 +32,11 @@ export interface ActivityExportInput {
   registrations: readonly ActivityRegistration[];
   /** 候补名单（CSV 里带「候补」标记，排在正式报名之后）。 */
   waitlist?: readonly ActivityWaitlistEntry[] | undefined;
+  /** 附加问题的答案（人 → 答案）。 */
+  answers?: ReadonlyMap<string, readonly ActivityAnswer[]> | undefined;
   operatorId: string;
   /**
-   * 脱敏导出：清空学号 / 班级 / 学院三列（姓名与备注保留）。
+   * 脱敏导出：清空学号 / 班级 / 学院三列与附加问题的答案（姓名与备注保留）。
    *
    * 管理 API 的 `export.csv` 默认脱敏，`?full=1` 才带隐私列（两种都写审计）；
    * 指令层 `/export` 不传，保持导出完整名单的既有行为。
@@ -52,7 +56,8 @@ export interface ActivityExportServiceOptions {
 /**
  * 活动名单 CSV 导出（§B3）。
  *
- * 用户确认的列：**序号 / 姓名 / 学号 / 班级 / 学院 / 备注 / 候补标记**。
+ * 用户确认的列：**序号 / 姓名 / 学号 / 班级 / 学院 / 备注 / 候补标记**，
+ * 有附加问题时每题再加一列。
  * 学号 / 班级 / 学院都是隐私字段，因此**只私信给操作者本人**（群里不回执内容）。
  *
  * 长度策略：超过 `messageLimit` 就不再发代码块，改成提示「去管理后台导出」——
@@ -125,7 +130,10 @@ export class ActivityExportService {
 
   /** 只生成 CSV 文本（不发送），便于测试与复用。 */
   public buildCsv(input: ActivityExportInput): string {
-    const header = ["序号", "姓名", "学号", "班级", "学院", "备注", "候补"];
+    const header = [
+      ...["序号", "姓名", "学号", "班级", "学院", "备注", "候补"],
+      ...answerColumns(input).map(safeCell),
+    ];
     const rows = this.buildRows(input);
     return [header, ...rows.map(rowToCells)]
       .map((row) => row.map(csvEscape).join(","))
@@ -137,14 +145,27 @@ export class ActivityExportService {
   public buildRows(input: ActivityExportInput): ActivityExportRow[] {
     const rows: ActivityExportRow[] = [];
     const maskPii = input.maskPii ?? false;
+    const columns = answerColumns(input);
+    const answersOf = (userId: string): string[] => {
+      const answers = maskPii ? [] : (input.answers?.get(userId) ?? []);
+      return columns.map(
+        (column) => answers.find((item) => item.question === column)?.answer ?? "",
+      );
+    };
     let serial = 0;
     for (const registration of input.registrations) {
       serial += 1;
-      rows.push(this.toRow(serial, registration.userId, registration.displayName, registration.note, false, maskPii));
+      rows.push({
+        ...this.toRow(serial, registration.userId, registration.displayName, registration.note, false, maskPii),
+        answers: answersOf(registration.userId),
+      });
     }
     for (const entry of input.waitlist ?? []) {
       serial += 1;
-      rows.push(this.toRow(serial, entry.userId, entry.displayName, entry.note, true, maskPii));
+      rows.push({
+        ...this.toRow(serial, entry.userId, entry.displayName, entry.note, true, maskPii),
+        answers: answersOf(entry.userId),
+      });
     }
     return rows;
   }
@@ -156,7 +177,7 @@ export class ActivityExportService {
     note: string,
     waitlisted: boolean,
     maskPii: boolean,
-  ): ActivityExportRow {
+  ): Omit<ActivityExportRow, "answers"> {
     const profile = maskPii ? undefined : this.profiles?.get(userId);
     return {
       serial,
@@ -181,9 +202,26 @@ function rowToCells(row: ActivityExportRow): string[] {
     row.studentId,
     row.className,
     row.college,
-    row.note,
+    safeCell(row.note),
     row.waitlisted ? "候补" : "",
+    ...row.answers.map(safeCell),
   ];
+}
+
+/** 附加问题的列：现在的题目在前；题目改过时，旧答案对应的题也留一列，不丢数据。 */
+function answerColumns({ activity, answers }: ActivityExportInput): string[] {
+  const columns = new Set((activity.questions ?? []).map((question) => question.label));
+  for (const list of answers?.values() ?? []) {
+    for (const { question } of list) {
+      columns.add(question);
+    }
+  }
+  return [...columns];
+}
+
+/** 报名人自己填的内容以 `=` 等开头时，表格软件会当成公式执行；前面加单引号按文字显示。 */
+function safeCell(value: string): string {
+  return /^[=+\-@\t]/u.test(value) ? `'${value}` : value;
 }
 
 /** CSV 转义：含逗号 / 引号 / 换行的字段加引号，内部引号翻倍。 */
