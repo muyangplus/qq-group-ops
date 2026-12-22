@@ -129,6 +129,18 @@ describe("createAdminApiBackend：入群审批", () => {
     expect(auditLog.all().at(-1)?.action).toBe("admin_api:denied");
   });
 
+  it("官方说已经处理过 → 409，而不是 500", async () => {
+    const { api, joinAudit, backend } = harness();
+    joinAudit.submit("g1", "u1", "想加入", "r1");
+    api.approveJoinRequest = async () => {
+      throw new Error("QQ official API error 400: 申请已经被处理");
+    };
+
+    await expect(backend.approveJoin("r1", "boss")).rejects.toMatchObject({
+      statusCode: 409,
+    });
+  });
+
   it("不存在 → 404；已经被处理过 → 409", async () => {
     const { joinAudit, backend } = harness();
     await expect(backend.approveJoin("nope", "boss")).rejects.toMatchObject({

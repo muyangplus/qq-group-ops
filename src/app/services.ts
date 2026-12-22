@@ -156,7 +156,6 @@ export function createServices(
   );
   const exportService = new ExportService(permissions, auditLog);
   const joinRules = new JoinRuleEvaluator();
-  const joinSync = new JoinRequestSyncService(api, joinAudit);
   const notifyTopics = new NotifyTopicLevelStore(
     repositories.groupSettings,
     writeQueue,
@@ -237,6 +236,17 @@ export function createServices(
     joinRules,
     blacklist,
   );
+  const joinSync = new JoinRequestSyncService(api, joinAudit, {
+    onDiscovered: ({ request, applicantName, questions }) =>
+      notifications.notifyJoinRequest({
+        groupId: request.groupId,
+        requestId: request.requestId,
+        userId: request.userId,
+        reason: request.reason,
+        applicantName,
+        questions,
+      }),
+  });
   const activityNotifications = new ActivityNotificationService(
     notifications,
     repositories.activityNotifications,

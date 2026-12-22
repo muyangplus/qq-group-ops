@@ -2,6 +2,7 @@ import { formatError } from "../../kernel/errors.js";
 import type { EventGateway, EventHandler } from "./eventGateway.js";
 import type {
   ApproveJoinRequestOptions,
+  GetJoinRequestsOptions,
   AsyncTransport,
   HttpResponse,
   JsonValue,
@@ -146,9 +147,12 @@ export function instrumentQQOfficialAPI(
       await api.approveJoinRequest(groupId, memberOpenid, approve, options);
       log.debug("approveJoinRequest ok", { groupId, memberOpenid, approve });
     },
-    getJoinRequests: async (groupId: string) => {
+    getJoinRequests: async (
+      groupId: string,
+      options: GetJoinRequestsOptions = {},
+    ) => {
       log.debug("getJoinRequests", { groupId });
-      const requests = await api.getJoinRequests(groupId);
+      const requests = await api.getJoinRequests(groupId, options);
       log.debug("getJoinRequests ok", { groupId, count: requests.length });
       return requests;
     },

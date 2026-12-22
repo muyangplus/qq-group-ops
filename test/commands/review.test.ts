@@ -270,4 +270,44 @@ describe("CommandService · review", () => {
     });
     expect(secondButtons.some((button) => button.id === "next")).toBe(false);
   });
+
+  it("点到已处理的申请时说明结果和处理人", async () => {
+    joinAudit.submit("g1", "u1", "想加入", "r1");
+    await service.handle("g1", "admin", "/approve r1");
+
+    const again = await service.handle("g1", "admin", "/reject r1");
+
+    expect(again.ok).toBe(false);
+    expect(again.text).toContain("已经通过了，处理人：10003");
+    expect(api.joinRequestReviews).toHaveLength(1);
+  });
+
+  it("/pending 的审核意见也看学院 / 年级名单", async () => {
+    const localService = new CommandService({
+      permissions,
+      joinAudit,
+      configStore,
+      joinApproval,
+      joinSync,
+      auditLog,
+      joinRules: new JoinRuleEvaluator(
+        MemberRoster.fromIndex({
+          classes: ["材化2211"],
+          classInfo: {
+            材化2211: { major: "材料化学", college: "化学学院", year: "2022" },
+          },
+        }),
+      ),
+    });
+    configStore.setOverride({
+      groupId: "g1",
+      denyColleges: ["化学学院"],
+      joinReviewOpinion: true,
+    });
+    joinAudit.submit("g1", "u1", "材化2211 张三", "r1");
+
+    const result = await localService.handle("g1", "mod", "/pending");
+
+    expect(result.text).toContain("学院黑名单（化学学院）");
+  });
 });
