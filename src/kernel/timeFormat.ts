@@ -63,6 +63,35 @@ function dateParts(date: Date): string {
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
 
+/** 展示时区里的日期（`YYYY-MM-DD`）、钟点和星期（0 = 周日）。 */
+export function displayClock(date: Date): {
+  date: string;
+  hour: number;
+  weekday: number;
+} {
+  const text = dateParts(date);
+  const day = text.slice(0, 10);
+  return {
+    date: day,
+    hour: Number(text.slice(11, 13)),
+    weekday: new Date(`${day}T00:00:00Z`).getUTCDay(),
+  };
+}
+
+/** 展示时区里某天零点对应的时刻；`offsetDays` 往前（负数）或往后数几天。 */
+export function displayDayStart(date: Date, offsetDays = 0): Date {
+  const midnight = new Date(`${displayClock(date).date}T00:00:00Z`);
+  midnight.setUTCDate(midnight.getUTCDate() + offsetDays);
+  // 先按零点附近的偏移猜一次，再用猜到的时刻校正：夏令时切换日两次偏移可能不同
+  const guess = new Date(midnight.getTime() - offsetMs(midnight));
+  return new Date(midnight.getTime() - offsetMs(guess));
+}
+
+function offsetMs(date: Date): number {
+  const local = Date.parse(`${dateParts(date).replace(" ", "T")}Z`);
+  return local - Math.floor(date.getTime() / 1000) * 1000;
+}
+
 /** 该时刻在展示时区相对 UTC 的偏移，形如 `+08:00`。 */
 function offsetSuffix(date: Date): string {
   const local = new Date(`${dateParts(date).replace(" ", "T")}Z`);

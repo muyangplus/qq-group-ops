@@ -38,6 +38,8 @@ export const DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT = 6;
 export const DEFAULT_DB_BACKUP_INTERVAL_HOURS = 24;
 /** SQLite 定时备份：默认留最近 7 份。 */
 export const DEFAULT_DB_BACKUP_KEEP = 7;
+/** 每日 / 每周小结：默认早上 9 点发。 */
+export const DEFAULT_DIGEST_HOUR = 9;
 /** 管理后台三项（也在热改项里，见 `src/adminApi/config.ts`）。 */
 export const DEFAULT_ADMIN_API_SESSION_TTL_MINUTES = 720;
 export const DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES = 10;
@@ -149,6 +151,8 @@ export interface Settings {
   dbBackupIntervalHours: number;
   /** 定时备份保留最近几份（默认 7，至少 1）。 */
   dbBackupKeep: number;
+  /** 每日 / 每周小结几点发（0–23，按展示时区，默认 9）。 */
+  digestHour: number;
   /**
    * 活动统计图片的字体下载地址（`ACTIVITY_STATS_FONT_URL`）。
    *
@@ -339,6 +343,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     scheduledAnnounceHourlyLimit: DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT,
     dbBackupIntervalHours: DEFAULT_DB_BACKUP_INTERVAL_HOURS,
     dbBackupKeep: DEFAULT_DB_BACKUP_KEEP,
+    digestHour: DEFAULT_DIGEST_HOUR,
     activityStatsFontUrl: DEFAULT_ACTIVITY_STATS_FONT_URL,
     adminApiSessionTtlMinutes: DEFAULT_ADMIN_API_SESSION_TTL_MINUTES,
     adminApiTokenTtlMinutes: DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES,
