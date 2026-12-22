@@ -259,7 +259,14 @@ export function createServices(
     punishments,
     blacklist,
     {
-      joinedAt: (groupId, userId) => joinAudit.lastApprovedAt(groupId, userId),
+      // 进群事件从 ADR-0088 起才有记录，更早的看入群申请；都有时取较晚的
+      joinedAt: (groupId, userId) => {
+        const joined = memberChanges.lastJoinedAt(groupId, userId);
+        const approved = joinAudit.lastApprovedAt(groupId, userId);
+        return joined && approved
+          ? new Date(Math.max(joined.getTime(), approved.getTime()))
+          : (joined ?? approved);
+      },
       isKnownGroupNumber: (groupNumber) =>
         identityMap.resolveGroupId(groupNumber) !== undefined,
     },
