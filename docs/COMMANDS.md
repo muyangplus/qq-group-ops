@@ -915,6 +915,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /activity set #A7K2Q9 allowYears 22,23       # 年级白名单（学号前两位）
 /activity set #A7K2Q9 allowColleges 环境      # 学院白名单
 /activity set #A7K2Q9 denyColleges 化学       # 学院黑名单
+/activity set #A7K2Q9 questions 组别=A组/B组；尺码=S/M/L；备注（选填）  # 报名附加问题
 /activity open #A7K2Q9                       # 开放报名并把卡片发到**所有绑定群**
 /activity close #A7K2Q9                      # 关闭报名
 /activity cancel #A7K2Q9                     # 取消活动（私信通知已报名 + 候补）
@@ -941,6 +942,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 | `notifyCreator on\|off` | 有人报名时是否私信通知活动发起人 |
 | `allowColleges` / `denyColleges` | 学院白名单 / 黑名单（逗号、顿号或空格分隔） |
 | `allowYears` / `denyYears` | 年级白名单 / 黑名单（22、23…；`2022` 也接受） |
+| `questions <题目>` | 报名附加问题，最多 5 道，用分号分开；带 `=选项/选项` 是选择题，否则是填空题；末尾写 `（选填）` 表示可跳过；`clear` 不再问 |
 | `remindAt <MM-DD HH:mm>` | 定时提醒：到点在所有绑定群各广播一次；`clear` 取消 |
 
 ### 四张卡片
@@ -995,6 +997,18 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
   往**所有绑定群**各发一张「活动已满 X/X」卡
   （正文含「后续报名将自动进入候补队列（当前候补 N 人）」与截止时间），**每个群只发一次**
   （复用 `activity_notifications` 去重，键为 `(活动, group:<群ID>, full)`；群消息不占用户私信额度）；
+
+### 报名附加问题
+
+设了 `questions` 的活动，点「我要报名」后机器人在**私信**里一题一题问，答完才算报名成功：
+
+- 选择题点按钮；填空题点「填写」，在输入框里补上答案发送，等同 `/activity answer #A7K2Q9 <题号> <答案>`，最多 50 字；
+- 也可以一条写完：`/activity join #A7K2Q9 A组 | L | 不吃辣`，按题目顺序用 `|` 分开；
+- 没答完的内容只留在内存里，30 分钟不动或机器人重启就清掉，重新点报名即可；答题时名额不保留；
+- 答案只出现在本人的报名回执和**完整名单**里，群里和名单卡都不显示；脱敏名单里这几列是空的；
+- 题目改过之后，已报名的人不用重答；导出时旧题目的答案仍单独成列；
+- 取消报名时答案一起删除，候补转正时保留；`/data` 的导出与匿名化包含这些答案；
+- 不要用它收身份证号、银行卡号这类敏感信息。
 
 ### 规则与通知
 

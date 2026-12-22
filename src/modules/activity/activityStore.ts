@@ -9,9 +9,11 @@ import {
   settingEntries,
   waitlistKey,
   type Activity,
+  type ActivityAnswer,
   type ActivityRegistration,
   type ActivityWaitlistEntry,
 } from "./activityCore.js";
+import type { ActivityAnswerRepository } from "./activityAnswerRepository.js";
 import type { ActivityDetailsRepository } from "./activityDetailsRepository.js";
 import type { ActivityGroupRepository } from "./activityGroupRepository.js";
 import type { ActivityRepository } from "./activityRepository.js";
@@ -24,6 +26,7 @@ export interface ActivityRepositories {
   waitlist?: ActivityWaitlistRepository | undefined;
   settings?: ActivitySettingsRepository | undefined;
   groups?: ActivityGroupRepository | undefined;
+  answers?: ActivityAnswerRepository | undefined;
 }
 
 /**
@@ -36,6 +39,8 @@ export class ActivityStore {
   private readonly activities = new Map<string, Activity>();
   private readonly registrations = new Map<string, ActivityRegistration>();
   private readonly waitlist = new Map<string, ActivityWaitlistEntry>();
+  /** 附加问题的答案（活动 → 人 → 答案），正式报名和候补共用。 */
+  private readonly answers = new Map<string, Map<string, readonly ActivityAnswer[]>>();
   /** 按活动分桶的报名 / 候补（与上面两张表同步）：列名单、数人数时不用扫全部活动的记录。 */
   private readonly registrationsByActivity = new ActivityIndex<ActivityRegistration>();
   private readonly waitlistByActivity = new ActivityIndex<ActivityWaitlistEntry>();
@@ -62,7 +67,7 @@ export class ActivityStore {
 
   public async load(): Promise<void> {
     const { repositories } = this;
-    const [activities, registrations, details, waitlist, settings, groups] =
+    const [activities, registrations, details, waitlist, settings, groups, answers] =
       await Promise.all([
         repositories.activities?.findActivities() ?? [],
         repositories.activities?.findRegistrations() ?? [],
@@ -70,6 +75,7 @@ export class ActivityStore {
         repositories.waitlist?.findAll() ?? [],
         repositories.settings?.findAll() ?? [],
         repositories.groups?.findAll() ?? [],
+        repositories.answers?.findAll() ?? [],
       ]);
     this.activities.clear();
     this.registrations.clear();
@@ -77,7 +83,11 @@ export class ActivityStore {
     this.registrationsByActivity.clear();
     this.waitlistByActivity.clear();
     this.boundGroups.clear();
+    this.answers.clear();
 
+    for (const entry of answers) {
+      this.rememberAnswers(entry.activityId, entry.userId, entry.answers);
+    }
     for (const group of groups) {
       this.rememberGroup(group.activityId, group.groupId);
     }
@@ -324,6 +334,48 @@ export class ActivityStore {
         waitlist.remove(activityId, userId),
       );
     }
+  }
+
+  // ------------------------------------------------- 附加问题的答案
+
+  /** 活动里每个人的答案（人 → 答案）。 */
+  public answersOf(activityId: string): ReadonlyMap<string, readonly ActivityAnswer[]> {
+    return new Map(this.answers.get(activityId));
+  }
+
+  public saveAnswers(
+    activityId: string,
+    userId: string,
+    answers: readonly ActivityAnswer[],
+  ): void {
+    this.rememberAnswers(activityId, userId, answers);
+    const repository = this.repositories.answers;
+    if (repository) {
+      const entry = { activityId, userId, answers: [...answers] };
+      this.queue?.enqueue("activity.answers.save", () => repository.save(entry));
+    }
+  }
+
+  public removeAnswers(activityId: string, userId: string): void {
+    if (!this.answers.get(activityId)?.delete(userId)) {
+      return;
+    }
+    const repository = this.repositories.answers;
+    if (repository) {
+      this.queue?.enqueue("activity.answers.delete", () =>
+        repository.remove(activityId, userId),
+      );
+    }
+  }
+
+  private rememberAnswers(
+    activityId: string,
+    userId: string,
+    answers: readonly ActivityAnswer[],
+  ): void {
+    const bucket = this.answers.get(activityId) ?? new Map();
+    bucket.set(userId, answers);
+    this.answers.set(activityId, bucket);
   }
 
   private rememberRegistration(registration: ActivityRegistration): void {

@@ -17,6 +17,8 @@ export interface AdminApiActivityItem {
   boundGroups: AdminApiEntityRef[];
   /** 报名截止时间（ISO）；没设就不带。 */
   closeAt?: string | undefined;
+  /** 报名附加问题（写法同 `/activity set questions`）；没有就不带。 */
+  questions?: string | undefined;
 }
 
 /** 活动状态写动作。 */

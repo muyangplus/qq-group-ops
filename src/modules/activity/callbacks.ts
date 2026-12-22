@@ -25,7 +25,12 @@ import {
 import { activityDeniedCard, activityHelpButton, renderResult } from "./activityReplies.js";
 import { exportSignups, sendStatsImage, signupsCard } from "./activityReportCommands.js";
 import { setFromCard, toggleRuleCard } from "./activitySettingCommands.js";
-import { joinActivity, quitActivity, toCallbackResult } from "./activitySignupCommands.js";
+import {
+  answerQuestion,
+  joinActivity,
+  quitActivity,
+  toCallbackResult,
+} from "./activitySignupCommands.js";
 import { subscribeCard } from "./activitySubscriptionCommands.js";
 import type { ActivityContext } from "./context.js";
 
@@ -65,6 +70,26 @@ const ACTIONS = new Map<string, CallbackAction>([
     "join",
     async (ctx, { groupId, userId, args }) =>
       toCallbackResult(await joinActivity(ctx, { groupId, userId, code: args[0] ?? "" })),
+  ],
+  // 附加问题：`answer:<短码>:<题目指纹>:<题号>:<选项下标 | skip>`
+  [
+    "answer",
+    async (ctx, { groupId, userId, args }) => {
+      const [code, version, index = "", option = ""] = args;
+      const position = Number(index);
+      const options = ctx.activity.findByCode(code ?? "")?.questions?.[position]?.options;
+      return toCallbackResult(
+        await answerQuestion(
+          ctx,
+          { groupId, userId, code },
+          {
+            version: version ?? "",
+            index: position,
+            answer: option === "skip" ? "" : (options?.[Number(option)] ?? ""),
+          },
+        ),
+      );
+    },
   ],
   [
     "quit",

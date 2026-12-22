@@ -200,6 +200,15 @@ CREATE TABLE IF NOT EXISTS activity_waitlist (
 CREATE INDEX IF NOT EXISTS activity_waitlist_activity_idx
   ON activity_waitlist (activity_id, created_at ASC);
 
+-- 报名附加问题的答案（JSON：[{question, answer}]）；正式报名和候补共用，取消报名时删除。
+CREATE TABLE IF NOT EXISTS activity_answers (
+  activity_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  answers TEXT NOT NULL DEFAULT '[]',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (activity_id, user_id)
+);
+
 -- 群投票：选项存 JSON 数组，选票用下标指向它；每人每个投票一行，改选时覆盖。
 CREATE TABLE IF NOT EXISTS polls (
   code TEXT PRIMARY KEY,
