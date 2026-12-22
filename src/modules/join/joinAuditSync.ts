@@ -17,7 +17,7 @@ export interface DiscoveredJoinRequest {
 }
 
 export interface JoinRequestSyncOptions {
-  /** 每发现一条新申请调用一次（推送给审核员）；失败只记日志，申请仍在待审批里。 */
+  /** 每发现一条新申请调用一次（按规则处理、按需推送）；失败只记日志，申请仍在待审批里。 */
   onDiscovered?: (found: DiscoveredJoinRequest) => Promise<unknown>;
   minIntervalMs?: number;
   clock?: () => number;
@@ -131,7 +131,7 @@ export class JoinRequestSyncService {
     try {
       await this.onDiscovered?.(found);
     } catch (error) {
-      log.warn("notify discovered join request failed", {
+      log.warn("process discovered join request failed", {
         groupId: found.request.groupId,
         requestId: found.request.requestId,
         error: formatError(error),

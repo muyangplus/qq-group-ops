@@ -89,11 +89,13 @@ export class JoinApprovalService {
    * 按黑名单与群配置的入群规则自动决策；无法确定时保持人工审核。
    *
    * 已经处理过或正在处理的申请直接跳过：事件会重投，不能把人工拒绝的申请再自动通过一次。
+   * `answerUnknown`：没能取到申请人的回答；这时不按规则拒绝，改为人工（黑名单照常拒绝）。
    * 黑名单先于群开关、决策模式和名单规则。官方接口失败时申请保持待审批，转人工。
    */
   public async applyJoinRules(
     groupId: string,
     requestId: string,
+    options: { answerUnknown?: boolean } = {},
   ): Promise<JoinRuleOutcome> {
     const request = this.joinAudit.get(requestId);
     if (
@@ -152,7 +154,10 @@ export class JoinApprovalService {
       rejectReason: "",
     };
 
-    if (evaluation.action === "manual") {
+    if (
+      evaluation.action === "manual" ||
+      (evaluation.action === "reject" && options.answerUnknown)
+    ) {
       log.info("join request queued for manual review", {
         groupId,
         requestId,
