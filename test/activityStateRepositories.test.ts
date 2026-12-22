@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { ActivitySettingsRepository } from "../src/db/activitySettingsRepository.js";
-import { SqlActivitySettingsRepository } from "../src/db/activitySettingsRepository.js";
-import type { ActivityWaitlistRepository } from "../src/db/activityWaitlistRepository.js";
-import { SqlActivityWaitlistRepository } from "../src/db/activityWaitlistRepository.js";
+import type { ActivitySettingsRepository } from "../src/modules/activity/activitySettingsRepository.js";
+import { SqlActivitySettingsRepository } from "../src/modules/activity/activitySettingsRepository.js";
+import type { ActivityWaitlistRepository } from "../src/modules/activity/activityWaitlistRepository.js";
+import { SqlActivityWaitlistRepository } from "../src/modules/activity/activityWaitlistRepository.js";
 import { TEST_DATABASES } from "./helpers/testDatabases.js";
 
 for (const { name, create } of TEST_DATABASES) {

@@ -1297,7 +1297,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 - **字段级恢复继承**：`clearFields(groupId, fields)` 只把指定字段的覆盖清掉——`group_configs` 对应列置 `NULL`
   （仓储层 `clearColumns`，只清列不动其它列）、`group_settings` 对应 KV 行删除；全局清字段回落到
   种子默认。与整群重置（`removeOverride`）不同，其余覆盖保持不变；
-- **新增字段的硬约束**：`EffectiveGroupConfig` 的每个字段都必须出现在 `SQL_FIELDS` 或 `SETTING_FIELDS` 中。`src/services/groupConfig.ts` 导出的 `PERSISTED_CONFIG_FIELDS` 与 `test/groupConfig.test.ts` 会双向校验「生效字段 = 可持久化字段」，漏加字段会直接测试失败；
+- **新增字段的硬约束**：`EffectiveGroupConfig` 的每个字段都必须出现在 `SQL_FIELDS` 或 `SETTING_FIELDS` 中。`src/modules/rules/groupConfig.ts` 导出的 `PERSISTED_CONFIG_FIELDS` 与 `test/groupConfig.test.ts` 会双向校验「生效字段 = 可持久化字段」，漏加字段会直接测试失败；
 - 每条 `/rules set <字段>` 与 `/rules add|del keyword` 的端到端持久化（写入 → 重新装配 store → 恢复）由
   `test/rulesPersistence.test.ts` 覆盖，包括「只有扩展字段的群」「字段级 `clearFields` 后重载回落」与「全局规则继承」。
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PgQueryable, type PgPoolLike } from "../src/db/pgQueryable.js";
+import { PgQueryable, type PgPoolLike } from "../src/infra/db/pgQueryable.js";
 
 class FakePgPool implements PgPoolLike {
   public readonly calls: Array<{ text: string; values?: readonly unknown[] }> = [];

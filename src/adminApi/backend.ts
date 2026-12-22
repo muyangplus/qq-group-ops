@@ -6,7 +6,7 @@ import {
   JoinRequestStatus,
   PermissionLevel,
   PlatformLevel,
-} from "../core/enums.js";
+} from "../kernel/enums.js";
 import {
   distFingerprint,
   onDiskVersion,
@@ -14,48 +14,48 @@ import {
   runningBuildInfo,
   runningCommit,
   runningVersionOf,
-} from "../core/buildInfo.js";
-import { getLogger } from "../core/logger.js";
-import type { AdminTokenRepository, ActiveAdminToken } from "../db/adminTokenRepository.js";
-import type { GroupSettingsRepository } from "../db/groupSettingsRepository.js";
-import type { NotificationDeliveryRepository } from "../db/notificationRepository.js";
-import type { NotificationSubscriptionRepository } from "../db/notificationRepository.js";
-import type { PunishmentRecord } from "../db/punishmentRepository.js";
-import type { AppealRecord } from "../db/appealRepository.js";
-import type { BlacklistEntry } from "../db/blacklistRepository.js";
-import type { NotificationDelivery } from "../db/notificationRepository.js";
-import type { WriteQueue } from "../db/writeQueue.js";
-import type { ActivityService } from "../services/activity.js";
-import type { Activity } from "../services/activity.js";
+} from "../kernel/buildInfo.js";
+import { getLogger } from "../kernel/logger.js";
+import type { AdminTokenRepository, ActiveAdminToken } from "./adminTokenRepository.js";
+import type { GroupSettingsRepository } from "../modules/rules/groupSettingsRepository.js";
+import type { NotificationDeliveryRepository } from "../modules/notifications/notificationRepository.js";
+import type { NotificationSubscriptionRepository } from "../modules/notifications/notificationRepository.js";
+import type { PunishmentRecord } from "../modules/sanctions/punishmentRepository.js";
+import type { AppealRecord } from "../modules/sanctions/appealRepository.js";
+import type { BlacklistEntry } from "../modules/sanctions/blacklistRepository.js";
+import type { NotificationDelivery } from "../modules/notifications/notificationRepository.js";
+import type { WriteQueue } from "../infra/db/writeQueue.js";
+import type { ActivityService } from "../modules/activity/activity.js";
+import type { Activity } from "../modules/activity/activity.js";
 import {
   activitySettingField,
   describeActivitySetting,
-} from "../services/activitySettings.js";
+} from "../modules/activity/activitySettings.js";
 import { buildAdminApiReports, buildReportsCsv } from "./reports.js";
-import type { ActivityExportService } from "../services/activityExport.js";
-import type { AppealService } from "../services/appeals.js";
-import type { AuditLogStore } from "../services/audit.js";
-import type { BlacklistService } from "../services/blacklist.js";
+import type { ActivityExportService } from "../modules/activity/activityExport.js";
+import type { AppealService } from "../modules/sanctions/appeals.js";
+import type { AuditLogStore } from "../modules/audit/audit.js";
+import type { BlacklistService } from "../modules/sanctions/blacklist.js";
 import {
   ACTIVITY_SET_USAGE,
   RULE_KEYWORD_MAX_LENGTH,
   parseRuleSetting,
-} from "../services/commands/support.js";
+} from "../bot/support.js";
 import {
   DIST_BROKEN_DIR,
   readRollbackNotice,
-} from "../services/distSnapshot.js";
-import type { ExportService } from "../services/export.js";
-import { DEFAULT_GROUP_ID, type GroupConfigStore } from "../services/groupConfig.js";
-import { MODULE_KEYS, type HealthRegistry, type ModuleKey } from "../services/health.js";
-import type { JoinApprovalService } from "../services/joinApproval.js";
-import type { JoinAuditService, JoinRequest } from "../services/joinAudit.js";
-import type { JoinRequestSyncService } from "../services/joinAuditSync.js";
-import type { MigrationResult } from "../db/migrate.js";
-import type { ModerationNotifier } from "../services/moderationNotifier.js";
-import type { IdentityMapService } from "../services/identityMap.js";
-import type { IdentityBindingRepository } from "../db/identityBindingRepository.js";
-import type { IdentityBinding } from "../db/identityBindingRepository.js";
+} from "../modules/ops/distSnapshot.js";
+import type { ExportService } from "../modules/audit/export.js";
+import { DEFAULT_GROUP_ID, type GroupConfigStore } from "../modules/rules/groupConfig.js";
+import { MODULE_KEYS, type HealthRegistry, type ModuleKey } from "../kernel/health.js";
+import type { JoinApprovalService } from "../modules/join/joinApproval.js";
+import type { JoinAuditService, JoinRequest } from "../modules/join/joinAudit.js";
+import type { JoinRequestSyncService } from "../modules/join/joinAuditSync.js";
+import type { MigrationResult } from "../infra/db/migrate.js";
+import type { ModerationNotifier } from "../modules/sanctions/moderationNotifier.js";
+import type { IdentityMapService } from "../modules/identity/identityMap.js";
+import type { IdentityBindingRepository } from "../modules/identity/identityBindingRepository.js";
+import type { IdentityBinding } from "../modules/identity/identityBindingRepository.js";
 import {
   PERMISSION_ROLE_LABELS,
   PERMISSION_ROLES,
@@ -64,8 +64,8 @@ import {
   listPermissionRole,
   revokePermissionRole,
   type PermissionRole,
-} from "../services/permissionRoles.js";
-import type { NotifyTopicLevelStore } from "../services/notifyTopics.js";
+} from "../modules/permissions/permissionRoles.js";
+import type { NotifyTopicLevelStore } from "../modules/notifications/notifyTopics.js";
 import {
   ANNOUNCEMENT_NEXT_TIMES,
   DEFAULT_ANNOUNCEMENT_HOURLY_LIMIT,
@@ -74,30 +74,30 @@ import {
   parseCronExpression,
   type ScheduledAnnouncement,
   type ScheduledAnnouncementService,
-} from "../services/scheduledAnnouncements.js";
-import type { ClassAliasService } from "../services/classAliases.js";
+} from "../modules/announcements/scheduledAnnouncements.js";
+import type { ClassAliasService } from "../modules/profile/classAliases.js";
 import {
   CLASS_ALIAS_KIND_LABELS,
   type ClassAliasKind,
-} from "../services/classAliases.js";
-import type { GroupConfigOverride } from "../services/groupConfigCore.js";
-import { ruleFieldLabel, RULE_FIELD_LABELS } from "../services/commands/support.js";
-import type { NotifyChannel } from "../services/notifyTopics.js";
-import type { NotificationService } from "../services/notifications.js";
+} from "../modules/profile/classAliases.js";
+import type { GroupConfigOverride } from "../modules/rules/groupConfigCore.js";
+import { ruleFieldLabel, RULE_FIELD_LABELS } from "../bot/support.js";
+import type { NotifyChannel } from "../modules/notifications/notifyTopics.js";
+import type { NotificationService } from "../modules/notifications/notifications.js";
 import {
   NOTIFY_CHANNELS,
   NOTIFY_SCOPE_ALL,
   NOTIFY_TOPIC_META,
-} from "../services/notifyTopics.js";
-import type { PermissionService } from "../services/permissions.js";
-import type { PunishmentService } from "../services/punishments.js";
-import { readRestartFailure } from "../services/restartNotice.js";
-import type { ShortCodeService } from "../services/shortCodes.js";
-import type { TickSchedulerState } from "../services/tickScheduler.js";
-import type { DeployControl } from "../services/deployWatcher.js";
-import type { InstallerControl } from "../services/deployInstaller.js";
-import type { PlatformSettingsStore } from "../services/platformSettings.js";
-import type { UserProfileService } from "../services/userProfiles.js";
+} from "../modules/notifications/notifyTopics.js";
+import type { PermissionService } from "../modules/permissions/permissions.js";
+import type { PunishmentService } from "../modules/sanctions/punishments.js";
+import { readRestartFailure } from "../modules/ops/restartNotice.js";
+import type { ShortCodeService } from "../modules/identity/shortCodes.js";
+import type { TickSchedulerState } from "../kernel/tickScheduler.js";
+import type { DeployControl } from "../modules/ops/deployWatcher.js";
+import type { InstallerControl } from "../modules/ops/deployInstaller.js";
+import type { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
+import type { UserProfileService } from "../modules/profile/userProfiles.js";
 import { badRequest, conflict, forbidden, notFound, unavailable } from "./errors.js";
 import {
   createAdminApiEntities,

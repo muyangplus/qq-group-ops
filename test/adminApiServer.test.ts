@@ -9,7 +9,7 @@ import {
   readCookie,
   sessionCookie,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/db/adminTokenRepository.js";
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 
 /**
  * 管理 API 的 HTTP 层（E1-a，认证方案 B2）。

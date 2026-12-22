@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SqlClassAliasRepository } from "../src/db/classAliasRepository.js";
+import { SqlClassAliasRepository } from "../src/modules/profile/classAliasRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 import { TEST_DATABASES } from "./helpers/testDatabases.js";
 

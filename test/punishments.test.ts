@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { AppealService } from "../src/services/appeals.js";
-import { AppealWatcher } from "../src/services/appealWatcher.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { BlacklistService } from "../src/services/blacklist.js";
-import { buildAppealGuideCard } from "../src/services/moderationCards.js";
-import { ModerationNotifier } from "../src/services/moderationNotifier.js";
-import { NotificationService, NOTIFY_SCOPE_ALL } from "../src/services/notifications.js";
-import { PermissionService } from "../src/services/permissions.js";
-import { PunishmentService } from "../src/services/punishments.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { AppealService } from "../src/modules/sanctions/appeals.js";
+import { AppealWatcher } from "../src/modules/sanctions/appealWatcher.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { BlacklistService } from "../src/modules/sanctions/blacklist.js";
+import { buildAppealGuideCard } from "../src/modules/sanctions/moderationCards.js";
+import { ModerationNotifier } from "../src/modules/sanctions/moderationNotifier.js";
+import { NotificationService, NOTIFY_SCOPE_ALL } from "../src/modules/notifications/notifications.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
+import { PunishmentService } from "../src/modules/sanctions/punishments.js";
 
 /**
  * §B7 处罚记录 + 卡片动作，§B8 申诉记录。

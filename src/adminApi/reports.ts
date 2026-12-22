@@ -1,12 +1,12 @@
-import type { AuditRecord } from "../core/models.js";
-import type { NotificationDelivery } from "../db/notificationRepository.js";
-import type { PunishmentRecord } from "../db/punishmentRepository.js";
+import type { AuditRecord } from "../kernel/models.js";
+import type { NotificationDelivery } from "../modules/notifications/notificationRepository.js";
+import type { PunishmentRecord } from "../modules/sanctions/punishmentRepository.js";
 import type {
   Activity,
   ActivityRegistration,
   ActivityWaitlistEntry,
-} from "../services/activity.js";
-import { renderCsv } from "../services/export.js";
+} from "../modules/activity/activity.js";
+import { renderCsv } from "../modules/audit/export.js";
 import type { AdminApiEntityRef } from "./entityRef.js";
 
 /**

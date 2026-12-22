@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { retryWithBackoff } from "../src/core/retry.js";
+import { retryWithBackoff } from "../src/kernel/retry.js";
 
 class RateLimitedError extends Error {
   public constructor() {

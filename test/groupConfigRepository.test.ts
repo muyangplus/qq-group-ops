@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SqlGroupConfigRepository } from "../src/db/groupConfigRepository.js";
+import { SqlGroupConfigRepository } from "../src/modules/rules/groupConfigRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 describe("SqlGroupConfigRepository", () => {

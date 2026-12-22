@@ -1,14 +1,14 @@
-import { FakeQQOfficialAPI } from "../../src/adapters/fakeQqOfficial.js";
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { AuditLogStore } from "../../src/services/audit.js";
-import { GroupConfigStore } from "../../src/services/groupConfig.js";
-import { IdentityMapService } from "../../src/services/identityMap.js";
-import { JoinApprovalService } from "../../src/services/joinApproval.js";
-import { JoinAuditService } from "../../src/services/joinAudit.js";
-import { JoinRequestSyncService } from "../../src/services/joinAuditSync.js";
-import { MemberRoster } from "../../src/services/memberRoster.js";
-import { PermissionService } from "../../src/services/permissions.js";
-import { RichMessageSender } from "../../src/services/richMessages.js";
+import { FakeQQOfficialAPI } from "../../src/infra/qq/fakeQqOfficial.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { AuditLogStore } from "../../src/modules/audit/audit.js";
+import { GroupConfigStore } from "../../src/modules/rules/groupConfig.js";
+import { IdentityMapService } from "../../src/modules/identity/identityMap.js";
+import { JoinApprovalService } from "../../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
+import { JoinRequestSyncService } from "../../src/modules/join/joinAuditSync.js";
+import { MemberRoster } from "../../src/modules/profile/memberRoster.js";
+import { PermissionService } from "../../src/modules/permissions/permissions.js";
+import { RichMessageSender } from "../../src/bot/richMessages.js";
 import {
   describe,
   expect,

@@ -4,14 +4,14 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { DeployWatcher } from "../src/services/deployWatcher.js";
+import { DeployWatcher } from "../src/modules/ops/deployWatcher.js";
 import {
   restoreDistFromBackup,
-} from "../src/services/distSnapshot.js";
+} from "../src/modules/ops/distSnapshot.js";
 import {
   FailedVersionGuard,
   runRestartPreflight,
-} from "../src/services/restartPreflight.js";
+} from "../src/modules/ops/restartPreflight.js";
 
 /**
  * 「退出前自检」（层 4A 前置版）：旧进程退出**之前**跑 `--check`，跑不过就不退出。

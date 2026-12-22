@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import type { UserProfileRepository } from "../src/db/userProfileRepository.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
+import type { UserProfileRepository } from "../src/modules/profile/userProfileRepository.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 import {
   UserProfileError,
   UserProfileService,
@@ -9,7 +9,7 @@ import {
   toShortYear,
   yearFromStudentId,
   type UserProfile,
-} from "../src/services/userProfiles.js";
+} from "../src/modules/profile/userProfiles.js";
 
 class FakeUserProfileRepository implements UserProfileRepository {
   public readonly rows = new Map<string, UserProfile>();

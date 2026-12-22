@@ -11,8 +11,8 @@
  *
  * 因此这里**没有账号与口令**：身份天然是 openid，权限直接复用现有两轴模型（E1-b）。
  */
-import { DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE, DEFAULT_ADMIN_API_SESSION_TTL_MINUTES, DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES } from "../config.js";
-import type { PlatformSettingsStore } from "../services/platformSettings.js";
+import { DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE, DEFAULT_ADMIN_API_SESSION_TTL_MINUTES, DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES } from "../kernel/config.js";
+import type { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import { describeKnownScopes, isKnownScope } from "./scopes.js";
 export interface AdminApiConfig {
   enabled: boolean;
@@ -113,7 +113,7 @@ export function staticAdminApiHotConfig(
  *
  * ⚠️ 会话 TTL / 令牌 TTL / 限流三项是**热改项**（`platform_settings` 表，`/config` 与管理后台
  * 都能改）：这里只给内置默认值，真正生效的值由装配方通过 `hotConfig` 在**用的时候**取
- * （见 `src/runtime.ts` 与 ADR-0066）。所以改完立即生效、不用重启。
+ * （见 `src/app/runtime.ts` 与 ADR-0066）。所以改完立即生效、不用重启。
  */
 export function loadAdminApiConfig(env: NodeJS.ProcessEnv = process.env): AdminApiConfig {
   const enabled = parseBoolean(env.ADMIN_API_ENABLED) ?? false;

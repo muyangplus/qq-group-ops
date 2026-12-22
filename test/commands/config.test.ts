@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { loadSettings } from "../../src/config.js";
+import { loadSettings } from "../../src/kernel/config.js";
 import type {
   PlatformSetting,
   PlatformSettingsRepository,
-} from "../../src/db/platformSettingsRepository.js";
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { PlatformSettingsStore } from "../../src/services/platformSettings.js";
+} from "../../src/modules/settings/platformSettingsRepository.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { PlatformSettingsStore } from "../../src/modules/settings/platformSettings.js";
 import {
   auditLog,
   configStore,

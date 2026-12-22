@@ -39,7 +39,7 @@
 
 | 文件 / 落点 | 角色 | 进 Git？ | 随 CD 上传？ |
 |---|---|---|---|
-| `src/config.ts` 的 `DEFAULT_*` + `platformSettings.ts` 的 `SETTING_DEFINITIONS` | **热改项**的唯一落点（默认值 + 校验 + 展示） | ✅ | ✅（在 `dist/` 里） |
+| `src/kernel/config.ts` 的 `DEFAULT_*` + `platformSettings.ts` 的 `SETTING_DEFINITIONS` | **热改项**的唯一落点（默认值 + 校验 + 展示） | ✅ | ✅（在 `dist/` 里） |
 | `.env.example` | 模板与文档（**只列留在 `.env` 里的核心项** + 末尾注释列出热改项名字） | ✅ | ✅（部署白名单里有它）→ **只放占位符** |
 | `.env` | 本地调试实际生效的那份（核心项） | ❌ | ❌ |
 | `data/.env` | 线上配置的母本 | ❌（`data/` 整体忽略） | ❌ |
@@ -51,8 +51,8 @@
 新增一项 = 改三处**代码**，`test/hotSettings.test.ts` 会守着不让漏（漏了的表现是
 「配置页里根本没有这一项、`/config` 报未知项」）：
 
-1. `src/config.ts`：加 `DEFAULT_<名字>` + `Settings` 字段（默认值）；
-2. `src/services/platformSettings.ts`：加进 `HOT_SETTING_KEYS` **并且**在 `SETTING_DEFINITIONS` 里
+1. `src/kernel/config.ts`：加 `DEFAULT_<名字>` + `Settings` 字段（默认值）；
+2. `src/modules/settings/platformSettings.ts`：加进 `HOT_SETTING_KEYS` **并且**在 `SETTING_DEFINITIONS` 里
    加定义（`envKey` 只是历史来源键，用于说明「以前在哪配」与迁移）；
 3. 用它：服务里保留**取值函数**（`() => platform.get("<名字>")`），在**用的时候**读 ——
    这样 `/config` 改完立即生效、不用重启。
@@ -109,7 +109,7 @@ test/
 
 ## 3. 指令层：门面 + 领域子模块
 
-`AdminCommandService`（`src/services/adminCommands.ts`，约 900 行）是**门面**：它保留全部对外 API
+`AdminCommandService`（`src/app/adminCommands.ts`，约 900 行）是**门面**：它保留全部对外 API
 （`handle()`、各 `xxxCard()`），把「路由、装依赖、`ensureCard` 兜底」留给自己，领域逻辑都在
 `src/services/commands/*`：
 

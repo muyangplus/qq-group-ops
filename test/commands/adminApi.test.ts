@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { AdminApiLinkService } from "../../src/adminApi/loginLink.js";
 import { loadAdminApiConfig } from "../../src/adminApi/config.js";
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import type { AdminTokenRepository } from "../../src/db/adminTokenRepository.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import type { AdminTokenRepository } from "../../src/adminApi/adminTokenRepository.js";
 import {
   appeals,
   auditLog,

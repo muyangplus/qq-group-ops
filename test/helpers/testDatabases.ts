@@ -2,10 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { migrate } from "../../src/db/migrate.js";
-import type { Queryable } from "../../src/db/queryable.js";
-import { openSqliteDatabase } from "../../src/db/sqliteDatabase.js";
-import { SqliteQueryable } from "../../src/db/sqliteQueryable.js";
+import { migrate } from "../../src/infra/db/migrate.js";
+import type { Queryable } from "../../src/infra/db/queryable.js";
+import { openSqliteDatabase } from "../../src/infra/db/sqliteDatabase.js";
+import { SqliteQueryable } from "../../src/infra/db/sqliteQueryable.js";
 import { createPgMemQueryable } from "./pgMem.js";
 
 export interface TestDatabase {

@@ -6,7 +6,7 @@ import {
   type AdminApiDeniedInput,
   type AdminApiReadAccess,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/db/adminTokenRepository.js";
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 
 /**
  * 只读端点的逐路由门槛（E1-g）。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 
 describe("FakeQQOfficialAPI", () => {
   it("sends group messages", async () => {

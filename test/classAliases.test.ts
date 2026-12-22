@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { ClassAliasRepository } from "../src/db/classAliasRepository.js";
+import type { ClassAliasRepository } from "../src/modules/profile/classAliasRepository.js";
 import {
   ClassAliasError,
   ClassAliasService,
   type ClassAlias,
-} from "../src/services/classAliases.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
+} from "../src/modules/profile/classAliases.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 
 class FakeClassAliasRepository implements ClassAliasRepository {
   public readonly rows = new Map<string, ClassAlias>();

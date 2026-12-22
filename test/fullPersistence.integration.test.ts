@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import {
   AuditStatus,
   JoinRequestStatus,
   PermissionLevel,
-} from "../src/core/enums.js";
-import { utcNow } from "../src/core/models.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
+} from "../src/kernel/enums.js";
+import { utcNow } from "../src/kernel/models.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 import { createPersistentRuntime } from "./helpers/persistenceRuntime.js";
 import { TEST_DATABASES } from "./helpers/testDatabases.js";
 

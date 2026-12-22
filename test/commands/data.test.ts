@@ -4,10 +4,10 @@ import type {
   PrivacyCounts,
   PrivacyExportSection,
   PrivacyRepository,
-} from "../../src/db/privacyRepository.js";
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { PrivacyService } from "../../src/services/privacy.js";
-import type { RichMessageSender } from "../../src/services/richMessages.js";
+} from "../../src/modules/privacy/privacyRepository.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { PrivacyService } from "../../src/modules/privacy/privacy.js";
+import type { RichMessageSender } from "../../src/bot/richMessages.js";
 import {
   appeals,
   auditLog,

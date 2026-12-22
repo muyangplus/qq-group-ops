@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { loadEnvFile, parseEnvFile } from "../src/env.js";
+import { loadEnvFile, parseEnvFile } from "../src/kernel/env.js";
 
 describe("parseEnvFile", () => {
   it("parses keys, comments and quoted values", () => {

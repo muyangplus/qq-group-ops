@@ -1,6 +1,6 @@
-import { PermissionLevel } from "../core/enums.js";
-import type { PermissionRepository } from "../db/permissionRepository.js";
-import { PermissionService } from "../services/permissions.js";
+import { PermissionLevel } from "../kernel/enums.js";
+import type { PermissionRepository } from "../modules/permissions/permissionRepository.js";
+import { PermissionService } from "../modules/permissions/permissions.js";
 import type { AdminApiEntities, AdminApiEntityRef } from "./entityRef.js";
 
 /** 管理 API 视角的权限画像（E2-d 用它决定界面显示什么）。 */

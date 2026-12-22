@@ -1,11 +1,11 @@
-import type { ActivityDetails } from "../../src/services/activity.js";
-import type { ActivityDetailsRepository } from "../../src/db/activityDetailsRepository.js";
+import type { ActivityDetails } from "../../src/modules/activity/activity.js";
+import type { ActivityDetailsRepository } from "../../src/modules/activity/activityDetailsRepository.js";
 import type {
   ShortCodeEntry,
   ShortCodeRepository,
-} from "../../src/db/shortCodeRepository.js";
-import type { UserProfileRepository } from "../../src/db/userProfileRepository.js";
-import type { UserProfile } from "../../src/services/userProfiles.js";
+} from "../../src/modules/identity/shortCodeRepository.js";
+import type { UserProfileRepository } from "../../src/modules/profile/userProfileRepository.js";
+import type { UserProfile } from "../../src/modules/profile/userProfiles.js";
 
 /**
  * 一次性迁移（`/migrate`）用到的内存替身。

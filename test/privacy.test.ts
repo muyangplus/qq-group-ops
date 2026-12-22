@@ -6,9 +6,9 @@ import {
   type PrivacyCounts,
   type PrivacyExportSection,
   type PrivacyRepository,
-} from "../src/db/privacyRepository.js";
-import { buildCsv, PrivacyService } from "../src/services/privacy.js";
-import type { RichMessageSender } from "../src/services/richMessages.js";
+} from "../src/modules/privacy/privacyRepository.js";
+import { buildCsv, PrivacyService } from "../src/modules/privacy/privacy.js";
+import type { RichMessageSender } from "../src/bot/richMessages.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 /**

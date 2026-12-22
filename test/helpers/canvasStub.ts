@@ -1,4 +1,4 @@
-import type { CanvasModule, PixelContext } from "../../src/services/activityStats.js";
+import type { CanvasModule, PixelContext } from "../../src/modules/activity/activityStats.js";
 
 /**
  * 最小 canvas 桩（`@napi-rs/canvas` 在沙箱里装不上）。

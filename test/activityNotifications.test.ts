@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import type { ActivityNotificationRepository } from "../src/db/activityNotificationRepository.js";
-import { ActivityNotificationService } from "../src/services/activityNotifications.js";
-import { NotificationService } from "../src/services/notifications.js";
-import { PermissionService } from "../src/services/permissions.js";
-import { renderCard } from "../src/services/cardTemplate.js";
-import type { RichMessageSender } from "../src/services/richMessages.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import type { ActivityNotificationRepository } from "../src/modules/activity/activityNotificationRepository.js";
+import { ActivityNotificationService } from "../src/modules/activity/activityNotifications.js";
+import { NotificationService } from "../src/modules/notifications/notifications.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
+import { renderCard } from "../src/bot/cardTemplate.js";
+import type { RichMessageSender } from "../src/bot/richMessages.js";
 
 /**
  * 活动通知（§B2）：按群订阅 + 私信推送，带**去重**与**每人每日封顶**。

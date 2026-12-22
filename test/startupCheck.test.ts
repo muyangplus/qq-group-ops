@@ -9,7 +9,7 @@ import {
   readStartupCheckFile,
   STARTUP_CHECK_FLAG,
   writeStartupCheckFile,
-} from "../src/startupCheck.js";
+} from "../src/modules/ops/startupCheck.js";
 
 /** 层 4A：自检模式的开关识别与结果文件（助手只读这个文件）。 */
 describe("startupCheck", () => {

@@ -1,7 +1,7 @@
 import {
   NOTIFY_CHANNELS,
   NOTIFY_SCOPE_ALL,
-} from "../../src/services/notifications.js";
+} from "../../src/modules/notifications/notifications.js";
 import { describe, expect, it } from "vitest";
 import { api, notifications, service } from "../helpers/adminCommandsHarness.js";
 

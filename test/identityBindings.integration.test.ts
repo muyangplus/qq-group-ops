@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { SqlIdentityBindingRepository } from "../src/db/identityBindingRepository.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
+import { SqlIdentityBindingRepository } from "../src/modules/identity/identityBindingRepository.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
 import { createPersistentRuntime } from "./helpers/persistenceRuntime.js";
 import { TEST_DATABASES } from "./helpers/testDatabases.js";
 

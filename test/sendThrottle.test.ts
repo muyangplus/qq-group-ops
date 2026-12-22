@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SendThrottle } from "../src/adapters/sendThrottle.js";
+import { SendThrottle } from "../src/infra/qq/sendThrottle.js";
 
 function createClock(): { now: () => number; advance: (ms: number) => void } {
   let current = 0;

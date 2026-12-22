@@ -316,7 +316,7 @@
 
 > 与 **E1-j** 同一套三条口径（同源 / 不可逆要确认 / 每条写审计）。字段解析与两个连带副作用
 > （名额调小到满员要广播「活动已满」、改完私信已报名 / 候补者）现在住在共享模块
-> `src/services/activitySettings.ts`，指令层 `/activity set` 与管理后台**调同一份**
+> `src/modules/activity/activitySettings.ts`，指令层 `/activity set` 与管理后台**调同一份**
 > （`resolveActivitySetting` + `applyActivitySettingValue`），所以两边不可能再漂移。
 
 50. `POST /api/activities { group, title }`（本群群管理员 130）：新建活动，与 `/activity create`
@@ -494,7 +494,7 @@
 
 > 口径见 [DECISIONS.md](./DECISIONS.md) 的 **ADR-0062**（默认关闭 / 每群群管 130 自治 /
 > cron 5 段 / 重启不重发与错过不补发 / 引用块与按钮只在卡片形态）。
-> 功能本体在机器人侧（`src/services/scheduledAnnouncements.ts` + 指令层 `/announce`），
+> 功能本体在机器人侧（`src/modules/announcements/scheduledAnnouncements.ts` + 指令层 `/announce`），
 > 管理 API 只是把同一份数据与同一份校验搬到网页上 —— **不新造通路**。
 
 74. `GET /api/scheduled-announcements?group=<群 ID>`（**本群群管 130**，必须带 `group`）：

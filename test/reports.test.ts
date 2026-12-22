@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { AuditStatus } from "../src/core/enums.js";
-import type { AuditRecord } from "../src/core/models.js";
-import type { NotificationDelivery } from "../src/db/notificationRepository.js";
-import type { PunishmentRecord } from "../src/db/punishmentRepository.js";
+import { AuditStatus } from "../src/kernel/enums.js";
+import type { AuditRecord } from "../src/kernel/models.js";
+import type { NotificationDelivery } from "../src/modules/notifications/notificationRepository.js";
+import type { PunishmentRecord } from "../src/modules/sanctions/punishmentRepository.js";
 import type {
   Activity,
   ActivityRegistration,
   ActivityWaitlistEntry,
-} from "../src/services/activity.js";
+} from "../src/modules/activity/activity.js";
 import {
   buildAdminApiReports,
   buildReportsCsv,

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { QQOfficialEventMapper } from "../src/adapters/qqOfficialEventMapper.js";
+import { QQOfficialEventMapper } from "../src/infra/qq/qqOfficialEventMapper.js";
 import {
   deriveWebhookKeyPair,
   signWebhookPayload,
   signWebhookValidation,
-} from "../src/adapters/qqWebhookSignature.js";
-import { WebhookEventGateway } from "../src/adapters/webhookEventGateway.js";
-import type { QQEvent } from "../src/services/eventRouter.js";
+} from "../src/infra/qq/qqWebhookSignature.js";
+import { WebhookEventGateway } from "../src/infra/qq/webhookEventGateway.js";
+import type { QQEvent } from "../src/app/eventRouter.js";
 
 /**
  * §D5：Webhook 事件通道（真机端口/路径由 EVENT_MODE=webhook + WEBHOOK_* 配置）。

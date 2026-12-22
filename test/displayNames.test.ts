@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { DisplayNameService } from "../src/services/displayNames.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
-import { ShortCodeService } from "../src/services/shortCodes.js";
+import { DisplayNameService } from "../src/modules/identity/displayNames.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
+import { ShortCodeService } from "../src/modules/identity/shortCodes.js";
 
 async function createDisplay(): Promise<{
   display: DisplayNameService;

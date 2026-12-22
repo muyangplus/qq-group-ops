@@ -3,13 +3,13 @@ import { describe, expect, it } from "vitest";
 import type {
   ShortCodeEntry,
   ShortCodeRepository,
-} from "../src/db/shortCodeRepository.js";
+} from "../src/modules/identity/shortCodeRepository.js";
 import {
   hasGlobalCode,
   reserveGlobalCode,
   seedGlobalCode,
   ShortCodeService,
-} from "../src/services/shortCodes.js";
+} from "../src/modules/identity/shortCodes.js";
 
 class FakeShortCodeRepository implements ShortCodeRepository {
   public readonly rows: ShortCodeEntry[] = [];
@@ -42,7 +42,7 @@ class FakeShortCodeRepository implements ShortCodeRepository {
   }
 }
 
-/** 短码字符表：数字 + 大写字母（与 src/services/shortCodes.ts 保持一致）。 */
+/** 短码字符表：数字 + 大写字母（与 src/modules/identity/shortCodes.ts 保持一致）。 */
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 /** 用固定短码序列驱动随机源，便于测试碰撞与重生成。 */

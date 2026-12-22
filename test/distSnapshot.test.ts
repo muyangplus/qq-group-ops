@@ -18,7 +18,7 @@ import {
   snapshotDist,
   takeRollbackNotice,
   writeRollbackNotice,
-} from "../src/services/distSnapshot.js";
+} from "../src/modules/ops/distSnapshot.js";
 
 /**
  * 层 4B：把「上一次启动成功」的构建快照下来，供新版自检不过时回滚。

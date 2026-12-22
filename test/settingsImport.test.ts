@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { loadSettings } from "../src/config.js";
+import { loadSettings } from "../src/kernel/config.js";
 import type {
   PlatformSetting,
   PlatformSettingsRepository,
-} from "../src/db/platformSettingsRepository.js";
-import { PlatformSettingsStore, SETTING_DEFINITIONS } from "../src/services/platformSettings.js";
+} from "../src/modules/settings/platformSettingsRepository.js";
+import { PlatformSettingsStore, SETTING_DEFINITIONS } from "../src/modules/settings/platformSettings.js";
 import {
   hasImportedSettings,
   importEnvSettingsToStore,
-} from "../src/services/settingsImport.js";
+} from "../src/modules/settings/settingsImport.js";
 
 /**
  * ADR-0066：`.env` 里的热改项在启动时**一次性导入** `platform_settings` 表。

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { ActivityDetails } from "../src/services/activity.js";
-import { DataMigrationService, totalPending } from "../src/services/dataMigration.js";
+import type { ActivityDetails } from "../src/modules/activity/activity.js";
+import { DataMigrationService, totalPending } from "../src/modules/ops/dataMigration.js";
 import { FakeGroupSettingsRepository } from "./helpers/fakeGroupConfigRepositories.js";
 import {
   FakeMigrationActivityDetailsRepository,

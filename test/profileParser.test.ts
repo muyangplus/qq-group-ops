@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { ClassAliasService } from "../src/services/classAliases.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
+import { ClassAliasService } from "../src/modules/profile/classAliases.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 import {
   formatParseNotes,
   parseProfileInput,
-} from "../src/services/profileParser.js";
+} from "../src/modules/profile/profileParser.js";
 
 const roster = MemberRoster.fromIndex({
   classes: ["材化2211", "环工2414"],

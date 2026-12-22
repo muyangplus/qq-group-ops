@@ -4,7 +4,7 @@ import {
   hashAdminToken,
   SqlAdminTokenRepository,
   tokensEqual,
-} from "../src/db/adminTokenRepository.js";
+} from "../src/adminApi/adminTokenRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 /**

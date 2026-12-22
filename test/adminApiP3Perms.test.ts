@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
-import { WriteQueue } from "../src/db/writeQueue.js";
-import { ActivityService } from "../src/services/activity.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/services/groupConfig.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 
 /**
  * P3：**权限授予 / 撤销**（`/perm` 的管理面）。

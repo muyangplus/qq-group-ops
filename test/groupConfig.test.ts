@@ -4,7 +4,7 @@ import {
   DEFAULT_GROUP_ID,
   GroupConfigStore,
   PERSISTED_CONFIG_FIELDS,
-} from "../src/services/groupConfig.js";
+} from "../src/modules/rules/groupConfig.js";
 
 describe("GroupConfigStore", () => {
   function createStore(): GroupConfigStore {

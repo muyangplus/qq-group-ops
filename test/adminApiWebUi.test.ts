@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { loadAdminApiConfig } from "../src/adminApi/config.js";
 import { buildAdminApiServer } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/db/adminTokenRepository.js";
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 
 /**
  * 管理前台静态托管（E2-e 补充）。

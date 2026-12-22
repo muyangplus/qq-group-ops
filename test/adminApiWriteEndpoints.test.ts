@@ -6,7 +6,7 @@ import {
   buildAdminApiServer,
   type AdminApiWriters,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/db/adminTokenRepository.js";
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 
 /**
  * 管理 API 的写端点（E1-d，HTTP 层）。

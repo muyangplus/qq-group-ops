@@ -4,7 +4,7 @@ import {
   isEnvBacked,
   type PlatformSettingsStore,
   type SettingView,
-} from "../services/platformSettings.js";
+} from "../modules/settings/platformSettings.js";
 
 /**
  * 管理后台的「配置」视图（E2-f）。

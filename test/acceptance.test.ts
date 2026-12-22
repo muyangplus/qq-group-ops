@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { JoinRequestStatus, ModerationAction } from "../src/core/enums.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { JoinRequestStatus, ModerationAction } from "../src/kernel/enums.js";
 import { createPersistentRuntime } from "./helpers/persistenceRuntime.js";
 import { createSqliteTestDatabase } from "./helpers/testDatabases.js";
 

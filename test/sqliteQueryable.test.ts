@@ -6,7 +6,7 @@ import {
   toSqliteValue,
   translateDialect,
   translatePlaceholders,
-} from "../src/db/sqliteQueryable.js";
+} from "../src/infra/db/sqliteQueryable.js";
 
 describe("translatePlaceholders", () => {
   it("converts $n placeholders to ? and remembers their order", () => {

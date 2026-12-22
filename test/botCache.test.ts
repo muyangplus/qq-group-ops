@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   FileBotCacheStore,
   MemoryBotCacheStore,
-} from "../src/adapters/botCache.js";
+} from "../src/infra/qq/botCache.js";
 
 function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   const dir = mkdtempSync(join(tmpdir(), "qq-bot-cache-"));

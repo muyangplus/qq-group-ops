@@ -6,7 +6,7 @@ import {
   CARD_MODAL_CONTENT_MAX,
   escapeCardText,
   renderCard,
-} from "../src/services/cardTemplate.js";
+} from "../src/bot/cardTemplate.js";
 
 describe("cardTemplate", () => {
   it("renders markdown, keyboard and plain text from one spec", () => {

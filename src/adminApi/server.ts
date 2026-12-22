@@ -5,12 +5,12 @@ import Fastify, {
 } from "fastify";
 import { timingSafeEqual } from "node:crypto";
 
-import { PermissionLevel, PlatformLevel } from "../core/enums.js";
-import { getLogger, type Logger } from "../core/logger.js";
-import type { AdminTokenRepository } from "../db/adminTokenRepository.js";
-import { DEFAULT_GROUP_ID } from "../services/groupConfig.js";
-import { ACTIVITY_SETTING_FIELDS } from "../services/activitySettings.js";
-import type { AnnouncementContentInput } from "../services/scheduledAnnouncements.js";
+import { PermissionLevel, PlatformLevel } from "../kernel/enums.js";
+import { getLogger, type Logger } from "../kernel/logger.js";
+import type { AdminTokenRepository } from "./adminTokenRepository.js";
+import { DEFAULT_GROUP_ID } from "../modules/rules/groupConfig.js";
+import { ACTIVITY_SETTING_FIELDS } from "../modules/activity/activitySettings.js";
+import type { AnnouncementContentInput } from "../modules/announcements/scheduledAnnouncements.js";
 import { normalizeReportDays } from "./reports.js";
 import type { AdminApiReportsView } from "./reports.js";
 import { requiredScopeFor } from "./scopes.js";

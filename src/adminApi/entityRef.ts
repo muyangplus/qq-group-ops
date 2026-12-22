@@ -1,7 +1,7 @@
 import {
   SHORT_CODE_PREFIX,
   type ShortCodeKind,
-} from "../services/shortCodes.js";
+} from "../modules/identity/shortCodes.js";
 
 /**
  * 管理面里一个实体（人 / 群 / 申请）的展示信息。

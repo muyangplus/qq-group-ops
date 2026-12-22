@@ -1,77 +1,77 @@
-import { NativeWebSocketFactory } from "./adapters/nativeWebSocketFactory.js";
+import { NativeWebSocketFactory } from "./infra/qq/nativeWebSocketFactory.js";
 import { randomUUID } from "node:crypto";
-import { AuditStatus } from "./core/enums.js";
+import { AuditStatus } from "./kernel/enums.js";
 import {
   restoreDistFromBackup,
   snapshotDist,
   takeRollbackNotice,
-} from "./services/distSnapshot.js";
+} from "./modules/ops/distSnapshot.js";
 import {
   FailedVersionGuard,
   runRestartPreflight,
-} from "./services/restartPreflight.js";
+} from "./modules/ops/restartPreflight.js";
 import {
   isStartupCheck,
   writeStartupCheckFile,
-} from "./startupCheck.js";
-import type { EventGateway } from "./adapters/eventGateway.js";
-import { QQOfficialEventMapper } from "./adapters/qqOfficialEventMapper.js";
-import { QQOfficialGateway } from "./adapters/qqOfficialGateway.js";
-import { WebhookEventGateway } from "./adapters/webhookEventGateway.js";
-import { isRateLimitedError } from "./adapters/qqOfficial.js";
-import { rawMessageDaysResolver } from "./services/excerptRetention.js";
-import { hasQqCredentials, loadSettings, type Settings } from "./config.js";
-import { instrumentEventGateway } from "./core/instrumentation.js";
-import { closeLogging, configureLogging, getLogger } from "./core/logger.js";
-import { formatDisplayTime } from "./core/timeFormat.js";
-import { retryWithBackoff } from "./core/retry.js";
-import { loadEnvFile } from "./env.js";
-import { attachGateway } from "./gatewayRunner.js";
+} from "./modules/ops/startupCheck.js";
+import type { EventGateway } from "./infra/qq/eventGateway.js";
+import { QQOfficialEventMapper } from "./infra/qq/qqOfficialEventMapper.js";
+import { QQOfficialGateway } from "./infra/qq/qqOfficialGateway.js";
+import { WebhookEventGateway } from "./infra/qq/webhookEventGateway.js";
+import { isRateLimitedError } from "./infra/qq/qqOfficial.js";
+import { rawMessageDaysResolver } from "./modules/privacy/excerptRetention.js";
+import { hasQqCredentials, loadSettings, type Settings } from "./kernel/config.js";
+import { instrumentEventGateway } from "./infra/instrumentation.js";
+import { closeLogging, configureLogging, getLogger } from "./kernel/logger.js";
+import { formatDisplayTime } from "./kernel/timeFormat.js";
+import { retryWithBackoff } from "./kernel/retry.js";
+import { loadEnvFile } from "./kernel/env.js";
+import { attachGateway } from "./app/gatewayRunner.js";
 import { startAdminApiHost, type AdminApiHost } from "./adminApi/host.js";
 import { describeListenFailure } from "./adminApi/listenFailure.js";
-import { connectPersistence, type Persistence } from "./persistence.js";
-import { createRuntime, toRuntimeRepositories, type Runtime } from "./runtime.js";
-import { escapeCardText, renderCard, type CardButton } from "./services/cardTemplate.js";
-import type { RichMessage } from "./services/richMessages.js";
-import { startupReportText } from "./services/commands/healthCommands.js";
-import type { MigrationResult } from "./db/migrate.js";
-import { ActivityReminderService } from "./services/activityReminder.js";
-import { AppealWatcher } from "./services/appealWatcher.js";
-import { RetentionService } from "./services/retention.js";
-import { DEFAULT_RETENTION_INTERVAL_MS } from "./services/retention.js";
-import { TickScheduler } from "./services/tickScheduler.js";
-import { DeployWatcher } from "./services/deployWatcher.js";
+import { connectPersistence, type Persistence } from "./infra/db/persistence.js";
+import { createRuntime, toRuntimeRepositories, type Runtime } from "./app/runtime.js";
+import { escapeCardText, renderCard, type CardButton } from "./bot/cardTemplate.js";
+import type { RichMessage } from "./bot/richMessages.js";
+import { startupReportText } from "./modules/ops/healthCommands.js";
+import type { MigrationResult } from "./infra/db/migrate.js";
+import { ActivityReminderService } from "./modules/activity/activityReminder.js";
+import { AppealWatcher } from "./modules/sanctions/appealWatcher.js";
+import { RetentionService } from "./modules/privacy/retention.js";
+import { DEFAULT_RETENTION_INTERVAL_MS } from "./modules/privacy/retention.js";
+import { TickScheduler } from "./kernel/tickScheduler.js";
+import { DeployWatcher } from "./modules/ops/deployWatcher.js";
 import {
   DeployInstaller,
   type InstallNotice,
-} from "./services/deployInstaller.js";
-import { combineDeployControls } from "./services/deployControl.js";
-import { NOTIFY_SCOPE_ALL, topicOfOfficialEvent } from "./services/notifyTopics.js";
+} from "./modules/ops/deployInstaller.js";
+import { combineDeployControls } from "./modules/ops/deployControl.js";
+import { NOTIFY_SCOPE_ALL, topicOfOfficialEvent } from "./modules/notifications/notifyTopics.js";
 import {
   preflightFailedCard,
   restartDoneCard,
   takeRestartNotice,
   writeRestartNotice,
-} from "./services/restartNotice.js";
+} from "./modules/ops/restartNotice.js";
 import {
   acquireInstanceLock,
   releaseInstanceLock,
   writeDuplicateEvidence,
-} from "./services/instanceLock.js";
+} from "./modules/ops/instanceLock.js";
 import type {
   RestartRequestHandler,
   RestartRequestInfo,
-} from "./services/restart.js";
-import { appVersion, captureRunningBuildInfo, captureRunningVersion, distFingerprint, onDiskVersion, runningVersionOf } from "./core/buildInfo.js";
-import { encodeCallback } from "./services/callbackData.js";
-import { spawnRespawnHelper } from "./services/respawn.js";
+} from "./modules/ops/restart.js";
+import { appVersion, captureRunningBuildInfo, captureRunningVersion, distFingerprint, onDiskVersion, runningVersionOf } from "./kernel/buildInfo.js";
+import { encodeCallback } from "./bot/callbackData.js";
+import { spawnRespawnHelper } from "./modules/ops/respawn.js";
 import {
   ENV_IMPORT_ACTOR,
   hasImportedSettings,
   importEnvSettingsToStore,
   type SettingsImportResult,
-} from "./services/settingsImport.js";
-import { sendWelcome } from "./services/welcome.js";
+} from "./modules/settings/settingsImport.js";
+import { sendWelcome } from "./modules/guide/welcome.js";
 
 /** 启动阶段命中限流时的固定冷却时间。 */
 const RATE_LIMIT_STARTUP_COOLDOWN_MS = 60_000;

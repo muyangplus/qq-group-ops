@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { combineDeployControls } from "../src/services/deployControl.js";
-import type { DeployControl, DeployPending } from "../src/services/deployWatcher.js";
+import { combineDeployControls } from "../src/modules/ops/deployControl.js";
+import type { DeployControl, DeployPending } from "../src/modules/ops/deployWatcher.js";
 
 /**
  * 两条「新版本」来源的合流（ADR-0065 后续修正）。

@@ -4,10 +4,10 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { ActivityStatus } from "../src/core/enums.js";
-import type { Activity, ActivityRegistration } from "../src/services/activity.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { ActivityStatus } from "../src/kernel/enums.js";
+import type { Activity, ActivityRegistration } from "../src/modules/activity/activity.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
 import {
   ActivityStatsService,
   buildStatsLayout,
@@ -20,9 +20,9 @@ import {
   type CanvasModule,
   type PixelCanvas,
   type PixelContext,
-} from "../src/services/activityStats.js";
-import { RichMessageSender } from "../src/services/richMessages.js";
-import type { UserProfile } from "../src/services/userProfiles.js";
+} from "../src/modules/activity/activityStats.js";
+import { RichMessageSender } from "../src/bot/richMessages.js";
+import type { UserProfile } from "../src/modules/profile/userProfiles.js";
 
 /**
  * 活动统计图片（§B3）的降级与排版。

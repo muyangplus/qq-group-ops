@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { NotificationDeliveryStatus } from "../src/core/enums.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { NotificationDeliveryStatus } from "../src/kernel/enums.js";
 import type {
   NotificationDelivery,
   NotificationDeliveryRepository,
   NotificationSubscription,
   NotificationSubscriptionRepository,
-} from "../src/db/notificationRepository.js";
-import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/services/groupConfig.js";
-import { IdentityMapService } from "../src/services/identityMap.js";
-import { JoinRuleEvaluator } from "../src/services/joinRules.js";
+} from "../src/modules/notifications/notificationRepository.js";
+import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
+import { IdentityMapService } from "../src/modules/identity/identityMap.js";
+import { JoinRuleEvaluator } from "../src/modules/join/joinRules.js";
 import {
   NotificationService,
   NOTIFY_SCOPE_ALL,
-} from "../src/services/notifications.js";
-import { PermissionService } from "../src/services/permissions.js";
+} from "../src/modules/notifications/notifications.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 
 class FakeSubscriptionRepository implements NotificationSubscriptionRepository {
   public readonly rows = new Map<string, NotificationSubscription>();

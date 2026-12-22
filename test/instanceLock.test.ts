@@ -10,7 +10,7 @@ import {
   readInstanceLock,
   releaseInstanceLock,
   writeDuplicateEvidence,
-} from "../src/services/instanceLock.js";
+} from "../src/modules/ops/instanceLock.js";
 
 /**
  * 单实例锁（ADR-0064）：真机上出现过**两个 `node dist/main.js` 同时从同一个应用目录跑**

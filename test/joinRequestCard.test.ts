@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { NotificationDeliveryStatus } from "../src/core/enums.js";
+import { NotificationDeliveryStatus } from "../src/kernel/enums.js";
 import {
   buildJoinRequestCard,
   DEFAULT_REJECT_REASON,
   renderJoinRequestCardText,
-} from "../src/services/joinRequestCard.js";
+} from "../src/modules/join/joinRequestCard.js";
 
 describe("join request card", () => {
   const input = {

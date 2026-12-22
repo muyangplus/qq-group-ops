@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { renderCard } from "../src/services/cardTemplate.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { renderCard } from "../src/bot/cardTemplate.js";
 import {
   CallbackRouter,
   type CallbackRenderer,
-} from "../src/services/callbackRouter.js";
-import type { InteractionEvent } from "../src/services/eventRouter.js";
-import { RichMessageSender } from "../src/services/richMessages.js";
+} from "../src/bot/callbackRouter.js";
+import type { InteractionEvent } from "../src/app/eventRouter.js";
+import { RichMessageSender } from "../src/bot/richMessages.js";
 
 const demoCard = renderCard({
   title: "演示卡片",

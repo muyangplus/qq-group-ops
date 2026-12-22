@@ -4,10 +4,10 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { migrate, runDataMigrations } from "../src/db/migrate.js";
-import type { Queryable } from "../src/db/queryable.js";
-import { openSqliteDatabase } from "../src/db/sqliteDatabase.js";
-import { SqliteQueryable } from "../src/db/sqliteQueryable.js";
+import { migrate, runDataMigrations } from "../src/infra/db/migrate.js";
+import type { Queryable } from "../src/infra/db/queryable.js";
+import { openSqliteDatabase } from "../src/infra/db/sqliteDatabase.js";
+import { SqliteQueryable } from "../src/infra/db/sqliteQueryable.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 import { TEST_DATABASES } from "./helpers/testDatabases.js";
 

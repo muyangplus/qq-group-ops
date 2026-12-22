@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { AuditStatus } from "../src/core/enums.js";
-import { utcNow } from "../src/core/models.js";
-import { SqlAuditRepository } from "../src/db/auditRepository.js";
-import type { Queryable, QueryResult } from "../src/db/queryable.js";
-import { SCHEMA_SQL } from "../src/db/schema.js";
+import { AuditStatus } from "../src/kernel/enums.js";
+import { utcNow } from "../src/kernel/models.js";
+import { SqlAuditRepository } from "../src/modules/audit/auditRepository.js";
+import type { Queryable, QueryResult } from "../src/infra/db/queryable.js";
+import { SCHEMA_SQL } from "../src/infra/db/schema.js";
 
 class FakeQueryable implements Queryable {
   public readonly calls: Array<{ text: string; values?: readonly unknown[] }> = [];

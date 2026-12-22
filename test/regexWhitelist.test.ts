@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { KeywordPunish, ModerationAction } from "../src/core/enums.js";
-import { newIncomingMessage } from "../src/core/models.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { parseRegexRules } from "../src/services/commands/support.js";
-import { MessageGuardService } from "../src/services/messageGuard.js";
-import { RuleEngine } from "../src/services/moderation.js";
+import { KeywordPunish, ModerationAction } from "../src/kernel/enums.js";
+import { newIncomingMessage } from "../src/kernel/models.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { parseRegexRules } from "../src/bot/support.js";
+import { MessageGuardService } from "../src/modules/rules/messageGuard.js";
+import { RuleEngine } from "../src/modules/rules/moderation.js";
 import {
   api,
   configStore,

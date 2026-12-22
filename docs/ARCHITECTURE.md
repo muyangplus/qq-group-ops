@@ -113,13 +113,13 @@ Web 管理 API + 管理后台（Phase 2）
 | `src/core/` | 领域模型、枚举、通用类型、日志与接口调试包装 |
 | `src/services/` | 规则引擎、审核流程、审计、权限、活动报名、信息导出、命令 |
 | `src/db/` | 数据库 schema、查询抽象、方言适配、写穿透队列与仓储 |
-| `src/persistence.ts` | 数据库目标解析、连接、迁移与仓储装配 |
-| `src/config.ts` | **核心**环境变量加载与校验（密钥 / 引导 / 进程与网络 / 日志 / 路径）+ 热改项的代码内置默认值（ADR-0066）|
-| `src/services/platformSettings.ts` | 热改项注册表（校验 / 展示 / 生效值 + 库覆盖）|
-| `src/services/settingsImport.ts` | 启动时把 `.env` 里的热改项**一次性导入**库（ADR-0066）|
-| `src/core/logger.ts` | 结构化日志：控制台 + 文件 |
-| `src/core/instrumentation.ts` | 官方 API、HTTP、数据库、事件网关的调试包装 |
-| `src/runtime.ts` | 运行时装配：按配置选择真实/测试 API、注入仓储、提供 `load()` / `flush()` |
+| `src/infra/db/persistence.ts` | 数据库目标解析、连接、迁移与仓储装配 |
+| `src/kernel/config.ts` | **核心**环境变量加载与校验（密钥 / 引导 / 进程与网络 / 日志 / 路径）+ 热改项的代码内置默认值（ADR-0066）|
+| `src/modules/settings/platformSettings.ts` | 热改项注册表（校验 / 展示 / 生效值 + 库覆盖）|
+| `src/modules/settings/settingsImport.ts` | 启动时把 `.env` 里的热改项**一次性导入**库（ADR-0066）|
+| `src/kernel/logger.ts` | 结构化日志：控制台 + 文件 |
+| `src/infra/instrumentation.ts` | 官方 API、HTTP、数据库、事件网关的调试包装 |
+| `src/app/runtime.ts` | 运行时装配：按配置选择真实/测试 API、注入仓储、提供 `load()` / `flush()` |
 | `src/dev.ts` | 开发入口，默认启用 debug 日志 |
 | `src/main.ts` | 生产入口 |
 | `test/` | Vitest 单元测试与集成测试 |

@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
-import { AuditStatus } from "../src/core/enums.js";
-import { ActivityService } from "../src/services/activity.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/services/groupConfig.js";
-import { HealthRegistry } from "../src/services/health.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { AuditStatus } from "../src/kernel/enums.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { HealthRegistry } from "../src/kernel/health.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 
 /**
  * 管理后台的**运维写**：降级模块「重试加载」（平台超管 240）。
