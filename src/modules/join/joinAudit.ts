@@ -5,7 +5,6 @@ import {
   JoinRequestStatus,
 } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
-import type { AuditRecord } from "../../kernel/models.js";
 import { utcNow } from "../../kernel/models.js";
 import type { JoinRequestRepository } from "./joinRequestRepository.js";
 import { WriteQueue } from "../../infra/db/writeQueue.js";
@@ -34,6 +33,17 @@ export interface JoinRequest {
   createdAt: Date;
   reviewedAt?: Date;
   reviewerId?: string;
+}
+
+/** 一条申请怎么结束：审批与过期共用。 */
+interface CloseInput {
+  status: JoinRequestStatus;
+  reviewerId: string;
+  reason: string;
+  /** 写队列里的操作名。 */
+  operation: string;
+  auditAction: string;
+  auditStatus: AuditStatus;
 }
 
 export class JoinAuditService {
@@ -67,13 +77,7 @@ export class JoinAuditService {
 
   /** 全局待审批条数（所有群合计，`/status proc` 诊断用）。 */
   public pendingCount(): number {
-    let count = 0;
-    for (const request of this.requests.values()) {
-      if (request.status === JoinRequestStatus.Pending) {
-        count += 1;
-      }
-    }
-    return count;
+    return this.pendingRequests().length;
   }
 
   public async load(): Promise<void> {
@@ -132,26 +136,23 @@ export class JoinAuditService {
   }
 
   public pending(groupId: string): JoinRequest[] {
-    // 查询即懒清理：过期的申请不再出现在队列、推送与统计里
-    this.expireStalePending();
-    return [...this.requests.values()]
-      .filter(
-        (request) =>
-          request.groupId === groupId && request.status === JoinRequestStatus.Pending,
-      )
-      .map((request) => ({ ...request }));
+    return this.listPending().filter((request) => request.groupId === groupId);
   }
 
   /**
    * 全局待审批列表（管理 API 的只读 / 审批端点用）。
    *
-   * 与 `pending(groupId)` 同一口径：查询即懒清理过期申请；调用方自己排序与分页。
+   * 查询即懒清理：过期的申请不再出现在队列、推送与统计里。调用方自己排序与分页。
    */
   public listPending(): JoinRequest[] {
     this.expireStalePending();
-    return [...this.requests.values()]
-      .filter((request) => request.status === JoinRequestStatus.Pending)
-      .map((request) => ({ ...request }));
+    return this.pendingRequests().map((request) => ({ ...request }));
+  }
+
+  private pendingRequests(): JoinRequest[] {
+    return [...this.requests.values()].filter(
+      (request) => request.status === JoinRequestStatus.Pending,
+    );
   }
 
   /**
@@ -215,24 +216,18 @@ export class JoinAuditService {
     reason: string,
   ): number {
     let changed = 0;
-    for (const [requestId, request] of [...this.requests]) {
-      if (request.status !== JoinRequestStatus.Pending) {
-        continue;
-      }
-      if (!predicate(request)) {
-        continue;
-      }
-      const updated: JoinRequest = {
-        ...request,
+    for (const request of this.pendingRequests().filter(predicate)) {
+      this.close(request, {
         status: JoinRequestStatus.Expired,
         reviewerId: EXPIRY_ACTOR_ID,
-        reviewedAt: utcNow(),
-      };
-      this.requests.set(requestId, updated);
-      this.enqueueExpiry(updated, reason);
+        reason,
+        operation: "join-request.expire",
+        auditAction: "expire_join_request",
+        auditStatus: AuditStatus.Expired,
+      });
       changed += 1;
       log.info("join request expired", {
-        requestId,
+        requestId: request.requestId,
         groupId: request.groupId,
         reason,
       });
@@ -240,30 +235,35 @@ export class JoinAuditService {
     return changed;
   }
 
-  /** 过期：写穿透 + 记一条 `expire_join_request` 审计，便于 /audit 与 /whois 追溯。 */
-  private enqueueExpiry(updated: JoinRequest, reason: string): void {
+  /** 结束一条待审批申请：改内存、写穿透，再记一条审计，便于 `/audit` 与 `/whois` 追溯。 */
+  private close(request: JoinRequest, input: CloseInput): JoinRequest {
+    const { status, reviewerId, reason } = input;
+    const reviewedAt = utcNow();
+    const updated: JoinRequest = { ...request, status, reviewerId, reviewedAt };
+    this.requests.set(request.requestId, updated);
     const repository = this.repository;
     if (repository) {
-      this.queue?.enqueue("join-request.expire", () =>
+      this.queue?.enqueue(input.operation, () =>
         repository.updateStatus(
-          updated.requestId,
-          updated.status,
-          updated.reviewerId ?? EXPIRY_ACTOR_ID,
-          updated.reviewedAt ?? utcNow(),
+          request.requestId,
+          status,
+          reviewerId,
+          reviewedAt,
           reason,
         ),
       );
     }
     this.auditLog.append({
       recordId: randomUUID(),
-      groupId: updated.groupId,
-      actorId: EXPIRY_ACTOR_ID,
-      targetUserId: updated.userId,
-      action: "expire_join_request",
-      status: AuditStatus.Expired,
+      groupId: request.groupId,
+      actorId: reviewerId,
+      targetUserId: request.userId,
+      action: input.auditAction,
+      status: input.auditStatus,
       reason,
       createdAt: utcNow(),
     });
+    return updated;
   }
 
   /**
@@ -293,71 +293,38 @@ export class JoinAuditService {
   }
 
   public approve(requestId: string, reviewerId: string): JoinRequest {
-    return this.review(
-      requestId,
+    return this.review(requestId, {
+      status: JoinRequestStatus.Approved,
       reviewerId,
-      JoinRequestStatus.Approved,
-      AuditStatus.Approved,
-      "",
-    );
+      reason: "",
+      operation: "join-request.review",
+      auditAction: "approve_join_request",
+      auditStatus: AuditStatus.Approved,
+    });
   }
 
   public reject(requestId: string, reviewerId: string, reason = ""): JoinRequest {
-    return this.review(
-      requestId,
+    return this.review(requestId, {
+      status: JoinRequestStatus.Rejected,
       reviewerId,
-      JoinRequestStatus.Rejected,
-      AuditStatus.Rejected,
       reason,
-    );
+      operation: "join-request.review",
+      auditAction: "reject_join_request",
+      auditStatus: AuditStatus.Rejected,
+    });
   }
 
-  private review(
-    requestId: string,
-    reviewerId: string,
-    status: JoinRequestStatus,
-    auditStatus: AuditStatus,
-    reason: string,
-  ): JoinRequest {
+  private review(requestId: string, input: CloseInput): JoinRequest {
     const request = this.get(requestId);
     if (request.status !== JoinRequestStatus.Pending) {
       throw new Error(`join request already reviewed: ${requestId}`);
     }
-    const updated: JoinRequest = {
-      ...request,
-      status,
-      reviewerId,
-      reviewedAt: utcNow(),
-    };
-    this.requests.set(requestId, updated);
-    const repository = this.repository;
-    if (repository) {
-      const reviewedAt = updated.reviewedAt ?? utcNow();
-      this.queue?.enqueue("join-request.review", () =>
-        repository.updateStatus(
-          requestId,
-          status,
-          reviewerId,
-          reviewedAt,
-          reason,
-        ),
-      );
-    }
-    const record: AuditRecord = {
-      recordId: randomUUID(),
-      groupId: request.groupId,
-      actorId: reviewerId,
-      targetUserId: request.userId,
-      action:
-        status === JoinRequestStatus.Approved
-          ? "approve_join_request"
-          : "reject_join_request",
-      status: auditStatus,
-      reason,
-      createdAt: utcNow(),
-    };
-    this.auditLog.append(record);
-    log.info("reviewed", { requestId, status, reviewerId });
+    const updated = this.close(request, input);
+    log.info("reviewed", {
+      requestId,
+      status: input.status,
+      reviewerId: input.reviewerId,
+    });
     return { ...updated };
   }
 }

@@ -2,6 +2,7 @@ import { JoinDecisionMode } from "../../kernel/enums.js";
 import type { ClassAliasService } from "../profile/classAliases.js";
 import type { EffectiveGroupConfig } from "../rules/groupConfig.js";
 import type { MemberRoster } from "../profile/memberRoster.js";
+import { renderJoinOpinion } from "./joinOpinion.js";
 
 export { JoinDecisionMode };
 
@@ -71,101 +72,44 @@ export class JoinRuleEvaluator {
   }
 
   public evaluate(answer: string, settings: JoinRuleSettings): JoinEvaluation {
-    const roster = this.roster;
-    // 别名先展开成规范名，再做班级/姓名匹配（自定义正则仍匹配原始回答）
-    const expanded =
-      this.aliases?.expand(answer, ["class", "college"]) ?? answer;
-    const classMatch = roster?.findClassIn(expanded);
-    const name = roster?.extractName(expanded, classMatch?.className);
-
-    const requiresClass = settings.requireClass;
-    const requiresName = settings.requireName;
+    const recognized = this.recognize(answer);
     const pattern = settings.answerPattern?.trim() ?? "";
-    // 名单筛选（学院 / 年级 白黑名单）：同样算「已配置的规则」
-    const allowColleges = settings.allowColleges ?? [];
-    const denyColleges = settings.denyColleges ?? [];
-    const allowYears = settings.allowYears ?? [];
-    const denyYears = settings.denyYears ?? [];
-    const rosterRules =
-      allowColleges.length > 0 ||
-      denyColleges.length > 0 ||
-      allowYears.length > 0 ||
-      denyYears.length > 0;
+    const lists = rosterLists(settings);
+    const hasLists = Object.values(lists).some((list) => list.length > 0);
     const hasRequirements =
-      requiresClass || requiresName || pattern.length > 0 || rosterRules;
+      settings.requireClass ||
+      settings.requireName ||
+      pattern.length > 0 ||
+      hasLists;
 
-    let missing: string[] = [];
+    const missing: string[] = [];
     let configIssue: string | undefined;
-    let patternMatched = true;
-
-    if (requiresClass && !classMatch) {
+    if (settings.requireClass && !recognized.className) {
       missing.push("班级");
     }
-    if (requiresName && !name) {
+    if (settings.requireName && !recognized.name) {
       missing.push("姓名");
     }
     if (pattern.length > 0) {
-      try {
-        patternMatched = new RegExp(pattern, "u").test(answer);
-        if (!patternMatched) {
-          missing.push(`自定义规则 /${pattern}/`);
-        }
-      } catch (error) {
-        configIssue = `自定义规则不是合法正则：${
-          error instanceof Error ? error.message : String(error)
-        }`;
-        missing.push("自定义规则（配置错误）");
-      }
+      const check = checkPattern(pattern, answer);
+      missing.push(...check.missing);
+      configIssue = check.configIssue;
     }
-    // 名单筛选：学院 / 年级取自班级库（只有识别到班级才能拿到这两项）。
-    // 名单是**硬约束**：命中黑名单或不在白名单内一律按拒绝处理，
-    // 不能被 auto_approve / approve_on_match 这类模式绕过；`manual` 模式仍交人工。
-    const college = classMatch?.info?.college ?? "";
-    const year = classMatch?.info?.year ?? "";
-    let hardBlocked = false;
-    if (roster && rosterRules) {
-      const hitCollege = (list: readonly string[]): boolean =>
-        college.length > 0 && list.some((value) => sameText(value, college));
-      const hitYear = (list: readonly string[]): boolean =>
-        year.length > 0 && list.some((value) => sameYear(value, year));
-      if (denyColleges.length > 0 && hitCollege(denyColleges)) {
-        missing.push(`学院黑名单（${college}）`);
-        hardBlocked = true;
-      }
-      if (allowColleges.length > 0 && !hitCollege(allowColleges)) {
-        missing.push(
-          college.length > 0
-            ? `学院白名单（不含 ${college}）`
-            : "学院白名单（班级库未识别到学院）",
-        );
-        hardBlocked = true;
-      }
-      if (denyYears.length > 0 && hitYear(denyYears)) {
-        missing.push(`年级黑名单（${year}）`);
-        hardBlocked = true;
-      }
-      if (allowYears.length > 0 && !hitYear(allowYears)) {
-        missing.push(
-          year.length > 0 ? `年级白名单（不含 ${year}）` : "年级白名单（班级库未识别到年级）",
-        );
-        hardBlocked = true;
-      }
-    }
-    if ((requiresClass || rosterRules) && !roster) {
+    // 名单是硬约束：命中黑名单或不在白名单内一律拒绝，不能被自动通过类模式绕过
+    const violations =
+      this.roster && hasLists ? listViolations(lists, recognized) : [];
+    missing.push(...violations);
+    if (!this.roster && (settings.requireClass || hasLists)) {
       configIssue = "班级库未加载（请先运行 pnpm class:index）";
-      missing = [
-        ...new Set([
-          ...missing,
-          ...(requiresClass ? ["班级"] : []),
-          ...(rosterRules ? ["学院 / 年级（班级库未加载）"] : []),
-        ]),
-      ];
+      if (hasLists) {
+        missing.push("学院 / 年级（班级库未加载）");
+      }
     }
     if (
+      configIssue === undefined &&
       !hasRequirements &&
       settings.mode !== JoinDecisionMode.Manual &&
-      settings.mode !== JoinDecisionMode.AutoApprove &&
-      configIssue === undefined
+      settings.mode !== JoinDecisionMode.AutoApprove
     ) {
       configIssue =
         "未配置入群审核规则（joinRequireClass / joinRequireName / joinAnswerPattern 都未设置）";
@@ -173,119 +117,130 @@ export class JoinRuleEvaluator {
 
     const matched = configIssue === undefined && missing.length === 0;
     const action =
-      hardBlocked && settings.mode !== JoinDecisionMode.Manual
+      violations.length > 0 && settings.mode !== JoinDecisionMode.Manual
         ? "reject"
-        : this.decide(settings.mode, matched, hasRequirements, configIssue);
-
-    return {
+        : decide(settings.mode, matched, configIssue);
+    const result = {
       matched,
-      className: classMatch?.className,
-      name,
-      major: classMatch?.info?.major,
-      college: classMatch?.info?.college,
-      year: classMatch?.info?.year,
+      ...recognized,
       missing,
       ...(configIssue !== undefined ? { configIssue } : {}),
       action,
+    };
+    return {
+      ...result,
       opinion: settings.opinionEnabled
-        ? this.buildOpinion(answer, settings, {
-            matched,
-            missing,
-            action,
-            hasRequirements,
-            className: classMatch?.className,
-            name,
-            major: classMatch?.info?.major,
-            college: classMatch?.info?.college,
-            year: classMatch?.info?.year,
-            configIssue,
-          })
+        ? renderJoinOpinion(answer, { ...result, hasRequirements })
         : "",
     };
   }
 
-  private decide(
-    mode: JoinDecisionMode,
-    matched: boolean,
-    hasRequirements: boolean,
-    configIssue: string | undefined,
-  ): JoinAction {
-    if (mode === JoinDecisionMode.AutoApprove) {
-      return "approve";
-    }
-    if (mode === JoinDecisionMode.Manual) {
-      return "manual";
-    }
-    // 需要按规则判断，但规则缺失或写错时不能猜，一律转人工
-    if (configIssue !== undefined || !hasRequirements) {
-      return "manual";
-    }
-    switch (mode) {
-      case JoinDecisionMode.ApproveOnMatch:
-        return matched ? "approve" : "manual";
-      case JoinDecisionMode.RejectOnMatch:
-        return matched ? "reject" : "manual";
-      case JoinDecisionMode.RejectOnMismatch:
-        return matched ? "manual" : "reject";
-      default:
-        return "manual";
-    }
+  /** 从回答里识别班级与姓名。别名先展开成规范名（自定义正则仍匹配原始回答）。 */
+  private recognize(answer: string): Recognition {
+    const expanded =
+      this.aliases?.expand(answer, ["class", "college"]) ?? answer;
+    const match = this.roster?.findClassIn(expanded);
+    return {
+      className: match?.className,
+      name: this.roster?.extractName(expanded, match?.className),
+      major: match?.info?.major,
+      college: match?.info?.college,
+      year: match?.info?.year,
+    };
   }
+}
 
-  private buildOpinion(
-    answer: string,
-    settings: JoinRuleSettings,
-    result: {
-      matched: boolean;
-      missing: string[];
-      action: JoinAction;
-      hasRequirements: boolean;
-      className?: string | undefined;
-      name?: string | undefined;
-      major?: string | undefined;
-      college?: string | undefined;
-      year?: string | undefined;
-      configIssue?: string | undefined;
-    },
-  ): string {
-    const lines = ["审核意见（按当前入群规则自动生成）："];
-    const hits: string[] = [];
-    if (result.className) {
-      const detail = [
-        result.major,
-        result.college,
-        result.year ? `${result.year} 级` : undefined,
-      ]
-        .filter((item): item is string => Boolean(item))
-        .join(" / ");
-      hits.push(`班级 ${result.className}${detail ? `（${detail}）` : ""}`);
-    }
-    if (result.name) {
-      hits.push(`姓名 ${result.name}`);
-    }
-    lines.push(
-      hits.length > 0 ? `  识别到：${hits.join("、")}` : "  识别到：（无）",
-    );
-    if (result.configIssue) {
-      lines.push(`  配置问题：${result.configIssue}`);
-    } else if (result.missing.length > 0) {
-      lines.push(`  缺少：${result.missing.join("、")}`);
-    } else if (result.hasRequirements) {
-      lines.push("  规则要求已全部满足");
-    } else {
-      lines.push("  未配置规则要求");
-    }
-    lines.push(
-      `  建议：${
-        result.action === "approve"
-          ? "通过"
-          : result.action === "reject"
-            ? "拒绝"
-            : "人工核实"
+type Recognition = Pick<
+  JoinEvaluation,
+  "className" | "name" | "major" | "college" | "year"
+>;
+
+type RosterLists = Record<
+  "allowColleges" | "denyColleges" | "allowYears" | "denyYears",
+  readonly string[]
+>;
+
+function rosterLists(settings: JoinRuleSettings): RosterLists {
+  return {
+    allowColleges: settings.allowColleges ?? [],
+    denyColleges: settings.denyColleges ?? [],
+    allowYears: settings.allowYears ?? [],
+    denyYears: settings.denyYears ?? [],
+  };
+}
+
+function checkPattern(
+  pattern: string,
+  answer: string,
+): { missing: string[]; configIssue?: string } {
+  try {
+    return new RegExp(pattern, "u").test(answer)
+      ? { missing: [] }
+      : { missing: [`自定义规则 /${pattern}/`] };
+  } catch (error) {
+    return {
+      missing: ["自定义规则（配置错误）"],
+      configIssue: `自定义规则不是合法正则：${
+        error instanceof Error ? error.message : String(error)
       }`,
+    };
+  }
+}
+
+/** 学院 / 年级取自班级库，只有识别到班级才有值。 */
+function listViolations(
+  lists: RosterLists,
+  { college = "", year = "" }: Recognition,
+): string[] {
+  const inColleges = (list: readonly string[]): boolean =>
+    college.length > 0 && list.some((value) => sameText(value, college));
+  const inYears = (list: readonly string[]): boolean =>
+    year.length > 0 && list.some((value) => sameYear(value, year));
+  const violations: string[] = [];
+  if (inColleges(lists.denyColleges)) {
+    violations.push(`学院黑名单（${college}）`);
+  }
+  if (lists.allowColleges.length > 0 && !inColleges(lists.allowColleges)) {
+    violations.push(
+      college.length > 0
+        ? `学院白名单（不含 ${college}）`
+        : "学院白名单（班级库未识别到学院）",
     );
-    lines.push(`  原始回答：${truncate(answer, 200)}`);
-    return lines.join("\n");
+  }
+  if (inYears(lists.denyYears)) {
+    violations.push(`年级黑名单（${year}）`);
+  }
+  if (lists.allowYears.length > 0 && !inYears(lists.allowYears)) {
+    violations.push(
+      year.length > 0
+        ? `年级白名单（不含 ${year}）`
+        : "年级白名单（班级库未识别到年级）",
+    );
+  }
+  return violations;
+}
+
+/** 规则缺失或写错（`configIssue`）时不能猜，除纯自动通过外一律转人工。 */
+function decide(
+  mode: JoinDecisionMode,
+  matched: boolean,
+  configIssue: string | undefined,
+): JoinAction {
+  if (mode === JoinDecisionMode.AutoApprove) {
+    return "approve";
+  }
+  if (configIssue !== undefined) {
+    return "manual";
+  }
+  switch (mode) {
+    case JoinDecisionMode.ApproveOnMatch:
+      return matched ? "approve" : "manual";
+    case JoinDecisionMode.RejectOnMatch:
+      return matched ? "reject" : "manual";
+    case JoinDecisionMode.RejectOnMismatch:
+      return matched ? "manual" : "reject";
+    default:
+      return "manual";
   }
 }
 
@@ -303,13 +258,6 @@ function sameYear(left: string, right: string): boolean {
     return a.slice(-2) === b.slice(-2);
   }
   return left.trim() === right.trim();
-}
-
-function truncate(text: string, max: number): string {  const trimmed = text.trim();
-  if (trimmed.length <= max) {
-    return trimmed;
-  }
-  return `${trimmed.slice(0, max)}…`;
 }
 
 /**

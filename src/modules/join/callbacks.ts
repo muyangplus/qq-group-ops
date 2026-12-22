@@ -1,7 +1,9 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
 import { pageArg, pageTargets } from "../../bot/callbackData.js";
 import type { JoinContext } from "./context.js";
-import { approveCard, pendingCard, syncCard } from "./reviewCommands.js";
+import { pendingCard } from "./pendingCard.js";
+import { approveCard } from "./reviewCommands.js";
+import { syncCard } from "./syncCommands.js";
 
 /**
  * 按钮回调（`cb:<namespace>:<action>[:args]`）。

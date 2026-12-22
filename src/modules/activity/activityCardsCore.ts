@@ -11,16 +11,15 @@ import { encodeCallback } from "../../bot/callbackData.js";
 import {
   escapeCardText,
   singleLine,
-  CardButton,
-  CardButtonStyle,
+  type CardButton,
+  type CardButtonStyle,
 } from "../../bot/cardTemplate.js";
 import type { DisplayNameService } from "../identity/displayNames.js";
 import type { UserProfile } from "../profile/userProfiles.js";
 
 /**
- * activityCards 的类型、常量与纯函数（从 activityCards.ts 拆出；主文件会原样再导出公开名字）。
+ * 活动卡片的类型、常量与纯函数（公开名字由 activityCards.ts 再导出）。
  */
-
 
 /**
  * 活动卡片（§B2 用户确认的交互落点）。
@@ -129,19 +128,21 @@ export interface ActivityCardInput {
   canManage?: boolean | undefined;
 }
 
+/** 活动卡片里的短码展示：`#A7K2Q9`。 */
 export function code(activity: Activity): string {
-  return codeOf(activity);
-}
-
-export function codeOf(activity: Activity): string {
   return `#${activity.code}`;
 }
 
-/** 回调按钮：`action.type=1`，`permission: { type: 2 }`（所有人）。 */
-export function callbackButton(
+/** 各卡片渲染函数共用的依赖：可选能力 + 当前时间。 */
+export interface CardView {
+  readonly options: ActivityCardServiceOptions;
+  readonly now: Date;
+}
+
+/** 活动回调按钮（`cb:activity:<action>:…`）：`permission: { type: 2 }`（所有人）。 */
+export function activityButton(
   id: string,
   label: string,
-  namespace: string,
   action: string,
   ...rest: readonly (
     | string
@@ -161,7 +162,7 @@ export function callbackButton(
   return {
     id,
     label,
-    callbackData: encodeCallback(namespace, action, ...args),
+    callbackData: encodeCallback("activity", action, ...args),
     permission: { type: 2 },
     ...(options?.style !== undefined ? { style: options.style } : {}),
     ...(options?.modal !== undefined ? { modal: options.modal } : {}),
@@ -184,25 +185,36 @@ export function commandButton(
   };
 }
 
-export function capacityButton(
-  code: string,
-  value: number | undefined,
-  current: number | undefined,
-): CardButton[] {
-  const label = value === undefined ? "不限" : String(value);
-  const selected = value === current;
-  return [
-    callbackButton(
-      `capacity-${label}`,
-      selected ? `● ${label}` : label,
-      "activity",
-      "set",
-      code,
-      "capacity",
-      value === undefined ? "clear" : String(value),
-      { style: selected ? 4 : undefined },
-    ),
-  ];
+/** 「取消活动」按钮（二次确认）；配置卡与管理卡的文字长短不同。 */
+export function cancelActivityButton(
+  activity: Activity,
+  label: string,
+  confirmText: string,
+): CardButton {
+  return activityButton("cancel", label, "cancel", code(activity), {
+    style: 3,
+    modal: {
+      content: "确认取消该活动？会私信通知已报名与候补同学。",
+      confirmText,
+      cancelText: "返回",
+    },
+  });
+}
+
+/** 「报名通知」开关按钮：文字是点击后的动作。 */
+export function notifyCreatorButton(activity: Activity): CardButton {
+  return activityButton(
+    "notifyCreator",
+    activity.notifyCreator ? "报名通知 关" : "报名通知 开",
+    "set",
+    code(activity),
+    "notifyCreator",
+    activity.notifyCreator ? "off" : "on",
+  );
+}
+
+export function promotionLabel(activity: Activity): string {
+  return activity.waitlistPromotion === "auto" ? "自动递补" : "手动释放名额";
 }
 
 export function statusLabel(activity: Activity, now: Date): string {
@@ -340,7 +352,40 @@ export function distribution(values: readonly string[]): string {
   return `${head} · 其他 ${restCount}`;
 }
 
-export function clampPage(page: number, pageCount: number): number {
-  const parsed = Number.isFinite(page) ? Math.trunc(page) : 1;
-  return Math.min(Math.max(parsed, 1), pageCount);
+export interface Page<T> {
+  /** 当前页（1 起，已收敛到有效范围）。 */
+  page: number;
+  pageCount: number;
+  items: T[];
+  /** 本页第一项在全表里的序号（1 起）。 */
+  firstSerial: number;
+}
+
+/** 取一页；页码越界时收敛到最近的有效页。 */
+export function paginate<T>(
+  all: readonly T[],
+  page: number | undefined,
+  pageSize: number,
+): Page<T> {
+  const pageCount = Math.max(1, Math.ceil(all.length / pageSize));
+  const wanted = page !== undefined && Number.isFinite(page) ? Math.trunc(page) : 1;
+  const current = Math.min(Math.max(wanted, 1), pageCount);
+  const start = (current - 1) * pageSize;
+  return {
+    page: current,
+    pageCount,
+    items: all.slice(start, start + pageSize),
+    firstSerial: start + 1,
+  };
+}
+
+/** 翻页按钮：只在确实有上 / 下一页时生成；`target` 给出跳到某页的按钮。 */
+export function pagingButtons(
+  { page, pageCount }: Pick<Page<unknown>, "page" | "pageCount">,
+  target: (id: string, label: string, page: number) => CardButton,
+): CardButton[] {
+  return [
+    ...(page > 1 ? [target("prev", "上一页", page - 1)] : []),
+    ...(page < pageCount ? [target("next", "下一页", page + 1)] : []),
+  ];
 }

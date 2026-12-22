@@ -1,33 +1,171 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
+import { escapeCardText } from "../../bot/cardTemplate.js";
+import type { CardResult } from "../../bot/commandKit.js";
+import { isEnabled, type ActivityRequest, type EnabledContext } from "./activityAccess.js";
+import {
+  bindInstructionCard,
+  bindingsCard,
+  unbindFromCard,
+} from "./activityBindingCommands.js";
+import {
+  activityConfigCard,
+  activityInfoCard,
+  activityListCard,
+  activityManageCard,
+  activityPreviewCard,
+} from "./activityCardCommands.js";
+import type { RuleKind } from "./activityCore.js";
+import {
+  cancelActivity,
+  closeActivity,
+  publishActivity,
+  releaseSlot,
+  resendActivityCard,
+} from "./activityLifecycleCommands.js";
+import { activityDeniedCard, activityHelpButton, renderResult } from "./activityReplies.js";
+import { exportSignups, sendStatsImage, signupsCard } from "./activityReportCommands.js";
+import { setFromCard, toggleRuleCard } from "./activitySettingCommands.js";
+import { joinActivity, quitActivity, toCallbackResult } from "./activitySignupCommands.js";
+import { subscribeCard } from "./activitySubscriptionCommands.js";
 import type { ActivityContext } from "./context.js";
-import { activityCallbackCard } from "./activityCommands.js";
 
 /**
- * 按钮回调（`cb:<namespace>:<action>[:args]`）。
+ * 按钮回调（`cb:activity:<action>[:args]`）。
  *
- * 每个被调用的卡片函数都会**重新做权限校验**，不能信按钮（见 docs/CARD-STANDARD.md §5）。
+ * 除列表页与订阅外，第一个参数都是活动短码。每个处理函数都会**重新做权限校验**，
+ * 不能信按钮（见 docs/CARD-STANDARD.md §5）。
  */
-export const activityCallbacks = (
+
+interface CallbackInput {
+  request: ActivityRequest;
+  /** 用户点击所在的群；私聊为 undefined。 */
+  groupId: string | undefined;
+  userId: string;
+  args: readonly string[];
+}
+
+type CallbackAction = (
+  ctx: EnabledContext,
+  input: CallbackInput,
+) => CardResult | undefined | Promise<CardResult | undefined>;
+
+const toggleRule =
+  (kind: RuleKind): CallbackAction =>
+  (ctx, { request, args }) =>
+    toggleRuleCard(ctx, request, {
+      kind,
+      mode: args[1] === "deny" ? "deny" : "allow",
+      page: parsePage(args[2]),
+      option: args[3],
+    });
+
+const ACTIONS = new Map<string, CallbackAction>([
+  // 任意成员
+  [
+    "join",
+    async (ctx, { groupId, userId, args }) =>
+      toCallbackResult(await joinActivity(ctx, { groupId, userId, code: args[0] ?? "" })),
+  ],
+  [
+    "quit",
+    async (ctx, { groupId, userId, args }) =>
+      toCallbackResult(await quitActivity(ctx, { groupId, userId, code: args[0] ?? "" })),
+  ],
+  ["info", (ctx, { request }) => activityInfoCard(ctx, request)],
+  [
+    "page",
+    (ctx, { groupId, userId, args }) =>
+      activityListCard(ctx, args[0] ?? groupId ?? "", userId, parsePage(args[1])),
+  ],
+  [
+    "subscribe",
+    (ctx, { groupId, userId, args }) =>
+      subscribeCard(ctx, {
+        userId,
+        replyGroupId: groupId,
+        target: args[0],
+        enabled: args[1] === "on" ? true : args[1] === "off" ? false : undefined,
+      }),
+  ],
+  // 管理者：查看
+  ["manage", (ctx, { request }) => activityManageCard(ctx, request)],
+  ["config", (ctx, { request }) => activityConfigCard(ctx, request)],
+  ["preview", (ctx, { request }) => activityPreviewCard(ctx, request)],
+  [
+    "signups",
+    (ctx, { request, args }) =>
+      signupsCard(ctx, request, { page: parsePage(args[1]), full: args[2] === "full" }),
+  ],
+  ["stats", (ctx, { request }) => sendStatsImage(ctx, request)],
+  ["export", (ctx, { request }) => exportSignups(ctx, request)],
+  // 管理者：修改
+  ["set", (ctx, { request, args }) => setFromCard(ctx, request, args[1], args[2])],
+  ["college", toggleRule("college")],
+  ["year", toggleRule("year")],
+  [
+    "bindings",
+    (ctx, { request, args }) => bindingsCard(ctx, request, parsePage(args[1])),
+  ],
+  ["bind", (ctx, { request }) => bindInstructionCard(ctx, request)],
+  [
+    "unbind",
+    (ctx, { request, args }) =>
+      unbindFromCard(ctx, request, args[1], parsePage(args[2])),
+  ],
+  // 管理者：起停与名额
+  ["open", (ctx, { request }) => publishActivity(ctx, request)],
+  [
+    "status",
+    (ctx, { request, args }) =>
+      args[1] === "open" ? publishActivity(ctx, request) : closeActivity(ctx, request),
+  ],
+  ["cancel", (ctx, { request }) => cancelActivity(ctx, request)],
+  ["release", (ctx, { request }) => releaseSlot(ctx, request)],
+  ["resend", (ctx, { request }) => resendActivityCard(ctx, request)],
+]);
+
+/**
+ * 处理一个活动回调。
+ *
+ * 返回 `undefined` 表示「不产生消息」（§B4 群内静默：结果已经私信出去）。
+ */
+export async function activityCallbackCard(
   ctx: ActivityContext,
-): CallbackDefinition[] => [
+  action: string,
+  args: readonly string[],
+  userId: string,
+  groupId?: string,
+): Promise<CardResult | undefined> {
+  if (!isEnabled(ctx)) {
+    return activityDeniedCard("活动模块未启用。");
+  }
+  const handle = ACTIONS.get(action);
+  if (!handle) {
+    return renderResult(
+      {
+        title: "活动操作",
+        lines: [
+          `不认识的按钮动作：${escapeCardText(action) || "（空）"}`,
+          "请重新打开活动卡片再操作。",
+        ],
+        rows: [[activityHelpButton()]],
+      },
+      false,
+    );
+  }
+  const request = { userId, code: args[0], replyGroupId: groupId };
+  return handle(ctx, { request, groupId, userId, args });
+}
+
+function parsePage(raw: string | undefined): number {
+  return Number.parseInt(raw ?? "1", 10) || 1;
+}
+
+export const activityCallbacks = (ctx: ActivityContext): CallbackDefinition[] => [
   {
     namespace: "activity",
     health: "activity",
-    render: async ({ action, args, userId, groupId }) => {
-      // 活动回调：join / quit / info / signups / page / config / preview / open /
-      // cancel / release / resend / status / set / bind / unbind / college / year /
-      // subscribe / stats / export 全部由 AdminCommandService 内部再做一次权限校验。
-      //
-      // §B4：群内报名 / 取消报名是**静默**的（结果只私信），此时返回 undefined 表示
-      // 「这个回调不产生群消息」；renderer 返回 undefined 时 CallbackRouter 只回包。
-      const card = await activityCallbackCard(
-        ctx,
-        action,
-        args,
-        userId,
-        groupId,
-      );
-      return card?.rich;
-    },
+    render: async ({ action, args, userId, groupId }) =>
+      (await activityCallbackCard(ctx, action, args, userId, groupId))?.rich,
   },
 ];

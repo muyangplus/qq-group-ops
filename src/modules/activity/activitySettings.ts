@@ -22,7 +22,7 @@ import {
  * `/activity set` 与「管理后台改活动字段」的**共享解析层**。
  *
  * 为什么单独一个模块：字段解析与两个副作用（名额改到满员要广播「活动已满」、改完私信
- * 已报名 / 候补者）以前只写在 `commands/activityCommands.ts` 里；管理后台要搬这套字段时
+ * 已报名 / 候补者）以前只写在指令层；管理后台要搬这套字段时
  * 再写一遍必然漂移（漏通知、漏广播）。现在两边都从这里拿**同一份字段表 + 同一套解析**，
  * 副作用由各调用层按 `resolveActivitySetting` 返回的标记执行。
  */
@@ -197,6 +197,18 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     notifiesParticipants: true,
   },
 ];
+
+/**
+ * 指令 / 按钮改到这些字段时，给已报名 + 候补私信一次变更通知（去重 + 每日封顶）。
+ *
+ * 按**小写写法**精确匹配：指令层先归一化再查；按钮回调原样传字段名，
+ * 所以配置卡上的「不限截止」（`closeAt`）不触发通知。
+ */
+export const ACTIVITY_NOTIFY_FIELDS: ReadonlySet<string> = new Set(
+  ACTIVITY_SETTING_FIELDS.filter((field) => field.notifiesParticipants).flatMap(
+    (field) => field.aliases,
+  ),
+);
 
 const FIELD_BY_ALIAS = new Map<string, ActivitySettingField>();
 for (const field of ACTIVITY_SETTING_FIELDS) {
@@ -382,7 +394,7 @@ export interface ActivitySettingApplyOptions {
   notify: boolean;
   /** 名额改动后广播一次「活动已满」（指令层的 `announceActivityFull(ctx, id)`）。 */
   announceFull?(activityId: string): Promise<void>;
-  /** 变更私信（指令层的 `voidNotifyActivityChanged(ctx, activity, field)`）。 */
+  /** 变更私信（指令层的 `notifyActivityChanged(ctx, activity, field)`）。 */
   notifyParticipants?(activity: Activity, field: string): void;
 }
 
@@ -429,7 +441,8 @@ export async function applyActivitySettingValue(
   return { ok: true, text: resolved.successText };
 }
 
-/** 当前值的**人话描述**（审计「旧值 → 新值」与界面展示用）。 */export function describeActivitySetting(
+/** 当前值的**人话描述**（审计「旧值 → 新值」与界面展示用）。 */
+export function describeActivitySetting(
   activity: Activity,
   rawField: string,
 ): string {

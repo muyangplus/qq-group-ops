@@ -1,5 +1,3 @@
-import { randomInt } from "node:crypto";
-
 import { getLogger } from "../../kernel/logger.js";
 import { utcNow } from "../../kernel/models.js";
 import { newestFirst } from "../../kernel/ordering.js";
@@ -10,15 +8,10 @@ import type {
 } from "./appealRepository.js";
 import type { PunishmentRecord } from "./punishmentRepository.js";
 import { WriteQueue } from "../../infra/db/writeQueue.js";
-import {
-  reserveGlobalCode,
-  seedGlobalCode,
-  SHORT_CODE_LENGTH,
-} from "../identity/shortCodes.js";
+import { seedGlobalCode } from "../identity/shortCodes.js";
+import { generateRecordCode, normalizeRecordCode } from "./recordCodes.js";
 
 const log = getLogger("appeals");
-
-const MAX_CODE_ATTEMPTS = 20;
 
 export interface AppealOptions {
   repository?: AppealRepository | undefined;
@@ -51,9 +44,7 @@ export class AppealService {
   private readonly repository: AppealRepository | undefined;
   private readonly queue: WriteQueue | undefined;
   private readonly now: () => Date;
-  private readonly random: (max: number) => number;
-  /** 是否注入了自定义随机源（测试夹具）：这类实例不参与全局码池。 */
-  private readonly customRandom: boolean;
+  private readonly randomInt: ((max: number) => number) | undefined;
 
   public constructor(options: AppealOptions = {}) {
     this.repository = options.repository;
@@ -62,8 +53,7 @@ export class AppealService {
         ? (options.queue ?? new WriteQueue())
         : undefined;
     this.now = options.now ?? (() => utcNow());
-    this.random = options.randomInt ?? ((max) => randomInt(max));
-    this.customRandom = options.randomInt !== undefined;
+    this.randomInt = options.randomInt;
   }
 
   public get persistent(): boolean {
@@ -85,7 +75,7 @@ export class AppealService {
   }
 
   public get(code: string | undefined): AppealRecord | undefined {
-    const normalized = normalizeAppealCode(code);
+    const normalized = normalizeRecordCode(code);
     return normalized ? this.appeals.get(normalized) : undefined;
   }
 
@@ -93,19 +83,15 @@ export class AppealService {
     punishmentId: string,
     userId: string,
   ): AppealRecord | undefined {
-    return this.all().find(
-      (appeal) =>
-        appeal.punishmentId === punishmentId &&
-        appeal.userId === userId &&
-        appeal.status === "pending",
+    return this.pendingByPunishment(punishmentId).find(
+      (appeal) => appeal.userId === userId,
     );
   }
 
   /** 某条处罚下所有待处理申诉（卡片调整处罚后统一标记为「已调整」）。 */
   public pendingByPunishment(punishmentId: string): AppealRecord[] {
-    return this.all().filter(
-      (appeal) =>
-        appeal.punishmentId === punishmentId && appeal.status === "pending",
+    return this.listPending().filter(
+      (appeal) => appeal.punishmentId === punishmentId,
     );
   }
 
@@ -147,7 +133,11 @@ export class AppealService {
       return { appeal: updated, updated: true };
     }
     const record: AppealRecord = {
-      appealId: this.generateCode(),
+      appealId: generateRecordCode(
+        "申诉",
+        (code) => this.appeals.has(code),
+        this.randomInt,
+      ),
       punishmentId: input.punishment.recordId,
       groupId: input.punishment.groupId,
       userId: input.userId,
@@ -245,29 +235,4 @@ export class AppealService {
       this.queue?.enqueue("appeal.save", () => this.repository!.save(record));
     }
   }
-
-  private generateCode(): string {
-    for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
-      // 走全局码池（与申请/处罚/活动码不重码）；注入随机源的测试夹具不参与码池
-      const candidate = reserveGlobalCode(
-        SHORT_CODE_LENGTH,
-        this.customRandom ? this.random : undefined,
-      );
-      if (!this.appeals.has(candidate)) {
-        return candidate;
-      }
-    }
-    throw new Error("申诉短码生成失败：连续碰撞，请检查随机源");
-  }
-}
-
-/** `#abc123` / `abc123` → `ABC123`。 */
-export function normalizeAppealCode(code: string | undefined): string | undefined {
-  const trimmed = code?.trim().replace(/^#/u, "").trim();
-  return trimmed && trimmed.length > 0 ? trimmed.toUpperCase() : undefined;
-}
-
-/** 申诉记录展示名 `#ABC123`。 */
-export function appealLabel(appeal: AppealRecord): string {
-  return `#${appeal.appealId}`;
 }

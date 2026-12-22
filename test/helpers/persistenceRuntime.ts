@@ -1,11 +1,11 @@
 import { loadSettings } from "../../src/kernel/config.js";
 import type { Queryable } from "../../src/infra/db/queryable.js";
 import { createRepositories } from "../../src/app/persistence.js";
+import { createRuntime } from "../../src/app/runtime.js";
 import {
-  createRuntime,
   toRuntimeRepositories,
   type Runtime,
-} from "../../src/app/runtime.js";
+} from "../../src/app/runtimeTypes.js";
 
 /**
  * 用真实仓储装配 runtime，生产装配路径的最小测试替身。
