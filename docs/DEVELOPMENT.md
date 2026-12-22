@@ -13,13 +13,13 @@
 | 构建 + 启动 | `pnpm build && pnpm start`（`dist/` 不会自动更新） |
 | 班级索引 | `pnpm class:index`（读 `data/class.json`，输出 JSON + SQLite） |
 | 依赖漏洞审计 | `pnpm check:audit`（`pnpm audit --audit-level=high`；每周 CI 也自动跑，处置流程见 [SECURITY.md](./SECURITY.md)） |
-| 管理前台（首次） | `pnpm web:install`（只装 `web/` 自己那套依赖，根 `pnpm install` 不受影响） |
-| 管理前台开发 | `pnpm web:dev`（默认 http://127.0.0.1:5173，`/api`、`/auth`、`/healthz` 代理到 `ADMIN_API_PROXY`，默认 127.0.0.1:8787） |
-| 管理前台检查 / 构建 | `pnpm web:typecheck`（`vue-tsc`）、`pnpm web:build`（类型检查 + `vite build`，产物 `web/dist`，**不进 `dist/`**） |
-| 管理前台组件测试 | `pnpm web:test`（`web/` 自己的 vitest：jsdom + `@vue/test-utils`，跑 `web/src/**/*.spec.ts`） |
+| 管理后台网页（首次） | `pnpm web:install`（只装 `web/` 自己那套依赖，根 `pnpm install` 不受影响） |
+| 管理后台网页开发 | `pnpm web:dev`（默认 http://127.0.0.1:5173，`/api`、`/auth`、`/healthz` 代理到 `ADMIN_API_PROXY`，默认 127.0.0.1:8787） |
+| 管理后台网页检查 / 构建 | `pnpm web:typecheck`（`vue-tsc`）、`pnpm web:build`（类型检查 + `vite build`，产物 `web/dist`，**不进 `dist/`**） |
+| 管理后台网页组件测试 | `pnpm web:test`（`web/` 自己的 vitest：jsdom + `@vue/test-utils`，跑 `web/src/**/*.spec.ts`） |
 
 > 前端是**独立的一套依赖**：根 `pnpm install` 不装 Vue / Vite，`pnpm web:*` 都走 `pnpm --dir web`。
-> `web/pnpm-workspace.yaml` 是 pnpm 12 的**构建脚本白名单**（只放行 `esbuild`）——
+> `web/pnpm-workspace.yaml` 是 pnpm 的**构建脚本白名单**（只放行 `esbuild`）——
 > 删掉它 `pnpm web:install` 会以 `ERR_PNPM_IGNORED_BUILDS` 失败。
 > **CI 与 CD 都会构建前端**（`pnpm --dir web install` + `pnpm web:test` + `pnpm web:build`）：
 > CI 用来尽早发现前端坏了，CD 是把它跟后端产物一起发布（`dist-deploy/web/dist`）。
@@ -68,18 +68,8 @@ comm -13 /tmp/ex.txt /tmp/real.txt   # 真实配置有、模板没有：
                                      #   核心项则是模板缺说明，补注释
 ```
 
-> `.env` / `data/.env` 里**还留着** 0.29.0 之前写下的热改项键是正常的：升级后第一次启动会把它们
-> 导入系统配置一次（行为不漂移，并私信超管回执），之后删掉这些行即可，见
-> [OPERATIONS.md](./OPERATIONS.md)「配置搬家」。
-> **0.29.0 之后这两份文件已经清过一遍**（本机 `.env` 与仓库里那份 `data/.env`）：热改项行删掉、
-> 值写进库（`platform_settings`，带 `__env_import__:*` 留痕），文件里只留核心项 + 一段
-> 「已搬到系统配置」的说明；`data/.env` 把线上原本的非默认值留在末尾**注释块**里备用。
-> ⚠️ **服务器上那份 `data/.env` 是另一个文件**（线上母本，不进仓库）：它要等 0.29.0 的
-> 导入回执确认之后再按同一口径清，见 [TODO.md](../TODO.md) §4.8。
-> 以后每次升级/换机都按同一口径维护：**核心项三份一起改、热改项一份都不写**。
->
-> 外部贡献者只需要自己的 `.env`：`data/.env` 是**本项目维护者**的线上配置副本，
-> 别人 clone 下来不会有这个文件，忽略即可。
+> 从 0.29.0 之前升级时，旧 `.env` 里的热改项会在第一次启动时自动导入一次，之后可以删掉，见
+> [OPERATIONS.md](./OPERATIONS.md) 的「配置搬家」。`data/.env` 是维护者放线上配置的地方，外部贡献者没有这个文件，忽略即可。
 
 ## 2. 目录结构
 
@@ -149,7 +139,7 @@ test/             commands/ 指令层用例；helpers/ 共享夹具与替身
 
 - 所有指令输出（含错误、用法提示）都必须是卡片：见 [CARD-STANDARD.md](./CARD-STANDARD.md)；
 - 导航 / 查看 / 翻页 / 开关 / 枚举用**回调按钮**（`cb:<namespace>:<action>[:args]`），
-  需要参数或不可逆的动作用**指令按钮**；回调 renderer 必须自己再校验一次权限；
+  需要参数或不可逆的动作用**指令按钮**；回调处理函数必须自己再校验一次权限；
 - 排版硬约束：一行按钮文字合计 ≤12 字、单个 ≤10 字、整盘 ≤5 行；
 - 平台**没有**「更新原卡片」接口：回调后只能主动发新卡，旧卡留在聊天记录；
 - 群里要 @ 到人用 Markdown 卡片里的 `<@!openid>`（真机验证有效）；`@全体成员` 官方不支持。
@@ -182,9 +172,13 @@ test/             commands/ 指令层用例；helpers/ 共享夹具与替身
 - 提交前跑：`tsc --noEmit` + 全量 `vitest` + `test/privacyGuard.test.ts`（禁止真实 QQ号/群号/openid，
   示例只用 `10001` / `654321` / `0123456789ABCDEF0123456789ABCDEF` 这类占位值）；
 - 提交信息用中文 Conventional Commits（`feat(...)`、`fix(...)`、`refactor(...)`、`docs:`），**代码与文档分开提交**；
-- **本地提交之后不推送**（0.29.0 起的口径）：代码与文档照样分开提交，发版时一次性 push ——
-  一次发版只产生 1 次 CI + 1 次 CD；代价是「发版前本地必须自己跑全绿」（详见
-  [CD.md](./CD.md) 的 §8.2 与 [TODO.md](../TODO.md) §2 的 P1）；
+- 改动走 Pull Request：从最新的 `main` 切分支，本地全部检查通过后合并。改了 `web/` 还要跑
+  `pnpm web:typecheck`、`pnpm web:test`、`pnpm web:build`；CI 的触发规则见 [CD.md](./CD.md) 的
+  「CI/CD 触发策略」；
+- 加依赖时注意：CI 用 pnpm 11，会拒绝发布不到一天的版本。先在本地跑
+  `npx pnpm@11 install --frozen-lockfile` 确认能装；
+- 隐私守卫还能检查你自己的真实号码：运行时设置 `PRIVACY_GUARD_IDS=<号码1>,<号码2>`，
+  仓库里出现任何一个都会失败，号码本身不用写进仓库；
 - 版本与变更记录见 [CHANGELOG.md](../CHANGELOG.md)（Keep a Changelog + SemVer），待办见 [TODO.md](../TODO.md)。
 
 ## 8. 文档地图
@@ -196,12 +190,15 @@ test/             commands/ 指令层用例；helpers/ 共享夹具与替身
 | [README.md](../README.md) | 项目定位、技术栈、目标/非目标、权限模型发生变化（保持 ≤250 行，细节放 docs/） |
 | [COMMANDS.md](./COMMANDS.md) | 指令用法、按钮语义、示例输出变化 |
 | [OPERATIONS.md](./OPERATIONS.md) | 部署方式、启动参数、运营流程示例变化 |
-| [CONFIGURATION.md](./CONFIGURATION.md) | 新增 / 修改配置项：**核心项**同时更新 `.env.example`；**热改项**更新「系统配置（热改项）」那张表与 `SETTING_DEFINITIONS` |
+| [CONFIGURATION.md](./CONFIGURATION.md) | 新增 / 修改配置项：**核心项**同时更新 `.env.example`；**热改项**更新「系统配置（热改项，`/config`）」那张表与 `SETTING_DEFINITIONS` |
 | [ARCHITECTURE.md](./ARCHITECTURE.md) | 分层、目录、组件职责变化 |
 | [DECISIONS.md](./DECISIONS.md) | 做了需要留痕的技术取舍（追加 ADR，不修改历史条目） |
 | [CARD-STANDARD.md](./CARD-STANDARD.md) | 卡片交互规范变化 |
 | [ACCEPTANCE.md](./ACCEPTANCE.md) | 新增需要真机验收的交互 |
+| [REAL-MACHINE-RUN.md](./REAL-MACHINE-RUN.md) / [REAL-MACHINE-CHECKLIST.md](./REAL-MACHINE-CHECKLIST.md) | 新增必须在真实环境确认的 R 编号条目 |
 | [SECURITY.md](./SECURITY.md) | 审计频率 / 处置流程 / 依赖升级口径 / 安全例外变化 |
-| [ADMIN-API.md](./ADMIN-API.md) | 管理 API / 管理后台的认证与运行形态、分阶段计划变化 |
+| [ADMIN-API.md](./ADMIN-API.md) | 管理 API 的端点、权限、认证方式变化 |
+| [ADMIN-BACKEND.md](./ADMIN-BACKEND.md) | 后台增减页面，或某个功能是否放进后台有变化 |
+| [CD.md](./CD.md) | 工作流、部署包内容、发布与回滚步骤变化 |
 | [DATA-COMPLIANCE.md](./DATA-COMPLIANCE.md) | 保留期、删除与导出、PIPIA 口径变化 |
 | [ROADMAP.md](./ROADMAP.md) / [TODO.md](../TODO.md) | 计划与已知限制变化 |

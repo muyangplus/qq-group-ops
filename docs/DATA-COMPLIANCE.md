@@ -17,7 +17,7 @@
 | 消息原文 | 0 天 | 默认不保存；本群 `/rules set rawMessageRetentionDays <天数>` 可开启 3–7 天短期保存（只存触发处罚的那条，单行截断 ≤200 字；到期只清原文、保留处罚记录） |
 | 规则命中记录 | 180 天 | 只保存规则 ID、动作、时间和伪匿名用户 ID |
 | 审核记录 | 180 天 | 入群审批、人工处理结果、操作人 |
-| 管理操作日志 | 365 天 | 谁在什么时间对哪个群执行了什么操作 |
+| 管理操作日志 | 180 天 | 谁在什么时间对哪个群执行了什么操作 |
 | 班级 / 专业索引 | 本地文件 | 由 `data/class.json` 生成；只含班级名单与专业信息，**不含姓名**，且已被 `.gitignore` 排除 |
 | 推送订阅 | 长期 | 只存 userId 与订阅范围（`__all__` 或群 openid），取消订阅即删除 |
 | 推送投递记录 | 180 天 | 只存 (群, 申请, userId) 与投递状态，不含消息原文，用于去重与排查 |
@@ -26,21 +26,22 @@
 | 活动扩展配置 | 长期 | `activity_details`：短码、展示群号、链接、学院/年级限制，不含个人信息 |
 | 聚合统计 | 长期 | 不包含可识别个人的原文 |
 
-以上均通过环境变量配置，生产环境必须显式设置。
+180 天这一档由热改项 `auditLogRetentionDays` 控制，消息原文由 `rawMessageRetentionDays` 控制，用 `/config` 或后台「配置」页修改（见 [CONFIGURATION.md](./CONFIGURATION.md)）。
+没人处理的入群申请另有有效期，默认 7 天，到期自动标记为过期。
 
 ## 持久化与内存缓存
 
 默认使用 SQLite 文件（`data/qq-group-ops.db`），也可以切换到 PostgreSQL。绑定关系、权限、审计记录、入群申请、群配置（含扩展键值配置）、全量消息模式、活动报名、入群推送订阅/投递记录与短码映射都会落库。当前实现采用「内存缓存 + 写穿透」：
 
-- 启动时会把审计记录和入群申请**全量载入内存**；`RetentionService` 会在启动时以及每 24 小时按 `AUDIT_LOG_RETENTION_DAYS` 清理过期审计记录、已审批申请与推送投递记录（待审批申请保留），内存缓存与数据库同步清理；
+- 启动时会把审计记录和入群申请**全量载入内存**；`RetentionService` 会在启动时以及每 24 小时按 `auditLogRetentionDays` 清理过期审计记录、已审批申请与推送投递记录（待审批申请保留），内存缓存与数据库同步清理；
 - 写入在回复用户前和进程退出前落库，正常重启不会丢失数据；进程被强杀（SIGKILL）时最多丢失尚未落库的极少量写入；
 - `DATABASE_URL=memory` 时为纯内存模式，重启即丢失全部状态，只适合本地调试；
-- 消息原文默认不落库；本群开启 `rawMessageRetentionDays > 0` 时，`punishment_records.message_excerpt` 会保存**触发处罚的那条消息**（单行 + 截断 ≤200 字，只在私信卡片展示），`RAW_MESSAGE_RETENTION_DAYS` 到期由 `RetentionService` 清空该列（处罚记录本身按审计保留期保留）。
+- 消息原文默认不落库；本群开启 `rawMessageRetentionDays > 0` 时，`punishment_records.message_excerpt` 会保存**触发处罚的那条消息**（单行 + 截断 ≤200 字，只在私信卡片展示），到期由 `RetentionService` 清空该列（处罚记录本身按审计保留期保留）。
 
 SQLite 场景的额外注意事项：
 
 - `data/` 目录包含用户与群的绑定关系、审计记录等个人信息，不要提交到 Git，也不要放到共享目录；
-- 备份前建议先停进程（WAL 模式下冷拷贝才安全），或使用 `sqlite3 data/qq-group-ops.db ".backup 'backup.db'"`；
+- 备份用 `VACUUM INTO`，不用停进程，命令见 [OPERATIONS.md](./OPERATIONS.md) 的备份一节；直接复制文件则必须先停进程；
 - 删除个人信息时，需要同时清理 SQLite 主文件和 `-wal` / `-shm` 文件，或执行 `VACUUM` 后确认数据不可恢复。
 
 ## 告知与同意
@@ -66,7 +67,7 @@ SQLite 场景的额外注意事项：
 - 全链路 HTTPS。
 - 数据库不暴露公网。
 - 数据库备份加密。
-- 管理后台登录鉴权、限流、IP 白名单或 2FA。
+- 管理后台自带登录鉴权和限流；对外开放时再加 IP 白名单。
 - 管理员操作审计。
 - 密钥通过环境变量或 Docker secrets 注入，不提交到 Git。
 

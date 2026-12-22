@@ -18,12 +18,12 @@
 - 不要提交 `.env`、AppID/Token、数据库密码等敏感信息。
 - 不要在 Issue、日志或测试数据中出现真实群号、QQ 号和聊天原文。
 - 生产环境使用环境变量或 Docker secrets 注入密钥。
-- 建议对管理后台启用 HTTPS、登录鉴权、限流和 2FA。
+- 管理后台自带登录鉴权和限流；对外开放时请放在 HTTPS 反向代理之后，并考虑限制来源 IP。
 
 ## 数据处理
 
 - 默认不保存消息原文。
-- 开启原文保留（`RAW_MESSAGE_RETENTION_DAYS` / `/rules set rawMessageRetentionDays`）后，只保存**触发处罚的那条消息**
+- 开启原文保留（热改项 `rawMessageRetentionDays`，或单群 `/rules set rawMessageRetentionDays`）后，只保存**触发处罚的那条消息**
   的截断片段（单行 ≤200 字），且只在**私信**卡片里展示：群内的「处罚通知」卡既不写命中的具体关键词/正则，
   也不带原文；到期只清原文、保留处罚记录。
 - 如需保存原文，必须配置过期时间并评估合规风险。
