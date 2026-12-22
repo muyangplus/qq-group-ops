@@ -86,7 +86,7 @@ export function createDeployment(
  * 「半传 / 自证不过」这类是**坏消息**，正文里把「被拒绝、运行中的机器人不受影响」
  * 写清楚，免得超管以为已经上线了。
  */
-function deployNoticeCard(notice: InstallNotice): RichMessage {
+export function deployNoticeCard(notice: InstallNotice): RichMessage {
   // 「发现新版本」多一行按钮：与逐文件模式**共用同一对回调**（`cb:deploy:cancel` /
   // `cb:deploy:now`），由 `combineDeployControls` 路由到真正有等待项的那个控制面。
   const rows: CardButton[][] =
@@ -100,7 +100,7 @@ function deployNoticeCard(notice: InstallNotice): RichMessage {
             },
             {
               id: "now",
-              label: "立即应用并重启",
+              label: "立即应用",
               callbackData: encodeCallback("deploy", "now"),
             },
           ],
