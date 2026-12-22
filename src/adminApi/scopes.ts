@@ -115,6 +115,9 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "GET", url: "/api/punishments", scope: "read:punish" },
   { method: "GET", url: "/api/blacklist", scope: "read:blacklist" },
   { method: "GET", url: "/api/appeals", scope: "read:appeal" },
+  // 一次给出申请、处罚、申诉、黑名单和审计：只给单个域的令牌不能用
+  { method: "GET", url: "/api/people", scope: "read" },
+  { method: "GET", url: "/api/people/:userId", scope: "read" },
   { method: "GET", url: "/api/aliases", scope: "read:alias" },
   { method: "GET", url: "/api/reports", scope: "read:reports" },
   { method: "GET", url: "/api/reports/export.csv", scope: "read:reports" },

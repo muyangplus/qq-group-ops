@@ -21,6 +21,9 @@ export const router = createRouter({
     { path: "/punishments", name: "punishments", meta: { title: "处罚" }, component: () => import("@/views/PunishmentsView.vue") },
     { path: "/blacklist", name: "blacklist", meta: { title: "黑名单" }, component: () => import("@/views/BlacklistView.vue") },
     { path: "/appeals", name: "appeals", meta: { title: "申诉" }, component: () => import("@/views/AppealsView.vue") },
+    // 查人：一个人的申请、处罚、申诉、黑名单、审计放在一页
+    { path: "/people", name: "people", meta: { title: "查人" }, props: (to) => ({ q: String(to.query["q"] ?? "") }), component: () => import("@/views/PeopleView.vue") },
+    { path: "/people/:userId", name: "person", meta: { title: "个人记录" }, props: true, component: () => import("@/views/PersonView.vue") },
     { path: "/deliveries", name: "deliveries", meta: { title: "投递记录" }, component: () => import("@/views/DeliveriesView.vue") },
     { path: "/notify", name: "notify", meta: { title: "通知" }, component: () => import("@/views/NotifyView.vue") },
     { path: "/rules", name: "rules", meta: { title: "群规则" }, component: () => import("@/views/RulesView.vue") },

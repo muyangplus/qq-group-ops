@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { onMounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, ref, useTemplateRef } from "vue";
 
 import { adminApi, type AdminApiPendingItem } from "@/api/admin";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import PersonLink from "@/components/PersonLink.vue";
 import PersonLine from "@/components/PersonLine.vue";
 import QueueBoard from "@/components/QueueBoard.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
+import { errorText } from "@/lib/errors";
 import { formatAgo, formatDateTime } from "@/lib/format";
 import { useQueueStore } from "@/stores/queue";
 import { useScopeStore } from "@/stores/scope";
@@ -35,7 +37,7 @@ import JoinDecision from "@/views/pending/JoinDecision.vue";
 
 const session = useSessionStore();
 const queue = useQueueStore();
-const { groupIds } = useGroupScope();
+const { groupIds, groupLabel } = useGroupScope();
 /** 默认看全部群；在别的页选过群就接着看那个群。 */
 const groupFilter = ref(useScopeStore().initial(groupIds.value, ""));
 
@@ -92,18 +94,40 @@ function canSync(groupId: string): boolean {
 
 const { pending: syncing, run: runSync } = useTask(fail);
 
-/** 同步是**群维度**的：没有「全部群」同步，所以必须先选一个具体群。 */
+/** 要同步的群：选了群就只同步它；看的是「全部群」就把自己够格的群都同步一遍。 */
+const syncTargets = computed(() =>
+  (groupFilter.value === "" ? groupIds.value : [groupFilter.value]).filter(canSync),
+);
+const synced = ref(0);
+
+/** 接口一次只收一个群，所以逐个来；有的群失败不耽误其余的，最后一起说明。 */
 async function sync(): Promise<void> {
-  const group = groupFilter.value;
-  if (group === "") {
-    fail("请先选择一个群：同步官方队列是群维度的，没有「全部群」同步。");
-    return;
-  }
+  const targets = syncTargets.value;
+  synced.value = 0;
+  notice.value = error.value = "";
   await runSync(async () => {
-    const result = await adminApi.syncJoinRequests(group);
-    notice.value = result.message;
+    const messages: string[] = [];
+    const failures: string[] = [];
+    for (const group of targets) {
+      try {
+        messages.push((await adminApi.syncJoinRequests(group)).message);
+      } catch (cause) {
+        const name = targets.length > 1 ? `群 ${groupLabel(group)}：` : "";
+        failures.push(`${name}${errorText(cause)}`);
+      }
+      synced.value += 1;
+    }
     void queue.refresh();
     await load();
+    notice.value =
+      targets.length === 1
+        ? (messages[0] ?? "")
+        : messages.length > 0
+          ? `已从 QQ 同步 ${messages.length} 个群。`
+          : "";
+    if (failures.length > 0) {
+      fail(failures.join("；"));
+    }
   });
 }
 </script>
@@ -118,26 +142,30 @@ async function sync(): Promise<void> {
         empty-label="全部群"
         @change="search"
       />
-      <!-- 同步是群维度、不存在「全部群」：必须先选一个具体群，且本群要够 120 -->
+      <!-- 同步是「本群 120 起」的写：一个够格的群都没有就点不了 -->
       <button
         type="button"
         class="link"
-        :disabled="syncing || groupFilter === '' || !canSync(groupFilter)"
+        :disabled="syncing || syncTargets.length === 0"
         :title="
-          groupFilter === ''
-            ? '先选一个群，再从 QQ 拉取这个群的申请'
-            : canSync(groupFilter)
-              ? '从 QQ 拉一次最新的申请（重复点没有副作用）'
-              : '需要该群的审核员（120）'
+          syncTargets.length > 0
+            ? '从 QQ 拉一次最新的申请（重复点没有副作用）'
+            : '需要该群的审核员（120）'
         "
         @click="sync"
       >
-        {{ syncing ? "同步中…" : "从 QQ 同步" }}
+        {{
+          !syncing
+            ? "从 QQ 同步"
+            : syncTargets.length > 1
+              ? `同步中 ${synced}/${syncTargets.length}`
+              : "同步中…"
+        }}
       </button>
       <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
       <template #help>
         <p>查看需要本群审核员（120），通过或拒绝需要本群群管理员（130）。</p>
-        <p>「从 QQ 同步」会拉一次官方队列，一次只能同步一个群，所以要先选群。</p>
+        <p>「从 QQ 同步」会拉一次最新的申请：选了群只同步那个群，没选就把你管的群都同步一遍。</p>
         <p>
           资料里的学号只显示头尾几位；完整学号只在活动的完整名单里导出（需要群管理员，会记入审计）。
         </p>
@@ -178,6 +206,9 @@ async function sync(): Promise<void> {
           <li v-for="tag in profileTags(item)" :key="tag" class="chip">{{ tag }}</li>
           <li v-if="!item.profile" class="chip hint">没填资料</li>
         </ul>
+        <p class="muted-text">
+          <PersonLink :user-id="item.userId">看这个人以前的记录</PersonLink>
+        </p>
       </template>
       <template #actions="{ item, keys }">
         <JoinActions :item="item" :keys="keys" @approve="approve(item)" @reject="reject(item)" />

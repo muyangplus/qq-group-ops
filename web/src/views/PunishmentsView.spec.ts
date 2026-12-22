@@ -57,7 +57,7 @@ async function click(wrapper: VueWrapper, text: string): Promise<void> {
 }
 
 describe("PunishmentsView", () => {
-  it("改禁言时长：非整数秒在弹窗里拦住，改对后才发请求，回执带连带通过的申诉数", async () => {
+  it("改禁言时长：没选或不是整数在弹窗里拦住，改对后才发请求，回执带连带通过的申诉数", async () => {
     signIn(0, 120);
     const fetch = stub();
     const wrapper = mount(PunishmentsView);
@@ -66,12 +66,18 @@ describe("PunishmentsView", () => {
     expect(fetch.call(0)?.path).toBe("/api/punishments?page=1&pageSize=30&group=g1");
 
     await click(wrapper, "改禁言时长");
-    await wrapper.get("#punish-seconds").setValue("10 分钟");
+    // 什么都没选就确认：不能当成 0（= 解除禁言）发出去
     await click(wrapper, "确认修改");
-    expect(wrapper.get("dialog .error").text()).toContain("请填整数秒");
+    expect(wrapper.get("dialog .error").text()).toContain("先选禁言多久");
+    await wrapper.get("#punish-seconds").setValue("十分钟");
+    await click(wrapper, "确认修改");
+    expect(wrapper.get("dialog .error").text()).toContain("时长要填整数");
     expect(fetch.calls).toHaveLength(1);
 
-    await wrapper.get("#punish-seconds").setValue("600");
+    // 常用时长点一下就填好，数字框跟着变；也可以接着改
+    await click(wrapper, "1 小时");
+    expect((wrapper.get("#punish-seconds").element as HTMLInputElement).value).toBe("1");
+    await click(wrapper, "10 分钟");
     await click(wrapper, "确认修改");
     expect(fetch.call(1)).toMatchObject({
       method: "POST",

@@ -43,6 +43,7 @@ const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
       { name: "appeal", route: "appeals", label: "申诉", count: queue.appeals },
       { name: "punish", route: "punishments", label: "处罚" },
       { name: "blacklist", label: "黑名单" },
+      { name: "people", label: "查人" },
     ],
   },
   {

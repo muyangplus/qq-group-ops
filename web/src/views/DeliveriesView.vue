@@ -109,7 +109,7 @@ onMounted(load);
       label="投递记录"
       compact
     >
-      <RecordRow :user-id="item.userId" :person="item.recipient">
+      <RecordRow :link="false" :user-id="item.userId" :person="item.recipient">
         <StatusBadge kind="delivery" :value="item.status" />
         <!-- 降级 / 失败的原因就在说明里 -->
         <template v-if="item.detail" #text>{{ item.detail }}</template>

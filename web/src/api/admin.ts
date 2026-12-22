@@ -5,6 +5,7 @@ import { auditApi } from "@/api/admin/audit";
 import { joinApi } from "@/api/admin/join";
 import { notifyApi } from "@/api/admin/notify";
 import { opsApi } from "@/api/admin/ops";
+import { peopleApi } from "@/api/admin/people";
 import { reportsApi } from "@/api/admin/reports";
 import { rulesApi } from "@/api/admin/rules";
 import { sanctionsApi } from "@/api/admin/sanctions";
@@ -17,6 +18,7 @@ export type * from "@/api/admin/audit";
 export type * from "@/api/admin/join";
 export type * from "@/api/admin/notify";
 export type * from "@/api/admin/ops";
+export type * from "@/api/admin/people";
 export type * from "@/api/admin/reports";
 export type * from "@/api/admin/rules";
 export type * from "@/api/admin/sanctions";
@@ -37,6 +39,7 @@ export const adminApi = {
   ...joinApi,
   ...notifyApi,
   ...opsApi,
+  ...peopleApi,
   ...reportsApi,
   ...rulesApi,
   ...sanctionsApi,

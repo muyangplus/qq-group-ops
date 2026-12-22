@@ -83,6 +83,11 @@ export interface AdminApiAppealItem {
   code: string;
   punishmentId: string;
   punishmentCode: string;
+  /** 当时的处罚；记录已被清理时缺省。 */
+  punishment?: Pick<
+    AdminApiPunishmentItem,
+    "actions" | "ruleReason" | "messageExcerpt" | "status" | "createdAt"
+  >;
   groupId: string;
   group: AdminApiEntityRef;
   userId: string;

@@ -706,7 +706,8 @@
     text-align: left;
   }
 
-  button.chip.pick:hover {
+  button.chip.pick:hover,
+  button.chip.pick[aria-pressed="true"] {
     background: var(--brand-soft);
     color: var(--brand);
   }
@@ -926,6 +927,19 @@
 
   .record-title {
     @apply flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15px] leading-snug;
+  }
+
+  .person-link {
+    color: inherit;
+  }
+
+  .person-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .muted-text .person-link {
+    color: var(--brand);
   }
 
   .record-text {

@@ -6,6 +6,7 @@ import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import PersonLink from "@/components/PersonLink.vue";
 import PersonLine from "@/components/PersonLine.vue";
 import QueueBoard from "@/components/QueueBoard.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
@@ -17,6 +18,7 @@ import { formatAgo, formatDateTime, orDash } from "@/lib/format";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
 import AppealActions from "@/views/appeals/AppealActions.vue";
 import AppealDecision from "@/views/appeals/AppealDecision.vue";
+import AppealPunishment from "@/views/appeals/AppealPunishment.vue";
 
 /**
  * 申诉队列（列表 + 复核）。
@@ -165,10 +167,12 @@ async function onDone(message: string): Promise<void> {
         <span :class="{ hint: !item.reason }">{{ item.reason || "没有填写理由" }}</span>
       </template>
       <template #extra="{ item }">
+        <AppealPunishment :item="item" />
         <p class="muted-text">
           针对处罚 <code>{{ item.punishmentCode }}</code>，{{ formatAgo(item.createdAt) }}提交<template
             v-if="item.reviewer"
-          >，由 <EntityLabel :entity="item.reviewer" :fallback="item.reviewerId" :details="false" /> 处理</template>
+          >，由 <EntityLabel :entity="item.reviewer" :fallback="item.reviewerId" :details="false" /> 处理</template>。
+          <PersonLink :user-id="item.userId">全部记录</PersonLink>
         </p>
       </template>
       <!-- 只有待处理的才有复核按钮：已处理的不给（后端也会回「已经处理过了」） -->

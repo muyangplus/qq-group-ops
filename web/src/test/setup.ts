@@ -1,3 +1,8 @@
+import { config, RouterLinkStub } from "@vue/test-utils";
+
+/** 单独挂一个页面时没有路由，链接用替身；测路由本身的用例自己传 `stubs: { RouterLink: false }`。 */
+config.global.stubs = { RouterLink: RouterLinkStub };
+
 /**
  * 组件测试的全局 setup（P2「前端组件测试底座」）。
  *

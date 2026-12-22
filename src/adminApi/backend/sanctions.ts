@@ -7,6 +7,7 @@ import type { PunishmentService } from "../../modules/sanctions/punishments.js";
 import type {
   AdminApiAppealItem,
   AdminApiPunishmentItem,
+  AdminApiSanctionsFilter,
   AdminApiSanctionsReaders,
   AdminApiSanctionsWriters,
 } from "../contract/index.js";
@@ -61,11 +62,23 @@ export function createSanctionsBackend(
       (now().getTime() - record.createdAt.getTime()) / 60_000,
     );
     const remaining = holdMinutes - elapsedMinutes;
+    const punishment = deps.punishments?.get(record.punishmentId);
     return {
       appealId: record.appealId,
       code: codeOf(record.appealId),
       punishmentId: record.punishmentId,
       punishmentCode: codeOf(record.punishmentId),
+      ...(punishment !== undefined
+        ? {
+            punishment: {
+              actions: punishmentActionsLabel(punishment.actions),
+              ruleReason: punishment.ruleReason,
+              messageExcerpt: punishment.messageExcerpt,
+              status: punishment.status,
+              createdAt: punishment.createdAt.toISOString(),
+            },
+          }
+        : {}),
       groupId: record.groupId,
       group: entities.group(record.groupId),
       userId: record.userId,
@@ -151,18 +164,17 @@ export function createSanctionsBackend(
   };
 
   /** 符合条件的处罚记录（新 → 旧）。 */
-  const selectPunishments = (options: {
-    group?: string | undefined;
-    status?: string | undefined;
-  }): PunishmentRecord[] => {
+  const selectPunishments = (options: AdminApiSanctionsFilter): PunishmentRecord[] => {
     const service = requirePunishments();
     const records =
       options.group === undefined
         ? service.listAll()
         : service.listByGroup(options.group, Number.MAX_SAFE_INTEGER);
-    return options.status === undefined
-      ? records
-      : records.filter((record) => record.status === options.status);
+    return records.filter(
+      (record) =>
+        (options.status === undefined || record.status === options.status) &&
+        (options.userId === undefined || record.userId === options.userId),
+    );
   };
 
   return {
@@ -179,7 +191,8 @@ export function createSanctionsBackend(
         .listAll()
         .filter(
           (record) =>
-            options.group === undefined || record.groupId === options.group,
+            (options.group === undefined || record.groupId === options.group) &&
+            (options.userId === undefined || record.userId === options.userId),
         );
       const filtered =
         options.status === undefined

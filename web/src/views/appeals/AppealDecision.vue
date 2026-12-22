@@ -21,6 +21,13 @@ const emit = defineEmits<{ done: [message: string]; failed: [text: string] }>();
 
 const queue = useQueueStore();
 
+/** 点一下就填进理由框，还能接着改。 */
+const REASONS = [
+  "处罚依据清楚，维持原处罚",
+  "多次违规，维持原处罚",
+  "没有说明具体情况，请补充后重新申诉",
+];
+
 /** 通过 / 驳回各一个确认弹窗：驳回要填理由、通过不用，所以不共用状态。 */
 const approveTarget = ref<AdminApiAppealItem | null>(null);
 const rejectTarget = ref<AdminApiAppealItem | null>(null);
@@ -119,8 +126,19 @@ async function confirmReject(): Promise<void> {
         v-model="rejectNote"
         type="text"
         maxlength="200"
-        placeholder="例如：材料不完整，请补充后重新申诉"
+        placeholder="可以自己写，也可以点下面的"
       />
+      <div class="chips">
+        <button
+          v-for="reason in REASONS"
+          :key="reason"
+          type="button"
+          class="chip pick"
+          @click="rejectNote = reason"
+        >
+          {{ reason }}
+        </button>
+      </div>
     </template>
   </ModalDialog>
 </template>

@@ -73,11 +73,12 @@ export class ReadScope {
 
   /** 列表裁剪：平台超管看全部，其余人只留自己够审核员（120）的群。 */
   public visible<T extends { groupId: string }>(items: readonly T[]): readonly T[] {
-    return this.platform
-      ? items
-      : items.filter(
-          (item) => this.levelIn(item.groupId) >= PermissionLevel.Moderator,
-        );
+    return this.platform ? items : items.filter((item) => this.canSee(item.groupId));
+  }
+
+  /** 能不能看这个群的记录：平台超管都能，其余人要本群审核员（120）。 */
+  public canSee(groupId: string): boolean {
+    return this.platform || this.levelIn(groupId) >= PermissionLevel.Moderator;
   }
 
   private levelIn(groupId: string): number {

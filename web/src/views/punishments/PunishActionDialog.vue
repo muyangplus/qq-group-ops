@@ -2,11 +2,14 @@
 import { computed, ref, watch } from "vue";
 
 import { adminApi } from "@/api/admin";
+import DurationInput from "@/components/DurationInput.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import { useTask } from "@/composables/useTask";
+import { readableActions } from "@/lib/duration";
 import { orDash } from "@/lib/format";
 import {
+  MUTE_PRESETS,
   buildPunishBody,
   punishDialogTexts,
   punishNotice,
@@ -32,7 +35,7 @@ const emit = defineEmits<{
 
 /** 解除说明 / 拉黑理由：同一个输入框，按动作决定塞进 `note` 还是 `reason`。 */
 const note = ref("");
-/** 禁言时长用**字符串**存：非数字 / 负数要在弹窗里就拦住。 */
+/** 禁言秒数用**字符串**存：没选、非数字、负数要在弹窗里就拦住。 */
 const secondsInput = ref("");
 /** 弹窗内的输入错误；服务端错误走页面级 `failed`，两者不混。 */
 const inputError = ref("");
@@ -48,8 +51,8 @@ watch(
       return;
     }
     note.value = "";
-    // 禁言默认 0：最常用的顺手操作是「解除禁言」，要加时长自己改
-    secondsInput.value = target.action === "mute" ? "0" : "";
+    // 不替人选时长：默认填 0 会让直接点确认的人误解除禁言
+    secondsInput.value = "";
     inputError.value = "";
   },
 );
@@ -102,7 +105,11 @@ async function confirmAction(): Promise<void> {
         />
         · 处罚短码 <code>{{ target.record.code }}</code>
       </p>
-      <p class="hint">当前记录动作：{{ orDash(target.record.actions) }}</p>
+      <p class="hint">
+        当时的处罚：{{ orDash(readableActions(target.record.actions)) }}<template
+          v-if="target.record.ruleReason"
+        >，原因：{{ target.record.ruleReason }}</template>
+      </p>
 
       <template v-if="target.action === 'release'">
         <p class="hint">
@@ -115,17 +122,22 @@ async function confirmAction(): Promise<void> {
 
       <template v-else-if="target.action === 'mute'">
         <p class="hint">
-          填整数秒，<b>0 = 解除禁言</b>；填了就是新的禁言时长（与机器人
-          <code>/punish mute</code> 同一套）。
+          从现在起重新算。选好后点「确认修改」才生效。
         </p>
-        <label for="punish-seconds">禁言时长（秒）</label>
-        <input
-          id="punish-seconds"
-          v-model="secondsInput"
-          type="text"
-          inputmode="numeric"
-          placeholder="例如 600；0 = 解除禁言"
-        />
+        <div class="chips">
+          <button
+            v-for="preset in MUTE_PRESETS"
+            :key="preset.seconds"
+            type="button"
+            class="chip pick"
+            :aria-pressed="secondsInput === String(preset.seconds)"
+            @click="secondsInput = String(preset.seconds)"
+          >
+            {{ preset.label }}
+          </button>
+        </div>
+        <label for="punish-seconds">或者自己填</label>
+        <DurationInput id="punish-seconds" v-model="secondsInput" />
       </template>
 
       <template v-else-if="target.action === 'kick'">
@@ -149,7 +161,7 @@ async function confirmAction(): Promise<void> {
 
       <p v-if="inputError" class="error">{{ inputError }}</p>
       <p class="hint">
-        成功后会自动把该处罚下「待处理」的申诉判定为已通过，并连同通知一起走指令层同一条通道。
+        如果对方正在对这条处罚申诉，申诉会一起判为已通过。
       </p>
     </template>
   </ModalDialog>

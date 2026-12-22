@@ -26,6 +26,7 @@ const NAV_ROUTES = [
   "appeals",
   "punishments",
   "blacklist",
+  "people",
   "rules",
   "activities",
   "announcements",
