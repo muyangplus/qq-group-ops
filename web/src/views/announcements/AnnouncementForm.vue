@@ -90,7 +90,6 @@ defineExpose({ focus });
 .form {
   display: grid;
   gap: 14px;
-  max-width: 760px;
   margin-top: 12px;
 }
 
