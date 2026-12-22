@@ -298,8 +298,10 @@ export class ModerationNotifier {
   public punishmentCard(
     record: PunishmentRecord,
     recipientId: string,
+    inGroup = false,
   ): RichMessage {
     return buildPunishmentNoticeCard({
+      inGroup,
       groupLabel: this.groupLabel(record.groupId),
       userLabel: this.userLabel(record.userId),
       recordId: record.recordId,

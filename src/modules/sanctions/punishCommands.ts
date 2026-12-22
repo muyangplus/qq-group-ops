@@ -72,7 +72,7 @@ export async function handlePunish(
     ? undefined
     : punishments.get(parts[1]);
   if (direct) {
-    return punishDetailCard(ctx, direct, userId);
+    return punishDetailCard(ctx, direct, userId, groupId !== undefined);
   }
 
   const record = punishments.get(parts[2]);
@@ -103,7 +103,13 @@ export async function handlePunish(
   if (!outcome) {
     return failure("未找到该处罚记录。");
   }
-  return receiptCard(ctx, outcome.record, outcome.title, outcome.text);
+  return receiptCard(
+    ctx,
+    outcome.record,
+    outcome.title,
+    outcome.text,
+    groupId !== undefined,
+  );
 }
 
 /** 指令动作词 + 短码后面的参数 → 调整动作。 */
@@ -145,13 +151,14 @@ function parseAdjustment(
 /**
  * `cb:punish:*` 回调入口。
  *
- * 每次点击都**重新鉴权**（不能信按钮），结果卡发回点击所在会话。
+ * 每次点击都**重新鉴权**（不能信按钮），结果卡发回点击所在会话（`replyGroupId`，私信为空）。
  */
 export async function punishCallbackCard(
   ctx: SanctionsContext,
   action: string,
   args: readonly string[],
   userId: string,
+  replyGroupId?: string,
 ): Promise<CardResult | undefined> {
   const punishments = ctx.punishments;
   if (!punishments) {
@@ -183,7 +190,7 @@ export async function punishCallbackCard(
     return noticeCard(denied);
   }
   if (action === "view") {
-    return punishDetailCard(ctx, record, userId);
+    return punishDetailCard(ctx, record, userId, replyGroupId !== undefined);
   }
   if (action === "mute") {
     return muteOptionsCard(ctx, record);
@@ -204,7 +211,14 @@ export async function punishCallbackCard(
     adjustment,
   );
   return (
-    outcome && receiptCard(ctx, outcome.record, outcome.title, outcome.text)
+    outcome &&
+    receiptCard(
+      ctx,
+      outcome.record,
+      outcome.title,
+      outcome.text,
+      replyGroupId !== undefined,
+    )
   );
 }
 

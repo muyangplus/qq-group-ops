@@ -7,7 +7,7 @@ import {
 } from "../../bot/commandKit.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import { PermissionLevel } from "../../kernel/enums.js";
-import { describePunishmentActions, excerptLines } from "./cardParts.js";
+import { describePunishmentActions, excerptLines, ruleLine } from "./cardParts.js";
 import type { SanctionsContext } from "./context.js";
 import {
   buildModerationReceipt,
@@ -45,21 +45,22 @@ export function punishDenial(
     : "权限不足：处罚管理需要审核员或以上权限。";
 }
 
-/** 处罚详情卡（复用处罚通知卡：正文 + 全部调整按钮）。 */
+/** 处罚详情卡（复用处罚通知卡：正文 + 全部调整按钮）。`inGroup` = 会发到群里，不带规则与原文。 */
 export function punishDetailCard(
   ctx: SanctionsContext,
   record: PunishmentRecord,
   viewerId: string,
+  inGroup: boolean,
 ): CardResult {
   const denied = punishDenial(ctx, record.groupId, viewerId);
   if (denied) {
     return { ...cardFromText("处罚详情", denied), ok: false };
   }
   return okCard(
-    ctx.moderationNotifier?.punishmentCard(record, viewerId) ??
+    ctx.moderationNotifier?.punishmentCard(record, viewerId, inGroup) ??
       renderCard({
         title: "处罚详情",
-        lines: detailLines(ctx, record),
+        lines: detailLines(ctx, record, inGroup),
         rows: [
           [
             viewButton(
@@ -144,17 +145,18 @@ export function muteOptionsCard(
   );
 }
 
-/** 调整处罚后的回执卡：结果 + 最新的处罚详情。 */
+/** 调整处罚后的回执卡：结果 + 最新的处罚详情。`inGroup` 同 {@link punishDetailCard}。 */
 export function receiptCard(
   ctx: SanctionsContext,
   record: PunishmentRecord,
   title: string,
   text: string,
+  inGroup: boolean,
 ): CardResult {
   return okCard(
     buildModerationReceipt({
       title,
-      lines: [text, ...detailLines(ctx, record)],
+      lines: [text, ...detailLines(ctx, record, inGroup)],
       recordId: record.recordId,
       withButtons: ctx.moderationNotifier?.keyboardAvailable ?? true,
     }),
@@ -164,14 +166,15 @@ export function receiptCard(
 function detailLines(
   ctx: SanctionsContext,
   record: PunishmentRecord,
+  inGroup: boolean,
 ): string[] {
   const notifier = ctx.moderationNotifier;
   return [
-    ...excerptLines(record.messageExcerpt),
+    ...(inGroup ? [] : excerptLines(record.messageExcerpt)),
     `**记录**：#${record.recordId}`,
     `**群**：${notifier?.groupLabelOf(record.groupId) ?? ctx.helpers.groupLabel(record.groupId)}`,
     `**当事人**：${notifier?.userLabelOf(record.userId) ?? ctx.helpers.displayUser(record.userId)}`,
-    `**命中规则**：${record.ruleReason || "（关键词）"}`,
+    ruleLine(record, inGroup),
     `**动作**：${describePunishmentActions(record.actions)}`,
     `**状态**：${statusLabel(record)}`,
     ...(record.detail ? [`**执行结果**：${record.detail}`] : []),

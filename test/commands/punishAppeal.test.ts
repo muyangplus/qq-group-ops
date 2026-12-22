@@ -82,7 +82,8 @@ describe("CommandService · blacklist / punish / appeal", () => {
     expect(listed.text).toContain(`#${record.recordId}`);
     expect(listed.text).toContain("10001");
 
-    const detail = await service.handle("g1", "mod", `/punish #${record.recordId}`);
+    // 规则与原文只在私信里展示
+    const detail = await service.handle(undefined, "mod", `/punish #${record.recordId}`);
     expect(detail.ok).toBe(true);
     expect(detail.text).toContain("广告");
     // 原文只渲染一次（标题下第一段的引用段落），且后面的字段没被吞进引用
@@ -311,5 +312,42 @@ describe("CommandService · blacklist / punish / appeal", () => {
     expect(retried?.text).toContain("申诉已通过");
     expect(appeals.get(appeal.appealId)?.status).toBe("accepted");
     expect(punishments.get(record.recordId)?.status).toBe("released");
+  });
+
+  it("shows the matched rule and the excerpt only in DMs", async () => {
+    const reveal = (card: { text: string; rich?: { markdown: string } | undefined } | undefined) =>
+      `${card?.text}${card?.rich?.markdown}`;
+    const open = async (groupId: string | undefined) => {
+      const record = await punishments.create({
+        groupId: "g1",
+        userId: "u3",
+        ruleReason: "命中关键词：代刷",
+        messageExcerpt: "找我代刷",
+        actions: {
+          recalled: true,
+          muted: true,
+          muteDurationSeconds: 600,
+          kicked: false,
+          blacklist: "",
+        },
+      });
+      const code = record.recordId;
+      return [
+        await service.handle(groupId, "mod", `/punish #${code}`),
+        await punishCallbackCard(service.context, "view", [code], "mod", groupId),
+        await punishCallbackCard(service.context, "setmute", [code, "3600"], "mod", groupId),
+        await service.handle(groupId, "mod", `/punish release #${code}`),
+      ].map(reveal);
+    };
+
+    for (const text of await open("g1")) {
+      expect(text).toContain("命中规则");
+      expect(text).toContain("私聊机器人");
+      expect(text).not.toContain("代刷");
+    }
+    for (const text of await open(undefined)) {
+      expect(text).toContain("命中关键词：代刷");
+      expect(text).toContain("找我代刷");
+    }
   });
 });
