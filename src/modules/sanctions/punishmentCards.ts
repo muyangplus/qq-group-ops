@@ -4,13 +4,13 @@ import {
   renderCard,
 } from "../../bot/cardTemplate.js";
 import type { RichMessage } from "../../bot/richMessages.js";
+import { formatDuration } from "../../kernel/duration.js";
 import { formatDisplayTime } from "../../kernel/timeFormat.js";
 import {
   customMuteFooter,
   describePunishmentActions,
   excerptLines,
   ruleLine,
-  formatDuration,
   punishButton,
   punishmentRows,
   STYLE_PRIMARY,

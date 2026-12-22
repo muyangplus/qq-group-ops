@@ -15,9 +15,13 @@ const LABELED = new RegExp(
 );
 const DOTTED = new RegExp(`[${HAN}]{2,10}(?:[·•・][${HAN}]{1,10})+`, "u");
 
+/** 姓名之外的字段名，可能带着「和」「+」与姓名写在一起；不分开会被当成姓名的一部分。 */
+const OTHER_FIELDS =
+  /(?:[和与及、+/&]\s*)?(?:班级|学号|专业|年级|学院|性别|手机号?|电话|来自|就读于)/gu;
+
 /** 字段名、客套话与入群用语：不会是姓名。长的在前。 */
 const FILLERS =
-  /请管理员通过|麻烦通过一下|求通过|请通过|通过一下|申请入群|申请加入|申请加群|想加入|想进群|想入群|管理员|群主|姓名|名字|我叫|我是|学号|班级|专业|年级|学院|大学|学生|同学|老师|学长|学姐|新生|本人|来自|就读于|申请|入群|加群|进群|加入|通过|麻烦|谢谢|感谢|你好|您好|大[一二三四]|研[一二三]/gu;
+  /请管理员通过|求进群|求入群|求加群|麻烦通过一下|求通过|请通过|通过一下|申请入群|申请加入|申请加群|想加入|想进群|想入群|管理员|群主|姓名|名字|我叫|我是|学号|班级|专业|年级|学院|大学|学生|同学|老师|学长|学姐|新生|本人|班长|来自|就读于|申请|入群|加群|进群|加入|通过|麻烦|谢谢|感谢|你好|您好|大[一二三四]|研[一二三]/gu;
 
 /** 段首的虚字；去掉后至少还剩两个字才去。 */
 const LEADING = new RegExp(`^[的是叫我班级系]+(?=[${HAN}]{2})`, "u");
@@ -46,21 +50,22 @@ export function recognizeName(
   text: string,
   blocked: readonly string[],
 ): RecognizedName {
-  const labeled = LABELED.exec(text)?.[1];
-  if (labeled !== undefined) {
-    return { name: labeled, uncertain: false };
-  }
-  const dotted = DOTTED.exec(text)?.[0].replace(LEADING, "");
-  if (dotted !== undefined) {
-    return { name: dotted, uncertain: false };
-  }
-
   let rest = text;
   for (const word of blocked) {
     if (word.length > 0) {
       rest = rest.replaceAll(word, " ");
     }
   }
+  const labeled = LABELED.exec(rest.replace(OTHER_FIELDS, " "))?.[1];
+  if (labeled !== undefined) {
+    // 「我叫张三，是材化2211的」：班级去掉后，「是」会留在姓名后面
+    return { name: labeled.replace(/(?<=..)是$/u, ""), uncertain: false };
+  }
+  const dotted = DOTTED.exec(text)?.[0].replace(LEADING, "");
+  if (dotted !== undefined) {
+    return { name: dotted, uncertain: false };
+  }
+
   rest = rest.replace(FILLERS, " ");
 
   // 按「最大连续汉字段」切分，避免把一长串字切成片段误判为姓名

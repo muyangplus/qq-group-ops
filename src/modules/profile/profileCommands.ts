@@ -34,7 +34,7 @@ export function handleProfile(
       return { ok: true, text: formatProfile(ctx, userId) };
     }
     if (action === "set" || action === "设置") {
-      const field = PROFILE_FIELD_ALIASES[normalize(parts[2])];
+      const field = PROFILE_FIELD_ALIASES.get(normalize(parts[2]));
       if (!field) {
         return updateProfileSmart(ctx, userId, parts.slice(2).join(" "));
       }

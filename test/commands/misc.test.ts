@@ -172,7 +172,7 @@ describe("CommandService · misc", () => {
     );
     expect(result.ok).toBe(true);
     expect(configStore.get("g1").notifyAutoApproved).toBe(true);
-    expect(result.text).toContain("自动处理也通知：true");
+    expect(result.text).toContain("自动处理也通知：开");
 
     const off = await service.handle(
       "g1",

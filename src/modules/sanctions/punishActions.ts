@@ -45,7 +45,7 @@ export async function adjustPunishment(
   if (!result) {
     return undefined;
   }
-  const { title, appealNote } = describe(adjustment);
+  const { title, failedTitle, appealNote } = describe(adjustment);
   if (result.ok) {
     await ctx.appeals?.acceptByPunishment({
       punishmentId: record.recordId,
@@ -53,10 +53,7 @@ export async function adjustPunishment(
       note: appealNote,
     });
   }
-  return {
-    ...result,
-    title: adjustment.kind === "release" && !result.ok ? "解除失败" : title,
-  };
+  return { ...result, title: result.ok ? title : failedTitle };
 }
 
 function execute(
@@ -82,18 +79,32 @@ function execute(
 
 function describe(adjustment: PunishmentAdjustment): {
   title: string;
+  failedTitle: string;
   appealNote: string;
 } {
   switch (adjustment.kind) {
     case "release":
-      return { title: "已解除处罚", appealNote: "已解除处罚" };
+      return {
+        title: "已解除处罚",
+        failedTitle: "解除失败",
+        appealNote: "已解除处罚",
+      };
     case "mute":
-      return { title: "已调整禁言时长", appealNote: "已调整禁言时长" };
+      return {
+        title: "已调整禁言时长",
+        failedTitle: "禁言时长没有改成",
+        appealNote: "已调整禁言时长",
+      };
     case "kick":
-      return { title: "已移出群", appealNote: "已移出群" };
+      return {
+        title: "已移出群",
+        failedTitle: "没有移出群",
+        appealNote: "已移出群",
+      };
     case "blacklist":
       return {
         title: adjustment.scope === "global" ? "已全局拉黑" : "已拉黑本群",
+        failedTitle: "拉黑失败",
         appealNote: "已拉黑",
       };
   }

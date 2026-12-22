@@ -16,7 +16,7 @@ export const DEFAULT_ACTIVITY_REMIND_INTERVAL_MS = 60_000;
  * 设计：提醒时间存在 `activity_settings` 的 `remindAt` 行（老库免迁移），
  * 由本服务**周期轮询**——每轮扫出「到点且还没发过」的活动，在**所有绑定群**广播一张提醒卡，
  * 然后清掉提醒时间。广播走 `ActivityNotificationService.notifyGroupsCard`：
- * 去重键是 `(活动, group:<群ID>, remind)`，因此**每个群只发一次、重启也不会重发**。
+ * 去重键是 `(活动, group:<群ID>, remind)`，只看本次提醒时间之后的记录，因此**每次提醒每个群只发一次、重启也不会重发**，之后可以再设新的提醒。
  *
  * 到点时若活动已取消 / 已关闭 / 已过报名截止，则只清提醒、不广播。
  */
@@ -57,6 +57,7 @@ export class ActivityReminderService {
           groupIds: groups,
           kind: "remind",
           card: this.reminderCard(activity),
+          since: due,
         });
         log.info("activity reminder broadcast", {
           activityId: activity.activityId,

@@ -1,6 +1,7 @@
 import type { EffectiveGroupConfig } from "./groupConfigCore.js";
 import { describePunishActions } from "./groupConfigCore.js";
-import { RULE_KEYWORD_MAX_LENGTH } from "./ruleFields.js";
+import { formatDuration } from "../../kernel/duration.js";
+import { RULE_KEYWORD_MAX_LENGTH, ruleValueLabel } from "./ruleFields.js";
 
 /** `/rules` 的用法说明、拒绝文案与「当前生效配置」的纯文本渲染。 */
 
@@ -76,6 +77,8 @@ export const keywordSummary = (keywords: readonly string[]): string =>
 const joinOr = (items: readonly string[], empty: string): string =>
   items.length > 0 ? items.join("、") : empty;
 
+const onOff = (value: boolean): string => (value ? "开" : "关");
+
 export function formatEffectiveConfig(
   config: EffectiveGroupConfig,
   header: string,
@@ -85,20 +88,20 @@ export function formatEffectiveConfig(
     : "";
   return [
     header,
-    `启用：${config.enabled}`,
-    `关键词过滤：${config.wordFilterEnabled}`,
+    `启用：${onOff(config.enabled)}`,
+    `关键词过滤：${onOff(config.wordFilterEnabled)}`,
     `关键词：${keywordSummary(config.keywords)}`,
     `例外词：${config.keywordExceptions.length > 0 ? `共 ${config.keywordExceptions.length} 条` : "（未配置）"}`,
     `违规处理：${describePunishActions(config.punishActions)}`,
-    `入群审核：${config.joinAuditEnabled}`,
-    `入群决策：${config.joinDecision}`,
-    `入群要求：班级 ${config.joinRequireClass} · 姓名 ${config.joinRequireName}${pattern}`,
-    `审核意见：${config.joinReviewOpinion}`,
-    `自动通过：${config.autoApproveJoin}`,
-    `自动处理也通知：${config.notifyAutoApproved}`,
-    `导出功能：${config.exportEnabled}`,
+    `入群审核：${onOff(config.joinAuditEnabled)}`,
+    `入群决策：${ruleValueLabel("joinDecision", config.joinDecision)}`,
+    `入群要求：班级 ${onOff(config.joinRequireClass)} · 姓名 ${onOff(config.joinRequireName)}${pattern}`,
+    `审核意见：${onOff(config.joinReviewOpinion)}`,
+    `自动通过：${onOff(config.autoApproveJoin)}`,
+    `自动处理也通知：${onOff(config.notifyAutoApproved)}`,
+    `导出功能：${onOff(config.exportEnabled)}`,
     `警告文案：${config.warningMessage}`,
-    `禁言时长：${config.muteDurationSeconds} 秒`,
+    `禁言时长：${formatDuration(config.muteDurationSeconds)}`,
     `允许学院：${joinOr(config.allowColleges, "（不限）")}`,
     `禁止学院：${joinOr(config.denyColleges, "（无）")}`,
     `允许年级：${joinOr(config.allowYears, "（不限）")}`,

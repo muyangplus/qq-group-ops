@@ -284,9 +284,9 @@ export const DEFAULT_AUDIT_LIMIT = 5;
 
 export const GLOBAL_TARGETS = new Set(["all", "global", "default", "全局", "默认"]);
 
-export const TOGGLE_ON = new Set(["on", "true", "1", "yes", "y", "开", "启用", "是"]);
+export const TOGGLE_ON = new Set(["on", "true", "1", "yes", "y", "开", "开启", "打开", "启用", "是"]);
 
-export const TOGGLE_OFF = new Set(["off", "false", "0", "no", "n", "关", "关闭", "否"]);
+export const TOGGLE_OFF = new Set(["off", "false", "0", "no", "n", "关", "关闭", "停用", "禁用", "否"]);
 
 export const CLEAR_WORDS = new Set(["clear", "清空", "默认", "reset"]);
 

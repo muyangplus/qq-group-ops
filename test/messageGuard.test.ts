@@ -368,7 +368,7 @@ describe("MessageGuardService keyword rules", () => {
     expect(muted.executed, `mute detail=${muted.detail}`).toBe(true);
     const muteText = String(api.sentMessages.at(-1)?.markdown ?? "");
     expect(muteText).toContain("<@!u1>");
-    expect(muteText).toContain("禁言 300 秒");
+    expect(muteText).toContain("禁言 5 分钟");
     expect(api.mutedMembers).toEqual([["g1", "u1", 300]]);
   });
 });
