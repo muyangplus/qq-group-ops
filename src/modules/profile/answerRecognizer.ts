@@ -660,16 +660,24 @@ function takeTags(
   let text = answer;
   for (const tag of known) {
     const pattern = new RegExp(
-      `[([{【〔]\\s*${escapeRegExp(tag)}\\s*[)\\]}】〕]|${escapeRegExp(tag)}(?=\\s*\\p{N})`,
+      `[([{【〔]\\s*${escapeRegExp(tag)}\\s*[)\\]}】〕]|${escapeRegExp(tag)}(?=[^\\p{L}\\p{N}]*\\p{N})`,
       "gu",
     );
     const next = text.replace(pattern, (whole, at: number) => {
       const upTo = compactOf(text.slice(0, at + whole.length)).text;
-      const partOfName =
-        whole === tag &&
-        entries.some((entry) =>
-          entry.names.some((name) => name.endsWith(tag) && upTo.endsWith(name)),
+      const longest = (suffixOf: string, ending: string): number =>
+        Math.max(
+          0,
+          ...entries
+            .flatMap((entry) => entry.names)
+            .filter((name) => name.endsWith(ending) && suffixOf.endsWith(name))
+            .map((name) => name.length),
         );
+      // 「数学与应用数学师范」：去掉标注后对得上更长的专业名，就不是「数学师范」
+      const withTag = whole === tag ? longest(upTo, tag) : 0;
+      const partOfName =
+        withTag > 0 &&
+        longest(upTo.slice(0, -tag.length), "") <= withTag - tag.length;
       return partOfName ? whole : " ".repeat(whole.length);
     });
     if (next !== text) {
