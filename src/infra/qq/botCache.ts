@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
@@ -112,8 +113,4 @@ function isNotFound(error: unknown): boolean {
     error !== null &&
     (error as { code?: unknown }).code === "ENOENT"
   );
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

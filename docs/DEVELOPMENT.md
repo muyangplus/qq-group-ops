@@ -39,7 +39,7 @@
 
 | 文件 / 落点 | 角色 | 进 Git？ | 随 CD 上传？ |
 |---|---|---|---|
-| `src/kernel/config.ts` 的 `DEFAULT_*` + `platformSettings.ts` 的 `SETTING_DEFINITIONS` | **热改项**的唯一落点（默认值 + 校验 + 展示） | ✅ | ✅（在 `dist/` 里） |
+| `src/kernel/config.ts` 的 `DEFAULT_*` + `settingDefinitions.ts` 的 `SETTING_DEFINITIONS` | **热改项**的唯一落点（默认值 + 校验 + 展示） | ✅ | ✅（在 `dist/` 里） |
 | `.env.example` | 模板与文档（**只列留在 `.env` 里的核心项** + 末尾注释列出热改项名字） | ✅ | ✅（部署白名单里有它）→ **只放占位符** |
 | `.env` | 本地调试实际生效的那份（核心项） | ❌ | ❌ |
 | `data/.env` | 线上配置的母本 | ❌（`data/` 整体忽略） | ❌ |
@@ -52,7 +52,7 @@
 「配置页里根本没有这一项、`/config` 报未知项」）：
 
 1. `src/kernel/config.ts`：加 `DEFAULT_<名字>` + `Settings` 字段（默认值）；
-2. `src/modules/settings/platformSettings.ts`：加进 `HOT_SETTING_KEYS` **并且**在 `SETTING_DEFINITIONS` 里
+2. `src/modules/settings/settingDefinitions.ts`：加进 `HOT_SETTING_KEYS` **并且**在 `SETTING_DEFINITIONS` 里
    加定义（`envKey` 只是历史来源键，用于说明「以前在哪配」与迁移）；
 3. 用它：服务里保留**取值函数**（`() => platform.get("<名字>")`），在**用的时候**读 ——
    这样 `/config` 改完立即生效、不用重启。
@@ -93,8 +93,8 @@ src/
 ├── bot/          模块契约、指令 / 回调路由、卡片、富消息
 ├── modules/      业务功能，一个功能一个目录
 ├── adminApi/     管理 API
-├── app/          装配：服务图、模块清单、事件路由、网关绑定
-└── main.ts       进程入口
+├── app/          装配：`services.ts` 建服务图、`modules.ts` 列模块、`runtime.ts` 接起来；`boot/` 是启动、周期任务、网关与重启流程
+└── main.ts       进程入口：只写启动顺序
 web/              管理后台（Vite + Vue 3 + TS，独立依赖，见 docs/ADMIN-API.md）
 test/             commands/ 指令层用例；helpers/ 共享夹具与替身
 ```
@@ -120,7 +120,7 @@ test/             commands/ 指令层用例；helpers/ 共享夹具与替身
 1. 建 `modules/<功能>/`，写 `context.ts` 与 `index.ts`；
 2. 在 `app/modules.ts` 加一行、`app/appContext.ts` 并入它的上下文；
 3. 在 `test/architecture.test.ts` 的 `MODULE_ORDER` 里放到合适位置，并更新 ARCHITECTURE.md 的模块表；
-4. 有启动加载时，在 `app/runtime.ts` 的 `HealthRegistry` 登记，失败只降级自己。
+4. 有启动加载时，在 `app/healthModules.ts` 登记，失败只降级自己。
 
 ### 文件大小
 

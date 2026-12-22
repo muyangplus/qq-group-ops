@@ -1,6 +1,5 @@
 import type { CommandHelpers } from "../../bot/commandHelpers.js";
 import type { RichMessageSender } from "../../bot/richMessages.js";
-import type { DisplayNameService } from "../identity/displayNames.js";
 import type { IdentityMapService } from "../identity/identityMap.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { MemberRoster } from "../profile/memberRoster.js";
@@ -29,7 +28,6 @@ export interface ActivityContext {
   };
   readonly permissions: PermissionService;
   readonly identityMap: IdentityMapService | undefined;
-  readonly display: DisplayNameService | undefined;
   readonly userProfiles: UserProfileService | undefined;
   readonly activity: ActivityService | undefined;
   readonly activityCards: ActivityCardService | undefined;

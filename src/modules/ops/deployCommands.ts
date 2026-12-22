@@ -1,45 +1,24 @@
-import { PlatformLevel } from "../../kernel/enums.js";
-import { encodeCallback } from "../../bot/callbackData.js";
-import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
-import type { OpsContext } from "./context.js";
+import type { CardButton } from "../../bot/cardTemplate.js";
 import { cardFromText, type CardResult, viewButton } from "../../bot/commandKit.js";
-
-function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
-  return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
-}
+import type { OpsContext } from "./context.js";
+import { deniedCard, helpButton, isSuperAdmin, procButton } from "./opsCards.js";
 
 function denied(text: string): CardResult {
-  const card = renderCard({
-    title: "权限不足",
-    lines: [text],
-    rows: [[viewButton("help", "指令帮助", "help", "topic", "restart")]],
-  });
-  return { ok: false, text: card.text, rich: card };
+  return deniedCard("权限不足", text, "restart");
+}
+
+function procRow(procLabel?: string): CardButton[] {
+  return [procButton(procLabel), helpButton("restart")];
+}
+
+function actionRow(): CardButton[] {
+  return [viewButton("now", "立即重启", "deploy", "now"), procButton()];
 }
 
 function noPending(): CardResult {
   return cardFromText("部署监测", "现在没有待上线的新版本。", {
-    rows: [
-      [
-        viewButton("proc", "进程状态", "status", "proc"),
-        viewButton("help", "指令帮助", "help", "topic", "restart"),
-      ],
-    ],
+    rows: [procRow()],
   });
-}
-
-function procRow(): CardButton[] {
-  return [
-    viewButton("proc", "进程状态", "status", "proc"),
-    viewButton("help", "指令帮助", "help", "topic", "restart"),
-  ];
-}
-
-function actionRow(): CardButton[] {
-  return [
-    { id: "now", label: "立即重启", callbackData: encodeCallback("deploy", "now") },
-    viewButton("proc", "进程状态", "status", "proc"),
-  ];
 }
 
 /** 回调：`cb:deploy:cancel` —— 取消本次自动重启（或包模式的自动应用）。 */
@@ -110,14 +89,7 @@ export function deployRestartNowCard(
       "",
       "几秒内机器人会离线再回来；完成后会私信你一条回执。",
     ].join("\n"),
-    {
-      rows: [
-        [
-          viewButton("proc", "重启后看进程", "status", "proc"),
-          viewButton("help", "指令帮助", "help", "topic", "restart"),
-        ],
-      ],
-    },
+    { rows: [procRow("重启后看进程")] },
   );
 }
 
@@ -148,24 +120,12 @@ export async function deployRollbackCard(
         "",
         "运维手工路径见 `docs/OPERATIONS.md` 的「手工救急」。",
       ].join("\n"),
-      {
-        rows: [
-          [
-            viewButton("proc", "进程状态", "status", "proc"),
-            viewButton("help", "指令帮助", "help", "topic", "restart"),
-          ],
-        ],
-      },
+      { rows: [procRow()] },
     );
   }
 
   const result = await install.rollback();
-  const rows = [
-    [
-      viewButton("proc", "回滚后看进程", "status", "proc"),
-      viewButton("help", "指令帮助", "help", "topic", "restart"),
-    ],
-  ];
+  const rows = [procRow("回滚后看进程")];
   if (!result.ok) {
     return {
       ...cardFromText(
