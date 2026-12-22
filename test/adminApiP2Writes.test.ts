@@ -888,6 +888,19 @@ describe("管理 API P2：申诉复核", () => {
     ).toBe(true);
   });
 
+  it("通过：官方解禁失败时报 409，申诉保持待处理", async () => {
+    const h = harness();
+    const appealId = await seedAppeal(h);
+    h.api.muteGroupMember = async () => {
+      throw new Error("no permission");
+    };
+
+    await expect(
+      h.backend.decideAppeal({ code: appealId, decision: "accepted", actorId: "mod" }),
+    ).rejects.toThrow("解除禁言失败");
+    expect(h.appeals.get(appealId)?.status).toBe("pending");
+  });
+
   it("驳回：备注默认「已驳回」，可自定义理由", async () => {
     const h = harness();
     const appealId = await seedAppeal(h);

@@ -103,9 +103,7 @@ export async function handlePunish(
   if (!outcome) {
     return failure("未找到该处罚记录。");
   }
-  const title =
-    parsed.kind === "release" && !outcome.ok ? "解除失败" : outcome.title;
-  return receiptCard(ctx, outcome.record, title, outcome.text);
+  return receiptCard(ctx, outcome.record, outcome.title, outcome.text);
 }
 
 /** 指令动作词 + 短码后面的参数 → 调整动作。 */

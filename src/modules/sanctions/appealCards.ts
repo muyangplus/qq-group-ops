@@ -259,6 +259,27 @@ export function buildAppealRejectedCard(
   });
 }
 
+/** 审核员点「通过申诉」但处罚没解除成功：申诉仍待处理，可以重试。 */
+export function buildAppealReleaseFailedCard(
+  appeal: AppealRecord,
+  reason: string,
+): RichMessage {
+  return renderCard({
+    title: "申诉未处理",
+    lines: [
+      `**申诉**：#${appeal.appealId}（仍待处理）`,
+      `**处罚记录**：#${appeal.punishmentId}`,
+      reason,
+    ],
+    rows: [
+      [
+        viewButton("accept", "重试通过", "appeal", "accept", appeal.appealId),
+        punishButton("view", "查看处罚", "view", [appeal.punishmentId]),
+      ],
+    ],
+  });
+}
+
 /** 审核员点「通过申诉」后的结果卡。 */
 export function buildAppealAcceptedCard(
   appeal: AppealRecord,

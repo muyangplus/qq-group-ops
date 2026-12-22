@@ -317,7 +317,7 @@ export class GroupConfigStore {
   ): void {
     this.defaultConfig = {
       ...this.defaultConfig,
-      ...fieldsFromConfig(this.seedDefault, sqlTargets),
+      ...fieldsFromConfig(this.seedDefault, [...targets]),
     };
     // 显式集合只去掉**这次清掉**的字段，其余显式覆盖（含构造函数种子项）保持不变（ADR-0072）
     for (const field of targets) {

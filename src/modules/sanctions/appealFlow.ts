@@ -4,6 +4,7 @@ import { getLogger } from "../../kernel/logger.js";
 import {
   buildAppealAcceptedCard,
   buildAppealRejectedCard,
+  buildAppealReleaseFailedCard,
   buildReasonlessAppealGroupCard,
 } from "./appealCards.js";
 import type { AppealRecord } from "./appealRepository.js";
@@ -99,7 +100,7 @@ export async function rejectAppeal(
   );
 }
 
-/** 通过申诉：先按处罚记录逐项撤销，再结案。 */
+/** 通过申诉：先按处罚记录逐项撤销，再结案；处罚没解除成功时申诉保持待处理。 */
 export async function acceptAppeal(
   services: AppealServices,
   appeal: AppealRecord,
@@ -110,6 +111,12 @@ export async function acceptAppeal(
     actorId: reviewerId,
     note: "通过申诉",
   });
+  if (released && released.record.status !== "released") {
+    return {
+      ...okCard(buildAppealReleaseFailedCard(appeal, released.text)),
+      ok: false,
+    };
+  }
   await decide(
     services,
     appeal,

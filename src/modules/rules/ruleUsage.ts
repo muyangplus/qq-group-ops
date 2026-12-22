@@ -62,6 +62,14 @@ export const GLOBAL_RULES_SET_USAGE = [
 export const GLOBAL_RULES_DENIED =
   "权限不足：全局规则仅超级管理员可以查看与修改。";
 
+/**
+ * 关键词只显示条数：群里明文列出违规词会被平台判「消息内容违规」，词表只走私信。
+ */
+export const keywordSummary = (keywords: readonly string[]): string =>
+  keywords.length > 0
+    ? `共 ${keywords.length} 条（在「关键词」里点「看词表」私信查看）`
+    : "（未配置）";
+
 const joinOr = (items: readonly string[], empty: string): string =>
   items.length > 0 ? items.join("、") : empty;
 
@@ -76,7 +84,7 @@ export function formatEffectiveConfig(
     header,
     `启用：${config.enabled}`,
     `关键词过滤：${config.wordFilterEnabled}`,
-    `关键词：${joinOr(config.keywords, "（未配置）")}`,
+    `关键词：${keywordSummary(config.keywords)}`,
     `违规处理：${describePunishActions(config.punishActions)}`,
     `入群审核：${config.joinAuditEnabled}`,
     `入群决策：${config.joinDecision}`,

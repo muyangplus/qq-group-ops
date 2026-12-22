@@ -320,7 +320,10 @@ describe("rule menu refactor (§C)", async () => {
     // 删掉第 1 页第一条 → 回本页
     const deleted = delKeywordCard(service.context, "g1", 0, 1, "admin", "g1");
     expect(deleted.ok).toBe(true);
-    expect(deleted.rich.markdown).toContain("已删除关键词");
+    expect(deleted.rich.markdown).toContain("已删除第 1 条关键词");
+    // 按字典序第一条是「代刷」：群里的回执不能带原词
+    expect(configStore.get("g1").keywords).not.toContain("代刷");
+    expect(deleted.rich.markdown).not.toContain("代刷");
     expect(configStore.get("g1").keywords).toHaveLength(3);
 
     // 越权删除被拒

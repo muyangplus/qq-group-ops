@@ -284,4 +284,32 @@ describe("CommandService · blacklist / punish / appeal", () => {
     expect(String(warning?.markdown)).toContain(`/appeal #${record.recordId} <理由>`);
     expect(String(warning?.markdown)).toContain("点击下方按钮或私聊机器人发送");
   });
+
+  it("keeps the appeal pending and says so when the official unmute fails", async () => {
+    const record = await createPunishment("u3");
+    const { appeal } = await appeals.submit({ punishment: record, userId: "u3", reason: "误判" });
+    const mute = api.muteGroupMember.bind(api);
+    api.muteGroupMember = async () => {
+      throw new Error("no permission");
+    };
+
+    const accepted = await appealCallbackCard(service.context, "accept", [appeal.appealId], "mod");
+    expect(accepted?.text).toContain("申诉未处理");
+    expect(accepted?.text).not.toContain("申诉已通过");
+    expect(appeals.get(appeal.appealId)?.status).toBe("pending");
+
+    // 按钮与指令的回执标题都不能写成功
+    const button = await punishCallbackCard(service.context, "release", [record.recordId], "mod");
+    expect(button?.text).toContain("解除失败");
+    const command = await service.handle("g1", "mod", `/punish release #${record.recordId}`);
+    expect(command.text).toContain("解除失败");
+    expect(command.text).toContain("生效中");
+    expect(appeals.get(appeal.appealId)?.status).toBe("pending");
+
+    api.muteGroupMember = mute;
+    const retried = await appealCallbackCard(service.context, "accept", [appeal.appealId], "mod");
+    expect(retried?.text).toContain("申诉已通过");
+    expect(appeals.get(appeal.appealId)?.status).toBe("accepted");
+    expect(punishments.get(record.recordId)?.status).toBe("released");
+  });
 });

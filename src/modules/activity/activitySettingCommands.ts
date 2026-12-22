@@ -13,7 +13,11 @@ import {
   type ActivityRequest,
   type EnabledContext,
 } from "./activityAccess.js";
-import { announceActivityFull, notifyActivityChanged } from "./activityBroadcasts.js";
+import {
+  announceActivityFull,
+  notifyActivityChanged,
+  notifyPromoted,
+} from "./activityBroadcasts.js";
 import {
   activityCardService,
   activityManageNotice,
@@ -56,6 +60,11 @@ export async function applyActivitySetting(
     // 变更私信不阻塞回复（内部已兜住异常）
     notifyParticipants: (updated, changedField) => {
       void notifyActivityChanged(ctx, updated, changedField);
+    },
+    notifyPromoted: (updated, promoted) => {
+      for (const entry of promoted) {
+        void notifyPromoted(ctx, updated, entry);
+      }
     },
   });
 }

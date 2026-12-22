@@ -82,6 +82,8 @@ export class ActivityNotificationService {
   private readonly dailyLimit: Provider<number> | undefined;
   private readonly now: () => Date;
   private readonly groupSender: RichMessageSender | undefined;
+  /** 已就谁的报名通知过发起人（`活动 + 报名人`）；只在内存里，避免反复报名 / 取消刷屏。 */
+  private readonly signupNotified = new Set<string>();
   /** 统一推送骨架（去重 + 每日封顶 + 记录）。 */
   private readonly push: PushService<ActivityNotification>;
 
@@ -236,6 +238,30 @@ export class ActivityNotificationService {
       ...result,
     });
     return result;
+  }
+
+  /**
+   * 「报名通知」：有人报名（含进候补）时私信发起人，返回是否送达。
+   *
+   * 不走 `deliver`：开关是发起人自己开的，每人每日上限与「同类只发一次」会让它只响前几次；
+   * 也不写去重表，避免占掉发起人当天其它活动通知的额度。同一个人反复报名只通知一次。
+   */
+  public async notifyCreator(input: {
+    activityId: string;
+    creatorId: string;
+    registrantId: string;
+    card: RichMessage;
+  }): Promise<boolean> {
+    const key = `${input.activityId}\u0000${input.registrantId}`;
+    if (this.signupNotified.has(key)) {
+      return false;
+    }
+    this.signupNotified.add(key);
+    const sent = await this.sender.sendPrivateCard(input.creatorId, input.card);
+    if (!sent.ok) {
+      this.signupNotified.delete(key);
+    }
+    return sent.ok;
   }
 
   /**

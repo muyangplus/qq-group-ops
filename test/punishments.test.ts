@@ -381,6 +381,47 @@ describe("PunishmentService", () => {
     expect(await watcher.runOnce()).toBe(0);
   });
 
+  it("wraps around so every moderator gets a stale appeal once", async () => {
+    let clock = 1_000;
+    let appealSeed = 0;
+    const { api, appeals, notifier, punishments } = setup({
+      admins: [],
+      moderators: ["mod", "mod2", "mod3"],
+      appealHoldMs: 60_000,
+      now: () => clock,
+      appealRandomInt: () => appealSeed++,
+    });
+    const record = await punishments.create({
+      groupId: "g1",
+      userId: "u1",
+      actions: {
+        recalled: false,
+        muted: true,
+        muteDurationSeconds: 600,
+        kicked: false,
+        blacklist: "",
+      },
+    });
+    const submit = async (userId: string) => {
+      const { appeal } = await appeals.submit({ punishment: record, userId, reason: "误判" });
+      await notifier.notifyAppeal(appeal, record);
+      return appeal;
+    };
+    await submit("u1");
+    // 第二条从名单中间（mod2）开始派
+    const appeal = await submit("u2");
+    expect(appealRecipients(api)).toEqual(["mod", "mod2"]);
+    api.sentPrivateMessages.length = 0;
+
+    const forwarded: boolean[] = [];
+    for (let round = 0; round < 4; round += 1) {
+      clock += 61_000;
+      forwarded.push(await notifier.forwardAppealIfStale(appeal, record));
+    }
+    expect(appealRecipients(api)).toEqual(["mod3", "mod"]);
+    expect(forwarded).toEqual([true, true, false, false]);
+  });
+
   it("does not push the same punishment twice", async () => {
     const { api, punishments } = setup();
     const record = await punishments.create({
@@ -437,6 +478,71 @@ describe("PunishmentService", () => {
     expect(blacklist.has("g1", "u1")).toBe(false);
     expect(punishments.get(record.recordId)?.status).toBe("released");
     expect(punishments.get(record.recordId)?.actions.blacklist).toBe("");
+  });
+
+  it("keeps the punishment active when the official unmute fails", async () => {
+    const { api, blacklist, punishments } = setup();
+    const create = (kicked: boolean) =>
+      punishments.create({
+        groupId: "g1",
+        userId: "u1",
+        actions: {
+          recalled: false,
+          muted: true,
+          muteDurationSeconds: 600,
+          kicked,
+          blacklist: "group",
+        },
+      });
+    const record = await create(false);
+    await blacklist.add({ scope: "group", groupId: "g1", userId: "u1", actorId: "mod" });
+    const mute = api.muteGroupMember.bind(api);
+    api.muteGroupMember = async () => {
+      throw new Error("no permission");
+    };
+
+    const failed = await punishments.release({ code: record.recordId, actorId: "mod" });
+    expect(failed).toMatchObject({ ok: false, record: { status: "active" } });
+    expect(failed?.text).toContain("no permission");
+    // 能撤销的部分照常撤销，并如实记下
+    expect(blacklist.has("g1", "u1")).toBe(false);
+    expect(punishments.get(record.recordId)?.actions).toMatchObject({
+      muted: true,
+      blacklist: "",
+    });
+
+    // 恢复后重试成功
+    api.muteGroupMember = mute;
+    const retried = await punishments.release({ code: record.recordId, actorId: "mod" });
+    expect(retried).toMatchObject({ ok: true, record: { status: "released" } });
+  });
+
+  it.each([
+    { name: "已被移出群", kicked: true, seconds: 600, detail: "mute+remove" },
+    { name: "当时就没禁成功", kicked: false, seconds: 600, detail: "mute_failed" },
+    { name: "禁言已到期", kicked: false, seconds: 0, detail: "mute" },
+  ])("still releases when no mute can be left（$name）", async ({ kicked, seconds, detail }) => {
+    const { api, punishments } = setup();
+    const record = await punishments.create({
+      groupId: "g1",
+      userId: "u1",
+      actions: {
+        recalled: false,
+        muted: true,
+        muteDurationSeconds: seconds,
+        kicked,
+        blacklist: "",
+      },
+    });
+    await punishments.markExecuted(record.recordId, detail);
+    api.muteGroupMember = async () => {
+      throw new Error("not in group");
+    };
+
+    const result = await punishments.release({ code: record.recordId, actorId: "mod" });
+    expect(result).toMatchObject({ ok: true, record: { status: "released" } });
+    // 解禁没成功要说出来，不能当作一切正常
+    expect(result?.text).toContain("官方解禁没有成功");
   });
 
   it("setMute updates the mute duration and records it", async () => {

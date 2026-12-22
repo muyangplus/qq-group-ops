@@ -174,6 +174,23 @@ describe("GroupConfigStore", () => {
     expect(store.get("g9").warningMessage).toBe("种子文案");
   });
 
+  it("falls cleared global KV fields back without a restart", () => {
+    const store = new GroupConfigStore({ groupId: DEFAULT_GROUP_ID });
+    const before = store.default;
+    store.setOverride({
+      groupId: DEFAULT_GROUP_ID,
+      welcomeEnabled: true,
+      regexRules: ["加.*群"],
+      denyYears: ["22"],
+      autoApproveJoin: true,
+    });
+
+    store.clearFields(DEFAULT_GROUP_ID, ["welcomeEnabled", "regexRules", "denyYears"]);
+
+    expect(store.default).toEqual({ ...before, autoApproveJoin: true });
+    expect(store.get("g9").regexRules).toEqual([]);
+  });
+
   it("summarizes per-group overrides for the coverage card", () => {
     const store = createStore();
     store.setOverride({ groupId: "g2", autoApproveJoin: true });

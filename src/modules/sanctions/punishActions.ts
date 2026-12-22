@@ -53,7 +53,10 @@ export async function adjustPunishment(
       note: appealNote,
     });
   }
-  return { ...result, title };
+  return {
+    ...result,
+    title: adjustment.kind === "release" && !result.ok ? "解除失败" : title,
+  };
 }
 
 function execute(

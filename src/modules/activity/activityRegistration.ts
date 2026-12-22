@@ -199,6 +199,31 @@ export class ActivityRegistrationDesk {
       : { released: "opened", heldSlots };
   }
 
+  /**
+   * 释放**全部**冻结名额（改成自动递补时用）：依次给候补，剩下的放回公开池。
+   *
+   * 名额可能在冻结后被调小，所以每递补一位都重新判断是否已满。返回被递补的人。
+   */
+  public releaseAll(activityId: string): ActivityWaitlistEntry[] {
+    const held = this.store.get(activityId).heldSlots;
+    this.store.setHeldSlots(activityId, 0);
+    const promoted: ActivityWaitlistEntry[] = [];
+    while (
+      promoted.length < held &&
+      !isFull(
+        this.store.get(activityId),
+        this.store.registrationsOf(activityId).length,
+      )
+    ) {
+      const promotion = this.promoteNext(activityId);
+      if (!promotion) {
+        break;
+      }
+      promoted.push(promotion.promoted);
+    }
+    return promoted;
+  }
+
   /** 把候补第一位转成正式报名（沿用其加入候补的时间）。 */
   public promoteNext(activityId: string): WaitlistPromotion | undefined {
     const next = this.store.waitlistOf(activityId)[0];

@@ -1,5 +1,9 @@
 import type { ActivityService } from "./activity.js";
-import type { Activity, UpdateActivityInput } from "./activityCore.js";
+import type {
+  Activity,
+  ActivityWaitlistEntry,
+  UpdateActivityInput,
+} from "./activityCore.js";
 import {
   CLEAR_WORDS,
   formatError,
@@ -231,7 +235,7 @@ export interface ResolvedActivitySetting {
   fieldLabel: string;
   /** 交给 `ActivityService.updateActivity` 的补丁。 */
   patch: UpdateActivityInput;
-  /** 递补改成自动前要先释放冻结名额（与 `setWaitlistPromotion` 一致）。 */
+  /** 递补改成自动前要先释放全部冻结名额（与 `setWaitlistPromotion` 一致）。 */
   releaseHeldSlot: boolean;
   /** 改完要广播一次「活动已满」（名额被调小；`announceActivityFull` 自己会判重）。 */
   announceFull: boolean;
@@ -396,6 +400,8 @@ export interface ActivitySettingApplyOptions {
   announceFull?(activityId: string): Promise<void>;
   /** 变更私信（指令层的 `notifyActivityChanged(ctx, activity, field)`）。 */
   notifyParticipants?(activity: Activity, field: string): void;
+  /** 递补改成自动、释放冻结名额后，私信被递补的人。 */
+  notifyPromoted?(activity: Activity, promoted: readonly ActivityWaitlistEntry[]): void;
 }
 
 /**
@@ -423,9 +429,10 @@ export async function applyActivitySettingValue(
             : `设置失败：${resolved.text}`,
     };
   }
+  let promoted: ActivityWaitlistEntry[] = [];
   try {
-    if (resolved.releaseHeldSlot && activity.heldSlots > 0) {
-      activities.releaseHeldSlot(activity.activityId);
+    if (resolved.releaseHeldSlot) {
+      promoted = activities.releaseAllHeldSlots(activity.activityId);
     }
     activities.updateActivity(activity.activityId, resolved.patch);
     if (resolved.announceFull) {
@@ -438,7 +445,14 @@ export async function applyActivitySettingValue(
   if (options.notify && resolved.notifyParticipants) {
     options.notifyParticipants?.(updated, field);
   }
-  return { ok: true, text: resolved.successText };
+  if (promoted.length === 0) {
+    return { ok: true, text: resolved.successText };
+  }
+  options.notifyPromoted?.(updated, promoted);
+  return {
+    ok: true,
+    text: `${resolved.successText}已递补 ${promoted.length} 位候补同学。`,
+  };
 }
 
 /** 当前值的**人话描述**（审计「旧值 → 新值」与界面展示用）。 */

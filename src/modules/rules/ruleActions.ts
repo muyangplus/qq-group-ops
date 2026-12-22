@@ -207,7 +207,7 @@ export function delKeywordCard(
     "keyword",
     targetGroupId,
     userId,
-    `${ctx.helpers.mention(replyGroupId, userId)}已删除关键词：${removed}`,
+    `${ctx.helpers.mention(replyGroupId, userId)}已删除第 ${serial + 1} 条关键词。`,
     page,
   );
 }

@@ -148,7 +148,7 @@ function addKeyword(
   }
   const { keywords } = ctx.configStore.get(groupId);
   if (keywords.includes(keyword)) {
-    return failure(`关键词已存在：${keyword}`);
+    return failure("该关键词已存在。");
   }
   ctx.configStore.setOverride({ groupId, keywords: [...keywords, keyword] });
   log.info("rule keyword added", { targetGroupId: groupId, keyword, userId });
@@ -163,7 +163,7 @@ function deleteKeyword(
 ): CommandResult {
   const { keywords } = ctx.configStore.get(groupId);
   if (!keywords.includes(keyword)) {
-    return failure(`关键词不存在：${keyword}`);
+    return failure("该关键词不存在。");
   }
   ctx.configStore.setOverride({
     groupId,

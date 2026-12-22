@@ -101,7 +101,8 @@ export function createSanctionsBackend(
   const holdMinutesOf = (): number =>
     deps.platform?.get("appealHoldMinutes") ?? 0;
 
-  /** 通过申诉 = 撤销处罚（与指令层一致：逐项撤销，撤回与踢出不可逆）。返回人话摘要。 */
+  /** 通过申诉 = 撤销处罚（与指令层一致：逐项撤销，撤回与踢出不可逆）。
+   * 处罚没解除成功时抛 409，申诉保持待处理；否则返回人话摘要。 */
   const releaseForAppeal = async (
     punishmentId: string,
     actorId: string,
@@ -111,6 +112,9 @@ export function createSanctionsBackend(
       actorId,
       note: "通过申诉",
     });
+    if (released && released.record.status !== "released") {
+      throw conflict(`申诉未处理：${released.text}`);
+    }
     return (
       released?.text ?? "已通过申诉（处罚记录已不存在，只更新申诉状态）"
     );

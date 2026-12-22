@@ -348,6 +348,11 @@ export class ActivityService {
     return this.desk.release(activityId);
   }
 
+  /** 释放全部冻结名额，返回被递补的候补者（调用方应逐个私信通知）。 */
+  public releaseAllHeldSlots(activityId: string): ActivityWaitlistEntry[] {
+    return this.desk.releaseAll(activityId);
+  }
+
   /** 把候补第一位转成正式报名。 */
   public promoteNextWaitlist(activityId: string): WaitlistPromotion | undefined {
     return this.desk.promoteNext(activityId);

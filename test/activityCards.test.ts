@@ -434,6 +434,15 @@ describe("ActivityCardService", () => {
     expect(yearButtons.find((button) => button.id === "option-26")?.action.data).toBe(
       "cb:activity:year:#ACT001:allow:1:26",
     );
+    // 年级全选也不能超过一行 12 字的上限（超了会直接抛错，卡片发不出来）
+    const allYears = service.rulesCard({
+      activity: makeActivity({ allowYears: ["22", "23", "24", "25", "26"] }),
+      kind: "year",
+      mode: "allow",
+    });
+    expect(
+      buttonsOf(allYears).filter((button) => button.label.startsWith("● ")),
+    ).toHaveLength(5);
   });
 
   it("formats closeAt as MM-DD HH:mm and marks expired windows", () => {
