@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import type { EventGateway, EventHandler } from "./eventGateway.js";
 import type { QQOfficialAPI } from "./qqOfficial.js";
 import { isRateLimitedError } from "./qqOfficial.js";
@@ -479,8 +480,4 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function asString(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
