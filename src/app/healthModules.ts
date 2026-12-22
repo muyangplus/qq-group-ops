@@ -23,6 +23,7 @@ export function createHealthRegistry(
     privateFaq,
     notifyTopics,
     announcementStore,
+    polls,
     notifications,
     blacklist,
     punishments,
@@ -70,6 +71,7 @@ export function createHealthRegistry(
     { key: "alias", load: () => classAliases.load() },
     { key: "announce", load: () => announcementStore.load() },
     { key: "faq", load: () => privateFaq.load() },
+    { key: "poll", load: () => polls.load() },
     { key: "menu", load: () => menuState.load() },
   ]);
 }

@@ -59,10 +59,26 @@ export interface CallbackRequest {
   event: InteractionEvent;
 }
 
-export interface CallbackDefinition {
+/**
+ * 回应点击的结果码（官方只有这几种）：0 成功、1 操作失败、2 操作频繁、3 重复操作、
+ * 4 没有权限、5 仅管理员操作。
+ */
+export type InteractionCode = 0 | 1 | 2 | 3 | 4 | 5;
+
+/** 按结果回应点击；`card` 缺省就是不发消息。 */
+export interface CallbackDecision {
+  readonly code: InteractionCode;
+  readonly card?: RichMessage | undefined;
+}
+
+interface CallbackBase {
   /** `cb:<namespace>:<action>[:args]` 里的命名空间，全局唯一。 */
   readonly namespace: string;
   readonly health?: ModuleKey;
+}
+
+/** 点了就回「成功」，再发一张新卡片（导航、翻页、开关）。 */
+export interface CardCallbackDefinition extends CallbackBase {
   /**
    * 渲染要发送的新卡片；返回 `undefined` 表示不产生消息。
    *
@@ -70,3 +86,19 @@ export interface CallbackDefinition {
    */
   render(request: CallbackRequest): Promise<RichMessage | undefined>;
 }
+
+/**
+ * 先处理、再按结果回应点击（如投票：成功、重复、已截止用回应码区分，群里不发消息）。
+ *
+ * 处理期间客户端一直在转圈，所以只适合马上有结果的动作。
+ */
+export interface DecisionCallbackDefinition extends CallbackBase {
+  /** **必须自己重新校验权限**：按钮数据不可信。 */
+  decide(
+    request: CallbackRequest,
+  ): CallbackDecision | Promise<CallbackDecision>;
+}
+
+export type CallbackDefinition =
+  | CardCallbackDefinition
+  | DecisionCallbackDefinition;

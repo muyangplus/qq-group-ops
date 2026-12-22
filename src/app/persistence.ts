@@ -58,6 +58,10 @@ import {
   type PlatformSettingsRepository,
 } from "../modules/settings/platformSettingsRepository.js";
 import {
+  SqlPollRepository,
+  type PollRepository,
+} from "../modules/polls/pollRepository.js";
+import {
   SqlPrivacyRepository,
   type PrivacyRepository,
 } from "../modules/privacy/privacyRepository.js";
@@ -264,6 +268,8 @@ export interface RepositorySet {
   privateFaqs: PrivateFaqRepository;
   activityDetails: ActivityDetailsRepository;
   menuDeliveries: MenuDeliveryRepository;
+  /** 群投票与选票。 */
+  polls: PollRepository;
   /** 个人数据匿名化 / 导出（D7）：按表改写，不是普通仓储。 */
   privacy: PrivacyRepository;
   /** 管理 API 的一次性登录令牌（E1）。 */
@@ -299,6 +305,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     classAliases: new SqlClassAliasRepository(db),
     privateFaqs: new SqlPrivateFaqRepository(db),
     menuDeliveries: new SqlMenuDeliveryRepository(db),
+    polls: new SqlPollRepository(db),
     privacy: new SqlPrivacyRepository(db),
     adminTokens: new SqlAdminTokenRepository(db),
   };

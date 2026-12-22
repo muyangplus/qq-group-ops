@@ -14,6 +14,8 @@ const props = defineProps<{
   confirmText?: string;
   danger?: boolean;
   busy?: boolean;
+  /** 只剩「知道了」这类收尾按钮，不显示「取消」。 */
+  confirmOnly?: boolean;
   /**
    * 页面持有的错误文本。弹窗会盖住页面上的提示，所以点过「确认」后失败的原因在这里也显示一份；
    * 打开弹窗之前就有的旧错误不带进来。
@@ -77,7 +79,13 @@ onBeforeUnmount(() => {
       <p v-if="error && confirmed && !busy" class="error" role="alert">{{ error }}</p>
     </div>
     <div class="modal-actions">
-      <button type="button" class="link" :disabled="busy" @click="emit('close')">
+      <button
+        v-if="!confirmOnly"
+        type="button"
+        class="link"
+        :disabled="busy"
+        @click="emit('close')"
+      >
         取消
       </button>
       <button

@@ -1,7 +1,7 @@
 import type { HealthRegistry, ModuleKey } from "../kernel/health.js";
 import { getLogger } from "../kernel/logger.js";
 import type { BotModule, CommandDefinition } from "./botModule.js";
-import type { CallbackRenderer } from "./callbackRouter.js";
+import type { CallbackDecider, CallbackRenderer } from "./callbackRouter.js";
 import { ensureCard, type CommandResult } from "./commandKit.js";
 import type { RichMessage } from "./richMessages.js";
 
@@ -96,10 +96,14 @@ export class CommandRouter {
   /** 回调表：命名空间 → renderer（已带功能闸门），交给 `CallbackRouter`。 */
   public callbackRenderers(): Map<string, CallbackRenderer> {
     const renderers = new Map<string, CallbackRenderer>();
+    const deciders = this.callbackDeciders();
     for (const module of this.options.modules) {
       for (const definition of module.callbacks ?? []) {
+        if (!("render" in definition)) {
+          continue;
+        }
         const { namespace } = definition;
-        if (renderers.has(namespace)) {
+        if (renderers.has(namespace) || deciders.has(namespace)) {
           throw new Error(
             `回调命名空间重复注册：${namespace}（模块 ${module.name}）`,
           );
@@ -129,6 +133,39 @@ export class CommandRouter {
       }
     }
     return renderers;
+  }
+
+  /** 按结果回应点击的回调（已带功能闸门）；这类回调不可用时只回「操作失败」。 */
+  public callbackDeciders(): Map<string, CallbackDecider> {
+    const deciders = new Map<string, CallbackDecider>();
+    for (const module of this.options.modules) {
+      for (const definition of module.callbacks ?? []) {
+        if (!("decide" in definition)) {
+          continue;
+        }
+        const { namespace } = definition;
+        if (deciders.has(namespace)) {
+          throw new Error(
+            `回调命名空间重复注册：${namespace}（模块 ${module.name}）`,
+          );
+        }
+        deciders.set(namespace, async (parsed, event) => {
+          const { userId } = event;
+          if (!userId || this.blockedModule(definition.health)) {
+            return { code: 1 };
+          }
+          return definition.decide({
+            action: parsed.action,
+            args: parsed.args,
+            groupId: event.groupId,
+            userId,
+            parsed,
+            event,
+          });
+        });
+      }
+    }
+    return deciders;
   }
 
   private blockedModule(key: ModuleKey | undefined): ModuleKey | undefined {

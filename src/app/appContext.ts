@@ -14,6 +14,7 @@ import type { LookupContext } from "../modules/lookup/context.js";
 import type { NotificationsContext } from "../modules/notifications/context.js";
 import type { OpsContext } from "../modules/ops/context.js";
 import type { PermissionsContext } from "../modules/permissions/context.js";
+import type { PollsContext } from "../modules/polls/context.js";
 import type { PrivacyContext } from "../modules/privacy/context.js";
 import type { ProfileContext } from "../modules/profile/context.js";
 import type { RulesContext } from "../modules/rules/context.js";
@@ -39,6 +40,7 @@ export type AppContext = IdentityLookup &
   SanctionsContext &
   ActivityContext &
   AnnouncementsContext &
+  PollsContext &
   PrivacyContext &
   OpsContext &
   FaqContext &

@@ -1,3 +1,8 @@
+import {
+  isRateLimitedError,
+  isUnknownOutcomeError,
+  QQOfficialAPIError,
+} from "../../infra/qq/qqOfficialError.js";
 import { JoinRequestStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import {
@@ -11,7 +16,7 @@ import type {
   AdminApiProfileSummary,
 } from "../contract/index.js";
 import type { AdminApiEntities } from "../entityRef.js";
-import { badRequest, conflict, notFound } from "../errors.js";
+import { badRequest, conflict, notFound, qqRejected } from "../errors.js";
 import { requireService, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
@@ -174,13 +179,23 @@ export function createJoinBackend(
   };
 }
 
-/** 撞上别人正在处理 / 已处理时返回 409，其余错误原样抛出。 */
+/** 撞上别人正在处理 / 已处理时返回 409，QQ 没办成时返回 424 并写明原因，其余错误原样抛出。 */
 async function review(run: () => Promise<unknown>): Promise<void> {
   try {
     await run();
   } catch (error) {
     if (error instanceof JoinReviewConflictError) {
       throw conflict(error.message);
+    }
+    if (isRateLimitedError(error)) {
+      throw qqRejected("QQ 限制了操作频率，这条还没处理，过一会儿再试。");
+    }
+    if (error instanceof QQOfficialAPIError) {
+      const detail = error.message.replace(/^QQ official API error \d+: /u, "");
+      throw qqRejected(`QQ 没有接受这次操作：${detail}`);
+    }
+    if (isUnknownOutcomeError(error)) {
+      throw qqRejected("没等到 QQ 的回应，不确定有没有处理成功，请先从 QQ 同步再看。");
     }
     throw error;
   }

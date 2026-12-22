@@ -29,6 +29,8 @@ export interface RichSendResult {
    * 拿不到（平台没回、或降级路径没带）时缺省，调用方按「没有引用目标」处理。
    */
   messageId?: string | undefined;
+  /** 没等到平台响应：消息可能已经发出去了，不要重发。 */
+  outcomeUnknown?: boolean | undefined;
 }
 
 export interface RichReplyOptions {
@@ -36,6 +38,12 @@ export interface RichReplyOptions {
   msgId?: string | undefined;
   /** 被动回复全部失败后是否降级为主动发送（默认 true）。 */
   activeFallback?: boolean | undefined;
+  /**
+   * 没有按钮就没有意义的消息（如投票）：带按钮发不出去就算失败，不降级。
+   *
+   * 之前判定过「不支持按钮」也会再试一次，这样权限刚开通不用重启就能用。
+   */
+  requireKeyboard?: boolean | undefined;
 }
 
 /**
@@ -133,9 +141,12 @@ export class RichMessageSender {
   public sendToGroup(
     groupId: string,
     message: RichMessage,
+    options: Pick<RichReplyOptions, "requireKeyboard"> = {},
   ): Promise<RichSendResult> {
     const guarded = this.guardResult("group", groupId);
-    return guarded ? Promise.resolve(guarded) : this.run("group", groupId, message, {});
+    return guarded
+      ? Promise.resolve(guarded)
+      : this.run("group", groupId, message, options);
   }
 
   /**
@@ -220,10 +231,13 @@ export class RichMessageSender {
     const activeFallback = options.activeFallback ?? true;
 
     const modes: RichSendMode[] = [];
-    if (message.keyboard && !this.keyboardDisabled[target]) {
+    const { requireKeyboard = false } = options;
+    if (requireKeyboard || (message.keyboard && !this.keyboardDisabled[target])) {
       modes.push("markdown+keyboard");
     }
-    modes.push("markdown", "text");
+    if (!requireKeyboard) {
+      modes.push("markdown", "text");
+    }
 
     const attempts: Attempt[] = [];
     if (msgId) {
@@ -248,6 +262,9 @@ export class RichMessageSender {
           attempt.mode,
           attempt.passive ? msgId : undefined,
         );
+        if (attempt.mode === "markdown+keyboard") {
+          this.keyboardDisabled[target] = false;
+        }
         return {
           ok: true,
           detail: describeAttempt(attempt, primary, Boolean(msgId)),
@@ -273,6 +290,7 @@ export class RichMessageSender {
             ok: false,
             detail: `${lastError}（结果未知：没等到响应，未重试以免重复发送）`,
             mode: "none",
+            outcomeUnknown: true,
           };
         }
         // 只有「已知失败」（拿到响应 / 连都没连上）才继续降级与键盘判定

@@ -1,5 +1,5 @@
 import type { BotModule } from "../bot/botModule.js";
-import type { CallbackRenderer } from "../bot/callbackRouter.js";
+import type { CallbackDecider, CallbackRenderer } from "../bot/callbackRouter.js";
 import {
   cardify,
   mention,
@@ -123,6 +123,11 @@ export class CommandService {
     return health && !health.isAvailable("faq")
       ? undefined
       : answerPrivateQuestion(this.context, text);
+  }
+
+  /** 按结果回应点击的按钮回调（如投票）。 */
+  public callbackDeciders(): Map<string, CallbackDecider> {
+    return this.router.callbackDeciders();
   }
 
   /** 主菜单（首次私信推送用）。 */

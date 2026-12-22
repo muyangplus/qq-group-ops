@@ -42,6 +42,7 @@ import {
   type StopHook,
 } from "../modules/ops/stop.js";
 import { PermissionService } from "../modules/permissions/permissions.js";
+import { PollService } from "../modules/polls/pollService.js";
 import { PrivacyService } from "../modules/privacy/privacy.js";
 import { ClassAliasService } from "../modules/profile/classAliases.js";
 import { UserProfileService } from "../modules/profile/userProfiles.js";
@@ -184,6 +185,12 @@ export function createServices(
     audit: auditLog,
     hourlyLimit: () => platform.get("scheduledAnnounceHourlyLimit"),
     groupLabel: (groupId) => display.group(groupId),
+  });
+  const polls = new PollService({
+    repository: repositories.polls,
+    queue: writeQueue,
+    sender: richMessages,
+    audit: auditLog,
   });
   const restart = createRestartHook(dependencies.onRestartRequested);
   const stopProcess: StopHook = {
@@ -330,6 +337,7 @@ export function createServices(
         publicProfiles.load(),
         notifications.load(),
         activityNotifications.load(),
+        polls.load(),
       ]);
     },
     sender: richMessages,
@@ -362,6 +370,7 @@ export function createServices(
     notifyTopics,
     announcementStore,
     scheduledAnnouncements,
+    polls,
     restart,
     stopProcess,
     notifications,

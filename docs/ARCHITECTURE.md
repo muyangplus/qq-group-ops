@@ -53,6 +53,7 @@ kernel/                     与业务无关的基础：事件类型、日志、�
 | `moderation` | 群消息审查：规则引擎与处置执行 | （由事件触发） |
 | `activity` | 活动发布、报名、候补、通知、统计、导出 | `/activity` |
 | `announcements` | 定时发言 | `/announce` |
+| `polls` | 群投票 | `/vote` |
 | `privacy` | 个人数据导出 / 匿名化、保留期清理 | `/data` |
 | `lookup` | 跨模块只读查询 | `/whois` |
 | `faq` | 私信常见问答 | `/faq` |

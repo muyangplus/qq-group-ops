@@ -76,6 +76,25 @@ describe("runtime 仓储装配完整性", () => {
     expect(listed.text).toContain("早上好");
   });
 
+  it("真实装配下群投票能发起、点按钮能计票", async () => {
+    const runtime = createPersistentRuntime(new FakeQueryable());
+    runtime.identityMap.bindUser("root", "10001");
+    runtime.identityMap.bindGroup("g1", "654321");
+
+    await runtime.commandService.handle("g1", "root", "/vote new 题目 | 甲 | 乙");
+    const poll = runtime.polls.list("g1")[0]!;
+    await runtime.router.handle({
+      type: "interaction",
+      interactionId: "i1",
+      interactionType: 11,
+      groupId: "g1",
+      userId: "u1",
+      buttonData: `cb:poll:vote:${poll.code}:1`,
+    });
+
+    expect(runtime.polls.tally(poll).counts).toEqual([0, 1]);
+  });
+
   it("定时备份挂在统一调度器上，只对 SQLite 开，关掉立即生效", async () => {
     const runtime = createPersistentRuntime(new FakeQueryable());
     const deployment = createDeployment(() => runtime, undefined);

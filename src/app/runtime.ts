@@ -62,6 +62,7 @@ export function createRuntime(
     joinSync,
     notifyTopics,
     scheduledAnnouncements,
+    polls,
     restart,
     stopProcess,
     notifications,
@@ -109,6 +110,7 @@ export function createRuntime(
     activityStats: services.activityStats,
     activityExport: services.activityExport,
     scheduledAnnouncements,
+    polls,
     notifications,
     exportService,
     blacklist,
@@ -134,6 +136,7 @@ export function createRuntime(
     api,
     sender: richMessages,
     renderers: commandService.callbackRenderers(),
+    deciders: commandService.callbackDeciders(),
   });
   /**
    * 需要在系统里「主动推一下」才生效的热配置项（其余项都是读时取值，改完自然生效）：
@@ -228,6 +231,7 @@ export function createRuntime(
     notifications,
     notifyTopics,
     scheduledAnnouncements,
+    polls,
     restart,
     stop,
     stopProcess,
