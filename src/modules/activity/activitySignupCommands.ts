@@ -5,7 +5,11 @@ import type { RichMessage } from "../../bot/richMessages.js";
 import { UserProfileError, type UserProfile } from "../profile/userProfiles.js";
 import { ActivityRuleError, type Activity } from "./activity.js";
 import { canManageActivity, type EnabledContext } from "./activityAccess.js";
-import { announceActivityFull, notifyPromoted } from "./activityBroadcasts.js";
+import {
+  announceActivityFull,
+  notifyCreatorOfSignup,
+  notifyPromoted,
+} from "./activityBroadcasts.js";
 import { code as codeOf } from "./activityCards.js";
 import { activityNotFoundCard, cardResult, renderResult } from "./activityReplies.js";
 
@@ -93,6 +97,15 @@ export async function joinActivity(
 
   const total = ctx.activity.listRegistrations(activityId).length;
   const ticket = capacity === undefined ? `${total}` : `${total} / ${capacity}`;
+  // 不阻塞报名人的回执（内部已兜住异常）
+  void notifyCreatorOfSignup(ctx, activity, {
+    userId,
+    name: profile.name,
+    result:
+      outcome.status === "waitlisted"
+        ? `进入候补 · 第 ${outcome.position} 位`
+        : `报名成功 · 当前 ${ticket}`,
+  });
   if (outcome.status === "waitlisted") {
     return replyPrivately(
       ctx,

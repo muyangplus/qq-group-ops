@@ -235,8 +235,8 @@ export function renderRulesCard(
         : "点一下切换选中（● 表示已选）。",
     ],
     rows: [
-      // 学院名一行 1 个（长名 + `● ` 标记会超 12 字），年级一行 5 个
-      ...chunk(choiceButtons, isCollege ? 1 : 5),
+      // 一行按钮总长 ≤12 字：学院名一行 1 个；年级带 `● ` 标记时每个 4 字，一行 3 个（全选也不超）
+      ...chunk(choiceButtons, isCollege ? 1 : 3),
       [
         activityButton(
           "mode",

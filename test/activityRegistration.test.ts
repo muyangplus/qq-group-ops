@@ -37,6 +37,25 @@ describe("activity registration state machine", () => {
     expect(() => join("u3")).toThrow("你已经在候补名单里（第 2 位）");
   });
 
+  it("releases every frozen seat at once, without exceeding a lowered capacity", () => {
+    service.updateActivity("a1", { capacity: 3 });
+    for (const userId of ["u1", "u2", "u3", "u4", "u5", "u6"]) {
+      join(userId);
+    }
+    for (const userId of ["u1", "u2", "u3"]) {
+      quit(userId);
+    }
+    service.updateActivity("a1", { capacity: 2 });
+
+    expect(service.releaseAllHeldSlots("a1").map((item) => item.userId)).toEqual([
+      "u4",
+      "u5",
+    ]);
+    expect(service.heldSlots("a1")).toBe(0);
+    expect(registered()).toEqual(["u4", "u5"]);
+    expect(waiting()).toEqual(["u6"]);
+  });
+
   it("manual mode freezes the freed seat until it is released", () => {
     join("u1");
     join("u2");

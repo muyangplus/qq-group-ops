@@ -1,5 +1,5 @@
 import { getLogger } from "../../kernel/logger.js";
-import { escapeCardText } from "../../bot/cardTemplate.js";
+import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
 import { formatError } from "../../bot/commandKit.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import type { Activity, ActivityWaitlistEntry } from "./activity.js";
@@ -11,6 +11,7 @@ import {
   activityMemberCard,
 } from "./activityCardCommands.js";
 import { code as codeOf, formatCloseAt } from "./activityCards.js";
+import { activityButton, notifyCreatorButton } from "./activityCardsCore.js";
 import type { ActivityNotificationService } from "./activityNotifications.js";
 import { isFull } from "./activityRegistration.js";
 
@@ -120,6 +121,45 @@ export async function announceActivityFull(
     });
   } catch (error) {
     log.warn("activity full broadcast failed", {
+      activityId,
+      error: formatError(error),
+    });
+  }
+}
+
+/** 「报名通知」开着时，把新报名（或新候补）私信给发起人；发起人自己报名不通知。 */
+export async function notifyCreatorOfSignup(
+  ctx: EnabledContext,
+  activity: Activity,
+  signup: { userId: string; name: string; result: string },
+): Promise<void> {
+  const notifications = ctx.activityNotifications;
+  const { activityId, createdBy } = activity;
+  if (!notifications || !activity.notifyCreator || signup.userId === createdBy) {
+    return;
+  }
+  try {
+    await notifications.notifyCreator({
+      activityId,
+      creatorId: createdBy,
+      registrantId: signup.userId,
+      card: renderCard({
+        title: "有人报名",
+        lines: [
+          `**活动**：${escapeCardText(activity.title)}（${codeOf(activity)}）`,
+          `**报名人**：${escapeCardText(signup.name)}`,
+          `**结果**：${escapeCardText(signup.result)}`,
+        ],
+        rows: [
+          [
+            activityButton("manage", "管理活动", "manage", codeOf(activity)),
+            notifyCreatorButton(activity),
+          ],
+        ],
+      }),
+    });
+  } catch (error) {
+    log.warn("activity signup notify failed", {
       activityId,
       error: formatError(error),
     });
