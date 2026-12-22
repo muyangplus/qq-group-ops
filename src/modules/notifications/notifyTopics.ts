@@ -48,6 +48,12 @@ export const NOTIFY_CHANNELS: readonly NotifyChannel[] = [
   "startup",
 ];
 
+export function isNotifyChannel(
+  value: string | undefined,
+): value is NotifyChannel {
+  return (NOTIFY_CHANNELS as readonly string[]).includes(value ?? "");
+}
+
 export interface NotifyTopicMeta {
   /** 卡片上的完整名（例如「处罚与申诉」）。 */
   label: string;
