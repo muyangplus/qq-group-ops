@@ -97,7 +97,6 @@ describe("RulesView", () => {
     const wrapper = mount(RulesView);
     await flushPromises();
 
-    // 挂载时会请求两次规则（onMounted 里显式 load + 选中群触发的 watch）—— 只关心「有没有问过总览」
     expect(fetch.calls.map((call) => call.path)).toContain("/api/rules/overrides");
     expect(
       fetch.calls.filter((call) => call.path === "/api/rules/overrides"),
@@ -178,7 +177,6 @@ describe("RulesView", () => {
     await flushPromises();
 
     expect(fetch.calls.map((call) => call.path)).toEqual([
-      "/api/rules?group=g1",
       "/api/rules?group=g1",
     ]);
     expect(wrapper.find("#rule-overrides").exists()).toBe(false);

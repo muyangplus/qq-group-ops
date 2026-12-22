@@ -115,4 +115,16 @@ describe("adminApi 的响应形状映射", () => {
     ).rejects.toBeInstanceOf(ApiError);
     fetch.restore();
   });
+
+  it("连不上服务端：给中文原因，不露浏览器的英文报错", async () => {
+    const fetch = stubFetch(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(adminApi.status()).rejects.toMatchObject({
+      status: 0,
+      code: "network",
+      message: expect.stringContaining("连不上管理后台"),
+    });
+    fetch.restore();
+  });
 });

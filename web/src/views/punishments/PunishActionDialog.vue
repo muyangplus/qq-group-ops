@@ -16,9 +16,13 @@ import {
 /**
  * 处罚动作的二次确认：一个弹窗承载四种动作（动作不同、后果不同，但确认流程一样）。
  *
- * 失败不自动关弹窗：错误显示在页面上，弹窗里的输入也还在，用户可改可退。
+ * 失败不自动关弹窗：错误同时显示在弹窗里，弹窗里的输入也还在，用户可改可退。
  */
-const props = defineProps<{ target: PunishTarget | null }>();
+const props = defineProps<{
+  target: PunishTarget | null;
+  /** 服务端给的失败原因（页面持有）。 */
+  error: string;
+}>();
 
 const emit = defineEmits<{
   close: [];
@@ -76,6 +80,7 @@ async function confirmAction(): Promise<void> {
     :open="target !== null"
     :title="texts.title"
     :busy="busy"
+    :error="error"
     :danger="texts.danger"
     :confirm-text="texts.confirm"
     @close="emit('close')"

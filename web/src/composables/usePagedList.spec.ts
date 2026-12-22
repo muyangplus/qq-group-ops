@@ -60,6 +60,27 @@ describe("usePagedList", () => {
     expect(list.error.value).toBe("");
   });
 
+  it("快速切换筛选：先发后到的旧结果不覆盖新结果，也不提前结束「加载中」", async () => {
+    const replies: Array<(items: string[]) => void> = [];
+    const list = usePagedList<string>({
+      pageSize: 20,
+      fetch: () =>
+        new Promise((resolve) => {
+          replies.push((items) => resolve({ items, total: items.length }));
+        }),
+    });
+    const first = list.load();
+    const second = list.load();
+    replies[1]?.(["新"]);
+    await second;
+    expect(list.loading.value).toBe(true);
+    replies[0]?.(["旧"]);
+    await first;
+
+    expect(list.items.value).toEqual(["新"]);
+    expect(list.loading.value).toBe(false);
+  });
+
   it("guard 拦下时不发请求，清空列表并显示原因", async () => {
     const fetch = vi.fn(page(1));
     let blocked: string | undefined;

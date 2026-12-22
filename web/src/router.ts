@@ -2,27 +2,12 @@ import { createRouter, createWebHistory } from "vue-router";
 
 import { onUnauthorized } from "@/api/client";
 import { useSessionStore } from "@/stores/session";
-import ActivitiesView from "@/views/ActivitiesView.vue";
-import AliasesView from "@/views/AliasesView.vue";
-import AnnouncementsView from "@/views/AnnouncementsView.vue";
-import AppealsView from "@/views/AppealsView.vue";
-import AuditView from "@/views/AuditView.vue";
-import BlacklistView from "@/views/BlacklistView.vue";
-import DashboardView from "@/views/DashboardView.vue";
-import DeliveriesView from "@/views/DeliveriesView.vue";
 import LoginView from "@/views/LoginView.vue";
-import NotifyView from "@/views/NotifyView.vue";
-import PendingView from "@/views/PendingView.vue";
-import PunishmentsView from "@/views/PunishmentsView.vue";
-import RulesView from "@/views/RulesView.vue";
-import ReportsView from "@/views/ReportsView.vue";
-import PermissionsView from "@/views/PermissionsView.vue";
-import IdentitiesView from "@/views/IdentitiesView.vue";
-import SettingsView from "@/views/SettingsView.vue";
-import StatusView from "@/views/StatusView.vue";
 
 /**
  * 路由表与登录守卫（E2-a 建脚手架，E2-b 补会话保持，E2-c 逐页落地）。
+ *
+ * 页面按需加载：打开哪页才下载哪页的代码（登录页随入口一起下发，会话过期时能立刻显示）。
  *
  * 守卫只做**体验**：进来先问一次 `/auth/me`，没会话就带去登录页并记下原地址；
  * 能不能干活一律由服务端判（只读有逐路由门槛，写端点按本群 130 / 平台 240）。
@@ -30,29 +15,29 @@ import StatusView from "@/views/StatusView.vue";
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: "/", name: "dashboard", component: DashboardView },
-    { path: "/pending", name: "pending", component: PendingView },
-    { path: "/audit", name: "audit", component: AuditView },
-    { path: "/punishments", name: "punishments", component: PunishmentsView },
-    { path: "/blacklist", name: "blacklist", component: BlacklistView },
-    { path: "/appeals", name: "appeals", component: AppealsView },
-    { path: "/deliveries", name: "deliveries", component: DeliveriesView },
-    { path: "/notify", name: "notify", component: NotifyView },
-    { path: "/rules", name: "rules", component: RulesView },
+    { path: "/", name: "dashboard", meta: { title: "概览" }, component: () => import("@/views/DashboardView.vue") },
+    { path: "/pending", name: "pending", meta: { title: "待审批" }, component: () => import("@/views/PendingView.vue") },
+    { path: "/audit", name: "audit", meta: { title: "审计" }, component: () => import("@/views/AuditView.vue") },
+    { path: "/punishments", name: "punishments", meta: { title: "处罚" }, component: () => import("@/views/PunishmentsView.vue") },
+    { path: "/blacklist", name: "blacklist", meta: { title: "黑名单" }, component: () => import("@/views/BlacklistView.vue") },
+    { path: "/appeals", name: "appeals", meta: { title: "申诉" }, component: () => import("@/views/AppealsView.vue") },
+    { path: "/deliveries", name: "deliveries", meta: { title: "投递" }, component: () => import("@/views/DeliveriesView.vue") },
+    { path: "/notify", name: "notify", meta: { title: "通知" }, component: () => import("@/views/NotifyView.vue") },
+    { path: "/rules", name: "rules", meta: { title: "规则" }, component: () => import("@/views/RulesView.vue") },
     // 别名表是平台级数据（只给平台超管 240）：入口在超管那组导航里
-    { path: "/aliases", name: "aliases", component: AliasesView },
-    { path: "/activities", name: "activities", component: ActivitiesView },
+    { path: "/aliases", name: "aliases", meta: { title: "别名" }, component: () => import("@/views/AliasesView.vue") },
+    { path: "/activities", name: "activities", meta: { title: "活动" }, component: () => import("@/views/ActivitiesView.vue") },
     // 定时发言（P0）：每群群管 130 各自配本群，入口对所有人可见（页面里选自己够 130 的群）
-    { path: "/announcements", name: "announcements", component: AnnouncementsView },
+    { path: "/announcements", name: "announcements", meta: { title: "定时发言" }, component: () => import("@/views/AnnouncementsView.vue") },
     // 报表（E5）：平台超管看全量，其余人看本群（页面里选自己 ≥130 的群）
-    { path: "/reports", name: "reports", component: ReportsView },
+    { path: "/reports", name: "reports", meta: { title: "报表" }, component: () => import("@/views/ReportsView.vue") },
     // 权限（P3）：改的是判定权限的表，只有平台超管（240）能用
-    { path: "/permissions", name: "permissions", component: PermissionsView },
+    { path: "/permissions", name: "permissions", meta: { title: "权限" }, component: () => import("@/views/PermissionsView.vue") },
     // 身份映射（P3）：只读展示，写（/bind user|groupid）刻意不搬
-    { path: "/identities", name: "identities", component: IdentitiesView },
-    { path: "/status", name: "status", component: StatusView },
-    { path: "/settings", name: "settings", component: SettingsView },
-    { path: "/login", name: "login", component: LoginView },
+    { path: "/identities", name: "identities", meta: { title: "身份" }, component: () => import("@/views/IdentitiesView.vue") },
+    { path: "/status", name: "status", meta: { title: "状态" }, component: () => import("@/views/StatusView.vue") },
+    { path: "/settings", name: "settings", meta: { title: "配置" }, component: () => import("@/views/SettingsView.vue") },
+    { path: "/login", name: "login", meta: { title: "登录" }, component: LoginView },
     { path: "/:pathMatch(.*)*", name: "not-found", redirect: "/" },
   ],
 });
@@ -70,6 +55,26 @@ router.beforeEach(async (to) => {
     name: "login",
     query: { ...to.query, redirect: to.fullPath },
   };
+});
+
+/**
+ * 页面代码下载失败：多半是发了新版、旧页面引用的脚本文件已经不在了，带着目标地址整页刷新一次。
+ * 10 秒内已经刷过就不再刷（文件真的缺了时不无限重载）；断网时也不刷，免得连当前页都丢掉。
+ */
+router.onError((_error, to) => {
+  const key = "reloaded-at";
+  const last = Number(sessionStorage.getItem(key) ?? 0);
+  if (navigator.onLine && Date.now() - last > 10_000) {
+    sessionStorage.setItem(key, String(Date.now()));
+    window.location.assign(to.fullPath);
+  }
+});
+
+/** 标签页标题跟着页面走：同时开着几页时分得清。 */
+router.afterEach((to) => {
+  const title = to.meta["title"];
+  document.title =
+    typeof title === "string" ? `${title} · qq-group-ops` : "qq-group-ops 管理后台";
 });
 
 /**

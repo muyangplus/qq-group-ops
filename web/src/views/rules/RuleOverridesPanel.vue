@@ -22,30 +22,32 @@ defineProps<{ overrides: AdminApiRuleOverridesView | null; error: string }>();
   >
     没有任何群覆盖全局规则（全部继承全局）。
   </p>
-  <table v-else-if="overrides" id="rule-overrides" class="table">
-    <thead>
-      <tr>
-        <th>群</th>
-        <th>覆盖字段数</th>
-        <th>覆盖了哪些字段</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="item in overrides.items" :key="item.groupId">
-        <td>
-          <EntityLabel :entity="item.group" :fallback="item.groupId" />
-        </td>
-        <td>{{ item.fieldCount }}</td>
-        <td class="reason">
-          <code
-            v-for="(label, index) in item.labels"
-            :key="item.fields[index] ?? index"
-            class="chip"
-          >
-            {{ label }}
-          </code>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  <div v-else-if="overrides" class="table-wrap">
+    <table id="rule-overrides" class="table cards">
+      <thead>
+        <tr>
+          <th>群</th>
+          <th>覆盖字段数</th>
+          <th>覆盖了哪些字段</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="item in overrides.items" :key="item.groupId">
+          <td data-label="群">
+            <EntityLabel :entity="item.group" :fallback="item.groupId" />
+          </td>
+          <td data-label="覆盖字段数">{{ item.fieldCount }}</td>
+          <td data-label="覆盖了哪些字段" class="reason">
+            <div class="chips"><code
+              v-for="(label, index) in item.labels"
+              :key="item.fields[index] ?? index"
+              class="chip"
+            >
+              {{ label }}
+            </code></div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </template>

@@ -22,12 +22,20 @@ export const FIELD_HINTS = [
   "denyYears",
 ];
 
-/** 字段值的展示文本：没配过说「（未设置）」，列表用顿号连。 */
+/** 字段值的展示文本：没配过说「（未设置）」，空值说「（空）」，开关说开 / 关，列表用顿号连。 */
 export function displayRuleValue(value: unknown): string {
   if (value === undefined) {
     return "（未设置）";
   }
-  return Array.isArray(value) ? value.join("、") : String(value);
+  if (typeof value === "boolean") {
+    return value ? "开" : "关";
+  }
+  const text = Array.isArray(value)
+    ? value.join("、")
+    : typeof value === "object" && value !== null
+      ? JSON.stringify(value)
+      : String(value);
+  return text === "" ? "（空）" : text;
 }
 
 /** 字段值放进输入框的写法：列表用半角逗号连（机器人侧解析器认的分隔符）。 */

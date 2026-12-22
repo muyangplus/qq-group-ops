@@ -77,6 +77,7 @@ export function useRulesPage() {
   });
 
   async function load(): Promise<void> {
+    const group = groupId.value;
     if (groupId.value === "") {
       return;
     }
@@ -86,7 +87,12 @@ export function useRulesPage() {
       return;
     }
     await runLoad(async () => {
-      view.value = await adminApi.rules(groupId.value);
+      const result = await adminApi.rules(group);
+      // 加载途中又换了群：旧群的结果不能盖到新群上
+      if (group !== groupId.value) {
+        return;
+      }
+      view.value = result;
       receiptFields.value = null;
       error.value = "";
     });

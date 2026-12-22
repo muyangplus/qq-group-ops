@@ -86,6 +86,9 @@ describe("ActivitiesView", () => {
       .map((option) => option.text());
     expect(options).toContain("名额");
     expect(options).toContain("递补方式");
+    // 还没选时停在提示项「改字段…」上，而不是一片空白
+    const select = wrapper.get("#activity-field-ACT001").element as HTMLSelectElement;
+    expect(select.selectedOptions[0]?.text).toBe("改字段…");
     // 只绑了归属群（1 个）：不能解绑
     expect(wrapper.find(".chips .chip-with-action button").exists()).toBe(false);
     fetch.restore();

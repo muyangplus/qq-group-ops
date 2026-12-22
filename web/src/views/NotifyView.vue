@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 
 import { adminApi, type AdminApiNotifyLevelResult, type AdminApiNotifyTopic } from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 import SubscriptionTable from "@/views/notify/SubscriptionTable.vue";
@@ -135,62 +136,66 @@ async function sendTest(): Promise<void> {
       推送为什么没到？先看下面「已订阅但收不到」的人，再看「投递」页的失败原因。
     </p>
 
-    <p v-if="loading" class="hint">加载中…</p>
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="notice" class="ok">{{ notice }}</p>
+    <PageFeedback
+      :error="error"
+      :notice="notice"
+      :loading="loading"
+      :empty="topics.length === 0"
+      empty-text="没有可展示的话题（推送服务可能未启用）。"
+    />
 
-    <p v-if="!loading && topics.length === 0 && !error" class="hint">
-      没有可展示的话题（推送服务可能未启用）。
-    </p>
-
-    <table v-if="topics.length > 0" class="table">
-      <thead>
-        <tr>
-          <th>话题</th>
-          <th>当前门槛</th>
-          <th>默认门槛</th>
-          <th>订阅</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="topic in topics" :key="topic.topic">
-          <td>
-            <div class="row-title">{{ topic.label }}</div>
-            <div class="hint">{{ topic.hint }}</div>
-          </td>
-          <td>
-            <input
-              v-if="editing?.topic === topic.topic"
-              v-model="editing.level"
-              type="text"
-              size="6"
-            />
-            <template v-else>{{ levelLabel(topic.level) }}</template>
-          </td>
-          <td class="hint">{{ levelLabel(topic.defaultLevel) }}</td>
-          <td class="hint">
-            全部群 {{ topic.allScope }} 人 · 按群 {{ topic.groupScopes }} 条
-          </td>
-          <td class="row-actions">
-            <template v-if="!allowed">
-              <span class="hint">需要平台超管（240）</span>
-            </template>
-            <template v-else-if="editing?.topic === topic.topic">
-              <button type="button" :disabled="saving" @click="askSave">
-                保存
-              </button>
-              <button type="button" class="link" @click="cancelEdit">取消</button>
-            </template>
-            <template v-else>
-              <button type="button" class="link" @click="startEdit(topic)">
-                改门槛
-              </button>
-            </template>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-if="topics.length > 0" class="table-wrap">
+      <table class="table cards">
+        <thead>
+          <tr>
+            <th>话题</th>
+            <th>当前门槛</th>
+            <th>默认门槛</th>
+            <th>订阅</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="topic in topics" :key="topic.topic">
+            <td data-label="话题">
+              <div>{{ topic.label }}</div>
+              <div class="hint">{{ topic.hint }}</div>
+            </td>
+            <td data-label="当前门槛">
+              <input
+                v-if="editing?.topic === topic.topic"
+                v-model="editing.level"
+                type="text"
+                size="6"
+              />
+              <template v-else>{{ levelLabel(topic.level) }}</template>
+            </td>
+            <td data-label="默认门槛" class="hint">{{ levelLabel(topic.defaultLevel) }}</td>
+            <td data-label="订阅" class="hint">
+              全部群 {{ topic.allScope }} 人 · 按群 {{ topic.groupScopes }} 条
+            </td>
+            <td data-label="操作">
+              <div class="row-actions">
+                <template v-if="!allowed">
+                  <span class="hint">需要平台超管（240）</span>
+                </template>
+                <template v-else-if="editing?.topic === topic.topic">
+                  <button type="button" :disabled="saving" @click="askSave">
+                    保存
+                  </button>
+                  <button type="button" class="link" @click="cancelEdit">取消</button>
+                </template>
+                <template v-else>
+                  <button type="button" class="link" @click="startEdit(topic)">
+                    改门槛
+                  </button>
+                </template>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <p v-if="editing" class="hint">
       数值：<code>-1</code> = 不限 · <code>110</code> 群成员 · <code>120</code> 审核员 ·
@@ -234,6 +239,7 @@ async function sendTest(): Promise<void> {
       title="确认改门槛？"
       confirm-text="确认修改"
       :busy="saving"
+      :error="error"
       @confirm="save"
       @close="pendingChange = null"
     >
@@ -252,6 +258,7 @@ async function sendTest(): Promise<void> {
       title="恢复默认门槛？"
       confirm-text="确认恢复"
       :busy="saving"
+      :error="error"
       @confirm="resetLevels"
       @close="confirmingReset = false"
     >

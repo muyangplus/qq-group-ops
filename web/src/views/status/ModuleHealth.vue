@@ -2,6 +2,7 @@
 import { ref } from "vue";
 
 import { adminApi, type AdminApiHealthView } from "@/api/admin";
+import StatusBadge from "@/components/StatusBadge.vue";
 import { errorText } from "@/lib/errors";
 
 /** 模块健康 + 降级模块的「重试加载」（平台超管 240）。 */
@@ -38,41 +39,42 @@ async function retryModule(key: string): Promise<void> {
 </script>
 
 <template>
-  <h3 class="row-title">模块健康</h3>
+  <h3 class="sub-title">模块健康</h3>
   <p v-if="modules.length === 0" class="hint">没有可展示的模块状态。</p>
-  <table v-else id="health-modules" class="table">
-    <thead>
-      <tr>
-        <th>模块</th>
-        <th>状态</th>
-        <th>错误</th>
-        <th>操作</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="module in modules" :key="module.key">
-        <td><code>{{ module.key }}</code> {{ module.label }}</td>
-        <td>
-          <span v-if="module.state === 'ready'">正常</span>
-          <span v-else class="badge">{{ module.state }}</span>
-        </td>
-        <td class="reason">
-          <span v-if="module.error" class="error">{{ module.error }}</span>
-          <span v-else>—</span>
-        </td>
-        <td>
-          <button
-            type="button"
-            class="link"
-            :disabled="module.state === 'ready' || retrying.length > 0"
-            @click="retryModule(module.key)"
-          >
-            {{ retrying === module.key ? "重试中…" : "重试加载" }}
-          </button>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+  <div v-else class="table-wrap">
+    <table id="health-modules" class="table cards">
+      <thead>
+        <tr>
+          <th>模块</th>
+          <th>状态</th>
+          <th>错误</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="module in modules" :key="module.key">
+          <td data-label="模块"><code>{{ module.key }}</code> {{ module.label }}</td>
+          <td data-label="状态">
+            <StatusBadge kind="module" :value="module.state" />
+          </td>
+          <td data-label="错误" class="reason">
+            <span v-if="module.error" class="error">{{ module.error }}</span>
+            <span v-else>—</span>
+          </td>
+          <td data-label="操作">
+            <button
+              type="button"
+              class="link"
+              :disabled="module.state === 'ready' || retrying.length > 0"
+              @click="retryModule(module.key)"
+            >
+              {{ retrying === module.key ? "重试中…" : "重试加载" }}
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
   <p
     v-if="notice"
     id="module-retry-notice"
@@ -83,6 +85,6 @@ async function retryModule(key: string): Promise<void> {
   <p class="hint">
     模块降级后它负责的功能会停用（那一轮周期任务也会被整轮跳过）；
     修好数据 / 环境后点「重试加载」就能恢复该功能域，<b>不用重启进程</b>
-    （与机器人 `/status proc` 的重试加载是同一个入口，幂等）。
+    （与机器人 <code>/status proc</code> 的重试加载是同一个入口，幂等）。
   </p>
 </template>

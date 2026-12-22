@@ -9,12 +9,13 @@ import {
 } from "@/api/admin";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { useTask } from "@/composables/useTask";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import ActivityRow from "@/views/activities/ActivityRow.vue";
-import type { ActivityRowDraft } from "@/views/activities/rowDraft";
+import { emptyRowDraft, type ActivityRowDraft } from "@/views/activities/rowDraft";
 
 /**
  * 活动列表与开关（E2-c）。
@@ -43,7 +44,7 @@ const { items, total, page, totalPages, loading, error, load, search, goto } =
         status: statusFilter.value,
       });
       for (const item of result.items) {
-        drafts.value[item.code] ??= {};
+        drafts.value[item.code] ??= emptyRowDraft();
       }
       return result;
     },
@@ -93,9 +94,9 @@ async function runOnRow(
 
 /** 改一个活动字段：与 `/activity set` 同一套写法（清空写 `clear`）。 */
 async function saveField(item: AdminApiActivityItem): Promise<void> {
-  const draft = drafts.value[item.code] ?? {};
-  const field = draft.field ?? "";
-  const value = (draft.value ?? "").trim();
+  const draft = drafts.value[item.code] ?? emptyRowDraft();
+  const field = draft.field;
+  const value = draft.value.trim();
   if (field.length === 0) {
     fail("先选要改的字段。");
     return;
@@ -128,8 +129,8 @@ function bindableGroups(item: AdminApiActivityItem): string[] {
 }
 
 async function bindGroup(item: AdminApiActivityItem): Promise<void> {
-  const draft = drafts.value[item.code] ?? {};
-  const group = draft.bindTarget ?? "";
+  const draft = drafts.value[item.code] ?? emptyRowDraft();
+  const group = draft.bindTarget;
   if (group.length === 0) {
     fail("先选一个要绑定的群。");
     return;
@@ -174,49 +175,59 @@ async function createActivity(): Promise<void> {
     <h1>活动</h1>
 
     <div class="toolbar">
-      <label for="activity-group">群</label>
-      <GroupSelect
-        id="activity-group"
-        v-model="groupFilter"
-        :group-ids="groupIds"
-        empty-label="（我够权限的全部群）"
-        @change="search"
-      />
-      <label for="activity-status">状态</label>
-      <select id="activity-status" v-model="statusFilter" @change="search">
-        <option value="">（全部）</option>
-        <option value="draft">草稿</option>
-        <option value="open">报名中</option>
-        <option value="closed">已结束</option>
-        <option value="cancelled">已取消</option>
-      </select>
+      <span class="field">
+        <label for="activity-group">群</label>
+        <GroupSelect
+          id="activity-group"
+          v-model="groupFilter"
+          :group-ids="groupIds"
+          empty-label="（我够权限的全部群）"
+          @change="search"
+        />
+      </span>
+      <span class="field">
+        <label for="activity-status">状态</label>
+        <select id="activity-status" v-model="statusFilter" @change="search">
+          <option value="">（全部）</option>
+          <option value="draft">草稿</option>
+          <option value="open">报名中</option>
+          <option value="closed">已结束</option>
+          <option value="cancelled">已取消</option>
+        </select>
+      </span>
       <button type="button" class="link" :disabled="loading" @click="load">
         刷新
       </button>
       <span class="hint">共 {{ total }} 条</span>
     </div>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="notice" class="ok">{{ notice }}</p>
+    <PageFeedback
+      :error="error"
+      :notice="notice"
+    />
 
     <!-- 新建活动：只建草稿（不广播），服务端自动绑定创建群 -->
-    <div class="section-title">新建活动（草稿）</div>
+    <h2 class="section-title">新建活动（草稿）</h2>
     <div class="toolbar">
-      <label for="activity-new-group">归属群</label>
-      <GroupSelect
-        id="activity-new-group"
-        v-model="newGroup"
-        :disabled="manageGroups.length === 0"
-        :group-ids="manageGroups"
-        empty-label="（选择归属群）"
-      />
-      <label for="activity-new-title">标题</label>
-      <input
-        id="activity-new-title"
-        v-model="newTitle"
-        maxlength="60"
-        placeholder="例如：周三晚自习"
-      />
+      <span class="field">
+        <label for="activity-new-group">归属群</label>
+        <GroupSelect
+          id="activity-new-group"
+          v-model="newGroup"
+          :disabled="manageGroups.length === 0"
+          :group-ids="manageGroups"
+          empty-label="（选择归属群）"
+        />
+      </span>
+      <span class="field">
+        <label for="activity-new-title">标题</label>
+        <input
+          id="activity-new-title"
+          v-model="newTitle"
+          maxlength="60"
+          placeholder="例如：周三晚自习"
+        />
+      </span>
       <button
         type="button"
         :disabled="creating || !newGroup || newTitle.trim().length === 0"
@@ -235,7 +246,11 @@ async function createActivity(): Promise<void> {
       名额调小到已满还会在发布群广播一次「活动已满」。
     </p>
 
-    <p v-if="!loading && items.length === 0" class="hint">没有活动。</p>
+    <PageFeedback
+      :loading="loading"
+      :empty="items.length === 0 && !error"
+      empty-text="没有活动。"
+    />
 
     <ul class="list">
       <li v-for="item in items" :key="item.activityId">

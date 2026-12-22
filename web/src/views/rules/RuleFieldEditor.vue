@@ -187,32 +187,34 @@ watch(
         清单 {{ pending.length }} 项
       </span>
     </div>
-    <table v-if="pending.length > 0" id="rule-batch" class="table">
-      <thead>
-        <tr>
-          <th>字段</th>
-          <th>旧值</th>
-          <th>新值</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="item in pending" :key="item.field">
-          <td><code>{{ item.field }}</code></td>
-          <td class="reason">{{ diffOf(item).before }}</td>
-          <td class="reason">{{ diffOf(item).after }}</td>
-          <td>
-            <button
-              type="button"
-              class="link"
-              @click="removePending(item.field)"
-            >
-              移出
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-if="pending.length > 0" class="table-wrap">
+      <table id="rule-batch" class="table cards">
+        <thead>
+          <tr>
+            <th>字段</th>
+            <th>旧值</th>
+            <th>新值</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in pending" :key="item.field">
+            <td data-label="字段"><code>{{ item.field }}</code></td>
+            <td data-label="旧值" class="reason">{{ diffOf(item).before }}</td>
+            <td data-label="新值" class="reason">{{ diffOf(item).after }}</td>
+            <td data-label="操作">
+              <button
+                type="button"
+                class="link"
+                @click="removePending(item.field)"
+              >
+                移出
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <div v-if="pending.length > 0" class="toolbar">
       <button
         type="button"
@@ -248,6 +250,7 @@ watch(
     :open="confirming"
     title="确认修改？"
     :busy="busy"
+    :error="page.error"
     confirm-text="确认提交"
     @close="confirming = false"
     @confirm="confirmUpdate"
@@ -270,6 +273,7 @@ watch(
     :open="batchConfirming"
     title="确认一次改多项？"
     :busy="batchBusy"
+    :error="page.error"
     confirm-text="确认提交多项"
     @close="batchConfirming = false"
     @confirm="confirmBatch"
@@ -278,22 +282,24 @@ watch(
       共 {{ pending.length }} 项：服务端会<b>先全部校验、再落库</b>，
       有一项不合法就整体拒绝（不会改一半）。
     </p>
-    <table class="table">
-      <thead>
-        <tr>
-          <th>字段</th>
-          <th>旧值</th>
-          <th>新值</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="item in pending" :key="item.field">
-          <td><code>{{ item.field }}</code></td>
-          <td class="reason">{{ diffOf(item).before }}</td>
-          <td class="reason">{{ diffOf(item).after }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="table-wrap">
+      <table class="table cards">
+        <thead>
+          <tr>
+            <th>字段</th>
+            <th>旧值</th>
+            <th>新值</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in pending" :key="item.field">
+            <td data-label="字段"><code>{{ item.field }}</code></td>
+            <td data-label="旧值" class="reason">{{ diffOf(item).before }}</td>
+            <td data-label="新值" class="reason">{{ diffOf(item).after }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p class="hint">
       {{ page.groupName }} · 提交后写一条 <code>admin_api:rule_update</code> 审计
       （理由里带每个字段的旧值 → 新值）。

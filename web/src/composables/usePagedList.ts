@@ -43,7 +43,11 @@ export function usePagedList<T>(options: PagedListOptions<T>): PagedList<T> {
     Math.max(1, Math.ceil(total.value / options.pageSize)),
   );
 
+  /** 最近一次请求的序号：快速切换筛选时，先发后到的旧结果直接丢掉。 */
+  let latest = 0;
+
   async function load(): Promise<void> {
+    const current = ++latest;
     const blocked = options.guard?.();
     if (blocked !== undefined) {
       error.value = blocked;
@@ -56,6 +60,9 @@ export function usePagedList<T>(options: PagedListOptions<T>): PagedList<T> {
         page: page.value,
         pageSize: options.pageSize,
       });
+      if (current !== latest) {
+        return;
+      }
       items.value = result.items;
       total.value = result.total;
       error.value = "";

@@ -41,7 +41,7 @@ async function confirmRollback(): Promise<void> {
 </script>
 
 <template>
-  <h3 class="row-title">部署</h3>
+  <h3 class="sub-title">部署</h3>
   <dl class="facts">
     <dt>当前生效版本</dt>
     <dd>
@@ -62,7 +62,7 @@ async function confirmRollback(): Promise<void> {
         </span>
       </template>
       <span v-else-if="deploy" class="hint">
-        没有可回滚的上一个包（`data/packages/` 为空或 `deploy-state.json` 里没有上一版）。
+        没有可回滚的上一个包（<code>data/packages/</code> 为空或 <code>deploy-state.json</code> 里没有上一版）。
       </span>
       <span v-else>—</span>
     </dd>

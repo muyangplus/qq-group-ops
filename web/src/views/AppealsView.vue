@@ -6,6 +6,8 @@ import DetailFold from "@/components/DetailFold.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
 import { formatDateTime, orDash } from "@/lib/format";
@@ -63,13 +65,6 @@ async function load(): Promise<void> {
 }
 
 onMounted(load);
-
-/** 申诉状态的中文口径：'—' 只会在后端加了新状态时出现，不做静默兜底。 */
-const STATUS_LABEL: Record<string, string> = {
-  pending: "待处理",
-  accepted: "已通过",
-  rejected: "已驳回",
-};
 
 /**
  * 复核按钮的启用口径：本群审核员 120（平台超管的平台档会折算进 `levelIn`）。
@@ -154,21 +149,25 @@ async function confirmReject(): Promise<void> {
     </p>
 
     <div class="toolbar">
-      <label for="appeal-group">群</label>
-      <GroupSelect
-        id="appeal-group"
-        v-model="groupFilter"
-        :group-ids="groupIds"
-        :empty-label="session.isSuperAdmin ? '（全部群）' : undefined"
-        @change="load"
-      />
-      <label for="appeal-status">状态</label>
-      <select id="appeal-status" v-model="statusFilter" @change="load">
-        <option value="">（全部）</option>
-        <option value="pending">待处理</option>
-        <option value="accepted">已通过</option>
-        <option value="rejected">已驳回</option>
-      </select>
+      <span class="field">
+        <label for="appeal-group">群</label>
+        <GroupSelect
+          id="appeal-group"
+          v-model="groupFilter"
+          :group-ids="groupIds"
+          :empty-label="session.isSuperAdmin ? '（全部群）' : undefined"
+          @change="load"
+        />
+      </span>
+      <span class="field">
+        <label for="appeal-status">状态</label>
+        <select id="appeal-status" v-model="statusFilter" @change="load">
+          <option value="">（全部）</option>
+          <option value="pending">待处理</option>
+          <option value="accepted">已通过</option>
+          <option value="rejected">已驳回</option>
+        </select>
+      </span>
       <button type="button" class="link" :disabled="loading" @click="load">
         刷新
       </button>
@@ -178,117 +177,121 @@ async function confirmReject(): Promise<void> {
       待处理 <b>{{ pendingCount }}</b> 条 · 超时转派时限 <b>{{ holdMinutes }}</b> 分钟
     </p>
 
-    <p v-if="loading" class="hint">加载中…</p>
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="notice" class="ok">{{ notice }}</p>
-    <p v-if="!loading && items.length === 0 && !error" class="hint">
-      没有符合条件的申诉。
-    </p>
+    <PageFeedback
+      :error="error"
+      :notice="notice"
+      :loading="loading"
+      :empty="items.length === 0"
+      empty-text="没有符合条件的申诉。"
+    />
 
-    <table v-if="items.length > 0" class="table">
-      <thead>
-        <tr>
-          <th>提交时间</th>
-          <th>群</th>
-          <th>申诉人</th>
-          <th>关联处罚</th>
-          <th>理由</th>
-          <th>状态</th>
-          <th>处理人</th>
-          <th>时限</th>
-          <th>详情</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="item in items" :key="item.appealId">
-          <td class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
-          <td>
-            <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
-            <EntityLabel
-              :entity="item.group"
-              :fallback="item.groupId"
-              :details="false"
-            />
-          </td>
-          <td>
-            <EntityLabel
-              :entity="item.appellant"
-              :fallback="item.userId"
-              :details="false"
-            />
-          </td>
-          <td class="nowrap"><code>{{ item.punishmentCode }}</code></td>
-          <td class="reason">{{ orDash(item.reason) }}</td>
-          <td class="nowrap">
-            {{ STATUS_LABEL[item.status] ?? item.status }}
-          </td>
-          <td>
-            <EntityLabel
-              v-if="item.reviewer"
-              :entity="item.reviewer"
-              :fallback="item.reviewerId"
-              :details="false"
-            />
-            <span v-else>—</span>
-          </td>
-          <!-- 超时是「该转派了」的唯一提示，用红色；其余 pending 行给剩余分钟 -->
-          <td class="nowrap" :class="{ error: item.overdue }">
-            {{ holdText(item) }}
-          </td>
-          <!-- 详情：内部 id / 处理备注 / 完整官方长码只在这里出现 -->
-          <td>
-            <DetailFold>
-              <dt>申诉短码</dt>
-              <dd class="mono">{{ item.code }}</dd>
-              <dt>申诉 ID</dt>
-              <dd class="mono">{{ item.appealId }}</dd>
-              <dt>处罚 ID</dt>
-              <dd class="mono">{{ item.punishmentId }}</dd>
-              <dt>处理备注</dt>
-              <dd>{{ orDash(item.note) }}</dd>
-              <dt>处理时间</dt>
-              <dd>{{ formatDateTime(item.reviewedAt) }}</dd>
-              <dt>申诉人</dt>
-              <dd class="mono">{{ item.userId }}</dd>
-              <dt>处理人</dt>
-              <dd class="mono">{{ orDash(item.reviewerId) }}</dd>
-              <dt>群 ID</dt>
-              <dd class="mono">{{ item.groupId }}</dd>
-            </DetailFold>
-          </td>
-          <!-- 只有待处理的才有复核按钮：已处理的行不给（后端也会回「已经处理过了」） -->
-          <td>
-            <div v-if="item.status === 'pending'" class="row-actions">
-              <button
-                type="button"
-                :disabled="!canReview(item)"
-                :title="canReview(item) ? '通过 = 撤销该处罚' : '需要本群审核员（120）'"
-                @click="openApprove(item)"
-              >
-                通过（撤销处罚）
-              </button>
-              <button
-                type="button"
-                class="danger"
-                :disabled="!canReview(item)"
-                :title="canReview(item) ? '驳回申诉（理由会私信申诉人）' : '需要本群审核员（120）'"
-                @click="openReject(item)"
-              >
-                驳回
-              </button>
-            </div>
-            <span v-else>—</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-if="items.length > 0" class="table-wrap">
+      <table class="table cards">
+        <thead>
+          <tr>
+            <th>提交时间</th>
+            <th>群</th>
+            <th>申诉人</th>
+            <th>关联处罚</th>
+            <th>理由</th>
+            <th>状态</th>
+            <th>处理人</th>
+            <th>时限</th>
+            <th>详情</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in items" :key="item.appealId">
+            <td data-label="提交时间" class="nowrap">{{ formatDateTime(item.createdAt) }}</td>
+            <td data-label="群">
+              <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
+              <EntityLabel
+                :entity="item.group"
+                :fallback="item.groupId"
+                :details="false"
+              />
+            </td>
+            <td data-label="申诉人">
+              <EntityLabel
+                :entity="item.appellant"
+                :fallback="item.userId"
+                :details="false"
+              />
+            </td>
+            <td data-label="关联处罚" class="nowrap"><code>{{ item.punishmentCode }}</code></td>
+            <td data-label="理由" class="reason">{{ orDash(item.reason) }}</td>
+            <td data-label="状态" class="nowrap">
+              <StatusBadge kind="appeal" :value="item.status" />
+            </td>
+            <td data-label="处理人">
+              <EntityLabel
+                v-if="item.reviewer"
+                :entity="item.reviewer"
+                :fallback="item.reviewerId"
+                :details="false"
+              />
+              <span v-else>—</span>
+            </td>
+            <!-- 超时是「该转派了」的唯一提示，用红色；其余 pending 行给剩余分钟 -->
+            <td data-label="时限" class="nowrap" :class="{ error: item.overdue }">
+              {{ holdText(item) }}
+            </td>
+            <!-- 详情：内部 id / 处理备注 / 完整官方长码只在这里出现 -->
+            <td data-label="详情">
+              <DetailFold>
+                <dt>申诉短码</dt>
+                <dd class="mono">{{ item.code }}</dd>
+                <dt>申诉 ID</dt>
+                <dd class="mono">{{ item.appealId }}</dd>
+                <dt>处罚 ID</dt>
+                <dd class="mono">{{ item.punishmentId }}</dd>
+                <dt>处理备注</dt>
+                <dd>{{ orDash(item.note) }}</dd>
+                <dt>处理时间</dt>
+                <dd>{{ formatDateTime(item.reviewedAt) }}</dd>
+                <dt>申诉人</dt>
+                <dd class="mono">{{ item.userId }}</dd>
+                <dt>处理人</dt>
+                <dd class="mono">{{ orDash(item.reviewerId) }}</dd>
+                <dt>群 ID</dt>
+                <dd class="mono">{{ item.groupId }}</dd>
+              </DetailFold>
+            </td>
+            <!-- 只有待处理的才有复核按钮：已处理的行不给（后端也会回「已经处理过了」） -->
+            <td data-label="操作">
+              <div v-if="item.status === 'pending'" class="row-actions">
+                <button
+                  type="button"
+                  :disabled="!canReview(item)"
+                  :title="canReview(item) ? '通过 = 撤销该处罚' : '需要本群审核员（120）'"
+                  @click="openApprove(item)"
+                >
+                  通过（撤销处罚）
+                </button>
+                <button
+                  type="button"
+                  class="danger"
+                  :disabled="!canReview(item)"
+                  :title="canReview(item) ? '驳回申诉（理由会私信申诉人）' : '需要本群审核员（120）'"
+                  @click="openReject(item)"
+                >
+                  驳回
+                </button>
+              </div>
+              <span v-else>—</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <!-- 通过 = 撤销处罚：撤回与移出群不可逆，必须写进确认弹窗 -->
     <ModalDialog
       :open="approveTarget !== null"
       title="通过申诉（撤销处罚）？"
       :busy="busy"
+      :error="error"
       confirm-text="确认通过"
       @close="approveTarget = null"
       @confirm="confirmApprove"
@@ -315,6 +318,7 @@ async function confirmReject(): Promise<void> {
       :open="rejectTarget !== null"
       title="驳回申诉？"
       :busy="busy"
+      :error="error"
       confirm-text="确认驳回"
       danger
       @close="rejectTarget = null"

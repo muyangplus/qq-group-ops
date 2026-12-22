@@ -17,15 +17,19 @@ export interface Task {
  */
 export function useTask(onError: (text: string) => void): Task {
   const pending = ref(false);
+  /** 同时在跑的次数：前一次先结束时不提前复位。 */
+  let running = 0;
 
   async function run(work: () => Promise<void>): Promise<void> {
+    running += 1;
     pending.value = true;
     try {
       await work();
     } catch (error) {
       onError(errorText(error));
     } finally {
-      pending.value = false;
+      running -= 1;
+      pending.value = running > 0;
     }
   }
 

@@ -6,11 +6,12 @@ import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
-import { formatLocaleTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import {
   GROUP_ADMIN_LEVEL,
   MODERATOR_LEVEL,
@@ -139,14 +140,16 @@ async function confirmReject(): Promise<void> {
     <h1>待审批入群申请</h1>
 
     <div class="toolbar">
-      <label for="group-filter">群</label>
-      <GroupSelect
-        id="group-filter"
-        v-model="groupFilter"
-        :group-ids="groupIds"
-        empty-label="（我够权限的全部群）"
-        @change="search"
-      />
+      <span class="field">
+        <label for="group-filter">群</label>
+        <GroupSelect
+          id="group-filter"
+          v-model="groupFilter"
+          :group-ids="groupIds"
+          empty-label="（我够权限的全部群）"
+          @change="search"
+        />
+      </span>
       <button type="button" class="link" :disabled="loading" @click="load">
         刷新
       </button>
@@ -170,15 +173,16 @@ async function confirmReject(): Promise<void> {
 
     <p class="hint">
       「申请人资料」里的学号是后端脱敏后的（保留头尾几位）；完整学号只在活动名单导出里给
-      （`?full=1`，需本群群管理员并写审计）。
+      （<code>?full=1</code>，需本群群管理员并写审计）。
     </p>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="notice" class="ok">{{ notice }}</p>
-
-    <p v-if="!loading && items.length === 0" class="hint">
-      没有待审批的申请。
-    </p>
+    <PageFeedback
+      :error="error"
+      :notice="notice"
+      :loading="loading"
+      :empty="items.length === 0"
+      empty-text="没有待审批的申请。"
+    />
 
     <ul class="list">
       <li v-for="item in items" :key="item.requestId">
@@ -187,7 +191,7 @@ async function confirmReject(): Promise<void> {
             <div class="row-title">
               <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
               <EntityLabel :entity="item.group" :fallback="item.groupId" />
-              <span class="hint">{{ formatLocaleTime(item.createdAt) }}</span>
+              <span class="hint">{{ formatDateTime(item.createdAt) }}</span>
             </div>
             <div class="hint">
               申请人 <EntityLabel :entity="item.applicant" :fallback="item.userId" />
@@ -232,6 +236,7 @@ async function confirmReject(): Promise<void> {
       :open="approveTarget !== null"
       title="通过入群申请？"
       :busy="busy"
+      :error="error"
       confirm-text="确认通过"
       @close="approveTarget = null"
       @confirm="confirmApprove"
@@ -249,6 +254,7 @@ async function confirmReject(): Promise<void> {
       :open="rejectTarget !== null"
       title="拒绝入群申请？"
       :busy="busy"
+      :error="error"
       confirm-text="确认拒绝"
       danger
       @close="rejectTarget = null"
@@ -267,7 +273,7 @@ async function confirmReject(): Promise<void> {
         placeholder="例如：资料不完整，请补齐后重新申请"
       />
       <p class="hint">
-        理由会发给申请人（官方 `reject_reason` 是单行字段：换行会被压成一行、超过 120 字截断）。
+        理由会发给申请人（官方 <code>reject_reason</code> 是单行字段：换行会被压成一行、超过 120 字截断）。
       </p>
     </ModalDialog>
   </section>

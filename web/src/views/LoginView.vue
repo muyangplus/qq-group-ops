@@ -19,7 +19,6 @@ const router = useRouter();
 const fromQuery = route.query["token"];
 const token = ref(typeof fromQuery === "string" ? fromQuery : "");
 const submitting = ref(false);
-const localError = ref("");
 
 const expired = computed(() => route.query["expired"] === "1");
 const redirect = computed(() => {
@@ -36,14 +35,12 @@ async function submit(): Promise<void> {
     return;
   }
   submitting.value = true;
-  localError.value = "";
   try {
     await session.login(token.value.trim());
     // 回跳原地址（守卫来时记下的）；没有就回看板
     await router.replace(redirect.value);
   } catch {
-    // 具体原因由 store 记在 error 里（令牌无效 / 已用过 / 过期都会说清）
-    localError.value = session.error;
+    // 具体原因由 store 记在 error 里（令牌无效 / 已用过 / 过期都会说清），模板直接显示它
   } finally {
     submitting.value = false;
   }
@@ -77,7 +74,10 @@ async function submit(): Promise<void> {
       </button>
     </form>
 
-    <p v-if="localError" class="error">{{ localError }}</p>
+    <!-- 也包括「连不上后台」：那时会话读不出来，会被带到这一页 -->
+    <p v-if="session.error && !submitting" class="error" role="alert">
+      {{ session.error }}
+    </p>
     <p class="hint">
       令牌只用一次。页面刷新不会丢会话（cookie 是 HttpOnly 的，默认滑动 12 小时）；
       换掉 <code>ADMIN_API_SESSION_SECRET</code> 或重启机器人即全部失效。

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { RouterLink, RouterView, useRouter } from "vue-router";
+import { computed, nextTick, ref, watch } from "vue";
+import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
 import EntityLabel from "@/components/EntityLabel.vue";
 import { useSessionStore } from "@/stores/session";
@@ -41,6 +41,21 @@ const PLATFORM_NAV = [
 ];
 
 const router = useRouter();
+const route = useRoute();
+
+const tabs = ref<HTMLElement | null>(null);
+
+/** 窄屏上导航是横向滑动的：切页后把当前页滑进视野。 */
+watch(
+  () => route.name,
+  async () => {
+    await nextTick();
+    tabs.value
+      ?.querySelector(".router-link-active")
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  },
+  { immediate: true },
+);
 
 /** 会话剩余时间：E2-b 的「过期提示」，让人知道什么时候会掉线。 */
 const expiresIn = computed((): string => {
@@ -67,11 +82,12 @@ async function signOut(): Promise<void> {
     <RouterLink class="brand" :to="{ name: 'dashboard' }">
       qq-group-ops 管理后台
     </RouterLink>
-    <nav v-if="session.signedIn" class="tabs">
+    <nav v-if="session.signedIn" ref="tabs" class="tabs" aria-label="页面">
       <RouterLink v-for="entry in NAV" :key="entry.name" :to="{ name: entry.name }">
         {{ entry.label }}
       </RouterLink>
       <template v-if="session.isSuperAdmin">
+        <span class="tabs-divider" />
         <RouterLink
           v-for="entry in PLATFORM_NAV"
           :key="entry.name"
@@ -81,7 +97,7 @@ async function signOut(): Promise<void> {
         </RouterLink>
       </template>
     </nav>
-    <nav class="topbar-right">
+    <div class="topbar-right">
       <!-- 登录账号也不露原始 openid：正文出 QQ号 / 短码，完整 id 收进「详情」 -->
       <span v-if="session.signedIn" class="who">
         <EntityLabel
@@ -99,9 +115,11 @@ async function signOut(): Promise<void> {
       >
         登出
       </button>
-    </nav>
+    </div>
   </header>
   <main class="page">
+    <!-- 首次进来先问会话、再下载页面代码：这段时间别留一片空白 -->
+    <p v-if="!session.loaded" class="placeholder">加载中…</p>
     <RouterView />
   </main>
 </template>

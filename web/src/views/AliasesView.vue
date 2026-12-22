@@ -7,6 +7,7 @@ import {
   type AdminApiAliasResult,
 } from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
@@ -164,8 +165,11 @@ async function confirmRemove(): Promise<void> {
         只有<b>平台超管（240）</b>能维护别名表（服务端也会再判一次权限）。
       </p>
 
-      <p v-if="loading" class="hint">加载中…</p>
-      <p v-if="error" class="error">{{ error }}</p>
+      <PageFeedback
+        :error="error"
+        :loading="loading"
+        :empty="aliases.length === 0"
+      />
       <!-- `ok=false`（例如删一个本来就不存在的别名）按错误色显示，别当成成功 -->
       <p v-if="notice" :class="noticeOk ? 'ok' : 'error'">{{ notice }}</p>
 
@@ -208,40 +212,42 @@ async function confirmRemove(): Promise<void> {
 
       <h2 class="section-title">别名表（{{ aliases.length }}）</h2>
       <!-- 空表有两种常见原因，一起说清，避免只看到「空的」不知道自己该做什么 -->
-      <p v-if="aliases.length === 0 && !loading" class="hint">
+      <p v-if="aliases.length === 0 && !loading && !error" class="placeholder">
         别名表为空（还没有配过别名）。
       </p>
-      <table v-if="aliases.length > 0" class="table">
-        <thead>
-          <tr>
-            <th>别名</th>
-            <th>规范名</th>
-            <th>类型</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="entry in aliases" :key="entry.alias">
-            <td><code>{{ entry.alias }}</code></td>
-            <td>{{ entry.target }}</td>
-            <td>
-              <!-- 服务端给的是 `class` / `college` / `major`，这里翻成人话 -->
-              {{ kindLabel(entry.kind) }}
-            </td>
-            <td>
-              <button
-                type="button"
-                class="link"
-                :disabled="removeBusy"
-                title="删除这条别名（会二次确认）"
-                @click="openRemove(entry)"
-              >
-                删除
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-if="aliases.length > 0" class="table-wrap">
+        <table class="table cards">
+          <thead>
+            <tr>
+              <th>别名</th>
+              <th>规范名</th>
+              <th>类型</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="entry in aliases" :key="entry.alias">
+              <td data-label="别名"><code>{{ entry.alias }}</code></td>
+              <td data-label="规范名">{{ entry.target }}</td>
+              <td data-label="类型">
+                <!-- 服务端给的是 `class` / `college` / `major`，这里翻成人话 -->
+                {{ kindLabel(entry.kind) }}
+              </td>
+              <td data-label="操作">
+                <button
+                  type="button"
+                  class="link"
+                  :disabled="removeBusy"
+                  title="删除这条别名（会二次确认）"
+                  @click="openRemove(entry)"
+                >
+                  删除
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p class="hint">
         如果保存时报「班级库未加载」，先在服务器执行 <code>pnpm class:index</code>
         生成 <code>data/class-index.json</code> 并重启机器人 —— 别名表的类型判定依赖班级库。
@@ -253,6 +259,7 @@ async function confirmRemove(): Promise<void> {
       :open="overwriteConfirming"
       title="覆盖已有别名？"
       :busy="submitting"
+      :error="error"
       confirm-text="确认覆盖"
       @close="overwriteConfirming = false"
       @confirm="save"
@@ -271,6 +278,7 @@ async function confirmRemove(): Promise<void> {
       title="删除别名？"
       danger
       :busy="removeBusy"
+      :error="error"
       confirm-text="确认删除"
       @close="removeTarget = null"
       @confirm="confirmRemove"

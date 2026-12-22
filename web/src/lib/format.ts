@@ -29,15 +29,6 @@ export function formatDateTime(value: string | number | undefined): string {
   );
 }
 
-/** 按浏览器语言显示的时间；缺省给「—」，解析不出来时原样显示。 */
-export function formatLocaleTime(value: string | undefined): string {
-  if (value === undefined) {
-    return "—";
-  }
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
-}
-
 /** 毫秒 → `1 天 2 小时 3 分钟`（为 0 的天 / 小时不出，分钟总是出）。 */
 export function formatUptime(ms: number): string {
   const seconds = Math.floor(ms / 1000);

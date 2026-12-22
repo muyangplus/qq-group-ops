@@ -9,6 +9,7 @@ import {
   type AdminApiTokensView,
 } from "@/api/admin";
 import { ApiError } from "@/api/client";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useTask } from "@/composables/useTask";
 import { formatUptime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
@@ -89,8 +90,16 @@ async function refreshTokens(): Promise<void> {
       需要平台超级管理员（240）才能查看运行状态。
     </p>
     <template v-else>
-      <p v-if="loading" class="hint">加载中…</p>
-      <p v-if="error" class="error">{{ error }}</p>
+      <div class="toolbar">
+        <button type="button" class="link" :disabled="loading" @click="load">
+          刷新
+        </button>
+      </div>
+      <PageFeedback
+        :error="error"
+        :loading="loading"
+        :empty="status === null"
+      />
       <dl v-if="status" class="facts">
         <dt>版本</dt>
         <dd><code>{{ status.version }}</code></dd>
@@ -102,7 +111,7 @@ async function refreshTokens(): Promise<void> {
         <dd>
           <span v-if="status.migrationIssues === 0">无</span>
           <span v-else class="error">
-            {{ status.migrationIssues }} 条（详情在机器人的 `/status proc`）
+            {{ status.migrationIssues }} 条（详情在机器人的 <code>/status proc</code>）
           </span>
         </dd>
         <dt>未用登录令牌</dt>
@@ -132,10 +141,6 @@ async function refreshTokens(): Promise<void> {
       <p v-else-if="status && !loading" class="hint">
         本进程没有登录令牌仓储（内存模式）：令牌列表只在接了数据库时可用。
       </p>
-
-      <button type="button" class="link" :disabled="loading" @click="load">
-        刷新
-      </button>
     </template>
   </section>
 </template>

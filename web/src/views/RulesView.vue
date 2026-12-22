@@ -3,6 +3,7 @@ import { onMounted, watch } from "vue";
 
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { GLOBAL_GROUP_ID } from "@/lib/entity";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
@@ -31,14 +32,13 @@ const session = useSessionStore();
 const { groupIds, groupsAt } = useGroupScope();
 const page = useRulesPage();
 
-/** 默认选中第一个自己能改的群；超管额外给一个「全局规则」。 */
-onMounted(async () => {
+/** 默认选中第一个自己能改的群；超管额外给一个「全局规则」。规则由下面的 watch 拉取。 */
+onMounted(() => {
   page.groupId =
     groupsAt(GROUP_ADMIN_LEVEL)[0] ??
     groupIds.value[0] ??
     (session.isSuperAdmin ? GLOBAL_GROUP_ID : "");
-  await page.load();
-  await page.loadOverrides();
+  void page.loadOverrides();
 });
 
 watch(
@@ -55,17 +55,19 @@ watch(
     <h1>规则编辑</h1>
 
     <div class="toolbar">
-      <label for="rules-group">群</label>
-      <GroupSelect
-        id="rules-group"
-        v-model="page.groupId"
-        :group-ids="groupIds"
-      >
-        <!-- `__default__` = 全局默认规则 -->
-        <option v-if="session.isSuperAdmin" :value="GLOBAL_GROUP_ID">
-          全局默认（平台超管）
-        </option>
-      </GroupSelect>
+      <span class="field">
+        <label for="rules-group">群</label>
+        <GroupSelect
+          id="rules-group"
+          v-model="page.groupId"
+          :group-ids="groupIds"
+        >
+          <!-- `__default__` = 全局默认规则 -->
+          <option v-if="session.isSuperAdmin" :value="GLOBAL_GROUP_ID">
+            全局默认（平台超管）
+          </option>
+        </GroupSelect>
+      </span>
       <button type="button" class="link" :disabled="page.loading" @click="page.load">
         刷新
       </button>
@@ -78,8 +80,13 @@ watch(
       当前群 <EntityLabel :entity="page.view?.group" :fallback="page.groupName" />
     </p>
 
-    <p v-if="page.error" class="error">{{ page.error }}</p>
-    <p v-if="page.notice" class="ok">{{ page.notice }}</p>
+    <PageFeedback
+      :error="page.error"
+      :notice="page.notice"
+      :loading="page.loading"
+      :empty="page.view === null"
+      empty-text="你名下没有可以查看规则的群。"
+    />
 
     <RuleOverridesPanel
       v-if="session.isSuperAdmin"
@@ -93,14 +100,16 @@ watch(
 
     <template v-if="page.view">
       <h2 class="section-title">生效配置</h2>
-      <table class="table">
-        <tbody>
-          <tr v-for="(v, k) in page.view.effective ?? {}" :key="k">
-            <th class="nowrap">{{ k }}</th>
-            <td class="reason">{{ displayRuleValue(v) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="table">
+          <tbody>
+            <tr v-for="(v, k) in page.view.effective ?? {}" :key="k">
+              <th class="nowrap">{{ k }}</th>
+              <td class="reason">{{ displayRuleValue(v) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p v-if="!page.view.effective" class="hint">
         当前连的是只读巡检进程：它没有机器人内存态，只能给出覆盖字段。
       </p>

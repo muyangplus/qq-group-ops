@@ -6,6 +6,8 @@ import DetailFold from "@/components/DetailFold.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
+import PageFeedback from "@/components/PageFeedback.vue";
+import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { entityLabel, isEmptyGroupRef } from "@/lib/entity";
@@ -102,14 +104,16 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
     <h1>审计查询</h1>
 
     <div class="toolbar">
-      <label for="audit-group">群</label>
-      <GroupSelect
-        id="audit-group"
-        v-model="groupFilter"
-        :group-ids="groupIds"
-        :empty-label="needsGroup ? undefined : '（全部群）'"
-        @change="search"
-      />
+      <span class="field">
+        <label for="audit-group">群</label>
+        <GroupSelect
+          id="audit-group"
+          v-model="groupFilter"
+          :group-ids="groupIds"
+          :empty-label="needsGroup ? undefined : '（全部群）'"
+          @change="search"
+        />
+      </span>
       <input
         v-model="actorFilter"
         type="text"
@@ -129,8 +133,10 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
         placeholder="动作（如 data_delete）"
         @keyup.enter="search"
       />
-      <label for="audit-from">时间</label>
-      <input id="audit-from" v-model="fromFilter" type="date" @change="search" />
+      <span class="field">
+        <label for="audit-from">时间</label>
+        <input id="audit-from" v-model="fromFilter" type="date" @change="search" />
+      </span>
       <span class="hint">→</span>
       <input id="audit-to" v-model="toFilter" type="date" @change="search" />
       <label class="checkbox">
@@ -151,7 +157,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
         （服务端按原始审计行导出，见 docs/ADMIN-API.md 的 E1-i 第 39 条）。
       -->
       <a
-        class="link"
+        class="link button"
         :href="adminApi.auditExportUrl({ group: groupFilter || undefined })"
         title="导出该群 / 全量的 CSV（默认脱敏：actor / target 只留首字符；不含上面的时间 / 对象 / 状态筛选）"
       >
@@ -159,7 +165,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
       </a>
       <a
         v-if="session.isSuperAdmin"
-        class="link"
+        class="link button"
         :href="
           adminApi.auditExportUrl({ group: groupFilter || undefined, full: true })
         "
@@ -170,70 +176,74 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
       <span class="hint">共 {{ total }} 条</span>
     </div>
 
-    <p v-if="error" class="error">{{ error }}</p>
-    <p v-if="!loading && items.length === 0 && !error" class="hint">
-      没有符合条件的审计记录。
-    </p>
+    <PageFeedback
+      :error="error"
+      :loading="loading"
+      :empty="items.length === 0"
+      empty-text="没有符合条件的审计记录。"
+    />
 
-    <table v-if="items.length > 0" class="table">
-      <thead>
-        <tr>
-          <th>时间</th>
-          <th>群</th>
-          <th>操作人</th>
-          <th>操作对象</th>
-          <th>动作</th>
-          <th>状态</th>
-          <th>说明</th>
-          <th>详情</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="record in items" :key="record.recordId">
-          <td class="nowrap">{{ formatDateTime(record.createdAt) }}</td>
-          <td>
-            <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
-            <EntityLabel
-              :entity="record.group"
-              :fallback="record.groupId"
-              :details="false"
-            />
-          </td>
-          <td>
-            <EntityLabel
-              :entity="record.actor"
-              :fallback="record.actorId"
-              :details="false"
-            />
-          </td>
-          <td>
-            <EntityLabel
-              v-if="record.target"
-              :entity="record.target"
-              :fallback="record.targetUserId ?? '—'"
-              :details="false"
-            />
-            <span v-else>—</span>
-          </td>
-          <td><code>{{ record.action }}</code></td>
-          <td>{{ record.status }}</td>
-          <!-- 说明列：空值给「—」，长文本按 `.reason` 换行，不撑破表格 -->
-          <td class="reason">{{ record.reason || "—" }}</td>
-          <!-- 详情：完整官方 id 只在这里出现 -->
-          <td>
-            <DetailFold class="audit-details">
-              <template v-for="row in auditIdRows(record)" :key="row.label">
-                <dt>{{ row.label }}</dt>
-                <dd>
-                  <span v-if="row.name">{{ row.name }} · </span>
-                  <span class="mono">{{ row.value }}</span>
-                </dd>
-              </template>
-            </DetailFold>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-if="items.length > 0" class="table-wrap">
+      <table class="table cards">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>群</th>
+            <th>操作人</th>
+            <th>操作对象</th>
+            <th>动作</th>
+            <th>状态</th>
+            <th>说明</th>
+            <th>详情</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="record in items" :key="record.recordId">
+            <td data-label="时间" class="nowrap">{{ formatDateTime(record.createdAt) }}</td>
+            <td data-label="群">
+              <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
+              <EntityLabel
+                :entity="record.group"
+                :fallback="record.groupId"
+                :details="false"
+              />
+            </td>
+            <td data-label="操作人">
+              <EntityLabel
+                :entity="record.actor"
+                :fallback="record.actorId"
+                :details="false"
+              />
+            </td>
+            <td data-label="操作对象">
+              <EntityLabel
+                v-if="record.target"
+                :entity="record.target"
+                :fallback="record.targetUserId ?? '—'"
+                :details="false"
+              />
+              <span v-else>—</span>
+            </td>
+            <td data-label="动作"><code>{{ record.action }}</code></td>
+            <td data-label="状态"><StatusBadge kind="audit" :value="record.status" /></td>
+            <!-- 说明列：空值给「—」，长文本按 `.reason` 换行，不撑破表格 -->
+            <td data-label="说明" class="reason">{{ record.reason || "—" }}</td>
+            <!-- 详情：完整官方 id 只在这里出现 -->
+            <td data-label="详情">
+              <DetailFold class="audit-details">
+                <template v-for="row in auditIdRows(record)" :key="row.label">
+                  <dt>{{ row.label }}</dt>
+                  <dd>
+                    <span v-if="row.name">{{ row.name }} · </span>
+                    <span class="mono">{{ row.value }}</span>
+                  </dd>
+                </template>
+              </DetailFold>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
   </section>

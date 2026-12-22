@@ -4,7 +4,6 @@ import {
   formatBytes,
   formatCadence,
   formatDateTime,
-  formatLocaleTime,
   formatUptime,
   orDash,
 } from "@/lib/format";
@@ -22,8 +21,6 @@ describe("展示层格式化", () => {
   it("缺省给「—」，解析不出来时原样显示（不出 Invalid Date）", () => {
     expect(formatDateTime(undefined)).toBe("—");
     expect(formatDateTime("不是时间")).toBe("不是时间");
-    expect(formatLocaleTime(undefined)).toBe("—");
-    expect(formatLocaleTime("不是时间")).toBe("不是时间");
     expect(orDash("  ")).toBe("—");
     expect(orDash(undefined)).toBe("—");
     expect(orDash(" 刷屏 ")).toBe("刷屏");
