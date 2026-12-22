@@ -21,6 +21,7 @@ import { FakeQueryable } from "./helpers/fakeQueryable.js";
 const EMPTY: PrivacyCounts = {
   bindings: 0,
   profiles: 0,
+  publicProfiles: 0,
   joinRequests: 0,
   registrations: 0,
   waitlist: 0,
@@ -35,7 +36,7 @@ const EMPTY: PrivacyCounts = {
   adminTokens: 0,
 };
 
-/** 14 张目标表各回一行统计（顺序与仓储里的 STEPS 一致）。 */
+/** 15 张目标表各回一行统计（顺序与仓储里的 STEPS 一致）。 */
 function countResponses(values: readonly number[]): unknown[][] {
   return values.map((n) => [{ n }]);
 }
@@ -78,17 +79,17 @@ function spySender(): {
 
 describe("SqlPrivacyRepository", () => {
   it("按表统计待匿名化条数", async () => {
-    const db = new FakeQueryable(countResponses([...Array(14).keys()]));
+    const db = new FakeQueryable(countResponses([...Array(15).keys()]));
     const repository = new SqlPrivacyRepository(db);
 
     const counts = await repository.scan("u1");
 
     expect(counts.bindings).toBe(0);
     expect(counts.profiles).toBe(1);
-    expect(counts.menuDeliveries).toBe(12);
-    expect(counts.adminTokens).toBe(13);
-    expect(totalPrivacyCounts(counts)).toBe(91);
-    expect(db.calls).toHaveLength(14);
+    expect(counts.menuDeliveries).toBe(13);
+    expect(counts.adminTokens).toBe(14);
+    expect(totalPrivacyCounts(counts)).toBe(105);
+    expect(db.calls).toHaveLength(15);
     expect(db.calls[0]?.text).toContain("FROM identity_bindings");
     expect(db.calls[0]?.values).toEqual(["u1"]);
     // 短码只统计 user 类，不牵连群 / 申请短码
@@ -102,7 +103,7 @@ describe("SqlPrivacyRepository", () => {
 
     await repository.anonymize("u1", "anon:x");
 
-    expect(db.calls).toHaveLength(14);
+    expect(db.calls).toHaveLength(15);
     for (const call of db.calls) {
       expect(call.values).toEqual(["anon:x", "u1"]);
     }
@@ -116,6 +117,7 @@ describe("SqlPrivacyRepository", () => {
     // 个人字段清空
     expect(sql("user_profiles")).toContain("name = ''");
     expect(sql("user_profiles")).toContain("student_id = ''");
+    expect(sql("user_public_profiles")).toContain("nickname = '', avatar_url = ''");
     expect(sql("activity_registrations")).toContain("note = ''");
     expect(sql("punishment_records")).toContain("message_excerpt = ''");
     expect(sql("appeal_records")).toContain("reason = ''");

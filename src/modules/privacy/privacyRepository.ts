@@ -15,6 +15,7 @@ import type { Queryable } from "../../infra/db/queryable.js";
 export interface PrivacyCounts {
   bindings: number;
   profiles: number;
+  publicProfiles: number;
   joinRequests: number;
   registrations: number;
   waitlist: number;
@@ -55,6 +56,12 @@ const STEPS: readonly PrivacyStep[] = [
     where: "user_id = {{user}}",
     assignments:
       "user_id = $1, name = '', student_id = '', class_name = '', college = '', year = '', updated_at = NOW()",
+  },
+  {
+    key: "publicProfiles",
+    label: "QQ 昵称与头像",
+    where: "user_id = {{user}}",
+    assignments: "user_id = $1, nickname = '', avatar_url = ''",
   },
   {
     key: "joinRequests",
@@ -141,6 +148,10 @@ const TABLES: Record<PrivacyTargetKey, { table: string; select: string }> = {
     table: "user_profiles",
     select:
       "SELECT user_id, name, student_id, class_name, college, year, updated_at FROM user_profiles",
+  },
+  publicProfiles: {
+    table: "user_public_profiles",
+    select: "SELECT user_id, nickname, avatar_url, seen_at FROM user_public_profiles",
   },
   joinRequests: {
     table: "join_requests",
@@ -321,6 +332,7 @@ export function emptyCounts(): PrivacyCounts {
   return {
     bindings: 0,
     profiles: 0,
+    publicProfiles: 0,
     joinRequests: 0,
     registrations: 0,
     waitlist: 0,

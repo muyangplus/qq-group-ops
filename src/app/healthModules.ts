@@ -14,6 +14,7 @@ export function createHealthRegistry(
     configStore,
     groupMessageMode,
     identityMap,
+    publicProfiles,
     shortCodes,
     permissions,
     activity,
@@ -29,7 +30,13 @@ export function createHealthRegistry(
   } = services;
   return new HealthRegistry([
     { key: "platform", load: () => platform.load() },
-    { key: "identity", load: () => identityMap.reload() },
+    {
+      key: "identity",
+      load: async () => {
+        await identityMap.reload();
+        await publicProfiles.load();
+      },
+    },
     { key: "audit", load: () => auditLog.load() },
     { key: "join", load: () => joinAudit.load() },
     { key: "config", load: () => configStore.load() },

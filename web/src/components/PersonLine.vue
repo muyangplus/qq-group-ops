@@ -7,7 +7,7 @@ import PersonAvatar from "@/components/PersonAvatar.vue";
 defineProps<{
   userId: string;
   person: AdminApiEntityRef | undefined;
-  /** 资料里的姓名；没填过就只显示号码。 */
+  /** 资料里的姓名；没填过就显示 QQ 昵称和号码。 */
   name?: string | undefined;
   groupId: string;
   group: AdminApiEntityRef | undefined;

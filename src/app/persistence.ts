@@ -99,6 +99,10 @@ import {
   type ShortCodeRepository,
 } from "../modules/identity/shortCodeRepository.js";
 import {
+  SqlPublicProfileRepository,
+  type PublicProfileRepository,
+} from "../modules/identity/publicProfileRepository.js";
+import {
   SqlUserProfileRepository,
   type UserProfileRepository,
 } from "../modules/profile/userProfileRepository.js";
@@ -230,6 +234,8 @@ export interface RepositorySet {
   groupSettings: GroupSettingsRepository;
   platformSettings: PlatformSettingsRepository;
   identityBindings: IdentityBindingRepository;
+  /** QQ 昵称与头像（只给管理后台展示）。 */
+  publicProfiles: PublicProfileRepository;
   groupMessageModes: GroupMessageModeRepository;
   permissions: PermissionRepository;
   activities: ActivityRepository;
@@ -267,6 +273,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     groupSettings: new SqlGroupSettingsRepository(db),
     platformSettings: new SqlPlatformSettingsRepository(db),
     identityBindings: new SqlIdentityBindingRepository(db),
+    publicProfiles: new SqlPublicProfileRepository(db),
     groupMessageModes: new SqlGroupMessageModeRepository(db),
     permissions: new SqlPermissionRepository(db),
     activities: new SqlActivityRepository(db),

@@ -29,6 +29,8 @@ import { TestMenuService } from "../modules/guide/testMenu.js";
 import { DisplayNameService } from "../modules/identity/displayNames.js";
 import type { IdentityBindingRepository } from "../modules/identity/identityBindingRepository.js";
 import { IdentityMapService } from "../modules/identity/identityMap.js";
+import type { PublicProfileRepository } from "../modules/identity/publicProfileRepository.js";
+import { PublicProfileService } from "../modules/identity/publicProfiles.js";
 import type { ShortCodeRepository } from "../modules/identity/shortCodeRepository.js";
 import { ShortCodeService } from "../modules/identity/shortCodes.js";
 import { JoinAuditService } from "../modules/join/joinAudit.js";
@@ -85,6 +87,8 @@ export interface Runtime {
   configStore: GroupConfigStore;
   groupMessageMode: GroupMessageModeRegistry;
   identityMap: IdentityMapService;
+  /** QQ 昵称与头像（只给管理后台展示）。 */
+  publicProfiles: PublicProfileService;
   permissions: PermissionService;
   activity: ActivityService;
   activityCards: ActivityCardService;
@@ -187,6 +191,7 @@ export interface RuntimeRepositories {
   groupConfigs?: GroupConfigRepository;
   groupSettings?: GroupSettingsRepository;
   identityBindings?: IdentityBindingRepository;
+  publicProfiles?: PublicProfileRepository;
   groupMessageModes?: GroupMessageModeRepository;
   permissions?: PermissionRepository;
   activities?: ActivityRepository;

@@ -16,6 +16,10 @@ export interface AdminApiEntityRef {
   externalId?: string;
   /** 短码（含 `#`）。 */
   shortCode?: string;
+  /** QQ 昵称（只有人有，可能缺）。 */
+  nickname?: string;
+  /** 头像地址（只有人有，可能缺或加载失败）。 */
+  avatarUrl?: string;
 }
 
 export interface AdminApiPage<T> {
