@@ -7,6 +7,7 @@ import ModalDialog from "@/components/ModalDialog.vue";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
 import { useQueueStore } from "@/stores/queue";
+import RejectReason from "@/views/pending/RejectReason.vue";
 
 /**
  * 通过 / 拒绝入群申请的二次确认（入群审批页与工作台共用）。
@@ -22,9 +23,6 @@ defineProps<{
 const emit = defineEmits<{ done: [message: string]; failed: [text: string] }>();
 
 const queue = useQueueStore();
-
-/** 点一下就填进理由框，还能接着改。 */
-const REASONS = ["资料不完整，请补齐后重新申请", "不是本群的班级或学院", "请写明班级和姓名后重新申请"];
 
 /** 两个独立的弹窗目标：通过 / 拒绝各自一次确认，不共用状态。 */
 const approveTarget = ref<AdminApiPendingItem | null>(null);
@@ -103,24 +101,6 @@ async function confirmReject(): Promise<void> {
       加入群
       <EntityLabel :entity="rejectTarget.group" :fallback="rejectTarget.groupId" />。
     </p>
-    <label for="reject-reason">拒绝理由（对方会看到；留空会自动写明原因）</label>
-    <input
-      id="reject-reason"
-      v-model="rejectReason"
-      type="text"
-      maxlength="120"
-      placeholder="可以自己写，也可以点下面的"
-    />
-    <div class="chips">
-      <button
-        v-for="reason in REASONS"
-        :key="reason"
-        type="button"
-        class="chip pick"
-        @click="rejectReason = reason"
-      >
-        {{ reason }}
-      </button>
-    </div>
+    <RejectReason id="reject-reason" v-model="rejectReason" />
   </ModalDialog>
 </template>
