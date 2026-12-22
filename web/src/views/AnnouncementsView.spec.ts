@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { useSessionStore } from "@/stores/session";
 import { stubFetch } from "@/test/fetch";
@@ -54,6 +54,17 @@ const ITEM = {
 
 const VIEW = { items: [ITEM], total: 1, enabled: true, hourlyLimit: 6 };
 
+/** 写端点的响应形状：`{ ok, result }`（见 `src/adminApi/routes/announcements.ts`）。 */
+function written<T extends { ok: boolean }>(result: T): { ok: boolean; result: T } {
+  return { ok: result.ok, result };
+}
+
+function pickFile(wrapper: ReturnType<typeof mount>, file: File): Promise<void> {
+  const input = wrapper.get("#announcement-image");
+  Object.defineProperty(input.element, "files", { value: [file], configurable: true });
+  return input.trigger("change");
+}
+
 describe("AnnouncementsView", () => {
   it("列出本群任务：时间表、形态、后五次执行时间都在", async () => {
     signIn([{ groupId: "g1", level: 130 }]);
@@ -102,11 +113,11 @@ describe("AnnouncementsView", () => {
     const fetch = stubFetch((call) =>
       call.method === "POST"
         ? {
-            body: {
+            body: written({
               ok: true,
               message: "已新建定时发言（默认停用；确认内容与时间表后再启用）。",
               announcements: VIEW,
-            },
+            }),
           }
         : { body: { ...VIEW, items: [], total: 0 } },
     );
@@ -172,14 +183,14 @@ describe("AnnouncementsView", () => {
     const fetch = stubFetch((call) => {
       if (call.method === "PUT") {
         return {
-          body: { ok: true, message: "已停用：不会触发（任务保留）。", announcements: VIEW },
+          body: written({ ok: true, message: "已停用：不会触发（任务保留）。", announcements: VIEW }),
         };
       }
       if (call.method === "DELETE") {
-        return { body: { ok: true, message: "已删除定时发言。", announcements: { ...VIEW, items: [], total: 0 } } };
+        return { body: written({ ok: true, message: "已删除定时发言。", announcements: { ...VIEW, items: [], total: 0 } }) };
       }
       if (call.method === "POST") {
-        return { body: { ok: true, message: "已立即发一条。", announcements: VIEW } };
+        return { body: written({ ok: true, message: "已立即发一条。", announcements: VIEW }) };
       }
       return { body: VIEW };
     });
@@ -219,7 +230,7 @@ describe("AnnouncementsView", () => {
     signIn([{ groupId: "g1", level: 130 }]);
     const fetch = stubFetch((call) =>
       call.method === "PUT"
-        ? { body: { ok: true, message: "已保存定时发言。", announcements: VIEW } }
+        ? { body: written({ ok: true, message: "已保存定时发言。", announcements: VIEW }) }
         : { body: VIEW },
     );
 
@@ -260,6 +271,95 @@ describe("AnnouncementsView", () => {
     await flushPromises();
 
     expect(wrapper.get(".error").text()).toContain("需要该群的群管理员");
+    fetch.restore();
+  });
+
+  it("带图新建：先存文字，再把图片传到新任务；写完列表还在", async () => {
+    signIn([{ groupId: "g1", level: 130 }]);
+    const withImage = {
+      ...VIEW,
+      items: [{ ...ITEM, image: { file: "x.png", bytes: 3 } }],
+    };
+    const fetch = stubFetch((call) =>
+      call.method === "GET"
+        ? { body: { ...VIEW, items: [], total: 0 } }
+        : {
+            body: written({
+              ok: true,
+              message: "已新建定时发言（默认停用）。",
+              announcement: ITEM,
+              announcements: call.path.endsWith("/image") ? withImage : VIEW,
+            }),
+          },
+    );
+    const wrapper = mount(AnnouncementsView);
+    await flushPromises();
+
+    await wrapper.get("#announcement-cron").setValue("0 9 * * *");
+    await wrapper.get("#announcement-text").setValue("该交作业了");
+    await pickFile(wrapper, new File(["abc"], "海报.png", { type: "image/png" }));
+    await vi.waitFor(() => expect(wrapper.find(".preview").exists()).toBe(true));
+    await wrapper.get("#announcement-form").trigger("submit");
+    await flushPromises();
+
+    expect(fetch.call(1)?.path).toBe("/api/scheduled-announcements");
+    expect(fetch.call(2)).toMatchObject({
+      method: "POST",
+      path: "/api/scheduled-announcements/a1/image",
+      body: { data: btoa("abc") },
+      csrf: true,
+    });
+    expect(wrapper.get("#announcement-list").text()).toContain("图片");
+    expect(wrapper.get("#announcement-list img").attributes("src")).toBe(
+      "/api/scheduled-announcements/a1/image?v=x.png",
+    );
+    expect(wrapper.find(".preview").exists()).toBe(false);
+    fetch.restore();
+  });
+
+  it("图片没存上：说清文字已保存，再保存是修改而不是又新建一条", async () => {
+    signIn([{ groupId: "g1", level: 130 }]);
+    const fetch = stubFetch((call) => {
+      if (call.path.endsWith("/image")) {
+        return { status: 400, body: { error: "bad_request", message: "只支持 png 和 jpg 图片" } };
+      }
+      return call.method === "GET"
+        ? { body: { ...VIEW, items: [], total: 0 } }
+        : { body: written({ ok: true, message: "已新建", announcement: ITEM, announcements: VIEW }) };
+    });
+    const wrapper = mount(AnnouncementsView);
+    await flushPromises();
+
+    await wrapper.get("#announcement-cron").setValue("0 9 * * *");
+    await wrapper.get("#announcement-text").setValue("该交作业了");
+    await pickFile(wrapper, new File(["abc"], "a.png", { type: "image/png" }));
+    await vi.waitFor(() => expect(wrapper.find(".preview").exists()).toBe(true));
+    await wrapper.get("#announcement-form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.get("#announcement-notice").text()).toBe(
+      "文字已保存，图片没存上：只支持 png 和 jpg 图片",
+    );
+
+    await wrapper.get("#announcement-form").trigger("submit");
+    await flushPromises();
+    expect(fetch.call(3)).toMatchObject({
+      method: "PUT",
+      path: "/api/scheduled-announcements/a1",
+    });
+    fetch.restore();
+  });
+
+  it("选了不支持的格式：当场说明，不进草稿", async () => {
+    signIn([{ groupId: "g1", level: 130 }]);
+    const fetch = stubFetch(() => ({ body: VIEW }));
+    const wrapper = mount(AnnouncementsView);
+    await flushPromises();
+
+    await pickFile(wrapper, new File(["abc"], "a.gif", { type: "image/gif" }));
+    await flushPromises();
+
+    expect(wrapper.get("#announcement-image-error").text()).toContain("png 和 jpg");
+    expect(wrapper.find(".preview").exists()).toBe(false);
     fetch.restore();
   });
 });

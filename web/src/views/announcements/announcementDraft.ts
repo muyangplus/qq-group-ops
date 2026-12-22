@@ -1,4 +1,5 @@
 import type { AdminApiAnnouncementInput, AdminApiAnnouncementItem } from "@/api/admin";
+import { announcementImageUrl } from "@/api/admin/announcements";
 
 /** 定时发言表单里正在填的内容。 */
 export interface AnnouncementDraft {
@@ -10,9 +11,38 @@ export interface AnnouncementDraft {
   reference: boolean;
   /** 按钮每行一个：`按钮文字 指令`（最多 5 个）。 */
   buttonsText: string;
+  image: DraftImage;
+}
+
+/** 图片的改动：保存时才上传或去掉。 */
+export interface DraftImage {
+  /** 预览地址（已保存的图，或刚选的文件）；空 = 没有图片。 */
+  url: string;
+  /** 刚选的文件内容（base64）；没有 = 没换。 */
+  data?: string;
 }
 
 const MAX_BUTTONS = 5;
+const IMAGE_TYPES = ["image/png", "image/jpeg"];
+const IMAGE_MAX_BYTES = 5 * 1_024 * 1_024;
+
+/** 读选中的图片；不能用的返回原因（服务端还会按文件头再查一遍）。 */
+export async function readImage(file: File): Promise<DraftImage | string> {
+  if (!IMAGE_TYPES.includes(file.type)) {
+    return "只支持 png 和 jpg 图片。";
+  }
+  if (file.size > IMAGE_MAX_BYTES) {
+    return "图片不能超过 5 MB。";
+  }
+  const url = await new Promise<string>((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => resolve("");
+    reader.readAsDataURL(file);
+  });
+  const data = url.slice(url.indexOf(",") + 1);
+  return data.length > 0 ? { url, data } : "这张图片读不出来，换一张试试。";
+}
 
 export function emptyDraft(): AnnouncementDraft {
   return {
@@ -23,6 +53,7 @@ export function emptyDraft(): AnnouncementDraft {
     quote: "",
     reference: false,
     buttonsText: "",
+    image: { url: "" },
   };
 }
 
@@ -38,6 +69,7 @@ export function draftFromItem(item: AdminApiAnnouncementItem): AnnouncementDraft
     buttonsText: item.buttons
       .map((button) => `${button.label} ${button.command}`)
       .join("\n"),
+    image: { url: item.image ? announcementImageUrl(item) : "" },
   };
 }
 

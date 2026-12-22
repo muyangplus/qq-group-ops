@@ -10,6 +10,7 @@ import { ActivityExportService } from "../modules/activity/activityExport.js";
 import { ActivityNotificationService } from "../modules/activity/activityNotifications.js";
 import { ActivityStatsService } from "../modules/activity/activityStats.js";
 import {
+  AnnouncementImageStore,
   ScheduledAnnouncementService,
   ScheduledAnnouncementStore,
 } from "../modules/announcements/scheduledAnnouncements.js";
@@ -192,6 +193,7 @@ export function createServices(
   const scheduledAnnouncements = new ScheduledAnnouncementService({
     store: announcementStore,
     sender: richMessages,
+    images: new AnnouncementImageStore(),
     audit: auditLog,
     hourlyLimit: () => platform.get("scheduledAnnounceHourlyLimit"),
     groupLabel: (groupId) => display.group(groupId),

@@ -17,7 +17,9 @@ export class FakeAnnouncementSender implements AnnouncementSender {
   }> = [];
   public readonly plainMessages: Array<{ groupId: string; content: string }> = [];
   public readonly directMessages: Array<{ userId: string; message: RichMessage }> = [];
+  public readonly images: Array<{ groupId: string; data: Uint8Array }> = [];
   public failGroup = false;
+  public failImage = false;
   /** 群发成功时报告的模式（用来模拟按钮被平台降级掉）。 */
   public groupMode: RichSendResult["mode"] = "markdown+keyboard";
   public idCounter = 0;
@@ -54,6 +56,18 @@ export class FakeAnnouncementSender implements AnnouncementSender {
     }
     this.plainMessages.push({ groupId, content });
     return { ok: true, detail: "", mode: "text", messageId: this.nextId() };
+  }
+
+  public async sendImageToGroup(
+    groupId: string,
+    _fileName: string,
+    data: Uint8Array,
+  ): Promise<{ ok: boolean; detail: string }> {
+    if (this.failImage) {
+      return { ok: false, detail: "fake image failure" };
+    }
+    this.images.push({ groupId, data });
+    return { ok: true, detail: "" };
   }
 
   public async sendToUser(

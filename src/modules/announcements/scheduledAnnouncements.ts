@@ -16,6 +16,10 @@ import {
   type AnnouncementSender,
 } from "./announcementDelivery.js";
 import {
+  checkAnnouncementImage,
+  type AnnouncementImageStore,
+} from "./announcementImages.js";
+import {
   DEFAULT_ANNOUNCEMENT_HOURLY_LIMIT,
   MAX_ANNOUNCEMENTS_PER_GROUP,
   type AnnouncementContentInput,
@@ -38,6 +42,11 @@ export {
   normalizeAnnouncementContent,
   type ContentNormalizeResult,
 } from "./announcementContent.js";
+export {
+  ANNOUNCEMENT_IMAGE_MAX_BYTES,
+  AnnouncementImageStore,
+  imageMimeOf,
+} from "./announcementImages.js";
 export { parseStoredAnnouncements } from "./announcementCodec.js";
 export type { AnnouncementSender } from "./announcementDelivery.js";
 export {
@@ -86,6 +95,8 @@ export interface AnnouncementPatch {
 export interface ScheduledAnnouncementServiceOptions {
   store: ScheduledAnnouncementStore;
   sender?: AnnouncementSender | undefined;
+  /** 图片目录；没有时不能给任务加图片。 */
+  images?: AnnouncementImageStore | undefined;
   audit?: AuditLog | undefined;
   now?: (() => Date) | undefined;
   /** 每群每小时触发上限（热配置；`0` = 不限制）。 */
@@ -106,6 +117,7 @@ export interface ScheduledAnnouncementServiceOptions {
 export class ScheduledAnnouncementService {
   private readonly store: ScheduledAnnouncementStore;
   private readonly delivery: AnnouncementDelivery;
+  private readonly images: AnnouncementImageStore | undefined;
   private readonly audit: AuditLog | undefined;
   private readonly now: () => Date;
   private readonly hourlyLimitOf: () => number;
@@ -113,11 +125,13 @@ export class ScheduledAnnouncementService {
   public constructor(options: ScheduledAnnouncementServiceOptions) {
     this.store = options.store;
     this.audit = options.audit;
+    this.images = options.images;
     this.now = options.now ?? (() => new Date());
     this.hourlyLimitOf =
       options.hourlyLimit ?? (() => DEFAULT_ANNOUNCEMENT_HOURLY_LIMIT);
     this.delivery = new AnnouncementDelivery({
       sender: options.sender,
+      images: options.images,
       now: this.now,
       groupLabel: options.groupLabel ?? ((groupId) => groupId),
     });
@@ -253,6 +267,7 @@ export class ScheduledAnnouncementService {
       AuditStatus.Executed,
       describeUpdate(current, updated),
     );
+    this.dropImage(current, updated);
     return { ok: true, announcement: updated };
   }
 
@@ -268,7 +283,53 @@ export class ScheduledAnnouncementService {
       AuditStatus.Executed,
       `删除定时发言：${removed.cron}（${describeContent(removed.content)}）`,
     );
+    this.dropImage(removed);
     return { ok: true, announcement: removed };
+  }
+
+  /** 给任务加图片或换一张；格式和大小在这里校验。 */
+  public async setImage(
+    id: string,
+    data: Uint8Array,
+    actorId: string,
+  ): Promise<AnnouncementMutationResult> {
+    if (!this.images) {
+      return { ok: false, error: "图片目录未装配" };
+    }
+    if (!this.store.find(id)) {
+      return { ok: false, error: NOT_FOUND };
+    }
+    const checked = checkAnnouncementImage(data);
+    if (!checked.ok) {
+      return checked;
+    }
+    const image = await this.images.save(data, checked.type);
+    // 存文件期间任务可能被删掉，那样刚存的文件也不留
+    const updated = this.update(id, { content: { image } }, actorId);
+    if (!updated.ok) {
+      await this.images.remove(image);
+    }
+    return updated;
+  }
+
+  /** 任务的原图（后台预览用）。 */
+  public async readImage(
+    id: string,
+  ): Promise<{ file: string; data: Uint8Array } | undefined> {
+    const image = this.store.find(id)?.content.image;
+    const data = image && (await this.images?.read(image));
+    return image && data ? { file: image.file, data } : undefined;
+  }
+
+  /** 任务被删或换了图片：旧文件不再有人用。 */
+  private dropImage(
+    before: ScheduledAnnouncement,
+    after?: ScheduledAnnouncement,
+  ): void {
+    const { image } = before.content;
+    if (image && image.file !== after?.content.image?.file) {
+      void this.images?.remove(image);
+    }
   }
 
   public setEnabled(
@@ -413,6 +474,7 @@ export class ScheduledAnnouncementService {
       groupId: task.groupId,
       detail: outcome.detail,
     };
+    const { imageError } = outcome;
     if (!outcome.ok) {
       this.auditFire(task, actorId, AuditStatus.Rejected, `${trigger}失败：${outcome.detail}`);
       log.warn("scheduled announcement failed", fields);
@@ -423,7 +485,11 @@ export class ScheduledAnnouncementService {
       );
       return { ok: false, degraded: false };
     }
-    const detail = outcome.detail.length > 0 ? `（${outcome.detail}）` : "";
+    const notes = [
+      outcome.detail,
+      ...(imageError === undefined ? [] : [`图片没发出去：${imageError}`]),
+    ].filter((note) => note.length > 0);
+    const detail = notes.length > 0 ? `（${notes.join("；")}）` : "";
     this.auditFire(
       task,
       actorId,
@@ -431,6 +497,14 @@ export class ScheduledAnnouncementService {
       `${trigger}：${outcome.mode}${detail}`,
     );
     log.info("scheduled announcement sent", { ...fields, mode: outcome.mode });
+    if (imageError !== undefined) {
+      log.warn("scheduled announcement image failed", { ...fields, imageError });
+      await this.delivery.notifyFailure(
+        task,
+        `${imageError}。正文已经发出，图片不会自动重发。`,
+        "定时发言的图片没有发出去",
+      );
+    }
     return {
       ok: true,
       degraded:

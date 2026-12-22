@@ -23,6 +23,8 @@ export interface AdminApiAnnouncementItem {
   text: string;
   quote?: string | undefined;
   buttons: Array<{ label: string; command: string; reply: boolean }>;
+  /** 随发言一起发的图片；`file` 每次更换都会变。 */
+  image?: { file: string; bytes: number } | undefined;
   /** 发送时是否尽力引用回复上一条机器人消息。 */
   reference: boolean;
   /** **后五次执行时间**（本地时区 `YYYY-MM-DD HH:mm`）—— 与 `/announce show` 同一口径。 */
@@ -89,6 +91,22 @@ export interface AdminApiAnnouncementsWriters {
     content?: AnnouncementContentInput | undefined;
     actorId: string;
   }): Promise<AdminApiAnnouncementResult>;
+  /** 加图片或换一张（本群 130）；格式与大小由领域服务校验。 */
+  setAnnouncementImage(input: {
+    id: string;
+    data: Uint8Array;
+    actorId: string;
+  }): Promise<AdminApiAnnouncementResult>;
+  /** 去掉图片（本群 130）。 */
+  removeAnnouncementImage(input: {
+    id: string;
+    actorId: string;
+  }): Promise<AdminApiAnnouncementResult>;
+  /** 原图，供页面预览（本群 130）；没有图片或文件不在时 404。 */
+  announcementImage(input: {
+    id: string;
+    actorId: string;
+  }): Promise<{ contentType: string; data: Uint8Array }>;
   /** 删除一条（本群 130）。 */
   removeAnnouncement(input: {
     id: string;

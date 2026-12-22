@@ -234,6 +234,7 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 8m;   # 定时发言上传图片用，nginx 默认只有 1m
   }
 }
 ```
@@ -260,6 +261,7 @@ server {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 8m;   # 定时发言上传图片用，nginx 默认只有 1m
   }
 }
 ```
@@ -302,6 +304,7 @@ server {
 - 看有没有在备：`/status proc` 的「定时备份」一行；失败时看日志里的 `db-backup`，旧备份会保留；
 - **它和数据库在同一块盘上**，服务器重装或磁盘损坏时会一起丢。重要数据请另外拷一份到别的机器；
 - 已用 `/data` 删除或匿名化的内容，在旧备份被清掉之前仍在备份里。
+- **定时发言的图片不在备份里**：它们在 `data/announcement-images/`。换服务器时把这个目录一起拷过去，否则到点只发正文。
 
 **迁移前备份**：`/migrate` 执行前会自动做一次（同目录、命名 `{原名}_YYYYMMDD_HHMMSS{扩展名}`）。
 日志与结果卡里会写明这次是 `VACUUM INTO 一致快照`，还是兜底的 `文件拷贝（不是原子快照）`。

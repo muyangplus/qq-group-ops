@@ -54,6 +54,7 @@ export function normalizeAnnouncementContent(
       text,
       ...(quote.length > 0 ? { quote } : {}),
       buttons,
+      ...(input.image ? { image: input.image } : {}),
       reference,
     },
   };
@@ -71,6 +72,7 @@ export function mergeAnnouncementContent(
     quote: patch.quote ?? current.quote,
     buttons: patch.buttons ?? current.buttons,
     reference: patch.reference ?? current.reference,
+    image: patch.image === undefined ? current.image : patch.image,
   });
 }
 
@@ -124,6 +126,7 @@ function buttonsError(
 export function describeContent(content: AnnouncementContent): string {
   return [
     content.mode === "card" ? "卡片" : "纯文本",
+    ...(content.image ? ["图片"] : []),
     ...(content.quote !== undefined ? ["引用块"] : []),
     ...(content.buttons.length > 0 ? [`${content.buttons.length} 个按钮`] : []),
     ...(content.reference ? ["引用回复"] : []),
@@ -155,6 +158,9 @@ export function describeUpdate(
   }
   if (before.content.buttons.length !== after.content.buttons.length) {
     changes.push(`按钮 ${before.content.buttons.length} → ${after.content.buttons.length}`);
+  }
+  if (before.content.image?.file !== after.content.image?.file) {
+    changes.push(after.content.image ? "图片" : "去掉图片");
   }
   if (before.content.reference !== after.content.reference) {
     changes.push(after.content.reference ? "开引用回复" : "关引用回复");

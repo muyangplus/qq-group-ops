@@ -31,6 +31,12 @@ export interface AnnouncementButton {
   reply?: boolean | undefined;
 }
 
+/** 随发言一起发的图片；原图在本地目录，这里只记文件名。 */
+export interface AnnouncementImage {
+  file: string;
+  bytes: number;
+}
+
 export interface AnnouncementContent {
   mode: AnnouncementMode;
   title: string;
@@ -40,6 +46,8 @@ export interface AnnouncementContent {
   quote?: string | undefined;
   /** 自定义按钮（卡片模式）。 */
   buttons: readonly AnnouncementButton[];
+  /** 图片单独成一条消息，先于正文发出；两种形态都能带。 */
+  image?: AnnouncementImage | undefined;
   /**
    * 发送时**引用回复本群上一条机器人消息**（尽力而为）。
    *
@@ -80,4 +88,6 @@ export interface AnnouncementContentInput {
   quote?: string | undefined;
   buttons?: readonly AnnouncementButton[] | undefined;
   reference?: boolean | undefined;
+  /** `null` = 去掉图片。 */
+  image?: AnnouncementImage | null | undefined;
 }
