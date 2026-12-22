@@ -131,6 +131,7 @@ function overviewRows(
     [
       rulePanelButton(groupId, "keyword", "关键词", "panel-keywords"),
       rulePanelButton(groupId, "roster", "名单筛选"),
+      rulePanelButton(groupId, "guard", "刷屏广告"),
     ],
     [
       rulePanelButton(groupId, "more", "更多设置"),
@@ -183,9 +184,12 @@ function globalRulesCard(
         viewButton("refresh", "刷新", "rules", "all"),
         rulesHelpButton(),
       ],
-      withGroupPicker
-        ? [viewButton("pick-group", "选择群", "cmd", "run", "/rules list")]
-        : [],
+      [
+        rulePanelButton(DEFAULT_GROUP_ID, "guard", "刷屏广告"),
+        ...(withGroupPicker
+          ? [viewButton("pick-group", "选择群", "cmd", "run", "/rules list")]
+          : []),
+      ],
     ],
     footer: [
       "只影响未单独覆盖该字段的群；单个群可用「恢复本页继承」回落到这里。",

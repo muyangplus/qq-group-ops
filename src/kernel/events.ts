@@ -1,5 +1,6 @@
 /** 平台事件（协议无关）：接入层产出、路由层消费。 */
 
+import type { SharedCard } from "./models.js";
 
 export interface GroupMessageEvent {
   type: "group_message";
@@ -23,6 +24,14 @@ export interface GroupMessageEvent {
    * （真机反馈 2026-10-12）。缺省 `false`（老映射器 / 单测不必每条都填）。
    */
   mentioned?: boolean | undefined;
+  /** 官方给的发送时间。 */
+  sentAt?: Date | undefined;
+  /** 群主、QQ 群管理员或其他机器人发的。 */
+  fromStaff?: boolean | undefined;
+  /** 分享卡片（含合并转发里的，不含引用别人的）。 */
+  cards?: readonly SharedCard[] | undefined;
+  /** 合并转发的聊天记录里的文字。 */
+  forwardedTexts?: readonly string[] | undefined;
 }
 
 export interface JoinRequestEvent {

@@ -1,8 +1,12 @@
 import type { RichMessage } from "../bot/richMessages.js";
 import { ModerationAction, PermissionLevel } from "../kernel/enums.js";
-import type { InteractionHandler, QQEvent } from "../kernel/events.js";
+import type {
+  GroupMessageEvent,
+  InteractionHandler,
+  QQEvent,
+} from "../kernel/events.js";
 import { getLogger } from "../kernel/logger.js";
-import { newIncomingMessage } from "../kernel/models.js";
+import { type IncomingMessage, newIncomingMessage } from "../kernel/models.js";
 import type { JoinApprovalService } from "../modules/join/joinApproval.js";
 import type { JoinAuditService } from "../modules/join/joinAudit.js";
 import type { PublicProfileService } from "../modules/identity/publicProfiles.js";
@@ -88,7 +92,16 @@ export class EventRouter {
           // ⚠️ 只有**真的 @ 了机器人**才算「空 @机器人」：
           // 全量消息模式下图片 / 文件 / 语音的正文就是空的，之前会被当成空 @ 回一张常用菜单 ——
           // 一次发 N 张图片 = N 张菜单卡 + @ 用户 N 次（真机反馈 2026-10-12）。
-          // 没 @ 也不是指令的消息：一条都不回（没有正文可审，也不用写审计）。
+          // 没 @ 也不是指令的消息：一条都不回，只查刷屏和分享卡片（两项默认都关）。
+          const reviewed = await this.messageGuard.handleMessage(toIncoming(event));
+          if (reviewed.matches.length > 0) {
+            return {
+              kind: "message",
+              action: reviewed.action,
+              executed: reviewed.executed,
+              detail: reviewed.detail,
+            };
+          }
           log.debug("empty group message ignored (bot not mentioned)", {
             groupId: event.groupId,
             userId: event.userId,
@@ -112,14 +125,7 @@ export class EventRouter {
             PermissionLevel.Moderator,
           )
         ) {
-          const reviewed = await this.messageGuard.handleMessage(
-            newIncomingMessage(
-              event.groupId,
-              event.userId,
-              event.messageId,
-              event.content,
-            ),
-          );
+          const reviewed = await this.messageGuard.handleMessage(toIncoming(event));
           log.debug("group message from below-moderator: reviewed only", {
             groupId: event.groupId,
             userId: event.userId,
@@ -151,14 +157,7 @@ export class EventRouter {
             noMention: commandResult.noMention,
           };
         }
-        const result = await this.messageGuard.handleMessage(
-          newIncomingMessage(
-            event.groupId,
-            event.userId,
-            event.messageId,
-            event.content,
-          ),
-        );
+        const result = await this.messageGuard.handleMessage(toIncoming(event));
         // 「绑定提醒」就是常用菜单（未绑定用户那张卡里带「请执行 /bind qq」）。
         // 触发条件（用户 2026-10-12 口径「非 @机器人 只响应 /指令」）：
         // ① **真的 @ 了机器人**（`mentioned`）—— 群里普通发言、全量模式下的图片都不算；
@@ -296,4 +295,15 @@ export class EventRouter {
       }
     }
   }
+}
+
+function toIncoming(event: GroupMessageEvent): IncomingMessage {
+  const { groupId, userId, messageId, content } = event;
+  const { sentAt, fromStaff, cards, forwardedTexts } = event;
+  return newIncomingMessage(groupId, userId, messageId, content, {
+    sentAt,
+    fromStaff,
+    cards,
+    forwardedTexts,
+  });
 }
