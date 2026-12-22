@@ -18,7 +18,9 @@ describe("CommandService · rules", () => {
   it("shows rules", async () => {
     const result = await service.handle("g1", "mod", "/rules");
     expect(result.ok).toBe(true);
-    expect(result.text).toContain("广告");
+    // 群里只给条数：明文列出违规词会被平台拦截
+    expect(result.text).toContain("关键词：共 1 条");
+    expect(result.text).not.toContain("广告");
   });
 
   it("configures the multi-select punish actions", async () => {
@@ -81,7 +83,21 @@ describe("CommandService · rules", () => {
 
     expect(result.ok).toBe(true);
     expect(configStore.get("g1").keywords).toEqual(["刷屏", "广告"]);
-    expect(result.text).toContain("刷屏");
+    expect(result.text).toContain("关键词：共 2 条");
+    expect(result.text).not.toContain("刷屏");
+  });
+
+  it("never echoes keywords in add / del replies", async () => {
+    for (const text of [
+      "/rules add keyword 代刷",
+      "/rules add keyword 代刷",
+      "/rules del keyword 代刷",
+      "/rules del keyword 代刷",
+    ]) {
+      const result = await service.handle("g1", "admin", text);
+      expect(result.text).toContain("关键词");
+      expect(`${result.text}${result.rich?.markdown ?? ""}`).not.toContain("代刷");
+    }
   });
 
   it("clears keywords with /rules set keywords clear", async () => {

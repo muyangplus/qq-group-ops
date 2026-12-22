@@ -23,7 +23,7 @@ import {
 } from "./ruleButtons.js";
 import { ruleFieldLabel, ruleFieldShortLabel } from "./ruleFields.js";
 import { groupFooter, paginate } from "./rulePanelKit.js";
-import { formatEffectiveConfig } from "./ruleUsage.js";
+import { formatEffectiveConfig, keywordSummary } from "./ruleUsage.js";
 
 /** 概览类卡片：本群规则、全局默认规则、覆盖率总览。 */
 
@@ -102,7 +102,7 @@ function overviewLines(ctx: RulesContext, groupId: string): string[] {
       ? `**本群覆盖**：${overridden.join("、")}（其余继承全局）`
       : "**本群覆盖**：全部继承全局",
     "",
-    `**关键词**：${config.keywords.length > 0 ? config.keywords.join("、") : "（未配置）"}`,
+    `**关键词**：${keywordSummary(config.keywords)}`,
     `**警告文案**：${config.warningMessage}`,
     `**禁言时长**：${config.muteDurationSeconds} 秒`,
     `**入群要求**：班级 ${config.joinRequireClass} · 姓名 ${config.joinRequireName} · 审核意见 ${config.joinReviewOpinion}`,

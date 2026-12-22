@@ -5,6 +5,7 @@ import {
 } from "../../kernel/enums.js";
 import type { EffectiveGroupConfig, GroupConfigStore } from "../rules/groupConfig.js";
 import { describePunishActions } from "../rules/groupConfigCore.js";
+import { keywordSummary } from "../rules/ruleUsage.js";
 import type { IdentityMapService } from "../identity/identityMap.js";
 import type { PermissionService } from "../permissions/permissions.js";
 
@@ -72,8 +73,6 @@ function isGroupAdmin(context: HelpContext): boolean {
 
 /** 群规则的「当前生效值」精简展示。 */
 function configSummary(config: EffectiveGroupConfig): string[] {
-  const keywords =
-    config.keywords.length > 0 ? config.keywords.join("、") : "（未配置）";
   const roster = [
     config.allowColleges.length > 0 ? `允许学院 ${config.allowColleges.join("、")}` : undefined,
     config.denyColleges.length > 0 ? `禁止学院 ${config.denyColleges.join("、")}` : undefined,
@@ -83,7 +82,7 @@ function configSummary(config: EffectiveGroupConfig): string[] {
   return [
     "当前生效值：",
     `  启用 ${config.enabled} · 关键词过滤 ${config.wordFilterEnabled} · 入群审核 ${config.joinAuditEnabled} · 自动通过 ${config.autoApproveJoin} · 导出 ${config.exportEnabled}`,
-    `  关键词：${keywords}`,
+    `  关键词：${keywordSummary(config.keywords)}`,
     `  警告文案：${config.warningMessage}`,
     `  禁言时长：${config.muteDurationSeconds} 秒`,
     `  违规处理：${describePunishActions(config.punishActions)}（可多选）`,

@@ -61,7 +61,8 @@ describe("CommandService · helpMenu", () => {
     expect(result.text).toContain("/rules set all <字段> <值>");
     // 群内会附带当前生效值
     expect(result.text).toContain("当前生效值");
-    expect(result.text).toContain("关键词：广告");
+    // 词条不进群：只给条数
+    expect(result.text).toContain("关键词：共 1 条");
   });
 
   it("allows binding help without permission and shows binding status", async () => {
