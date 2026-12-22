@@ -52,6 +52,7 @@ import { AppealService } from "../modules/sanctions/appeals.js";
 import { ModerationNotifier } from "../modules/sanctions/moderationNotifier.js";
 import { PunishmentService } from "../modules/sanctions/punishments.js";
 import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
+import { processJoinRequest } from "./joinRequestIntake.js";
 import { createOfficialApi } from "./officialApi.js";
 import type { Runtime, RuntimeDependencies } from "./runtimeTypes.js";
 
@@ -156,7 +157,6 @@ export function createServices(
   );
   const exportService = new ExportService(permissions, auditLog);
   const joinRules = new JoinRuleEvaluator();
-  const joinSync = new JoinRequestSyncService(api, joinAudit);
   const notifyTopics = new NotifyTopicLevelStore(
     repositories.groupSettings,
     writeQueue,
@@ -237,6 +237,22 @@ export function createServices(
     joinRules,
     blacklist,
   );
+  const joinSync = new JoinRequestSyncService(api, joinAudit, {
+    onDiscovered: ({ request, applicantName, questions }) =>
+      processJoinRequest(
+        joinApproval,
+        notifications,
+        {
+          groupId: request.groupId,
+          requestId: request.requestId,
+          userId: request.userId,
+          reason: request.reason,
+          applicantName,
+          questions,
+        },
+        { fromSync: true },
+      ),
+  });
   const activityNotifications = new ActivityNotificationService(
     notifications,
     repositories.activityNotifications,

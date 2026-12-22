@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ClassAliasService } from "../src/modules/profile/classAliases.js";
-import { JoinRuleEvaluator } from "../src/modules/join/joinRules.js";
+import { JoinDecisionMode, JoinRuleEvaluator } from "../src/modules/join/joinRules.js";
 import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 
 const roster = MemberRoster.fromIndex({
@@ -311,5 +311,28 @@ describe("JoinRuleEvaluator", () => {
     expect(result.configIssue).toContain("班级库未加载");
     expect(result.missing.join()).toContain("学院 / 年级");
     expect(result.action).toBe("manual");
+  });
+
+  it("给申请人的拒绝理由只说缺什么，不带正则和审核意见", () => {
+    const evaluator = new JoinRuleEvaluator(
+      MemberRoster.fromIndex({ classes: ["材化2211"] }),
+    );
+    const settings = {
+      mode: JoinDecisionMode.RejectOnMismatch,
+      requireClass: true,
+      requireName: false,
+      answerPattern: "暗号\\d+",
+      opinionEnabled: false,
+    };
+
+    // 关掉审核意见也有理由
+    expect(evaluator.evaluate("你好", settings).rejectReason).toBe(
+      "回答里没有识别到班级，请写完整后重新申请。",
+    );
+    const wrongPattern = evaluator.evaluate("材化2211", settings);
+    expect(wrongPattern.action).toBe("reject");
+    expect(wrongPattern.rejectReason).toBe("回答不符合本群的入群要求。");
+    // 不拒绝就没有理由
+    expect(evaluator.evaluate("材化2211 暗号1", settings).rejectReason).toBe("");
   });
 });

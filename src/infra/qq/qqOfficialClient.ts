@@ -25,6 +25,7 @@ import {
   type JsonValue,
   type RemoveGroupMemberOptions,
   type ApproveJoinRequestOptions,
+  type GetJoinRequestsOptions,
   type RichMessageOptions,
   type QQOfficialAPI,
   type HttpResponse,
@@ -406,7 +407,10 @@ export class QQOfficialClient implements QQOfficialAPI {
   /**
    * 拉取入群申请列表（官方返回 `{ list, next_cursor }`），自动跟随游标翻页。
    */
-  public async getJoinRequests(groupId: string): Promise<Record<string, unknown>[]> {
+  public async getJoinRequests(
+    groupId: string,
+    options: GetJoinRequestsOptions = {},
+  ): Promise<Record<string, unknown>[]> {
     const requests: Record<string, unknown>[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < MAX_JOIN_REQUEST_PAGES; page += 1) {
@@ -416,10 +420,11 @@ export class QQOfficialClient implements QQOfficialAPI {
       const pageResult = extractJoinRequestPage(response.jsonData);
       requests.push(...pageResult.requests);
       if (!pageResult.nextCursor) {
-        break;
+        return requests;
       }
       cursor = pageResult.nextCursor;
     }
+    options.onTruncated?.();
     return requests;
   }
 

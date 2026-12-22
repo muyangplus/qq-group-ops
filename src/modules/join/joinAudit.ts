@@ -24,6 +24,18 @@ export const DEFAULT_RECONCILE_MIN_AGE_MS = 60 * 60 * 1_000;
 /** 自动过期时的操作人标识（写入审计，便于区分人工处理）。 */
 export const EXPIRY_ACTOR_ID = "system:expired";
 
+/**
+ * 审批撞上了别的处理：正在处理中，或已经处理完。
+ *
+ * `message` 可以直接给人看；管理 API 据此返回 409。
+ */
+export class JoinReviewConflictError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "JoinReviewConflictError";
+  }
+}
+
 export interface JoinRequest {
   requestId: string;
   groupId: string;
@@ -48,6 +60,8 @@ interface CloseInput {
 
 export class JoinAuditService {
   private readonly requests = new Map<string, JoinRequest>();
+  /** 正在等官方审批接口返回的申请。 */
+  private readonly reviewing = new Set<string>();
   private readonly repository: JoinRequestRepository | undefined;
   private readonly queue: WriteQueue | undefined;
   /** 待审批申请的有效期（毫秒）；0 = 不自动过期。 */
@@ -130,6 +144,34 @@ export class JoinAuditService {
     return { ...request };
   }
 
+  /** 是否正在审批（官方接口还没返回）。 */
+  public isReviewing(requestId: string): boolean {
+    return this.reviewing.has(requestId);
+  }
+
+  /**
+   * 独占一条申请执行审批。
+   *
+   * 官方接口返回之前，第二个审核员（或自动规则）会得到 `JoinReviewConflictError`，
+   * 过期与对账也会跳过它——否则官方已通过、本地却被标成过期。
+   */
+  public async whileReviewing<T>(
+    requestId: string,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    if (this.reviewing.has(requestId)) {
+      throw new JoinReviewConflictError(
+        "这条申请正在处理中（其它审核员或自动规则），请稍后刷新查看结果。",
+      );
+    }
+    this.reviewing.add(requestId);
+    try {
+      return await run();
+    } finally {
+      this.reviewing.delete(requestId);
+    }
+  }
+
   /** 是否已经记录过该申请（用于事件重投时幂等处理）。 */
   public has(requestId: string): boolean {
     return this.requests.has(requestId);
@@ -196,7 +238,7 @@ export class JoinAuditService {
    * **立即**标为已处理并移出待审批。
    *
    * 真机现象：机器人再点「通过」会收到 `400 申请已经被处理`，而本地一直挂在待审批里 ——
-   * 这里复用对账那条路径（`expirePending` + 审计），只是**不等 `minAgeMs`**。
+   * 这里复用对账那条路径（`expire` + 审计），只是**不等 `minAgeMs`**。
    */
   public markHandledExternally(
     requestId: string,
@@ -206,33 +248,37 @@ export class JoinAuditService {
     if (!request || request.status !== JoinRequestStatus.Pending) {
       return false;
     }
-    return (
-      this.expirePending((item) => item.requestId === requestId, reason) > 0
-    );
+    this.expire(request, reason);
+    return true;
   }
 
   private expirePending(
     predicate: (request: JoinRequest) => boolean,
     reason: string,
   ): number {
-    let changed = 0;
-    for (const request of this.pendingRequests().filter(predicate)) {
-      this.close(request, {
-        status: JoinRequestStatus.Expired,
-        reviewerId: EXPIRY_ACTOR_ID,
-        reason,
-        operation: "join-request.expire",
-        auditAction: "expire_join_request",
-        auditStatus: AuditStatus.Expired,
-      });
-      changed += 1;
-      log.info("join request expired", {
-        requestId: request.requestId,
-        groupId: request.groupId,
-        reason,
-      });
+    const matched = this.pendingRequests().filter(
+      (request) => !this.reviewing.has(request.requestId) && predicate(request),
+    );
+    for (const request of matched) {
+      this.expire(request, reason);
     }
-    return changed;
+    return matched.length;
+  }
+
+  private expire(request: JoinRequest, reason: string): void {
+    this.close(request, {
+      status: JoinRequestStatus.Expired,
+      reviewerId: EXPIRY_ACTOR_ID,
+      reason,
+      operation: "join-request.expire",
+      auditAction: "expire_join_request",
+      auditStatus: AuditStatus.Expired,
+    });
+    log.info("join request expired", {
+      requestId: request.requestId,
+      groupId: request.groupId,
+      reason,
+    });
   }
 
   /** 结束一条待审批申请：改内存、写穿透，再记一条审计，便于 `/audit` 与 `/whois` 追溯。 */
@@ -249,7 +295,6 @@ export class JoinAuditService {
           status,
           reviewerId,
           reviewedAt,
-          reason,
         ),
       );
     }

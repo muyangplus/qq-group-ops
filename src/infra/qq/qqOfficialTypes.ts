@@ -134,7 +134,10 @@ export interface QQOfficialAPI {
     approve: boolean,
     options?: ApproveJoinRequestOptions,
   ): Promise<void>;
-  getJoinRequests(groupId: string): Promise<Record<string, unknown>[]>;
+  getJoinRequests(
+    groupId: string,
+    options?: GetJoinRequestsOptions,
+  ): Promise<Record<string, unknown>[]>;
   /**
    * 上传一张图片到群聊，返回官方响应（含 `file_info`）。
    *
@@ -262,6 +265,11 @@ export const DEFAULT_TOKEN_LIFETIME_SECONDS = 7_200;
 export const MAX_MUTE_DURATION_SECONDS = 30 * 24 * 60 * 60;
 /** 入群申请列表最多翻页次数，避免异常游标导致死循环。 */
 export const MAX_JOIN_REQUEST_PAGES = 5;
+
+export interface GetJoinRequestsOptions {
+  /** 翻到页数上限仍有下一页时调用：返回的列表不完整，不能据此判断「官方已没有」。 */
+  onTruncated?: (() => void) | undefined;
+}
 /** 官方富媒体类型：1=图片（png/jpg）。 */
 export const GROUP_FILE_TYPE_IMAGE = 1;
 /** `upload_prepare` 未给出 `block_size` 时的兜底分片大小（4MB）。 */
