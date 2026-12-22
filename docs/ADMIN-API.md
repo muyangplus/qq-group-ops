@@ -544,7 +544,7 @@
     - 只读巡检模式（`pnpm admin:api`）没有安装器 → **503** 并说明去机器人进程那口操作；
     - 审计：`admin_api:deploy_rollback`（成功 `executed`、失败与「没得回滚」`rejected`，
       理由里带 `vX → vY`）；权限被拒仍是 `admin_api:denied`；
-81. **前端入口**：后台「状态」页（`web/src/views/StatusView.vue`）的「部署」小节读
+81. **前端入口**：后台「状态」页的「部署」小节（`web/src/views/status/DeployRollback.vue`）读
     `GET /api/health` 的 `deploy: { appliedVersion, rollbackVersion? }`：有 `rollbackVersion`
     才渲染「回滚到 vX」按钮（**二次确认弹窗**后发 POST，成功刷新健康表）；
     没有就不渲染。
