@@ -25,5 +25,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --prod
 
 COPY --from=build /app/dist ./dist
+# `/restart` 靠 scripts/respawn.mjs 接力；镜像里没有它时重启会被直接中止
+COPY scripts/respawn.mjs ./scripts/respawn.mjs
 
 CMD ["node", "dist/main.js"]

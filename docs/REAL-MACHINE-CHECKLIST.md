@@ -45,7 +45,7 @@
 
 | # | 项目 | 步骤 | 预期 |
 |---|---|---|---|
-| R13 | Docker Compose（D2） | 启动 Docker Desktop 后：`docker compose -p qqops-smoke build bot`；`POSTGRES_PASSWORD=<临时> docker compose -p qqops-smoke --profile postgres up -d db`；`docker compose -p qqops-smoke ps` | 镜像构建成功；db 容器 healthy；测完 `docker compose -p qqops-smoke --profile postgres down -v` 清掉（不要用默认项目名，避免污染真实数据卷） |
+| R13 | Docker Compose（D2）✅ 2026-12-22 本机已过 | 启动 Docker Desktop 后：`docker compose -p qqops-smoke build bot`；`POSTGRES_PASSWORD=<临时> docker compose -p qqops-smoke --profile postgres up -d db`；`docker compose -p qqops-smoke ps` | 镜像构建成功；db 容器 healthy；测完 `docker compose -p qqops-smoke --profile postgres down -v` 清掉（不要用默认项目名，避免污染真实数据卷） |
 | R14 | 快速开始复现（D3 已本机验证，真机再走一遍） | 按 OPERATIONS「快速开始」从零：填 `.env` → `pnpm dev` | 收到 `gateway ready: bot authenticated`；群里发 `/test` 有自检卡 |
 | R15 | 真机验收 J32–J61 + M 组（D4） | 按 `docs/ACCEPTANCE.md` 逐条执行并记录 | 全部通过或记录差异 |
 | R16 | **`@全体` 不再被抢答**（B3，R1 的修复复验） | 群里依次发：① `@全体成员`（不带内容）② `@everyone` ③ `@全体成员 大家好` ④ `@全体成员 /menu` ⑤ 空 `@机器人` | ①②：机器人**一条都不回**（日志只有 `mention probe: skipped at-all mention`，`/audit` 无记录）；③：按普通发言审核（命中关键词照常处理）；④：照常执行 `/menu`；⑤：仍然回常用菜单（不能被误伤） |
