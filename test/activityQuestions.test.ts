@@ -225,6 +225,14 @@ describe("带附加问题的报名", () => {
     expect(exporter.buildCsv(input)).toBe(
       "序号,姓名,学号,班级,学院,备注,候补,组别,餐食,尺码,备注\n1,小明,,,,,,A组,,'=1+1,\n",
     );
+    // 姓名也是报名人自己填的
+    const [first] = input.registrations;
+    expect(
+      exporter.buildCsv({
+        ...input,
+        registrations: [{ ...first!, displayName: "=1+1" }],
+      }),
+    ).toContain("\n1,'=1+1,");
     const masked = exporter.buildCsv({ ...input, maskPii: true });
     expect(masked).toContain("组别,餐食,尺码");
     expect(masked).not.toContain("A组");

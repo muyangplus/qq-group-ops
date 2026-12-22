@@ -110,8 +110,9 @@ export interface Runtime {
   notifyTopics: NotifyTopicLevelStore;
   /** 机器人定时发言（每群群管 130 各自配；默认关闭，走统一计时器触发）。 */
   scheduledAnnouncements: ScheduledAnnouncementService;
-  /** 群投票。 */
+  /** 群成员进出记录。 */
   memberChanges: MemberChangeService;
+  /** 群投票。 */
   polls: PollService;
   /** `/restart` 的重启钩子（未装配时该指令拒绝执行）。 */
   restart: RestartHook;
