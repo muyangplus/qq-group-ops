@@ -11,6 +11,8 @@ export interface AdminApiActivityItem {
   status: string;
   capacity?: number | undefined;
   registered: number;
+  /** 候补人数（取消活动时和已报名的人一起通知）。 */
+  waitlisted: number;
   createdAt: string;
   group: AdminApiEntityRef;
   /** 已绑定的**发布 / 广播**目标群（`open` 时往这些群发卡）。 */
@@ -25,6 +27,14 @@ export interface AdminApiActivityItem {
 
 /** 活动状态写动作。 */
 export type AdminApiActivityAction = "open" | "close" | "cancel";
+
+/** 改状态时要不要对外发消息；缺省都不发。 */
+export interface AdminApiActivityStatusOptions {
+  /** 只对 `open` 有效：往发布群发活动卡片。 */
+  sendCards?: boolean | undefined;
+  /** 只对 `cancel` 有效：私信已报名和候补的人。 */
+  notify?: boolean | undefined;
+}
 
 /** 活动状态变更回执。 */
 export interface AdminApiActivityResult {
@@ -73,8 +83,7 @@ export interface AdminApiActivitiesWriters {
     code: string,
     action: AdminApiActivityAction,
     actorId: string,
-    /** 只对 `open` 有效：是否往发布群发活动卡片；缺省不发。 */
-    options?: { sendCards: boolean },
+    options?: AdminApiActivityStatusOptions,
   ): Promise<AdminApiActivityResult>;
   exportActivityCsv(
     code: string,

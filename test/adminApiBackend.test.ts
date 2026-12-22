@@ -571,7 +571,7 @@ describe("createAdminApiBackend：活动与导出", () => {
     ]);
   });
 
-  it("要求发卡片但这个进程发不了：503，状态不变", async () => {
+  it("要求发卡片或通知但这个进程发不了：503，状态不变", async () => {
     const { activity, backend } = harness();
     activity.createActivity({
       groupId: "g1",
@@ -583,6 +583,9 @@ describe("createAdminApiBackend：活动与导出", () => {
 
     await expect(
       backend.setActivityStatus(code, "open", "boss", { sendCards: true }),
+    ).rejects.toMatchObject({ statusCode: 503 });
+    await expect(
+      backend.setActivityStatus(code, "cancel", "boss", { notify: true }),
     ).rejects.toMatchObject({ statusCode: 503 });
     expect(activity.getActivity("a1").status).toBe(ActivityStatus.Draft);
   });

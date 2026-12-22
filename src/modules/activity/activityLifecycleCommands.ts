@@ -18,6 +18,7 @@ import {
 import {
   notifyActivityCancelled,
   notifyPromoted,
+  participantIds,
   mentionEveryoneForActivity,
   pushNewActivity,
   sendMemberCardToGroups,
@@ -251,6 +252,23 @@ export async function cancelActivity(
       );
     },
   );
+}
+
+/**
+ * 管理后台「取消活动」选了通知时调用：私信与指令一致，返回要通知的人数。
+ *
+ * 人多时要发很久，不让页面等它发完（内部已兜住异常）；没有通知服务时返回 undefined。
+ */
+export function notifyCancelledFromAdmin(
+  ctx: ActivityContext,
+  activityId: string,
+): number | undefined {
+  if (!isEnabled(ctx) || !ctx.activityNotifications) {
+    return undefined;
+  }
+  const cancelled = ctx.activity.getActivity(activityId);
+  void notifyActivityCancelled(ctx, cancelled);
+  return participantIds(ctx, cancelled).length;
 }
 
 /** `cb:activity:resend:<短码>`：把成员卡重发到所有绑定群（例如原来那条被刷屏冲走）。 */

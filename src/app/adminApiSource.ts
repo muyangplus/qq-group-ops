@@ -15,7 +15,10 @@ import {
 } from "../kernel/buildInfo.js";
 import { HealthRegistry } from "../kernel/health.js";
 import { applyActivitySetting } from "../modules/activity/activityCommands.js";
-import { announceActivityFromAdmin } from "../modules/activity/activityLifecycleCommands.js";
+import {
+  announceActivityFromAdmin,
+  notifyCancelledFromAdmin,
+} from "../modules/activity/activityLifecycleCommands.js";
 import type { InstallerControl } from "../modules/ops/deployInstaller.js";
 import type {
   AdminApiHostSource,
@@ -109,6 +112,8 @@ export function createAdminApi(
         },
         announceActivity: (activityId, operatorId) =>
           announceActivityFromAdmin(late.commandContext(), activityId, operatorId),
+        notifyActivityCancelled: (activityId) =>
+          notifyCancelledFromAdmin(late.commandContext(), activityId),
         adminTokens: repositories.adminTokens,
         notificationSubscriptions: repositories.notificationSubscriptions,
         groupSettings: repositories.groupSettings,

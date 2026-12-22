@@ -1,6 +1,7 @@
 import { JoinRequestStatus } from "../kernel/enums.js";
 import type { ActivityDetailsRepository } from "../modules/activity/activityDetailsRepository.js";
 import type { ActivityGroupRepository } from "../modules/activity/activityGroupRepository.js";
+import type { ActivityWaitlistRepository } from "../modules/activity/activityWaitlistRepository.js";
 import type { ActivityRepository } from "../modules/activity/activityRepository.js";
 import {
   ANNOUNCEMENT_SETTING_KEY,
@@ -40,6 +41,7 @@ export interface InspectionRepositories {
   activities: ActivityRepository;
   activityDetails: ActivityDetailsRepository;
   activityGroups: ActivityGroupRepository;
+  activityWaitlist: ActivityWaitlistRepository;
   adminTokens: AdminTokenRepository;
   audit: AuditRepository;
   groupConfigs: GroupConfigRepository;
@@ -139,14 +141,16 @@ async function activitiesOf(
   repositories: InspectionRepositories,
   entities: AdminApiEntities,
 ): Promise<AdminApiActivityItem[]> {
-  const [activities, details, registrations, groupRows] = await Promise.all([
+  const [activities, details, registrations, groupRows, waitlist] = await Promise.all([
     repositories.activities.findActivities(),
     repositories.activityDetails.findAll(),
     repositories.activities.findRegistrations(),
     repositories.activityGroups.findAll(),
+    repositories.activityWaitlist.findAll(),
   ]);
   const codes = new Map(details.map((row) => [row.activityId, row.code]));
   const registered = countBy(registrations, (row) => row.activityId);
+  const waitlisted = countBy(waitlist, (row) => row.activityId);
   const boundGroups = new Map<string, string[]>();
   for (const row of groupRows) {
     const groups = boundGroups.get(row.activityId) ?? [];
@@ -157,6 +161,7 @@ async function activitiesOf(
     activityItemOf(activity, {
       code: codes.get(activity.activityId) ?? "",
       registered: registered.get(activity.activityId) ?? 0,
+      waitlisted: waitlisted.get(activity.activityId) ?? 0,
       // 没有任何绑定行时与 `ActivityService.listBoundGroups` 一致，回落到归属群
       boundGroupIds: (
         boundGroups.get(activity.activityId)?.sort() ?? [activity.groupId]

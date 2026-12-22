@@ -288,7 +288,7 @@ async function notify(
 }
 
 /** 活动的当事人（已报名 + 候补，去重）。 */
-function participantIds(ctx: EnabledContext, { activityId }: Activity): string[] {
+export function participantIds(ctx: EnabledContext, { activityId }: Activity): string[] {
   return [
     ...new Set(
       [
