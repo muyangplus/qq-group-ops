@@ -1,9 +1,7 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
+import { blacklistCard, blacklistTarget } from "./blacklistCard.js";
+import { blacklistDeleteCard } from "./blacklistCommands.js";
 import type { BlacklistContext } from "./context.js";
-import {
-  blacklistDeleteCard,
-  blacklistScopeCard,
-} from "./blacklistCommands.js";
 
 /**
  * 按钮回调（`cb:<namespace>:<action>[:args]`）。
@@ -23,22 +21,25 @@ export const blacklistCallbacks = (
           return undefined;
         }
         const card = await blacklistDeleteCard(ctx, {
-          scope,
-          groupId: targetGroupId ?? "",
+          target: blacklistTarget(scope === "global", targetGroupId),
           targetUserId,
-          page: Number.parseInt(page ?? "1", 10) || 1,
+          page: parsePage(page),
           viewerId: userId,
           replyGroupId: groupId,
         });
         return card.rich;
       }
       const [scope, targetGroupId, page] = args;
-      return blacklistScopeCard(ctx, {
-        scope: scope ?? "group",
-        groupId: targetGroupId ?? groupId ?? "",
-        page: Number.parseInt(page ?? "1", 10) || 1,
-        viewerId: userId,
-      }).rich;
+      return blacklistCard(
+        ctx,
+        blacklistTarget(scope === "global", targetGroupId ?? groupId),
+        parsePage(page),
+        userId,
+      ).rich;
     },
   },
 ];
+
+function parsePage(raw: string | undefined): number {
+  return Number.parseInt(raw ?? "1", 10) || 1;
+}

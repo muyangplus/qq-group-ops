@@ -1,9 +1,9 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
+import { formatError } from "../../bot/commandKit.js";
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
 import { AuditStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
-import type { AuditRecord } from "../../kernel/models.js";
 import { utcNow } from "../../kernel/models.js";
 import { newestFirst } from "../../kernel/ordering.js";
 import type { BlacklistScope } from "../blacklist/blacklistRepository.js";
@@ -16,16 +16,10 @@ import { WriteQueue } from "../../infra/db/writeQueue.js";
 import type { AuditLog } from "../audit/audit.js";
 import type { BlacklistService } from "../blacklist/blacklist.js";
 import type { ModerationNotifier } from "./moderationNotifier.js";
-import {
-  reserveGlobalCode,
-  seedGlobalCode,
-  SHORT_CODE_LENGTH,
-} from "../identity/shortCodes.js";
+import { seedGlobalCode } from "../identity/shortCodes.js";
+import { generateRecordCode, normalizeRecordCode } from "./recordCodes.js";
 
 const log = getLogger("punishments");
-
-/** 短码碰撞时的重试次数（内存表查重，正常一次就成）。 */
-const MAX_CODE_ATTEMPTS = 20;
 
 export interface PunishmentOptions {
   repository?: PunishmentRepository | undefined;
@@ -73,9 +67,7 @@ export class PunishmentService {
   private readonly auditLog: AuditLog | undefined;
   private readonly notifier: ModerationNotifier | undefined;
   private readonly now: () => Date;
-  private readonly random: (max: number) => number;
-  /** 是否注入了自定义随机源（测试夹具）：这类实例不参与全局码池。 */
-  private readonly customRandom: boolean;
+  private readonly randomInt: ((max: number) => number) | undefined;
 
   public constructor(
     private readonly api: QQOfficialAPI,
@@ -90,8 +82,7 @@ export class PunishmentService {
     this.auditLog = options.auditLog;
     this.notifier = options.notifier;
     this.now = options.now ?? (() => utcNow());
-    this.random = options.randomInt ?? ((max) => randomInt(max));
-    this.customRandom = options.randomInt !== undefined;
+    this.randomInt = options.randomInt;
   }
 
   public get persistent(): boolean {
@@ -114,18 +105,14 @@ export class PunishmentService {
 
   /** 按短码 / `#短码` / 完整 recordId 查找（大小写不敏感）。 */
   public get(code: string | undefined): PunishmentRecord | undefined {
-    const normalized = normalizeCode(code);
+    const normalized = normalizeRecordCode(code);
     return normalized ? this.records.get(normalized) : undefined;
   }
 
   public listByGroup(groupId: string, limit = 10): PunishmentRecord[] {
-    const matched = [...this.records.values()].filter(
-      (record) => record.groupId === groupId,
-    );
-    return newestFirst(matched, (record) => record.createdAt.getTime()).slice(
-      0,
-      limit,
-    );
+    return this.listAll()
+      .filter((record) => record.groupId === groupId)
+      .slice(0, limit);
   }
 
   /**
@@ -155,7 +142,11 @@ export class PunishmentService {
   public async create(input: PunishmentCreateInput): Promise<PunishmentRecord> {
     const now = this.now();
     const record: PunishmentRecord = {
-      recordId: this.generateCode(),
+      recordId: generateRecordCode(
+        "处罚",
+        (code) => this.records.has(code),
+        this.randomInt,
+      ),
       groupId: input.groupId,
       userId: input.userId,
       actorId: input.actorId ?? "bot",
@@ -192,13 +183,7 @@ export class PunishmentService {
     if (!record) {
       return undefined;
     }
-    const updated: PunishmentRecord = {
-      ...record,
-      detail,
-      updatedAt: this.now(),
-    };
-    this.records.set(recordId, updated);
-    this.persist(updated);
+    const updated = this.update(record, { detail });
     await this.notify(updated);
     return updated;
   }
@@ -216,36 +201,12 @@ export class PunishmentService {
     if (record.status === "released") {
       return { ok: false, text: `处罚 ${label(record)} 已经解除过了。`, record };
     }
-    const undone: string[] = [];
-    if (record.actions.muted) {
-      if (await this.attempt("unmute", () => this.api.muteGroupMember(record.groupId, record.userId, 0))) {
-        undone.push("解除禁言");
-      }
-    }
-    if (record.actions.blacklist === "group") {
-      if (await this.blacklist.remove("group", record.groupId, record.userId)) {
-        undone.push("解除本群黑名单");
-      }
-    } else if (record.actions.blacklist === "global") {
-      if (await this.blacklist.remove("global", "", record.userId)) {
-        undone.push("解除全局黑名单");
-      }
-    }
-    const updated: PunishmentRecord = {
-      ...record,
+    const undone = await this.undo(record);
+    const updated = this.update(record, {
       actions: { ...record.actions, muted: false, blacklist: "" },
       status: "released",
-      updatedAt: this.now(),
-    };
-    this.records.set(updated.recordId, updated);
-    this.persist(updated);
-    this.audit({
-      groupId: updated.groupId,
-      actorId: input.actorId,
-      targetUserId: updated.userId,
-      action: "moderation:release",
-      reason: input.note?.trim() ?? "",
     });
+    this.audit(updated, input.actorId, "release", input.note?.trim() ?? "");
     return {
       ok: true,
       text:
@@ -256,6 +217,34 @@ export class PunishmentService {
           : "。"),
       record: updated,
     };
+  }
+
+  /** 逐项撤销能撤销的动作，返回撤销成功的那些。 */
+  private async undo(record: PunishmentRecord): Promise<string[]> {
+    const { groupId, userId, actions } = record;
+    const undone: string[] = [];
+    if (actions.muted) {
+      try {
+        await this.api.muteGroupMember(groupId, userId, 0);
+        undone.push("解除禁言");
+      } catch (error) {
+        // 与 MessageGuard 一致：单个官方动作失败只记日志，不阻塞其余动作
+        log.warn("punishment action failed", {
+          action: "unmute",
+          error: formatError(error),
+        });
+      }
+    }
+    if (actions.blacklist === "group") {
+      if (await this.blacklist.remove("group", groupId, userId)) {
+        undone.push("解除本群黑名单");
+      }
+    } else if (actions.blacklist === "global") {
+      if (await this.blacklist.remove("global", "", userId)) {
+        undone.push("解除全局黑名单");
+      }
+    }
+    return undone;
   }
 
   /** 卡片动作：修改禁言时长（`seconds<=0` = 解除禁言）。 */
@@ -271,34 +260,21 @@ export class PunishmentService {
     try {
       await this.api.muteGroupMember(record.groupId, record.userId, input.seconds);
     } catch (error) {
+      const message = formatError(error);
       log.warn("update mute duration failed", {
         recordId: record.recordId,
-        error: error instanceof Error ? error.message : String(error),
+        error: message,
       });
-      return {
-        ok: false,
-        text: `修改禁言时长失败：${error instanceof Error ? error.message : String(error)}`,
-        record,
-      };
+      return { ok: false, text: `修改禁言时长失败：${message}`, record };
     }
-    const updated: PunishmentRecord = {
-      ...record,
+    const updated = this.update(record, {
       actions: {
         ...record.actions,
         muted: input.seconds > 0,
         muteDurationSeconds: Math.max(0, input.seconds),
       },
-      updatedAt: this.now(),
-    };
-    this.records.set(updated.recordId, updated);
-    this.persist(updated);
-    this.audit({
-      groupId: updated.groupId,
-      actorId: input.actorId,
-      targetUserId: updated.userId,
-      action: "moderation:mute",
-      reason: `${input.seconds} 秒`,
     });
+    this.audit(updated, input.actorId, "mute", `${input.seconds} 秒`);
     return {
       ok: true,
       text:
@@ -321,30 +297,17 @@ export class PunishmentService {
     try {
       await this.api.removeGroupMember(record.groupId, record.userId);
     } catch (error) {
+      const message = formatError(error);
       log.warn("punishment kick failed", {
         recordId: record.recordId,
-        error: error instanceof Error ? error.message : String(error),
+        error: message,
       });
-      return {
-        ok: false,
-        text: `移出群失败：${error instanceof Error ? error.message : String(error)}`,
-        record,
-      };
+      return { ok: false, text: `移出群失败：${message}`, record };
     }
-    const updated: PunishmentRecord = {
-      ...record,
+    const updated = this.update(record, {
       actions: { ...record.actions, kicked: true },
-      updatedAt: this.now(),
-    };
-    this.records.set(updated.recordId, updated);
-    this.persist(updated);
-    this.audit({
-      groupId: updated.groupId,
-      actorId: input.actorId,
-      targetUserId: updated.userId,
-      action: "moderation:kick",
-      reason: "",
     });
+    this.audit(updated, input.actorId, "kick", "");
     return {
       ok: true,
       text: `已把处罚 ${label(updated)} 的当事人移出群。`,
@@ -371,13 +334,9 @@ export class PunishmentService {
       reason: input.reason ?? `处罚 ${label(record)}`,
       source: "card",
     });
-    const updated: PunishmentRecord = {
-      ...record,
+    const updated = this.update(record, {
       actions: { ...record.actions, blacklist: input.scope, kicked: true },
-      updatedAt: this.now(),
-    };
-    this.records.set(updated.recordId, updated);
-    this.persist(updated);
+    });
     return {
       ok: true,
       text: `已${input.scope === "global" ? "全局拉黑" : "拉黑本群"}处罚 ${label(updated)} 的当事人。${added.detail}`,
@@ -385,13 +344,6 @@ export class PunishmentService {
     };
   }
 
-  /**
-   * 清空早于 `cutoff` 的**消息原文**（§B7）。
-   *
-   * 只清原文、**保留处罚记录本身**（记录还要支撑申诉、处罚卡与审计回看）；
-   * 传 `groupId` 时只清该群（原文保留期是**按群**配置的：群没设过就用平台默认值）；
-   * 返回被清空的条数，便于日志与测试断言。
-   */
   /** 还有消息原文的群（原文保留期按群算，必须先知道有哪些群要处理）。 */
   public listGroupsWithExcerpts(): string[] {
     const groups = new Set<string>();
@@ -403,6 +355,12 @@ export class PunishmentService {
     return [...groups].sort();
   }
 
+  /**
+   * 清空早于 `cutoff` 的**消息原文**（§B7），返回清空条数。
+   *
+   * 只清原文、**保留处罚记录本身**（记录还要支撑申诉、处罚卡与审计回看）；
+   * 传 `groupId` 时只清该群（原文保留期是**按群**配置的：群没设过就用平台默认值）。
+   */
   public async clearMessageExcerptsBefore(
     cutoff: Date,
     groupId?: string,
@@ -418,13 +376,7 @@ export class PunishmentService {
       if (record.createdAt.getTime() >= cutoff.getTime()) {
         continue;
       }
-      const updated: PunishmentRecord = {
-        ...record,
-        messageExcerpt: "",
-        updatedAt: this.now(),
-      };
-      this.records.set(updated.recordId, updated);
-      this.persist(updated);
+      this.update(record, { messageExcerpt: "" });
       cleared += 1;
     }
     if (cleared > 0) {
@@ -433,7 +385,8 @@ export class PunishmentService {
     return cleared;
   }
 
-  public async pruneOlderThan(cutoff: Date): Promise<number> {    let removed = 0;
+  public async pruneOlderThan(cutoff: Date): Promise<number> {
+    let removed = 0;
     for (const record of [...this.records.values()]) {
       if (record.createdAt < cutoff) {
         this.records.delete(record.recordId);
@@ -448,7 +401,7 @@ export class PunishmentService {
     return removed;
   }
 
-  /** 处罚记录展示名：`#ABC123（@某人）`。 */
+  /** 处罚记录展示名：`#ABC123`。 */
   public labelOf(record: PunishmentRecord): string {
     return label(record);
   }
@@ -462,9 +415,20 @@ export class PunishmentService {
     } catch (error) {
       log.warn("punishment notification failed", {
         recordId: record.recordId,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
     }
+  }
+
+  /** 改一条记录：更新内存并写穿透。 */
+  private update(
+    record: PunishmentRecord,
+    patch: Partial<PunishmentRecord>,
+  ): PunishmentRecord {
+    const updated = { ...record, ...patch, updatedAt: this.now() };
+    this.records.set(updated.recordId, updated);
+    this.persist(updated);
+    return updated;
   }
 
   private persist(record: PunishmentRecord): void {
@@ -475,69 +439,25 @@ export class PunishmentService {
     }
   }
 
-  /** 单个官方动作失败只记日志（与 MessageGuard 的「失败不阻塞」一致）。 */
-  private async attempt(
-    labelName: string,
-    action: () => Promise<unknown>,
-  ): Promise<boolean> {
-    try {
-      await action();
-      return true;
-    } catch (error) {
-      log.warn("punishment action failed", {
-        action: labelName,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return false;
-    }
-  }
-
-  private audit(input: {
-    groupId: string;
-    actorId: string;
-    targetUserId: string;
-    action: string;
-    reason: string;
-  }): void {
-    if (!this.auditLog) {
-      return;
-    }
-    const record: AuditRecord = {
+  private audit(
+    record: PunishmentRecord,
+    actorId: string,
+    action: "release" | "mute" | "kick",
+    reason: string,
+  ): void {
+    this.auditLog?.append({
       recordId: randomUUID(),
-      groupId: input.groupId,
-      actorId: input.actorId,
-      targetUserId: input.targetUserId,
-      action: input.action,
+      groupId: record.groupId,
+      actorId,
+      targetUserId: record.userId,
+      action: `moderation:${action}`,
       status: AuditStatus.Executed,
-      reason: input.reason,
+      reason,
       createdAt: this.now(),
-    };
-    this.auditLog.append(record);
-  }
-
-  private generateCode(): string {
-    for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
-      // 走全局码池（与申请/申诉/活动码不重码）；注入随机源的测试夹具不参与码池
-      const candidate = reserveGlobalCode(
-        SHORT_CODE_LENGTH,
-        this.customRandom ? this.random : undefined,
-      );
-      if (!this.records.has(candidate)) {
-        return candidate;
-      }
-    }
-    throw new Error("处罚短码生成失败：连续碰撞，请检查随机源");
+    });
   }
 }
 
 function label(record: PunishmentRecord): string {
   return `#${record.recordId}`;
 }
-
-/** `#abc123` / `abc123` → `ABC123`。 */
-export function normalizeCode(code: string | undefined): string | undefined {
-  const trimmed = code?.trim().replace(/^#/u, "").trim();
-  return trimmed && trimmed.length > 0 ? trimmed.toUpperCase() : undefined;
-}
-
-
