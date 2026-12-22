@@ -674,7 +674,7 @@ rm -f ftp-sync-state-*.json                  # 四个一起清
 
 ```bash
 cd /www/wwwroot/qqbot
-grep -c boundGroupIds dist/adminApi/backend.js          # 后台群列表用绑定表当权威来源
+grep -c boundGroupIds dist/adminApi/backend/permissions.js   # 后台群列表用绑定表当权威来源
 grep -c 定时发言总开关 dist/modules/settings/settingDefinitions.js   # 定时发言总开关
 grep -c isStartupCheck dist/main.js                     # 自检进程不参与单实例锁
 ```
