@@ -6,6 +6,10 @@ import {
   NOTIFY_SCOPE_ALL,
   topicOfOfficialEvent,
 } from "../../modules/notifications/notifyTopics.js";
+import {
+  describeBotAccessChange,
+  receivesAllMessages,
+} from "../../modules/notifications/botAccessChange.js";
 import { sendWelcome } from "../../modules/guide/welcome.js";
 
 const log = getLogger("main");
@@ -35,7 +39,8 @@ function firstString(
  * 官方事件的统一入口（WS 与 Webhook 共用）：
  *
  * 1. `GROUP_MEMBER_ADD` → 先尝试**群内迎新**（`/rules set welcome on`，默认关）；
- * 2. 再按原有口径给全部全局超管出一张告警卡（每类型一次，由 mapper 去重）。
+ * 2. 机器人的权限变化 → 说清「现在做不了什么、怎么恢复」的私信卡；
+ * 3. 其余按原有口径给全部全局超管出一张告警卡（每类型一次，由 mapper 去重）。
  */
 export async function handleOfficialEvent(
   runtime: Runtime,
@@ -44,7 +49,74 @@ export async function handleOfficialEvent(
   if (info.eventType === "GROUP_MEMBER_ADD") {
     await maybeWelcomeMember(runtime, info.payload);
   }
+  if (await notifyBotAccessChange(runtime, info)) {
+    return;
+  }
   await alertUnknownEvent(runtime, info);
+}
+
+/**
+ * 机器人被取消管理员、关掉权限等：私信订阅了「机器人权限变化」的人（默认超管）。
+ *
+ * 返回 `false` = 不是这类事件或内容认不出来，交给通用告警卡原样转告。
+ */
+async function notifyBotAccessChange(
+  runtime: Runtime,
+  { eventType, payload }: { eventType: string; payload: unknown },
+): Promise<boolean> {
+  const data = isRecordLike(payload) ? payload : {};
+  const groupId = firstString(data, "group_openid");
+  if (groupId === undefined) {
+    return false;
+  }
+  const receivesAll = receivesAllMessages(eventType, data);
+  if (receivesAll !== undefined) {
+    runtime.groupMessageMode.setEnabled(groupId, receivesAll);
+  }
+  const change = describeBotAccessChange(eventType, data);
+  if (change === undefined) {
+    return false;
+  }
+  const operator = firstString(data, "op_member_openid");
+  const card = renderCard({
+    title: change.title,
+    lines: [
+      `**群**：${escapeCardText(runtime.display.group(groupId))}`,
+      ...change.lines,
+      "",
+      ...(operator
+        ? [`**操作人**：${escapeCardText(runtime.display.user(operator))}`]
+        : []),
+      `**时间**：${formatDisplayTime(eventTime(data))}`,
+    ],
+  });
+  const recipients = runtime.notifications.subscribersFor(groupId, "bot_access");
+  for (const userId of recipients) {
+    await runtime.notifications.sendPrivateCard(
+      userId,
+      runtime.notifications.withUnsubscribeRow(
+        card,
+        "bot_access",
+        runtime.notifications.scopeForDelivery(userId, groupId, "bot_access"),
+        userId,
+      ),
+    );
+  }
+  log.info("bot access change notified", {
+    eventType,
+    groupId,
+    restored: change.restored,
+    recipients: recipients.length,
+  });
+  return true;
+}
+
+/** 官方事件时间（Unix 秒）；没带就用收到的时间。 */
+function eventTime(data: Record<string, unknown>): Date {
+  const seconds = Number(data.timestamp);
+  return Number.isFinite(seconds) && seconds > 0
+    ? new Date(seconds * 1_000)
+    : new Date();
 }
 
 /** `GROUP_MEMBER_ADD` → 群内迎新（成员 openid 缺失或没开迎新时什么都不做）。 */
@@ -162,7 +234,9 @@ async function alertUnknownEvent(
             ? "群成员加入"
             : topic === "friend"
               ? "好友变动"
-              : "未知事件类型",
+              : topic === "bot_access"
+                ? "机器人权限变化"
+                : "未知事件类型",
     lines,
     footer: [
       "可在 /notify 里调整或退订这类通知（卡片底部也有「取消订阅」按钮）。",
