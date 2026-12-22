@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createDeployment } from "../src/app/boot/deployment.js";
 import { createPeriodicTasks } from "../src/app/boot/periodicTasks.js";
@@ -108,6 +108,19 @@ describe("runtime 仓储装配完整性", () => {
 
     await runtime.platform.set("dbBackupIntervalHours", "0", "root");
     expect(enabled({ driver: "sqlite", path: "data/x.db" })).toBe(false);
+  });
+
+  it("小结挂在统一调度器上，用到的模块降级时不跑", () => {
+    const runtime = createPersistentRuntime(new FakeQueryable());
+    const deployment = createDeployment(() => runtime, undefined);
+    const enabled = (): boolean | undefined =>
+      createPeriodicTasks(runtime, deployment, { driver: "sqlite", path: "data/x.db" })
+        .snapshot()
+        .tasks.find((task) => task.name === "digest")?.enabled;
+
+    expect(enabled()).toBe(true);
+    vi.spyOn(runtime.health, "isAvailable").mockImplementation((key) => key !== "join");
+    expect(enabled()).toBe(false);
   });
 
   it("假模式退出前必须先关管理 API 监听口，再关数据库", () => {

@@ -35,7 +35,9 @@ export type NotifyChannel =
   | "member_join"
   | "unknown_event"
   | "startup"
-  | "bot_access";
+  | "bot_access"
+  | "daily_digest"
+  | "weekly_digest";
 
 export const NOTIFY_CHANNELS: readonly NotifyChannel[] = [
   "join",
@@ -48,6 +50,8 @@ export const NOTIFY_CHANNELS: readonly NotifyChannel[] = [
   "unknown_event",
   "startup",
   "bot_access",
+  "daily_digest",
+  "weekly_digest",
 ];
 
 export function isNotifyChannel(
@@ -70,6 +74,8 @@ export interface NotifyTopicMeta {
   defaultLevel: number;
   /** 「全部群」范围的**额外**要求：订阅者必须已绑定 QQ 号（活动通知的历史口径）。 */
   requiresBindingForAll?: boolean;
+  /** 只由本人订阅：门槛调到平台档时也不替全局超管默认打开。 */
+  optIn?: boolean;
 }
 
 /**
@@ -138,6 +144,20 @@ export const NOTIFY_TOPIC_META: Readonly<Record<NotifyChannel, NotifyTopicMeta>>
     short: "权限",
     hint: "机器人被取消管理员、关掉权限、收不到所有消息或不能主动发消息（以及恢复）时私信你",
     defaultLevel: PlatformLevel.GlobalSuperAdmin,
+  },
+  daily_digest: {
+    label: "每日小结",
+    short: "日报",
+    hint: "每天私信你待审批、申诉、处罚和报名的数量，没有内容时不发",
+    defaultLevel: PermissionLevel.GroupAdmin,
+    optIn: true,
+  },
+  weekly_digest: {
+    label: "每周小结",
+    short: "周报",
+    hint: "每周一私信你上周的处罚、报名和还没处理的数量，没有内容时不发",
+    defaultLevel: PermissionLevel.GroupAdmin,
+    optIn: true,
   },
 };
 

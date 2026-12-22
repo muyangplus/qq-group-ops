@@ -12,6 +12,7 @@ import {
   BACKUP_CHECK_INTERVAL_MS,
   ScheduledBackupService,
 } from "../../modules/ops/scheduledBackup.js";
+import { DigestService } from "../../modules/digest/digest.js";
 import { TickScheduler } from "../../kernel/tickScheduler.js";
 import type { Deployment } from "./deployment.js";
 
@@ -171,6 +172,25 @@ export function createPeriodicTasks(
           });
         }
       }
+    },
+  });
+  // 每日 / 每周小结：没人订阅就什么都不发；是否到点由服务按展示时区判断
+  const digest = new DigestService({
+    notifications: runtime.notifications,
+    joinAudit: runtime.joinAudit,
+    appeals: runtime.appeals,
+    punishments: runtime.punishments,
+    activity: runtime.activity,
+    display: runtime.display,
+    hour: () => runtime.platform.get("digestHour"),
+  });
+  scheduler.register({
+    name: "digest",
+    enabled: () =>
+      notSilenced() &&
+      runtime.health.isAllAvailable(["join", "sanction", "activity", "notify"]),
+    run: async () => {
+      await digest.runOnce();
     },
   });
   // 定时发言（TODO §5「已发版」；口径 ADR-0062）：总开关关着就整条跳过（任务保留，只是不触发）；

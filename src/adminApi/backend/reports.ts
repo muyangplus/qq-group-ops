@@ -4,6 +4,7 @@ import type {
   AdminApiReportsView,
   AdminApiReportsWriters,
 } from "../contract/index.js";
+import { NOTIFY_SCOPE_ALL } from "../../modules/notifications/notifications.js";
 import { buildAdminApiReports, buildReportsCsv } from "../reports.js";
 import { requireService, type AdminApiBackendContext } from "./context.js";
 
@@ -47,8 +48,10 @@ export function createReportsBackend(
       waitlist: activities.flatMap((activity) =>
         deps.activity.listWaitlist(activity.activityId),
       ),
-      deliveries:
-        deps.notifications?.deliverySnapshot() ?? (await repository.findAll()),
+      // 「全部群」合成的小结不属于哪个群，不进按群统计
+      deliveries: (
+        deps.notifications?.deliverySnapshot() ?? (await repository.findAll())
+      ).filter((delivery) => delivery.groupId !== NOTIFY_SCOPE_ALL),
       entities,
     });
   };

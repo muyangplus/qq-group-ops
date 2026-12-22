@@ -31,6 +31,7 @@ import {
 } from "./notificationSubscriptions.js";
 import {
   NOTIFY_SCOPE_ALL,
+  NOTIFY_TOPIC_META,
   type NotifyChannel,
   type NotifyTopicLevelStore,
 } from "./notifyTopics.js";
@@ -251,6 +252,9 @@ export class NotificationService {
   public seedSuperAdminDefaults(userIds: readonly string[]): number {
     let added = 0;
     for (const topic of this.audience.platformTopics()) {
+      if (NOTIFY_TOPIC_META[topic].optIn === true) {
+        continue;
+      }
       for (const userId of userIds) {
         if (
           this.isSubscribed(userId, NOTIFY_SCOPE_ALL, topic) ||
