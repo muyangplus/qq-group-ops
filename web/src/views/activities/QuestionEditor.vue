@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { ref, watch } from "vue";
+
+import AppIcon from "@/components/AppIcon.vue";
+import {
+  MAX_QUESTIONS,
+  toDrafts,
+  toText,
+  type QuestionDraft,
+} from "@/views/activities/questionDraft";
+
+/** 报名附加问题：一行一道题，合成 `/activity set questions` 的写法交给上层保存。 */
+const props = defineProps<{ current: string; disabled: boolean }>();
+const value = defineModel<string>({ required: true });
+
+const blank = (): QuestionDraft => ({ label: "", options: "", optional: false });
+const rows = ref<QuestionDraft[]>([]);
+
+watch(
+  () => props.current,
+  (current) => {
+    const drafts = toDrafts(current);
+    rows.value = drafts.length > 0 ? drafts : [blank()];
+  },
+  { immediate: true },
+);
+watch(rows, (drafts) => (value.value = toText(drafts)), { deep: true, immediate: true });
+</script>
+
+<template>
+  <div class="questions">
+    <div v-for="(row, index) in rows" :key="index" class="question">
+      <input
+        v-model="row.label"
+        :aria-label="`第 ${index + 1} 题`"
+        maxlength="20"
+        placeholder="题目，例如：组别"
+        :disabled="disabled"
+      />
+      <input
+        v-model="row.options"
+        :aria-label="`第 ${index + 1} 题的选项`"
+        placeholder="选项用 / 分开；不填就是填空题"
+        :disabled="disabled"
+      />
+      <label class="optional">
+        <input v-model="row.optional" type="checkbox" :disabled="disabled" />
+        选填
+      </label>
+      <button
+        type="button"
+        class="link"
+        :aria-label="`删除第 ${index + 1} 题`"
+        :disabled="disabled"
+        @click="rows.splice(index, 1)"
+      >
+        <AppIcon name="close" />
+      </button>
+    </div>
+    <button
+      v-if="rows.length < MAX_QUESTIONS"
+      type="button"
+      class="link"
+      :disabled="disabled"
+      @click="rows.push(blank())"
+    >
+      加一道题
+    </button>
+    <p class="muted-text">全部删掉再保存，就是不再问。不要收身份证号、银行卡号这类信息。</p>
+  </div>
+</template>
+
+<style scoped>
+.questions {
+  display: grid;
+  flex: 1 1 100%;
+  justify-items: start;
+  gap: 8px;
+}
+
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.question > input {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.question > input + input {
+  flex-grow: 2;
+}
+
+.optional {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+</style>

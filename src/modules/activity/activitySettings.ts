@@ -14,6 +14,7 @@ import {
   TOGGLE_OFF,
   TOGGLE_ON,
 } from "../../bot/commandKit.js";
+import { formatQuestions, parseQuestions } from "./activitySignupForm.js";
 import {
   ACTIVITY_SET_USAGE,
   parseCloseAt,
@@ -41,7 +42,8 @@ export type ActivitySettingFieldKind =
   | "toggle"
   | "list"
   | "years"
-  | "mode";
+  | "mode"
+  | "questions";
 
 export interface ActivitySettingField {
   /** 规范字段名（指令层小写写法，也是回执里显示的名字）。 */
@@ -127,6 +129,15 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     clearable: true,
     hint: "逗号 / 空格分隔的链接列表，整体替换；clear = 清空",
     notifiesParticipants: true,
+  },
+  {
+    field: "questions",
+    label: "报名附加问题",
+    kind: "questions",
+    aliases: ["questions", "问题", "附加问题"],
+    clearable: true,
+    hint: "例：组别=A组/B组；尺码=S/M/L；备注（选填）。clear = 不问",
+    notifiesParticipants: false,
   },
   {
     field: "remindAt",
@@ -332,6 +343,8 @@ export function resolveActivitySetting(
         return finish({
           remindAt: cleared ? undefined : parseCloseAt(value, target.label),
         });
+      case "questions":
+        return finish({ questions: cleared ? undefined : parseQuestions(value) });
       case "waitlistPromotion":
         return resolveWaitlistPromotion(activity, value, cleared, finish);
       case "mentionAll":
@@ -483,6 +496,8 @@ export function describeActivitySetting(
       return activity.remindAt === undefined
         ? "（未设置）"
         : formatDateTime(activity.remindAt);
+    case "questions":
+      return formatQuestions(activity.questions ?? []) || "（无）";
     case "link":
     case "links":
       return activity.links.length === 0

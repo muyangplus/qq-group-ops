@@ -5,6 +5,7 @@ import {
   activitySettingField,
   describeActivitySetting,
 } from "../../modules/activity/activitySettings.js";
+import { formatQuestions } from "../../modules/activity/activitySignupForm.js";
 import type {
   AdminApiActivitiesReaders,
   AdminApiActivitiesWriters,
@@ -91,6 +92,7 @@ export function createActivitiesBackend(
         activity,
         registrations,
         waitlist,
+        answers: deps.activity.answersOf(activity.activityId),
         operatorId: actorId,
         maskPii: !options.full,
       });
@@ -257,6 +259,7 @@ export function activityItemOf(
     | "capacity"
     | "createdAt"
     | "closeAt"
+    | "questions"
   >,
   extra: {
     code: string;
@@ -279,6 +282,9 @@ export function activityItemOf(
     boundGroups: extra.boundGroupIds.map((groupId) => entities.group(groupId)),
     ...(activity.closeAt !== undefined
       ? { closeAt: activity.closeAt.toISOString() }
+      : {}),
+    ...(activity.questions?.length
+      ? { questions: formatQuestions(activity.questions) }
       : {}),
   };
 }

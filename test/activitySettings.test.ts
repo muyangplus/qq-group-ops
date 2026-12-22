@@ -38,6 +38,7 @@ describe("活动字段解析：字段表", () => {
       "closeAt",
       "link",
       "links",
+      "questions",
       "remindAt",
       "waitlistPromotion",
       "mentionAll",

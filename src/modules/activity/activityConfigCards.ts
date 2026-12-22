@@ -20,6 +20,7 @@ import {
   type ActivityCardInput,
   type CardView,
 } from "./activityCardsCore.js";
+import { formatQuestions } from "./activitySignupForm.js";
 import { ruleField, type Activity, type RuleKind, type RuleMode } from "./activityCore.js";
 
 /** 管理者配置活动用的卡片：配置卡，以及绑定群 / 学院年级限制两张子卡。 */
@@ -43,6 +44,7 @@ export function renderConfigCard(view: CardView, input: ActivityCardInput): Rich
       [
         activityButton("college", "学院限制", "college", code, "allow", 1),
         activityButton("year", "年级限制", "year", code, "allow", 1),
+        commandButton("questions", "附加题", `/activity set ${code} questions `, { fillOnly: true }),
       ],
       [
         activityButton("closeAt-clear", "不限截止", "set", code, "closeAt", "clear"),
@@ -101,6 +103,11 @@ function configLines(view: CardView, input: ActivityCardInput): string[] {
     `**递补**：${promotionLabel(activity)}`,
     `**提醒@全体**：${activity.mentionAll ? "开" : "关"}（机器人无法 @全体成员，开启后只提示操作者手动 @）`,
     `**报名通知**：${activity.notifyCreator ? "开" : "关"}（有人报名时私信发起人）`,
+    ...(activity.questions?.length
+      ? [
+          `**附加问题**：${escapeCardText(formatQuestions(activity.questions), 600)}（别收身份证号、银行卡号）`,
+        ]
+      : []),
     `**绑定群**：${boundLabel}（发布与满员广播都发到这些群）`,
     ...formatLinks(activity),
   ];
