@@ -247,7 +247,7 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `scanIntervalMs` | `60000` | **统一扫描周期**（毫秒）。全项目只跑一个定时器：保留清理 / 活动提醒 / 申诉轮转 / 待审批 TTL / 部署监测都由它驱动；保留清理仍按 24 小时节拍。`0` = **关闭所有周期任务**（统一总开关） |
 | `autoRestartOnDeploy` | 开 | 发现新版本后，到点**是否自动应用并重启**。关掉后仍会私信超管「发现新版本」，只是不自动动手：包会留在 `incoming/` 等着，可以点卡片上的「立即应用并重启」，或重新打开开关。要彻底关闭监测请把 `deployCheckIntervalMs` 设为 `0`。流程见 [OPERATIONS.md](./OPERATIONS.md) |
 | `deployRestartDelayMinutes` | `10` | **部署宽限期**（分钟），两条部署路径共用：包模式 = 产物包校验通过、先提醒超管，等这么久才**替换产物 + 重启**（ADR-0065 后续修正）；逐文件模式 = 发现磁盘版本变了、先提醒，等这么久才重启。`0` = 通知卡发出后当轮就动手（**仍会先发卡**） |
-| `deployCheckIntervalMs` | `60000` | 部署监测的扫描间隔（毫秒）；`0` = 关闭监测。包安装器（`DeployInstaller`，扫 `incoming/`）也挂在这条节拍上。**要求机器人的工作目录 = FTP 上传目标目录**，否则读不到新版本 |
+| `deployCheckIntervalMs` | `60000` | 部署监测的扫描间隔（毫秒）；`0` = 关闭监测。包安装器（`DeployInstaller`，扫 `incoming/`）也挂在这条节拍上。**要求机器人的工作目录 = 部署目录**（`incoming/` 在它下面），否则读不到新版本 |
 | `joinSyncIntervalMs` | `600000` | 入群申请**对账**周期（毫秒，默认 10 分钟）；`0` = 关闭（只在 `/sync` 时对账） |
 | `scheduledAnnounceEnabled` | 关 | 定时发言**总开关**（见 `/announce` 一节） |
 | `scheduledAnnounceHourlyLimit` | `6` | 定时发言**每群每小时上限**；`0` = 不限制 |

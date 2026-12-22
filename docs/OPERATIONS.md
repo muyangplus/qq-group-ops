@@ -422,7 +422,7 @@ ps -ef | grep "dist/main.js" | grep -v grep
   并留证 `data/duplicate-instance.json`，退出码 1）。持有者已经退出则自动接管。
 - **只留一个「拉起者」**：用 pm2 / systemd / docker `restart:always` 时不要再依赖自我重启
   （`/restart` 仍能重载新版本，但守护进程也会拉起一份 —— 那一份会被单实例闸拒绝）。
-- 发现有两份时的处理：确认部署已完成（FTP 传完），然后
+- 发现有两份时的处理：确认部署已完成（包已传完），然后
 
 ```bash
 cd /path/to/qq-group-ops
@@ -510,7 +510,7 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 ```
 
 - 宽限期默认 10 分钟（`deployRestartDelayMinutes` 设为 `0` = 检测到就重启，仍先发通知卡）；
-- **前提**：机器人的工作目录 = FTP 上传目标目录，否则读不到新版本；
+- **前提**：机器人的工作目录 = 部署目录（`incoming/` 在它下面），否则读不到新版本；
 - 指纹读不到（源码直跑、`dist/` 缺失）时**退回纯版本号判据**：宁可多提醒一次，也不能漏掉真部署；
 - **受理过重启的目标版本不再排第二轮**：受理 ≠ 旧进程已经退出（还有自检 + 拉起助手 + 等新进程
   起来的几秒），不记住就会把同一次部署看两遍（真机报过「一次部署通知两次、改版两次」，间隔 5s）；
@@ -521,7 +521,7 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 
 ## 手工救急：包化部署
 
-CD 默认不逐文件同步，而是**两个文件、两段上传**：
+CD 每次只传**两个文件**，标记最后落地：
 
 | 文件 | 谁写 | 作用 |
 |---|---|---|
@@ -535,51 +535,27 @@ CD 默认不逐文件同步，而是**两个文件、两段上传**：
 **整目录替换** `dist/` `web/dist/` `scripts/`（`data/`、`.env`、`logs/` **绝不碰**）→
 走既有「自检 → respawn」重启。
 成功写 `data/deploy-state.json` 与 `data/deploy-receipt.json`，把包归档到 `data/packages/`
-（**只留最近 3 个**），并作废 FTP 同步状态。失败则坏包改名 `*.failed-<ts>` 留证 + 私信超管，
+（**只留最近 3 个**）。失败则坏包改名 `*.failed-<ts>` 留证 + 私信超管，
 **运行中的机器人不受影响**。
 「取消」= **放弃这份投递**：产物一个字节都不动，`incoming/` 里那两个文件改名
 `*.cancelled-<ts>` 留证（所以它不会自己生效，也不会在下次重启进程后又冒出来）—— 想上线就重新发布一次；
 也可以点「立即应用并重启」跳过宽限期。
 
-### 首跳：服务器上还是「没有安装器」的老版本怎么办
+### 首次安装，或服务器上还没有安装器的老版本
 
-包模式的产物**只有带 `DeployInstaller` 的新代码才解得开**，而新代码又得先上服务器 ——
-所以「第一个带包化的版本」（0.29.0）要走**老路径**交付，之后再走包模式。三条路，任选一条：
-
-**A. 用 CD 的 `mode=files`（推荐，最短）**
-
-1. 先在服务器上备份配置（这一步永远值得做）：`cp data/.env data/.env.bak-$(date +%Y%m%d_%H%M%S)`；
-2. Actions → `CD · FTP 发布` → Run workflow：
-   - `ref` 填**要上的 tag**（例 `v0.29.0`，留空 = 当前分支）；
-   - `mode` 选 **`files`**（逐文件上传 + `package.json` 版本标记最后落地，ADR-0057 的老路径）；
-3. 老进程按「版本 + 指纹」判据发现新版本 → 自检 → respawn → 新代码起来（这一步就是 0.27.x 能做的）；
-4. **注意**：如果这次发布同时建过 Release，那次包模式 CD 已经把 `incoming/deploy-<版本>.{tgz,json}`
-   留在服务器上了 —— 新进程起来后 `DeployInstaller` 会**先把这份包用上**（多一次重启，
-   同时把包归档进 `data/packages/`、让「回滚上一版」按钮可用）。
-   现在是「先提醒 + 宽限期」：会先私信一张「发现新版本」卡，默认 **10 分钟**后才应用 ——
-   不想等就点卡上的「立即应用并重启」。
-   不想多这一次重启就先删掉再放行：`rm -f incoming/deploy-<版本>.tgz incoming/deploy-<版本>.json`。
-5. **它还有第二个用途**：`mode=files` 按仓库现状同步「产物白名单 + 根 `package.json`」——
-   服务器上的根文件**被误删 / 落后**时也用它补（2026-10-04 的 `state-name` 事故就是
-   包模式 CD 把 `package.json` 删了，靠再跑一次修好的 `mode=files` 补回）。
-   日志里 `Deleting: 0 B` = 这次没删服务器上的任何东西，可以放心跑。
-
-**B. 手工解包（CD 完全不可用时）**
+包要由带 `DeployInstaller` 的程序（0.29.0 起）来解。首次安装和 0.28 及以前的老版本先手工解包一次，之后就走自动发布：
 
 ```bash
 cd /path/to/qq-group-ops
-cp data/.env data/.env.bak-$(date +%Y%m%d_%H%M%S)
+cp data/.env data/.env.bak-$(date +%Y%m%d_%H%M%S)               # 已有配置时先备份
+mkdir -p /tmp/new-<版本>
 tar -xzf incoming/deploy-<版本>.tgz -C /tmp/new-<版本>          # 包里是 dist/ web/dist/ scripts/ …
 rm -rf dist web/dist scripts && mv /tmp/new-<版本>/{dist,web,scripts} .   # 其余文件（.env/data/logs）不动
-node dist/main.js --check                                       # 自检通过再重启
-nohup node dist/main.js >> logs/stdout.log 2>&1 &               # 用你平时的启动方式
+node dist/main.js --check                                       # 自检通过再用平时的方式启动
 ```
 
-**C. 先不动服务器**：什么都不做 —— 老版本继续跑，等你方便时再按 A / B 来。
-（包模式的那两个文件会一直留在 `incoming/` 里，不会自己生效。）
-
-> 之后的版本回到默认的包模式（`Release published` 自动跑）就行：新代码会扫 `incoming/`、
-> 校验 sha256、自证指纹、整目录替换 —— 这也是「混装 `dist`」这类事故**根治**的地方。
+> 手工装的版本不在 `data/packages/` 里，所以下一次自动更新后「回滚上一版」没有可退的包。
+> 更新前先备份程序目录和数据库。
 
 ### 怎么手动应用一个包（CD 挂了 / 只想手工上一次）
 
@@ -623,29 +599,6 @@ tar -xzf data/packages/deploy-<上一个版本>.tgz -C /tmp/peek dist/build-info
 > 回滚**不是**「把文件换回去就完事」：它同样要过 sha / 指纹自证，所以拿不准就点按钮 ——
 > 手工拼标记写错一个字段只会被拒绝（并私信说明原因），不会装上半个版本。
 
-### 怎么清理 FTP 同步状态（上传被跳过时）
-
-`ftp-sync-state-*.json` 是 FTP Action 记「上次传过什么」的状态文件 —— **正常包化流程已经不需要它**
-（每轮只传 2 个文件 = 每次全量）。**四个文件各归一个上传步骤**，共用就会互相删对方的文件
-（2026-10-02 与 2026-10-04 两次真机事故都是这么来的）：
-
-| 状态文件 | 归哪个上传步骤 |
-|---|---|
-| `ftp-sync-state-package.json` | 包模式第一段（`incoming/deploy-<版本>.tgz`） |
-| `ftp-sync-state-marker.json` | 包模式第二段（`incoming/deploy-<版本>.json` 投递标记） |
-| `ftp-sync-state-code.json` | `mode=files` 第一段（产物：`dist/` `web/dist/` `scripts/` …） |
-| `ftp-sync-state-files-marker.json` | `mode=files` 第二段（根 `package.json` 版本标记） |
-
-机器人自己动过 `dist/`（自解包 / 回滚）之后会**主动删掉**它们，让下一轮 CD 全量。
-手工清（例如怀疑上传被跳过、版本号升了代码没升）：
-
-```bash
-cd /path/to/qq-group-ops
-ls -l ftp-sync-state-*.json 2>/dev/null      # 有就说明还在
-rm -f ftp-sync-state-*.json                  # 四个一起清
-# 下一轮 CD 会因此全量上传（一次性，不是每次都全量）
-```
-
 ### 三连 `grep -c`：确认 dist 真的是新的
 
 「版本号变了」不代表「代码真的上来了」（0.27.3 真机事故：`package.json` 是新版、
@@ -659,7 +612,7 @@ grep -c isStartupCheck dist/main.js                     # 自检进程不参与�
 ```
 
 - 任何一条是 `0` → 这次上传/替换**没真的生效**；先看 `data/deploy-receipt.json` 与日志，
-  再按上面的「清理 FTP 同步状态」处理，然后重新发布。
+  再重新发布一次。
 - 当前代码构建出来是 `2 / 1 / 5`；数字随代码变，只要三条都 ≥ 1 就算通过。
 - 另外看一眼 `dist/build-info.json` 与 `/healthz` 的 `distFingerprint` 是否一致 ——
   不一致说明「进程跑的产物」与「磁盘上的产物」不是同一份（等重启或重新部署）。
