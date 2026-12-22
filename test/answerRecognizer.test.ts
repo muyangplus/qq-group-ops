@@ -144,4 +144,63 @@ describe("recognizeAnswer", () => {
     expect(of("材化2211 John Smith")).toMatchObject({ nameUncertain: true });
     expect(of("John Smith").nameUncertain).toBe(false);
   });
+
+  describe("用真实索引试出来的问题", () => {
+    const real = {
+      物流2411: info("物流管理[3+4]", "商学院", "2024"),
+      机械2211: info("机械设计制造及其自动化[中外合作办学]", "机械学院"),
+      电气2211: info("电气工程及其自动化", "电气学院"),
+      建电2211: info("建筑电气与智能化", "土木学院"),
+      电气2212: info("电气工程及其自动化", "电气学院"),
+      英语2211: info("英语", "外语学院"),
+      "英语(师范)2211": info("英语(师范)", "外语学院"),
+      "数学(师范)2211": info("数学(师范)", "理学院"),
+      智能建造2211: info("智能建造", "土木学院"),
+      人工智能2211: info("人工智能", "计算机学院"),
+    };
+    const realRoster = MemberRoster.fromIndex({
+      classes: Object.keys(real),
+      majors: [...new Set(Object.values(real).map(({ major }) => major))],
+      classInfo: real,
+    });
+    const at = (answer: string) => recognizeAnswer(realRoster, answer);
+
+    it.each([
+      ["物流管理[3+4]2411 张三", "物流2411"],
+      ["物流管理（3+4）2411 张三", "物流2411"],
+      ["24级物流管理[3+4]11班 张三", "物流2411"],
+      ["22级机械设计制造及其自动化[中外合作办学]11班 张三", "机械2211"],
+      ["英语（师范）2211 张三", "英语(师范)2211"],
+      ["英语师范2211 张三", "英语(师范)2211"],
+      ["张三电气2211", "电气2211"],
+    ])("标注和很长的专业名：%s", (answer, className) => {
+      expect(at(answer)).toMatchObject({
+        className,
+        certainty: "exact",
+        name: "张三",
+      });
+    });
+
+    it.each([
+      ["建筑电气2211 张三", "建电2211"],
+      ["英语2211 张三", "英语2211"],
+      ["数学2211 张三", "数学(师范)2211"],
+      ["22级机械设计制造及其自动化11班 张三", "机械2211"],
+    ])("少写了内容但只有一个合适的：算推断 %s", (answer, className) => {
+      expect(at(answer)).toMatchObject({ className, certainty: "inferred" });
+    });
+
+    it.each([
+      ["建筑电气2212 张三"],
+      ["某械电气2211 张三"],
+      ["智能2211 张三"],
+      ["电气（师范）2211 张三"],
+    ])("多出来的字不能忽略，像两个专业的不猜：%s", (answer) => {
+      expect(at(answer)).toMatchObject({
+        certainty: "uncertain",
+        name: "张三",
+      });
+      expect(at(answer).className).toBeUndefined();
+    });
+  });
 });
