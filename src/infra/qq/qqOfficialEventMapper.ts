@@ -58,6 +58,7 @@ export const REPEATING_EVENT_TYPES = new Set([
   "GROUP_ADD_ROBOT",
   "GROUP_DEL_ROBOT",
   "GROUP_MEMBER_ADD",
+  "GROUP_MEMBER_REMOVE",
   // 真机 checklist 里出现过的是 `C2C_FRIEND_ADD`，两种写法都认，免得只认一个漏掉
   "FRIEND_ADD",
   "FRIEND_DEL",

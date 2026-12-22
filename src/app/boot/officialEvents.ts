@@ -38,14 +38,19 @@ function firstString(
 /**
  * 官方事件的统一入口（WS 与 Webhook 共用）：
  *
- * 1. `GROUP_MEMBER_ADD` → 先尝试**群内迎新**（`/rules set welcome on`，默认关）；
- * 2. 机器人的权限变化 → 说清「现在做不了什么、怎么恢复」的私信卡；
- * 3. 其余按原有口径给全部全局超管出一张告警卡（每类型一次，由 mapper 去重）。
+ * 1. `GROUP_MEMBER_ADD` / `GROUP_MEMBER_REMOVE` → 记进出；离群只记录，不发私信；
+ * 2. `GROUP_MEMBER_ADD` → 尝试**群内迎新**（`/rules set welcome on`，默认关）；
+ * 3. 机器人的权限变化 → 说清「现在做不了什么、怎么恢复」的私信卡；
+ * 4. 其余按原有口径给全部全局超管出一张告警卡（每类型一次，由 mapper 去重）。
  */
 export async function handleOfficialEvent(
   runtime: Runtime,
   info: { eventType: string; payload: unknown },
 ): Promise<void> {
+  const recorded = recordMemberChange(runtime, info);
+  if (recorded && info.eventType === "GROUP_MEMBER_REMOVE") {
+    return;
+  }
   if (info.eventType === "GROUP_MEMBER_ADD") {
     await maybeWelcomeMember(runtime, info.payload);
   }
@@ -53,6 +58,31 @@ export async function handleOfficialEvent(
     return;
   }
   await alertUnknownEvent(runtime, info);
+}
+
+/** 记一次进群或离群；不是这两类事件、或缺群和成员 ID 时返回 `false`。 */
+function recordMemberChange(
+  runtime: Runtime,
+  { eventType, payload }: { eventType: string; payload: unknown },
+): boolean {
+  const joined = eventType === "GROUP_MEMBER_ADD";
+  if (!joined && eventType !== "GROUP_MEMBER_REMOVE") {
+    return false;
+  }
+  const data = isRecordLike(payload) ? payload : {};
+  const groupId = firstString(data, "group_openid", "groupopenid");
+  const userId = firstString(data, "member_openid", "memberopenid");
+  if (groupId === undefined || userId === undefined) {
+    return false;
+  }
+  const at = eventTime(data);
+  if (joined) {
+    runtime.memberChanges.recordJoin(groupId, userId, at);
+  } else {
+    runtime.memberChanges.recordLeave(groupId, userId, at);
+  }
+  log.debug("group member change recorded", { eventType, groupId });
+  return true;
 }
 
 /**

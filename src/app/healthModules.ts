@@ -11,6 +11,7 @@ export function createHealthRegistry(
     platform,
     auditLog,
     joinAudit,
+    memberChanges,
     configStore,
     groupMessageMode,
     identityMap,
@@ -39,7 +40,13 @@ export function createHealthRegistry(
       },
     },
     { key: "audit", load: () => auditLog.load() },
-    { key: "join", load: () => joinAudit.load() },
+    {
+      key: "join",
+      load: async () => {
+        await joinAudit.load();
+        await memberChanges.load();
+      },
+    },
     { key: "config", load: () => configStore.load() },
     {
       key: "notify",

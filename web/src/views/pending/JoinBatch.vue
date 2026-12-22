@@ -7,6 +7,7 @@ import EntityLabel from "@/components/EntityLabel.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import { errorText } from "@/lib/errors";
 import { useQueueStore } from "@/stores/queue";
+import LeftBefore from "@/views/pending/LeftBefore.vue";
 import RejectReason from "@/views/pending/RejectReason.vue";
 
 /**
@@ -169,6 +170,7 @@ function close(): void {
           <span v-if="groups > 1" class="muted-text">
             · 群 <EntityLabel :entity="row.item.group" :fallback="row.item.groupId" :details="false" />
           </span>
+          <LeftBefore class="ml-2" :left="row.item.left" />
           <span v-if="row.error" class="error block text-[13px]">{{ row.error }}</span>
           <span v-else class="muted-text answer">{{ row.item.reason || "没有填写理由" }}</span>
         </div>

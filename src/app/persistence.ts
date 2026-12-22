@@ -62,6 +62,10 @@ import {
   type PollRepository,
 } from "../modules/polls/pollRepository.js";
 import {
+  SqlMemberChangeRepository,
+  type MemberChangeRepository,
+} from "../modules/join/memberChangeRepository.js";
+import {
   SqlPrivacyRepository,
   type PrivacyRepository,
 } from "../modules/privacy/privacyRepository.js";
@@ -262,6 +266,8 @@ export interface RepositorySet {
   classAliases: ClassAliasRepository;
   activityDetails: ActivityDetailsRepository;
   menuDeliveries: MenuDeliveryRepository;
+  /** 群成员进出记录。 */
+  memberChanges: MemberChangeRepository;
   /** 群投票与选票。 */
   polls: PollRepository;
   /** 个人数据匿名化 / 导出（D7）：按表改写，不是普通仓储。 */
@@ -298,6 +304,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     userProfiles: new SqlUserProfileRepository(db),
     classAliases: new SqlClassAliasRepository(db),
     menuDeliveries: new SqlMenuDeliveryRepository(db),
+    memberChanges: new SqlMemberChangeRepository(db),
     polls: new SqlPollRepository(db),
     privacy: new SqlPrivacyRepository(db),
     adminTokens: new SqlAdminTokenRepository(db),

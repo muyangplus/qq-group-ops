@@ -15,6 +15,8 @@ export interface AdminApiReportDailyPoint {
   punishments: number;
   registrations: number;
   deliveries: number;
+  joined: number;
+  left: number;
 }
 
 export interface AdminApiReportTotals {
@@ -27,6 +29,11 @@ export interface AdminApiReportTotals {
   waitlist: number;
   deliveries: number;
   deliveryFailed: number;
+  joined: number;
+  /** 离群次数，含机器人移出的。 */
+  left: number;
+  /** 其中机器人移出的次数。 */
+  removed: number;
   newActivities: number;
   openActivities: number;
 }
@@ -40,6 +47,8 @@ export interface AdminApiReportGroupRow {
   punishments: number;
   registrations: number;
   deliveries: number;
+  joined: number;
+  left: number;
 }
 
 export interface AdminApiReportActivityRow {

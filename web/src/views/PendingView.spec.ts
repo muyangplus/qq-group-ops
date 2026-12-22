@@ -137,6 +137,27 @@ describe("PendingView 批量处理", () => {
     expect(page.wrapper.get("dialog[open]").text()).toContain("已通过 3 条");
   });
 
+  it("离开过本群的申请人有提示，分不清原因时如实说明", async () => {
+    fetch = stubFetch(() => ({
+      body: {
+        items: [
+          { ...item("r1"), left: { at: "2026-12-01T00:00:00.000Z", byBot: false } },
+          { ...item("r2"), left: { at: "2026-12-01T00:00:00.000Z", byBot: true } },
+          item("r3"),
+        ],
+        total: 3,
+      },
+    }));
+    const wrapper = mount(PendingView);
+    await flushPromises();
+    const badges = wrapper.findAll(".badge.warning");
+    expect(badges.map((badge) => badge.text().split("（")[0])).toEqual([
+      "曾离开本群",
+      "曾被机器人移出",
+    ]);
+    expect(badges[0]?.attributes("title")).toContain("QQ 不说明");
+  });
+
   it("登录失效时停下，剩下的标为没处理", async () => {
     const page = await mountPage(() => ({
       status: 401,

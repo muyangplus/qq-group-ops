@@ -220,6 +220,15 @@ CREATE TABLE IF NOT EXISTS poll_votes (
   PRIMARY KEY (poll_code, user_id)
 );
 
+-- 群成员进出：kind 为 join / leave / removed（removed = 机器人移出的）。
+CREATE TABLE IF NOT EXISTS group_member_changes (
+  group_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (group_id, user_id, at, kind)
+);
+
 -- 活动扩展设置（键值）：@全体、私信通知发起人、报名截止时间等；
 -- 用独立键值表承载新增项，避免对老表做 ALTER（与 group_settings 同一套经验）。
 CREATE TABLE IF NOT EXISTS activity_settings (

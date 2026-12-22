@@ -45,6 +45,7 @@ export function createRuntime(
     richMessages,
     auditLog,
     joinAudit,
+    memberChanges,
     configStore,
     groupMessageMode,
     identityMap,
@@ -92,6 +93,7 @@ export function createRuntime(
   const commandService: CommandService = new CommandService({
     permissions,
     joinAudit,
+    memberChanges,
     configStore,
     joinApproval,
     joinSync,
@@ -214,6 +216,7 @@ export function createRuntime(
     auditLog,
     joinAudit,
     joinSync,
+    memberChanges,
     configStore,
     groupMessageMode,
     identityMap,
