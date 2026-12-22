@@ -1,8 +1,8 @@
-import { PlatformLevel } from "../../kernel/enums.js";
 import type { MigrationResult } from "../../infra/db/migrate.js";
 import type { HealthRegistry, ModuleKey } from "../../kernel/health.js";
 import { MODULE_LABELS } from "../../kernel/health.js";
 import type { OpsContext } from "./context.js";
+import { isSuperAdmin } from "./opsCards.js";
 import { cardFromText, type CardResult, viewButton } from "../../bot/commandKit.js";
 
 /** 模块不可用时的统一拒绝卡：说清原因，并给超管一个「重试加载」。 */
@@ -13,10 +13,6 @@ export function moduleUnavailableCard(
 ): CardResult {
   const reason =
     ctx.health?.reasonOf(key) ?? `「${MODULE_LABELS[key]}」当前不可用。`;
-  const isSuperAdmin = ctx.permissions.meetsGlobal(
-    userId,
-    PlatformLevel.GlobalSuperAdmin,
-  );
   const card = cardFromText(
     "功能不可用",
     [
@@ -27,7 +23,7 @@ export function moduleUnavailableCard(
     {
       rows: [
         [
-          ...(isSuperAdmin
+          ...(isSuperAdmin(ctx, userId)
             ? [viewButton("retry", "重试加载", "health", "retry", key)]
             : []),
           viewButton("status", "查看状态", "status", "proc"),
@@ -44,7 +40,7 @@ export async function moduleRetryCard(
   userId: string,
   key: string,
 ): Promise<CardResult> {
-  if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
+  if (!isSuperAdmin(ctx, userId)) {
     return {
       ...cardFromText("权限不足", "重试加载模块只有全局超管可以操作。", {
         rows: [[viewButton("status", "查看状态", "status", "proc")]],
