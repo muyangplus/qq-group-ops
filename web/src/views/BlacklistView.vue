@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { ref, useTemplateRef, watch } from "vue";
 
 import {
   adminApi,
   type AdminApiBlacklistEntry,
   type AdminApiBlacklistView,
 } from "@/api/admin";
-import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
-import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
@@ -16,6 +14,7 @@ import { useTask } from "@/composables/useTask";
 import { useScopeStore } from "@/stores/scope";
 import { MODERATOR_LEVEL } from "@/stores/session";
 import BlacklistAddForm from "@/views/blacklist/BlacklistAddForm.vue";
+import BlacklistRemoval from "@/views/blacklist/BlacklistRemoval.vue";
 import BlacklistTable from "@/views/blacklist/BlacklistTable.vue";
 
 /**
@@ -30,7 +29,7 @@ import BlacklistTable from "@/views/blacklist/BlacklistTable.vue";
  * 写操作与机器人里的 `/blacklist` 同源：本群要审核员 120、全局要平台超管 240，
  * 且**加入本群黑名单默认同时把人移出本群**；界面只负责藏按钮 / 禁用，服务端仍会 403。
  */
-const { groupIds, groupsAt, groupLabel } = useGroupScope();
+const { groupIds, groupsAt } = useGroupScope();
 const scope = useScopeStore();
 
 const view = ref<AdminApiBlacklistView | null>(null);
@@ -87,30 +86,11 @@ async function onChanged(message: string): Promise<void> {
   await load();
 }
 
-/** 正在二次确认解除的那条（`null` = 没有弹窗）；范围取条目自己的 `scope`。 */
-const removeTarget = ref<AdminApiBlacklistEntry | null>(null);
-const { pending: removeBusy, run: runRemove } = useTask(fail);
+const removal = useTemplateRef<InstanceType<typeof BlacklistRemoval>>("removal");
 
 function openRemove(entry: AdminApiBlacklistEntry): void {
   notice.value = "";
-  removeTarget.value = entry;
-}
-
-async function confirmRemove(): Promise<void> {
-  const entry = removeTarget.value;
-  if (entry === null) {
-    return;
-  }
-  await runRemove(async () => {
-    const response = await adminApi.removeBlacklist({
-      scope: entry.scope,
-      // 解除全局不带群；解除本群必须带这条记录所属的群
-      group: entry.scope === "group" ? entry.groupId : undefined,
-      userId: entry.userId,
-    });
-    removeTarget.value = null;
-    await onChanged(response.result.message);
-  });
+  removal.value?.open(entry);
 }
 </script>
 
@@ -170,31 +150,6 @@ async function confirmRemove(): Promise<void> {
       <BlacklistTable v-else :entries="view.globalEntries" @remove="openRemove" />
     </template>
 
-    <ModalDialog
-      :open="removeTarget !== null"
-      :title="removeTarget?.scope === 'global' ? '移出全局黑名单？' : '移出本群黑名单？'"
-      :busy="removeBusy"
-      :error="error"
-      confirm-text="确认解除"
-      @close="removeTarget = null"
-      @confirm="confirmRemove"
-    >
-      <template v-if="removeTarget">
-        <p>
-          <EntityLabel
-            class="strong"
-            :entity="removeTarget.user"
-            :fallback="removeTarget.userId"
-            :details="false"
-          />
-          {{
-            removeTarget.scope === "global"
-              ? "可以重新申请加入所有已绑定群。"
-              : `可以重新申请加入群 ${groupLabel(removeTarget.groupId)}。`
-          }}
-        </p>
-        <p>只是不再拦截，<b>不会自动把人拉回群</b>。</p>
-      </template>
-    </ModalDialog>
+    <BlacklistRemoval ref="removal" :error="error" @done="onChanged" @failed="fail" />
   </section>
 </template>

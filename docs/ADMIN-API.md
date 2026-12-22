@@ -102,6 +102,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `GET /api/notify/topics`、`/api/notify/subscriptions`、`/api/rules/overrides` | 240 |
 | `GET /api/rules?group=` | 本群 120；全局规则（`__default__`）240 |
 | `GET /api/pending`、`/api/activities` | 按本群 120 裁剪，看不到的群不返回，不报错 |
+| `GET /api/people`、`/api/people/:userId` | 登录即可，只含自己本群 120 的群里的记录；全局黑名单和平台级审计只有 240 能看。机器令牌要 `read` |
 | `GET /api/audit`、`/api/punishments`、`/api/appeals`、`/api/notify/deliveries` | 240 可看全部；其余必须带 `?group=` 且本群 120 |
 | `GET /api/blacklist?group=` | 本群部分 120；全局部分只有 240 能看，否则 `globalVisible: false` |
 | `GET /api/reports` | 240 可看全部；其余必须带 `?group=` 且本群 130 |
@@ -186,11 +187,20 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `GET /api/blacklist` | 本群一组、全局一组 |
 | `POST /api/blacklist { scope, group?, userId, reason? }` | 加入黑名单，默认同时移出群 |
 | `DELETE /api/blacklist/:userId?scope=&group=` | 移除 |
-| `GET /api/appeals` | 申诉队列，附剩余时限 |
+| `GET /api/appeals` | 申诉队列，附剩余时限和当时的处罚（`punishment`：动作、原因、原文、状态；记录已清理时没有） |
 | `POST /api/appeals/:code/accept` | 通过申诉，同时解除对应处罚；撤回消息和移出群不可逆 |
 | `POST /api/appeals/:code/reject` | 驳回，可带 `note` |
 
 处置一条处罚会连带把它的待处理申诉判为通过，响应里的 `acceptedAppeals` 是条数。申诉处理结果会私信申诉人；处罚没能解除时返回 409，申诉保持待处理。
+
+### 查人
+
+| 端点 | 说明 |
+|---|---|
+| `GET /api/people?q=` | 按 QQ号、昵称（可以只写一部分）、`#短码` 或 openid 找人，最多 20 个，附各类记录的条数 |
+| `GET /api/people/:userId` | 这个人的待审批申请、处罚、申诉、黑名单，以及最近 20 条相关审计（总数 `auditTotal`） |
+
+只从看得到的群里找：别的群有没有这个人不会透露，看不到任何记录时返回 404。只读巡检进程没有这两个端点，返回 503。
 
 ### 群规则（E1-d、E1-j、E1-s）
 

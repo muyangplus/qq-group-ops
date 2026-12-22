@@ -1,11 +1,14 @@
 /** 规则字段目录与取值的展示 / 解析（纯函数）。 */
 
+import { durationText } from "@/lib/duration";
+
 /** 控件形态；`list` 逗号分隔，`lines` 一行一条。 */
 export type RuleControl =
   | "toggle"
   | "choice"
   | "actions"
   | "number"
+  | "duration"
   | "text"
   | "textarea"
   | "list"
@@ -55,14 +58,14 @@ const PUNISH_ACTIONS = [
 export const RULE_SECTIONS: readonly RuleSection[] = [
   {
     title: "入群审批",
-    hint: "收到入群申请后怎么处理。「要求」指下面的班级、姓名、正则和学院年级限制。",
+    hint: "收到入群申请后怎么处理。",
     fields: [
       { field: "joinAuditEnabled", label: "入群审核", hint: "关掉后不自动处理，申请全部留给人工。", control: "toggle" },
-      { field: "joinDecision", label: "处理方式", control: "choice", options: DECISIONS },
-      { field: "autoApproveJoin", label: "自动通过（旧开关）", hint: "只在「全部人工审批」时起作用：开着等于全部自动通过。", control: "toggle" },
+      { field: "joinDecision", label: "处理方式", hint: "「要求」是下面勾的那几项。", control: "choice", options: DECISIONS },
+      { field: "autoApproveJoin", label: "自动通过（旧开关）", hint: "开着就等于全部自动通过，会盖过上面的「全部人工审批」。", control: "toggle" },
       { field: "joinRequireClass", label: "回答里要有班级", control: "toggle" },
       { field: "joinRequireName", label: "回答里要有姓名", control: "toggle" },
-      { field: "joinAnswerPattern", label: "回答要匹配的正则", hint: "留空表示不检查。", control: "text" },
+      { field: "joinAnswerPattern", label: "回答要符合的格式", hint: "写正则表达式；留空表示不检查。", control: "text" },
       { field: "joinReviewOpinion", label: "给出审核意见", hint: "需要人工时，附上机器人的判断供参考。", control: "toggle" },
       { field: "notifyAutoApproved", label: "自动处理的也通知", hint: "默认只在需要人工时通知审核员。", control: "toggle" },
     ],
@@ -83,7 +86,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     fields: [
       { field: "wordFilterEnabled", label: "审核群消息", control: "toggle" },
       { field: "punishActions", label: "命中后", hint: "可以多选；一个都不选就是不处理。", control: "actions", options: PUNISH_ACTIONS },
-      { field: "muteDurationSeconds", label: "禁言时长", control: "number", unit: "秒" },
+      { field: "muteDurationSeconds", label: "禁言时长", control: "duration" },
       { field: "warningMessage", label: "警告文案", hint: "清空会改用上一级的文案。", control: "textarea" },
       { field: "regexRules", label: "正则规则", hint: "一行一条，不区分大小写。", control: "lines" },
       { field: "userWhitelist", label: "不审核的成员", hint: "QQ号或 #短码，用逗号分隔。", control: "list" },
@@ -108,9 +111,74 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
   },
 ];
 
+/**
+ * 旧开关只在「全部人工审批」时有用：选了别的处理方式就不显示，免得以为它还管事。
+ */
+export function isRuleVisible(field: string, textOf: (field: string) => string): boolean {
+  return field !== "autoApproveJoin" || textOf("joinDecision") === "manual" || textOf("joinDecision") === "";
+}
+
+/**
+ * 把入群审批那几个互相影响的选项合成一句话：现在来一条申请会怎样。
+ *
+ * 口径跟机器人的 `effectiveMode` 与 `JoinRuleEvaluator` 走；读不到生效值时返回空串。
+ */
+export function describeJoinPolicy(textOf: (field: string) => string): string {
+  const decision = textOf("joinDecision");
+  if (decision === "") {
+    return "";
+  }
+  if (textOf("enabled") === "off") {
+    return "这个群没有启用机器人，申请都要人工审批。";
+  }
+  if (textOf("joinAuditEnabled") === "off") {
+    return "入群审核关着，申请都要人工审批。";
+  }
+  if (decision === "auto_approve" || (decision === "manual" && textOf("autoApproveJoin") === "on")) {
+    return hasLists(textOf)
+      ? "申请会自动通过；学院或年级不在允许范围内的自动拒绝。"
+      : "所有申请都会自动通过。";
+  }
+  if (decision === "manual") {
+    return "所有申请都等人工审批。";
+  }
+  const needs = [
+    textOf("joinRequireClass") === "on" ? "写了班级" : "",
+    textOf("joinRequireName") === "on" ? "写了姓名" : "",
+    textOf("joinAnswerPattern").trim() !== "" ? "符合指定格式" : "",
+    hasLists(textOf) ? "学院和年级在允许范围内" : "",
+  ].filter((need) => need !== "");
+  if (needs.length === 0) {
+    return "还没有设任何要求，所以申请都会转人工。请在下面至少勾一项。";
+  }
+  const matched = `回答里${needs.join("、")}`;
+  const rest = hasLists(textOf) ? "；学院或年级不符的自动拒绝，其余转人工。" : "；其余转人工。";
+  switch (decision) {
+    case "approve_on_match":
+      return `${matched}，就自动通过${rest}`;
+    case "reject_on_match":
+      return `${matched}，就自动拒绝${rest}`;
+    case "reject_on_mismatch":
+      return `没做到「${needs.join("、")}」就自动拒绝；做到了的，以及拿不准的转人工。`;
+    default:
+      return "";
+  }
+}
+
+function hasLists(textOf: (field: string) => string): boolean {
+  return ["allowColleges", "denyColleges", "allowYears", "denyYears"].some(
+    (field) => textOf(field).trim() !== "",
+  );
+}
+
 const FIELDS = new Map(
   RULE_SECTIONS.flatMap((section) => section.fields).map((def) => [def.field, def]),
 );
+
+/** 按字段名取目录；页面没有控件的字段返回 `undefined`。 */
+export function ruleField(field: string): RuleFieldDef | undefined {
+  return FIELDS.get(field);
+}
 
 export function ruleLabel(field: string): string {
   return field === "keywords" ? "关键词" : (FIELDS.get(field)?.label ?? field);
@@ -165,6 +233,8 @@ export function describeRuleText(def: RuleFieldDef, text: string): string {
             .split(",")
             .map((key) => def.options?.find((option) => option.value === key)?.label ?? key)
             .join(" + ");
+    case "duration":
+      return /^\d+$/.test(trimmed) ? durationText(Number(trimmed)) : trimmed || "（空）";
     case "number":
       return trimmed === "" ? "（空）" : `${trimmed} ${def.unit ?? ""}`.trim();
     default:

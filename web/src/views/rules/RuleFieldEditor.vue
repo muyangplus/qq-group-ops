@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 
 import { adminApi } from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
@@ -7,9 +7,12 @@ import { useTask } from "@/composables/useTask";
 import RuleControl from "@/views/rules/RuleControl.vue";
 import {
   RULE_SECTIONS,
+  describeJoinPolicy,
   describeRuleText,
   displayRuleValue,
   isKnownRule,
+  isRuleVisible,
+  ruleField,
   ruleTextToValue,
   ruleValueToText,
   type RuleFieldDef,
@@ -33,6 +36,20 @@ function baseText(def: RuleFieldDef): string {
 
 function textOf(def: RuleFieldDef): string {
   return drafts.value[props.page.groupId]?.[def.field] ?? baseText(def);
+}
+
+/** 按字段名取当前文本（含没保存的改动）；读不到就是空串。 */
+function textOfField(field: string): string {
+  const def = ruleField(field);
+  return def && props.page.valueOf(field) !== undefined ? textOf(def) : "";
+}
+
+/** 跟着没保存的改动一起变：改之前就能看到会怎样。 */
+const joinPolicy = computed(() => describeJoinPolicy(textOfField));
+
+const sections = useTemplateRef<HTMLElement[]>("sections");
+function jump(at: number): void {
+  sections.value?.[at]?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 }
 
 /** 改回原样就不算改动。 */
@@ -118,14 +135,33 @@ async function confirmReset(): Promise<void> {
 
 <template>
   <template v-if="page.view">
+    <nav class="chips mb-4" aria-label="跳到">
+      <button
+        v-for="(section, at) in RULE_SECTIONS"
+        :key="section.title"
+        type="button"
+        class="chip pick"
+        @click="jump(at)"
+      >
+        {{ section.title }}
+      </button>
+    </nav>
     <div class="rule-sections">
-      <section v-for="section in RULE_SECTIONS" :key="section.title" class="panel rule-section">
+      <section
+        v-for="section in RULE_SECTIONS"
+        :key="section.title"
+        ref="sections"
+        class="panel rule-section"
+      >
         <header>
           <h2 class="panel-title">{{ section.title }}</h2>
           <p v-if="section.hint" class="hint">{{ section.hint }}</p>
+          <p v-if="section.title === '入群审批' && joinPolicy" id="join-policy" class="policy">
+            现在的效果：{{ joinPolicy }}
+          </p>
         </header>
         <div
-          v-for="def in section.fields"
+          v-for="def in section.fields.filter((item) => isRuleVisible(item.field, textOfField))"
           :key="def.field"
           class="rule-row"
           :class="{ dirty: isDirty(def.field), short: def.control === 'toggle' }"
@@ -256,6 +292,17 @@ async function confirmReset(): Promise<void> {
 
 .rule-section header {
   padding: 18px 24px 14px;
+}
+
+.rule-section {
+  scroll-margin-top: 80px; /* 让开吸顶的标题行 */
+}
+
+.policy {
+  margin-top: 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  background: var(--brand-soft);
 }
 
 .rule-row {

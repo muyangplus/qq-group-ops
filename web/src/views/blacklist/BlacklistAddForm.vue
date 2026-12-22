@@ -23,7 +23,8 @@ const emit = defineEmits<{
 
 const session = useSessionStore();
 
-const target = ref("");
+/** 从「查人」过来时地址里带着要拉黑谁。 */
+const target = ref(new URLSearchParams(window.location.search).get("user") ?? "");
 const reason = ref("");
 const scope = ref<"group" | "global">("group");
 const confirming = ref(false);

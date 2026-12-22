@@ -127,7 +127,10 @@ describe("RulesView", () => {
     // 直接在表单里改两项；没动过之前没有保存条
     expect(wrapper.find("#rule-save-bar").exists()).toBe(false);
     await wrapper.get("#rule-warningMessage").setValue("新文案");
-    await wrapper.get("#rule-muteDurationSeconds").setValue("600");
+    // 时长按最顺口的单位显示（300 秒 = 5 分钟），提交时换回秒
+    const mute = wrapper.get("#rule-muteDurationSeconds");
+    expect((mute.element as HTMLInputElement).value).toBe("5");
+    await mute.setValue("10");
 
     const bar = wrapper.get("#rule-save-bar");
     expect(bar.text()).toContain("改了 2 项");
@@ -140,6 +143,7 @@ describe("RulesView", () => {
     expect(diff.findAll("dt")).toHaveLength(2);
     expect(diff.text()).toContain("旧文案");
     expect(diff.text()).toContain("新文案");
+    expect(diff.text()).toContain("5 分钟 → 10 分钟");
     expect(fetch.calls.some((call) => call.method === "PUT")).toBe(false);
     await click(wrapper, "确认保存");
 

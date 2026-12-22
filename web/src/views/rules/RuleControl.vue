@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import DurationInput from "@/components/DurationInput.vue";
 import type { RuleFieldDef } from "@/views/rules/ruleFields";
 
 /** 一个规则字段的输入控件：草稿统一是字符串，换算在 `ruleFields.ts`。 */
@@ -61,6 +62,7 @@ function toggleAction(key: string, on: boolean): void {
     :class="{ mono: def.control === 'lines' }"
     :disabled="disabled"
   />
+  <DurationInput v-else-if="def.control === 'duration'" :id="id" v-model="model" :disabled="disabled" />
   <span v-else-if="def.control === 'number'" class="number">
     <input :id="id" v-model="model" type="text" inputmode="numeric" size="8" :disabled="disabled" />
     {{ def.unit }}

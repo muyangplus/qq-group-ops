@@ -9,7 +9,11 @@ import { sourceText } from "@/lib/status";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
 
 /** 黑名单：本群与全局共用；「详情」与解除门槛按条目自己的 `scope` 区分。 */
-defineProps<{ entries: AdminApiBlacklistEntry[] }>();
+defineProps<{
+  entries: AdminApiBlacklistEntry[];
+  /** 几个群混在一起时，标出每条管哪个群。 */
+  showScope?: boolean;
+}>();
 
 const emit = defineEmits<{ remove: [entry: AdminApiBlacklistEntry] }>();
 
@@ -34,6 +38,9 @@ function canModerate(groupId: string): boolean {
     <RecordRow :user-id="entry.userId" :person="entry.user">
       <template #text>{{ entry.reason || "没有写原因" }}</template>
       <template #meta>
+        <span v-if="showScope">
+          {{ entry.scope === "global" ? "所有群" : `群 ${session.groupLabelIn(entry.groupId)}` }}
+        </span>
         <time :title="formatDateTime(entry.createdAt)">{{ formatAgo(entry.createdAt) }}加入</time>
         <span>由 <EntityLabel :entity="entry.actor" :fallback="entry.actorId" :details="false" /></span>
       </template>

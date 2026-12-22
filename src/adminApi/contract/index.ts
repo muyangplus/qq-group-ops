@@ -16,6 +16,7 @@ import type { AdminApiIdentitiesReaders } from "./identities.js";
 import type { AdminApiJoinReaders, AdminApiJoinWriters } from "./join.js";
 import type { AdminApiNotifyReaders, AdminApiNotifyWriters } from "./notify.js";
 import type { AdminApiOpsReaders, AdminApiOpsWriters } from "./ops.js";
+import type { AdminApiPeopleReaders } from "./people.js";
 import type {
   AdminApiPermissionsReaders,
   AdminApiPermissionsWriters,
@@ -39,6 +40,7 @@ export type * from "./identities.js";
 export type * from "./join.js";
 export type * from "./notify.js";
 export type * from "./ops.js";
+export type * from "./people.js";
 export type * from "./permissions.js";
 export type * from "./reports.js";
 export type * from "./rules.js";
@@ -68,6 +70,7 @@ export interface AdminApiReaders
     AdminApiJoinReaders,
     AdminApiNotifyReaders,
     AdminApiOpsReaders,
+    AdminApiPeopleReaders,
     AdminApiPermissionsReaders,
     AdminApiReportsReaders,
     AdminApiRulesReaders,

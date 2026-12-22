@@ -25,6 +25,15 @@ export interface PunishDialogTexts {
   danger: boolean;
 }
 
+/** 点一下就能选的时长；前四个与机器人卡片上的一样。 */
+export const MUTE_PRESETS = [
+  { label: "10 分钟", seconds: 600 },
+  { label: "1 小时", seconds: 3_600 },
+  { label: "1 天", seconds: 86_400 },
+  { label: "7 天", seconds: 604_800 },
+  { label: "现在就解除禁言", seconds: 0 },
+] as const;
+
 /** 弹窗标题 / 按钮按动作（+ 拉黑范围）给不同的问法，别让「全局」藏在正文里。 */
 export function punishDialogTexts(target: PunishTarget | null): PunishDialogTexts {
   if (target === null) {
@@ -56,9 +65,12 @@ export function buildPunishBody(
     case "mute": {
       const seconds = input.seconds.trim();
       // 只收整数秒：小数 / 负数 / 空 / 带单位都算非法
+      if (seconds === "") {
+        return "先选禁言多久。";
+      }
       return /^\d+$/.test(seconds)
         ? { seconds: Number.parseInt(seconds, 10) }
-        : "请填整数秒（例如 600；0 = 解除禁言）。";
+        : "时长要填整数，例如 10 分钟。";
     }
     case "kick":
       return {};

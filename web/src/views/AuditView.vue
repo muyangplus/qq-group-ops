@@ -8,6 +8,7 @@ import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import PersonLink from "@/components/PersonLink.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordRow from "@/components/RecordRow.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
@@ -35,7 +36,8 @@ const { groupFilter, ensureGroup } = useRequiredGroupFilter(
   "你在任何群里都没有审核员（120）权限，看不到审计记录。",
 );
 const actorFilter = ref("");
-const targetFilter = ref("");
+/** 从「查人」过来时地址里带着操作对象。 */
+const targetFilter = ref(new URLSearchParams(window.location.search).get("target") ?? "");
 const actionFilter = ref("");
 /** 时间范围：`YYYY-MM-DD`（本地日；`to` 含当天）——服务端也认 ISO 时间，坏值回 400。 */
 const fromFilter = ref("");
@@ -218,15 +220,16 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
       label="审计记录"
       compact
     >
-      <RecordRow :user-id="record.actorId" :person="record.actor">
+      <RecordRow :link="false" :user-id="record.actorId" :person="record.actor">
         <span :title="record.action">{{ auditActionText(record.action) }}</span>
-        <EntityLabel
-          v-if="record.target"
-          class="font-bold"
-          :entity="record.target"
-          :fallback="record.targetUserId ?? '—'"
-          :details="false"
-        />
+        <PersonLink v-if="record.target && record.targetUserId" :user-id="record.targetUserId">
+          <EntityLabel
+            class="font-bold"
+            :entity="record.target"
+            :fallback="record.targetUserId"
+            :details="false"
+          />
+        </PersonLink>
         <!-- 绝大多数都是「已执行」，不写；没成功的才标出来 -->
         <StatusBadge v-if="!SETTLED.has(record.status)" kind="audit" :value="record.status" />
         <template v-if="record.reason" #text>{{ record.reason }}</template>

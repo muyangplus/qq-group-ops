@@ -54,6 +54,13 @@ export interface AdminApiAppealItem {
   /** 关联处罚的内部 id 与短码。 */
   punishmentId: string;
   punishmentCode: string;
+  /** 当时的处罚：复核时要对着它看；记录已被清理时缺省。 */
+  punishment?:
+    | Pick<
+        AdminApiPunishmentItem,
+        "actions" | "ruleReason" | "messageExcerpt" | "status" | "createdAt"
+      >
+    | undefined;
   groupId: string;
   group: AdminApiEntityRef;
   /** 申诉人（被处罚人）openid；展示用 `appellant`。 */
@@ -87,6 +94,14 @@ export interface AdminApiAppealDecisionResult {
   message: string;
 }
 
+/** 处罚 / 申诉的筛选；都不给就是全部。 */
+export interface AdminApiSanctionsFilter {
+  group?: string | undefined;
+  status?: string | undefined;
+  /** 当事人的内部 id（「查人」用）。 */
+  userId?: string | undefined;
+}
+
 /** 处罚与申诉：读端点的数据源。 */
 export interface AdminApiSanctionsReaders {
   /**
@@ -95,23 +110,17 @@ export interface AdminApiSanctionsReaders {
    * 口径统一：**平台超管不传 `group` 看全量，其余人必须带 `group` 且按本群档位判**。
    */
   punishments?:
-    | ((options: {
-        group?: string | undefined;
-        status?: string | undefined;
-      }) => Promise<AdminApiPunishmentItem[]>)
+    | ((options: AdminApiSanctionsFilter) => Promise<AdminApiPunishmentItem[]>)
     | undefined;
   /** 处罚列表的一页；没提供时由路由对 `punishments` 的结果切页。 */
   punishmentPage?:
     | ((
-        options: { group?: string | undefined; status?: string | undefined },
+        options: AdminApiSanctionsFilter,
         range: AdminApiRange,
       ) => Promise<AdminApiSlice<AdminApiPunishmentItem>>)
     | undefined;
   appeals?:
-    | ((options: {
-        group?: string | undefined;
-        status?: string | undefined;
-      }) => Promise<AdminApiAppealsView>)
+    | ((options: AdminApiSanctionsFilter) => Promise<AdminApiAppealsView>)
     | undefined;
 }
 

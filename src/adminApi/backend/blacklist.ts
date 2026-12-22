@@ -6,6 +6,7 @@ import type {
   AdminApiBlacklistReaders,
   AdminApiBlacklistWriters,
 } from "../contract/index.js";
+import type { AdminApiEntities } from "../entityRef.js";
 import { requireService, truncate, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
@@ -20,21 +21,6 @@ export function createBlacklistBackend(
     requireGroupModerator,
     requireGlobalSuperAdmin,
   } = ctx;
-
-  const blacklistItem = (entry: BlacklistEntry): AdminApiBlacklistEntry => ({
-    scope: entry.scope,
-    groupId: entry.groupId,
-    ...(entry.scope === "group"
-      ? { group: entities.group(entry.groupId) }
-      : {}),
-    userId: entry.userId,
-    user: entities.user(entry.userId),
-    reason: entry.reason,
-    actorId: entry.actorId,
-    actor: entities.user(entry.actorId),
-    source: entry.source,
-    createdAt: entry.createdAt.toISOString(),
-  });
 
   const requireBlacklist = (): BlacklistService =>
     requireService(
@@ -66,9 +52,9 @@ export function createBlacklistBackend(
       return {
         groupId,
         group: entities.group(groupId),
-        entries: service.entriesForGroup(groupId).map(blacklistItem),
+        entries: service.entriesForGroup(groupId).map((entry) => blacklistItemOf(entry, entities)),
         globalEntries: options.includeGlobal
-          ? service.globalEntries().map(blacklistItem)
+          ? service.globalEntries().map((entry) => blacklistItemOf(entry, entities))
           : [],
         globalVisible: options.includeGlobal,
       };
@@ -135,5 +121,24 @@ export function createBlacklistBackend(
         kickedGroups: 0,
       };
     },
+  };
+}
+
+/** 黑名单条目 → API 形状。 */
+export function blacklistItemOf(
+  entry: BlacklistEntry,
+  entities: AdminApiEntities,
+): AdminApiBlacklistEntry {
+  return {
+    scope: entry.scope,
+    groupId: entry.groupId,
+    ...(entry.scope === "group" ? { group: entities.group(entry.groupId) } : {}),
+    userId: entry.userId,
+    user: entities.user(entry.userId),
+    reason: entry.reason,
+    actorId: entry.actorId,
+    actor: entities.user(entry.actorId),
+    source: entry.source,
+    createdAt: entry.createdAt.toISOString(),
   };
 }

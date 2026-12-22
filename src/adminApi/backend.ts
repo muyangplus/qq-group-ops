@@ -8,6 +8,7 @@ import { createIdentitiesBackend } from "./backend/identities.js";
 import { createJoinBackend } from "./backend/join.js";
 import { createNotifyBackend } from "./backend/notify.js";
 import { createOpsBackend } from "./backend/ops.js";
+import { createPeopleBackend } from "./backend/people.js";
 import { createPermissionsBackend } from "./backend/permissions.js";
 import { createReportsBackend } from "./backend/reports.js";
 import { createRulesBackend } from "./backend/rules.js";
@@ -32,6 +33,8 @@ export type { AdminApiBackend, AdminApiBackendDeps } from "./backend/types.js";
  */
 export function createAdminApiBackend(deps: AdminApiBackendDeps): AdminApiBackend {
   const ctx = createBackendContext(deps);
+  const join = createJoinBackend(ctx);
+  const sanctions = createSanctionsBackend(ctx);
   return {
     ...createActivitiesBackend(ctx),
     ...createAliasesBackend(ctx),
@@ -39,13 +42,14 @@ export function createAdminApiBackend(deps: AdminApiBackendDeps): AdminApiBacken
     ...createAuditBackend(ctx),
     ...createBlacklistBackend(ctx),
     ...createIdentitiesBackend(ctx),
-    ...createJoinBackend(ctx),
+    ...join,
     ...createNotifyBackend(ctx),
     ...createOpsBackend(ctx),
+    ...createPeopleBackend(ctx, { ...join, ...sanctions }),
     ...createPermissionsBackend(ctx),
     ...createReportsBackend(ctx),
     ...createRulesBackend(ctx),
-    ...createSanctionsBackend(ctx),
+    ...sanctions,
     ...createSettingsBackend(ctx),
     ...createTokensBackend(ctx),
   };
