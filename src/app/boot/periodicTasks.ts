@@ -122,7 +122,7 @@ export function createPeriodicTasks(
   // 入群申请**对账**：按群拉一次官方待审批列表，把「官方已不再返回」的本地待审批
   // 标记过期 —— 别人在群管理后台 / 其它机器人处理掉的申请不会一直挂在 /pending 里
   // （真机报过：点「通过」收到 `400 申请已经被处理`，那条却没被自动删除）。
-  // 同时补齐事件丢失 / 离线期间的申请并推送给审核员。
+  // 同时补齐事件丢失 / 离线期间的申请，和实时申请一样按规则处理。
   scheduler.register({
     name: "join-reconcile",
     minIntervalMs: () => runtime.platform.get("joinSyncIntervalMs"),

@@ -5,23 +5,12 @@ import { getLogger } from "../kernel/logger.js";
 import { newIncomingMessage } from "../kernel/models.js";
 import type { JoinApprovalService } from "../modules/join/joinApproval.js";
 import type { JoinAuditService } from "../modules/join/joinAudit.js";
-import type { JoinRequestDecision } from "../modules/join/joinRequestCard.js";
 import type { NotificationService } from "../modules/notifications/notifications.js";
 import type { MessageGuardService } from "../modules/moderation/messageGuard.js";
 import type { CommandService } from "./commandService.js";
+import { processJoinRequest } from "./joinRequestIntake.js";
 
 const log = getLogger("event-router");
-
-/** 审批动作 → 卡片上的处理结果标记。 */
-function decisionOf(action: "approve" | "reject" | "manual"): JoinRequestDecision {
-  if (action === "approve") {
-    return "auto_approved";
-  }
-  if (action === "reject") {
-    return "auto_rejected";
-  }
-  return "manual";
-}
 
 export interface EventRouterResult {
   kind: "message" | "private_message" | "join_request" | "command" | "interaction";
@@ -201,45 +190,25 @@ export class EventRouter {
               event.requestId,
             );
           }
-          const outcome = await this.joinApproval?.applyJoinRules(
-            event.groupId,
-            event.requestId,
+          const action = await processJoinRequest(
+            this.joinApproval,
+            this.notifications,
+            {
+              groupId: event.groupId,
+              requestId: event.requestId,
+              userId: event.userId,
+              reason: event.reason ?? "",
+              applicantName: event.applicantName,
+              questions: event.questions,
+            },
           );
-          // 需要人工处理的一定推送；机器人自动处理的结果只在 notifyAutoApproved 开启时通知
-          const shouldNotify = !outcome || outcome.notify;
-          if (shouldNotify) {
-            const decision: JoinRequestDecision = outcome
-              ? decisionOf(outcome.action)
-              : "manual";
-            await this.notifications
-              ?.notifyJoinRequest({
-                groupId: event.groupId,
-                requestId: event.requestId,
-                userId: event.userId,
-                reason: event.reason ?? "",
-                decision,
-                ...(event.applicantName !== undefined
-                  ? { applicantName: event.applicantName }
-                  : {}),
-                ...(event.questions !== undefined
-                  ? { questions: event.questions }
-                  : {}),
-              })
-              .catch((error: unknown) => {
-                log.warn("join request notification failed", {
-                  groupId: event.groupId,
-                  requestId: event.requestId,
-                  error: error instanceof Error ? error.message : String(error),
-                });
-              });
-          }
           return {
             kind: "join_request",
             ok: true,
             detail:
-              outcome?.action === "approve"
+              action === "approve"
                 ? "auto_approved"
-                : outcome?.action === "reject"
+                : action === "reject"
                   ? "auto_rejected"
                   : "queued",
           };
