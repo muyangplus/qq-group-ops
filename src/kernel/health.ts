@@ -25,6 +25,7 @@ export const MODULE_KEYS = [
   "profile",
   "alias",
   "announce",
+  "poll",
   "menu",
 ] as const;
 export type ModuleKey = (typeof MODULE_KEYS)[number];
@@ -45,6 +46,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   profile: "个人资料",
   alias: "班级别名",
   announce: "定时发言",
+  poll: "群投票",
   menu: "菜单推送",
 };
 

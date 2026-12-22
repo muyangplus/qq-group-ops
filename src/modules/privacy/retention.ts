@@ -4,6 +4,7 @@ import type { AuditLogStore } from "../audit/audit.js";
 import type { JoinAuditService } from "../join/joinAudit.js";
 import type { ActivityNotificationService } from "../activity/activityNotifications.js";
 import type { PublicProfileService } from "../identity/publicProfiles.js";
+import type { PollService } from "../polls/pollService.js";
 import type { NotificationService } from "../notifications/notifications.js";
 import type { AppealService } from "../sanctions/appeals.js";
 import type { PunishmentService } from "../sanctions/punishments.js";
@@ -42,6 +43,8 @@ export interface RetentionRunResult {
   appealsRemoved: number;
   /** 本次被清理的 QQ 昵称与头像数（超过保留期没再出现的人）。 */
   publicProfilesRemoved: number;
+  /** 本次被清理的投票数（连同选票）；进行中的不清。 */
+  pollsRemoved: number;
 }
 
 /**
@@ -72,6 +75,7 @@ export class RetentionService {
     private readonly punishments?: PunishmentService,
     private readonly appeals?: AppealService,
     private readonly publicProfiles?: PublicProfileService,
+    private readonly polls?: PollService,
   ) {
     // 时钟只在测试里注入，构造时定下来就行（不随热配置变化）
     this.clock =
@@ -93,6 +97,7 @@ export class RetentionService {
       messageExcerptsCleared: 0,
       appealsRemoved: 0,
       publicProfilesRemoved: 0,
+      pollsRemoved: 0,
     };
 
     const auditDays = valueOf(options.auditLogRetentionDays);
@@ -107,6 +112,7 @@ export class RetentionService {
       result.appealsRemoved = (await this.appeals?.pruneOlderThan(cutoff)) ?? 0;
       result.publicProfilesRemoved =
         (await this.publicProfiles?.pruneOlderThan(cutoff)) ?? 0;
+      result.pollsRemoved = (await this.polls?.pruneOlderThan(cutoff)) ?? 0;
     }
     // §B7：消息原文的保留期是**按群**算的（群没显式设过就用平台默认值，`/config` 里那一项），
     // 所以要先问「哪些群还有原文」，再按各群生效值分别清 —— 清空原文后处罚记录仍保留。
@@ -141,7 +147,8 @@ export class RetentionService {
       result.punishmentsRemoved > 0 ||
       result.messageExcerptsCleared > 0 ||
       result.appealsRemoved > 0 ||
-      result.publicProfilesRemoved > 0
+      result.publicProfilesRemoved > 0 ||
+      result.pollsRemoved > 0
     ) {
       log.info("retention cleanup finished", { ...result });
     } else {
