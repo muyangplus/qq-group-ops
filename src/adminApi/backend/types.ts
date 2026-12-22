@@ -20,6 +20,7 @@ import type {
   NotificationSubscriptionRepository,
 } from "../../modules/notifications/notificationRepository.js";
 import type { NotificationService } from "../../modules/notifications/notifications.js";
+import type { PrivateMenuService } from "../../modules/guide/privateMenu.js";
 import type { NotifyTopicLevelStore } from "../../modules/notifications/notifyTopics.js";
 import type { InstallerControl } from "../../modules/ops/deployInstaller.js";
 import type { DeployControl } from "../../modules/ops/deployWatcher.js";
@@ -155,6 +156,8 @@ export interface AdminApiBackendDeps {
   notifyTopics?: NotifyTopicLevelStore | undefined;
   /** 班级 / 学院 / 专业别名表（`/api/aliases` 的读写都走它，与 `/alias` 同一份数据）。 */
   classAliases?: ClassAliasService | undefined;
+  /** 私信菜单（平台超管 240）；没装配时回 503。 */
+  privateMenu?: PrivateMenuService | undefined;
   /** 私信常见问答（平台超管 240）；没装配时读写都回 503。 */
   privateFaq?: PrivateFaqService | undefined;
   /** 身份映射（`/api/permissions` 把 QQ号 / #短码 解析成 openid）。 */

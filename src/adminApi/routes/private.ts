@@ -10,7 +10,7 @@ import {
 } from "../http/request.js";
 import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
 
-/** 私信：常见问答（平台超管 240）。 */
+/** 私信：常见问答、菜单（平台超管 240）。 */
 export function registerPrivateRoutes(
   app: FastifyInstance,
   ctx: AdminApiRouteContext,
@@ -57,6 +57,30 @@ export function registerPrivateRoutes(
       id: paramsOf<"id">(request).id,
       actorId: ctx.actorOf(request),
     });
+  });
+
+  /** 菜单现状：每次都实时问 QQ。 */
+  app.get("/api/private/menu", async (request) => {
+    (await ctx.readScope(request)).requirePlatform();
+    const menu = requireSource(
+      ctx.options.readers?.privateMenu,
+      "私信菜单未装配（只读巡检模式）：请用机器人进程内的管理监听口查看。",
+    );
+    return menu();
+  });
+
+  /** 启用：`{ replace? }`，`replace` = 确认覆盖别处配的菜单。 */
+  app.post("/api/private/menu/enable", async (request) => {
+    const writers = ctx.writers();
+    return writers.enablePrivateMenu({
+      replace: bodyOf(request).replace === true,
+      actorId: ctx.actorOf(request),
+    });
+  });
+
+  app.post("/api/private/menu/disable", async (request) => {
+    const writers = ctx.writers();
+    return writers.disablePrivateMenu({ actorId: ctx.actorOf(request) });
   });
 }
 

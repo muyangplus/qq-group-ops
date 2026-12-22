@@ -78,6 +78,8 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       "admin_api:faq_create": "新增私信问答",
       "admin_api:faq_update": "修改私信问答",
       "admin_api:faq_remove": "删除私信问答",
+      "admin_api:private_menu_enable": "启用私信菜单",
+      "admin_api:private_menu_disable": "停用私信菜单",
     },
   },
   {

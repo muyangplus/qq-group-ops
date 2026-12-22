@@ -59,7 +59,7 @@ export const ADMIN_API_SCOPE_DOMAINS: readonly AdminApiScopeDomainMeta[] = [
   { domain: "identity", label: "身份映射（只读）", writable: false, platformOnly: true },
   { domain: "token", label: "登录令牌（查看 / 吊销）", writable: true, platformOnly: true },
   { domain: "announce", label: "定时发言（查看 / 增删改 / 试发）", writable: true, platformOnly: false },
-  { domain: "private", label: "私信（常见问答）", writable: true, platformOnly: true },
+  { domain: "private", label: "私信（常见问答、菜单）", writable: true, platformOnly: true },
   { domain: "deploy", label: "部署（回滚到上一个包）", writable: true, platformOnly: true },
 ];
 
@@ -128,6 +128,7 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "GET", url: "/api/tokens", scope: "read:token" },
   { method: "GET", url: "/api/scheduled-announcements", scope: "read:announce" },
   { method: "GET", url: "/api/private/faqs", scope: "read:private" },
+  { method: "GET", url: "/api/private/menu", scope: "read:private" },
   { method: "GET", url: "/api/activities", scope: "read:activity" },
   { method: "GET", url: "/api/activities/fields", scope: "read:activity" },
   { method: "GET", url: "/api/activities/:code/export.csv", scope: "read:activity" },
@@ -166,6 +167,8 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "POST", url: "/api/private/faqs", scope: "write:private" },
   { method: "PUT", url: "/api/private/faqs/:id", scope: "write:private" },
   { method: "DELETE", url: "/api/private/faqs/:id", scope: "write:private" },
+  { method: "POST", url: "/api/private/menu/enable", scope: "write:private" },
+  { method: "POST", url: "/api/private/menu/disable", scope: "write:private" },
   // 部署回滚（ADR-0065）：与卡片上的「回滚上一版」同一套安装器
   { method: "POST", url: "/api/deploy/rollback", scope: "write:deploy" },
 ];
