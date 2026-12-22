@@ -22,6 +22,15 @@ export interface ModerationPlan {
   readonly muteDurationSeconds: number;
 }
 
+const NO_ACTION: ModerationPlan = {
+  recall: false,
+  mute: false,
+  kick: false,
+  blacklist: false,
+  warn: false,
+  muteDurationSeconds: 0,
+};
+
 /** 放行原因：群关闭了审查 / 审核员豁免 / 白名单 / 没有命中。 */
 export type PassReason = "disabled" | "exempt" | "whitelisted" | "no_match";
 
@@ -56,11 +65,12 @@ export function planFor(
 }
 
 export class MessageJudge {
-  /** 按群缓存的规则引擎，避免每条消息都重建；关键词 / 正则变化时自动失效。 */
+  /** 按群缓存的规则引擎，避免每条消息都重建；关键词 / 例外词 / 正则变化时自动失效。 */
   private readonly engines = new Map<
     string,
     {
       keywords: readonly string[];
+      keywordExceptions: readonly string[];
       regexRules: readonly string[];
       key: string;
       engine: RuleEngine;
@@ -90,7 +100,11 @@ export class MessageJudge {
       return { hit: false, reason: "no_match" };
     }
     const action = RuleEngine.highestOf(matches);
-    return { hit: true, action, matches, plan: planFor(action, config), config };
+    // 只有疑似命中：不处罚、不警告，只留一条待处理的审计
+    const plan = matches.every((match) => match.suspect)
+      ? NO_ACTION
+      : planFor(action, config);
+    return { hit: true, action, matches, plan, config };
   }
 
   /** 豁免的消息不警告、不撤回、不处罚，也不写审计。 */
@@ -111,24 +125,37 @@ export class MessageJudge {
 
   /** 静态规则 + 本群关键词 + 本群正则（§B1）合并成一个引擎。 */
   private engineFor(config: EffectiveGroupConfig): RuleEngine {
-    const { keywords, regexRules } = config;
+    const { keywords, keywordExceptions, regexRules } = config;
     const cached = this.engines.get(config.groupId);
-    // 配置没改过时，两份列表还是同一个数组：不用再拼整份关键词去比较
-    if (cached?.keywords === keywords && cached.regexRules === regexRules) {
+    // 配置没改过时，几份列表还是同一个数组：不用再拼整份关键词去比较
+    if (
+      cached?.keywords === keywords &&
+      cached.keywordExceptions === keywordExceptions &&
+      cached.regexRules === regexRules
+    ) {
       return cached.engine;
     }
-    const key = `${config.keywords.join("\u0000")}\u0001${config.regexRules.join("\u0000")}`;
+    const key = [keywords, keywordExceptions, regexRules]
+      .map((items) => items.join("\u0000"))
+      .join("\u0001");
     if (cached?.key === key) {
       cached.keywords = keywords;
+      cached.keywordExceptions = keywordExceptions;
       cached.regexRules = regexRules;
       return cached.engine;
     }
     const engine = new RuleEngine([
       ...this.staticRules.rules,
-      ...RuleEngine.fromKeywords(config.keywords).rules,
-      ...RuleEngine.fromRegex(config.regexRules).rules,
+      ...RuleEngine.fromKeywords(keywords, { exceptions: keywordExceptions }).rules,
+      ...RuleEngine.fromRegex(regexRules).rules,
     ]);
-    this.engines.set(config.groupId, { keywords, regexRules, key, engine });
+    this.engines.set(config.groupId, {
+      keywords,
+      keywordExceptions,
+      regexRules,
+      key,
+      engine,
+    });
     return engine;
   }
 }

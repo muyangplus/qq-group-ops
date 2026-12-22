@@ -18,6 +18,8 @@ export interface RuleMatch {
   action: ModerationAction;
   reason: string;
   risk: RiskLevel;
+  /** 只是疑似：关键词前后两头都切在别的词中间，不处罚。 */
+  suspect?: boolean;
 }
 
 export interface AuditRecord {

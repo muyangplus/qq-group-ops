@@ -33,10 +33,17 @@ export interface RuleEdit {
   value: string;
 }
 
-/** 逐条增删的列表字段（§B1 正则 / 白名单）。 */
-export type RuleListField = "regexRules" | "userWhitelist";
+/** 逐条增删的列表字段（例外词 / 正则 / 白名单）。 */
+export type RuleListField = 
+  | "keywordExceptions"
+  | "regexRules"
+  | "userWhitelist";
 
 const RULE_LIST_FIELDS: Record<string, RuleListField> = {
+  exception: "keywordExceptions",
+  exceptions: "keywordExceptions",
+  keywordexceptions: "keywordExceptions",
+  例外词: "keywordExceptions",
   regex: "regexRules",
   regexrules: "regexRules",
   正则: "regexRules",
@@ -99,7 +106,7 @@ export function setRule(
   };
 }
 
-/** `/rules add <字段> <值>`：关键词 / 正则 / 白名单逐条追加。 */
+/** `/rules add <字段> <值>`：关键词 / 例外词 / 正则 / 白名单逐条追加。 */
 export function addRuleEntry(
   ctx: RulesContext,
   userId: string,
@@ -203,13 +210,16 @@ function addListEntry(
       return failure(`正则不合法：${formatError(error)}`);
     }
   }
+  if (field === "keywordExceptions" && raw.length > RULE_KEYWORD_MAX_LENGTH) {
+    return failure(`例外词单条不能超过 ${RULE_KEYWORD_MAX_LENGTH} 个字符。`);
+  }
   const entry =
     field === "userWhitelist" ? ctx.helpers.resolveUserId(raw) : raw;
   if (!entry) {
     return failure("请提供 QQ号 / #用户短码 / userId。");
   }
-  // 正则与关键词一样不在回执里带原文（可能发在群里）
-  const shown = field === "regexRules" ? "" : `：${entry}`;
+  // 只有白名单能写明内容：例外词里包含关键词，和正则一样不能带进回执（可能发在群里）
+  const shown = field === "userWhitelist" ? `：${entry}` : "";
   if (current.includes(entry)) {
     return failure(`${label}已存在${shown || "。"}`);
   }
@@ -235,12 +245,16 @@ function deleteListEntry(
     field === "userWhitelist"
       ? current.find((item) => item === (ctx.helpers.resolveUserId(raw) ?? raw))
       : (current.find((item) => item === raw) ??
-        current[Number.parseInt(raw, 10) - 1]);
+        (field === "regexRules"
+          ? current[Number.parseInt(raw, 10) - 1]
+          : undefined));
   if (removed === undefined) {
     return failure(
       field === "regexRules"
         ? "没有这条正则规则，请先查看编号。"
-        : `${label}里没有：${raw}`,
+        : field === "userWhitelist"
+          ? `${label}里没有：${raw}`
+          : `没有这个${label}。`,
     );
   }
   ctx.configStore.setOverride(
@@ -252,7 +266,9 @@ function deleteListEntry(
     text: `${
       field === "regexRules"
         ? `已删除第 ${current.indexOf(removed) + 1} 条${label}。`
-        : `已删除${label}：${removed}`
+        : field === "userWhitelist"
+          ? `已删除${label}：${removed}`
+          : `已删除${label}。`
     }\n\n${formatRules(ctx, groupId)}`,
   };
 }

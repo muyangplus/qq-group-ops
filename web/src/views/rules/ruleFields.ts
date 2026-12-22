@@ -88,6 +88,7 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
       { field: "punishActions", label: "命中后", hint: "可以多选；一个都不选就是不处理。", control: "actions", options: PUNISH_ACTIONS },
       { field: "muteDurationSeconds", label: "禁言时长", control: "duration" },
       { field: "warningMessage", label: "警告文案", hint: "清空会改用上一级的文案。", control: "textarea" },
+      { field: "keywordExceptions", label: "例外词", hint: "关键词出现在这些词里时不算，例如关键词是「操」，这里填「体操、操场」。", control: "list" },
       { field: "regexRules", label: "正则规则", hint: "一行一条，不区分大小写。", control: "lines" },
       { field: "userWhitelist", label: "不审核的成员", hint: "QQ号或 #短码，用逗号分隔。", control: "list" },
     ],

@@ -65,6 +65,10 @@ const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
     [
       [["keywords", "keyword", "关键词"], list("keywords")],
       [
+        ["keywordexceptions", "exceptions", "exception", "例外词"],
+        list("keywordExceptions"),
+      ],
+      [
         ["warning", "warningmessage", "警告", "警告文案"],
         message("warningMessage"),
       ],
