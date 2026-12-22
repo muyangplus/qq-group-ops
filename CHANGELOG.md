@@ -9,8 +9,10 @@
 
 （暂无未发布改动）
 
-## [0.31.0] - 2026-12-22
+## [1.0.0] - 2026-12-22
 
+> 第一个正式版本，从 0.30.2 直接升级。
+>
 > **升级提示**：不用迁移数据库，也不用改配置。升级前请先备份数据库。
 > 用 Docker 部署的要重新构建镜像，`/restart` 才能用。
 > 升级后，离线期间积压、由对账补进来的入群申请会按黑名单和群规则自动通过或拒绝（原来只进队列）。
@@ -1793,8 +1795,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v0.31.0...HEAD
-[0.31.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.2...v0.31.0
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.2...v1.0.0
 [0.30.2]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.1...v0.30.2
 [0.30.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.0...v0.30.1
 [0.30.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.29.1...v0.30.0
