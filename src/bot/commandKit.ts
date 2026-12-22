@@ -139,9 +139,6 @@ export function formatList(values: readonly string[]): string {
   return values.length > 0 ? values.join(", ") : "（空）";
 }
 
-export function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /**
  * 定制卡包装：用指定标题、按钮与页脚包装已有指令结果。
@@ -362,3 +359,5 @@ export function formatTime(date: Date): string {
   // 展示时区默认 UTC+8（env 可配），库里仍存 UTC
   return formatDisplayTime(date);
 }
+
+export { formatError } from "../kernel/errors.js";

@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import type { KeyboardModal } from "../../infra/qq/qqOfficial.js";
-import { AuditStatus, PlatformLevel } from "../../kernel/enums.js";
+import { AuditStatus } from "../../kernel/enums.js";
 import { encodeCallback } from "../../bot/callbackData.js";
-import { renderCard } from "../../bot/cardTemplate.js";
 import { totalPending, type MigrationCounts } from "./dataMigration.js";
 import type { OpsContext } from "./context.js";
+import { deniedCard, helpButton, isSuperAdmin } from "./opsCards.js";
 import {
   cardFromText,
   type CardResult,
@@ -27,17 +27,8 @@ export function confirmMigrateModal(): KeyboardModal {
   };
 }
 
-function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
-  return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
-}
-
 function denied(title: string, text: string): CardResult {
-  const card = renderCard({
-    title,
-    lines: [text],
-    rows: [[viewButton("help", "指令帮助", "help", "topic", "migrate")]],
-  });
-  return { ok: false, text: card.text, rich: card };
+  return deniedCard(title, text, "migrate");
 }
 
 /**
@@ -121,7 +112,7 @@ export async function migrateCard(
               ),
             ]
           : []),
-        viewButton("help", "指令帮助", "help", "topic", "migrate"),
+        helpButton("migrate"),
       ],
     ],
   });
@@ -170,7 +161,7 @@ export async function migrateRunCard(
     rows: [
       [
         viewButton("refresh", "重新扫描", "migrate", "preview"),
-        viewButton("help", "指令帮助", "help", "topic", "migrate"),
+        helpButton("migrate"),
       ],
     ],
   });
@@ -196,6 +187,6 @@ export async function migrateRefreshCard(
       : "仍有待改写项，可以再次执行 /migrate。",
   ].join("\n");
   return cardFromText("数据迁移", text, {
-    rows: [[viewButton("help", "指令帮助", "help", "topic", "migrate")]],
+    rows: [[helpButton("migrate")]],
   });
 }
