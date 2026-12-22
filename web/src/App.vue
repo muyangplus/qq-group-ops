@@ -1,63 +1,94 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
+import AppIcon, { type IconName } from "@/components/AppIcon.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
+import { applyTheme, saveTheme, themeChoice, type ThemeChoice } from "@/lib/theme";
+import { useQueueStore } from "@/stores/queue";
 import { useSessionStore } from "@/stores/session";
 
 /**
- * 应用外壳（E2-a）：顶部显示登录态与登出入口，正文交给路由。
+ * 应用外壳：左侧分组导航 + 正文；手机上导航收进「更多」，常用几页放在底部标签栏。
  *
  * 「没登录就跳登录页」在路由守卫里做（`router.ts`），这里只管渲染与登出。
  */
 const session = useSessionStore();
+const queue = useQueueStore();
+const route = useRoute();
+const router = useRouter();
+
+interface NavEntry {
+  /** 对应 `router.ts` 的路由名，也是图标名。 */
+  name: IconName;
+  label: string;
+  /** 等人处理的数量，0 不显示。 */
+  count?: number;
+  /** 路由名与图标名不同时单独给。 */
+  route?: string;
+}
 
 /**
- * 所有登录者都看得到的入口（`name` 对应 `router.ts` 的路由名）：
- * 够不够权限在页面里说明（列表类 120 起，定时发言 / 报表要 130）。
+ * 所有登录者都看得到的入口：够不够权限在页面里说明
+ * （列表类 120 起，定时发言 / 报表要 130）。
  */
-const NAV = [
-  { name: "dashboard", label: "概览" },
-  { name: "pending", label: "待审批" },
-  { name: "audit", label: "审计" },
-  { name: "appeals", label: "申诉" },
-  { name: "punishments", label: "处罚" },
-  { name: "blacklist", label: "黑名单" },
-  { name: "rules", label: "规则" },
-  { name: "activities", label: "活动" },
-  { name: "announcements", label: "定时发言" },
-  { name: "reports", label: "报表" },
-];
+const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
+  {
+    title: "处理",
+    items: [
+      { name: "home", route: "dashboard", label: "工作台" },
+      { name: "join", route: "pending", label: "入群审批", count: queue.joins },
+      { name: "appeal", route: "appeals", label: "申诉", count: queue.appeals },
+      { name: "punish", route: "punishments", label: "处罚" },
+      { name: "blacklist", label: "黑名单" },
+    ],
+  },
+  {
+    title: "群运营",
+    items: [
+      { name: "activity", route: "activities", label: "活动" },
+      { name: "announce", route: "announcements", label: "定时发言" },
+      { name: "rules", label: "群规则" },
+      { name: "reports", label: "报表" },
+      { name: "audit", label: "审计" },
+    ],
+  },
+]);
 
 /** 平台级入口：非平台超管看不到（服务端也会 403）。 */
-const PLATFORM_NAV = [
-  { name: "status", label: "状态" },
+const PLATFORM_NAV: NavEntry[] = [
+  { name: "status", label: "运行状态" },
   { name: "notify", label: "通知" },
-  { name: "deliveries", label: "投递" },
+  { name: "deliveries", label: "投递记录" },
   { name: "settings", label: "配置" },
-  { name: "aliases", label: "别名" },
   { name: "permissions", label: "权限" },
   { name: "identities", label: "身份" },
+  { name: "aliases", label: "别名" },
 ];
 
-const router = useRouter();
-const route = useRoute();
+/** 手机底部标签栏：最常在手机上处理的几页。 */
+const tabs = computed(() => groups.value[0]!.items.slice(0, 4));
 
-const tabs = ref<HTMLElement | null>(null);
-
-/** 窄屏上导航是横向滑动的：切页后把当前页滑进视野。 */
+const menuOpen = ref(false);
 watch(
-  () => route.name,
-  async () => {
-    await nextTick();
-    tabs.value
-      ?.querySelector(".router-link-active")
-      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  () => route.fullPath,
+  () => {
+    menuOpen.value = false;
+  },
+);
+
+/** 登录 / 换账号后重新数一遍待处理。 */
+watch(
+  () => session.identity?.userId,
+  (userId) => {
+    if (userId != null) {
+      void queue.refresh();
+    }
   },
   { immediate: true },
 );
 
-/** 会话剩余时间：E2-b 的「过期提示」，让人知道什么时候会掉线。 */
+/** 会话剩余时间：让人知道什么时候会掉线。 */
 const expiresIn = computed((): string => {
   const at = session.identity?.expiresAt;
   if (!at) {
@@ -71,6 +102,22 @@ const expiresIn = computed((): string => {
   return minutes >= 60 ? `${Math.round(minutes / 60)} 小时后过期` : `${minutes} 分钟后过期`;
 });
 
+const THEMES: Array<{ value: ThemeChoice; label: string }> = [
+  { value: "auto", label: "跟随系统" },
+  { value: "light", label: "浅色" },
+  { value: "dark", label: "深色" },
+];
+const theme = ref(themeChoice());
+
+/** 选了「跟随系统」时，系统切换明暗要立刻跟上。 */
+let systemTheme: MediaQueryList | undefined;
+const followSystem = (): void => applyTheme();
+onMounted(() => {
+  systemTheme = window.matchMedia?.("(prefers-color-scheme: dark)");
+  systemTheme?.addEventListener?.("change", followSystem);
+});
+onUnmounted(() => systemTheme?.removeEventListener?.("change", followSystem));
+
 async function signOut(): Promise<void> {
   await session.logout();
   await router.replace({ name: "login" });
@@ -78,48 +125,81 @@ async function signOut(): Promise<void> {
 </script>
 
 <template>
-  <header class="topbar">
-    <RouterLink class="brand" :to="{ name: 'dashboard' }">
-      qq-group-ops 管理后台
-    </RouterLink>
-    <nav v-if="session.signedIn" ref="tabs" class="tabs" aria-label="页面">
-      <RouterLink v-for="entry in NAV" :key="entry.name" :to="{ name: entry.name }">
-        {{ entry.label }}
+  <div class="app" :class="{ 'signed-in': session.signedIn }">
+    <aside v-if="session.signedIn" id="sidebar" class="sidebar" :class="{ open: menuOpen }">
+      <div class="brand">
+        <RouterLink :to="{ name: 'dashboard' }">QQ 群管后台</RouterLink>
+        <button type="button" class="sidebar-close" aria-label="关闭菜单" @click="menuOpen = false">
+          <AppIcon name="close" />
+        </button>
+      </div>
+      <nav class="nav" aria-label="页面">
+        <div v-for="group in groups" :key="group.title" class="nav-group">
+          <p>{{ group.title }}</p>
+          <RouterLink
+            v-for="entry in group.items"
+            :key="entry.name"
+            :to="{ name: entry.route ?? entry.name }"
+          >
+            <AppIcon :name="entry.name" />
+            <span>{{ entry.label }}</span>
+            <span v-if="entry.count" class="count">{{ entry.count }}</span>
+          </RouterLink>
+        </div>
+        <div v-if="session.isSuperAdmin" class="nav-group">
+          <p>平台</p>
+          <RouterLink v-for="entry in PLATFORM_NAV" :key="entry.name" :to="{ name: entry.name }">
+            <AppIcon :name="entry.name" />
+            <span>{{ entry.label }}</span>
+          </RouterLink>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <!-- 登录账号也不露原始 openid：正文出 QQ号 / 短码，完整 id 收进「详情」 -->
+        <div class="who">
+          <EntityLabel
+            :entity="session.identity?.user"
+            :fallback="session.identity?.userId ?? '（未登录）'"
+          />
+          <em v-if="session.isSuperAdmin">平台超管</em>
+        </div>
+        <div class="sidebar-tools">
+          <select
+            v-model="theme"
+            aria-label="界面明暗"
+            @change="saveTheme(theme)"
+          >
+            <option v-for="option in THEMES" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+          <button type="button" :title="expiresIn" @click="signOut">登出</button>
+        </div>
+        <p v-if="expiresIn" class="expires">登录 {{ expiresIn }}</p>
+      </div>
+    </aside>
+
+    <main class="page">
+      <!-- 首次进来先问会话、再下载页面代码：这段时间别留一片空白 -->
+      <p v-if="!session.loaded" class="placeholder">加载中…</p>
+      <RouterView />
+    </main>
+
+    <nav v-if="session.signedIn" class="tabbar" aria-label="常用页面">
+      <RouterLink v-for="entry in tabs" :key="entry.name" :to="{ name: entry.route ?? entry.name }">
+        <AppIcon :name="entry.name" />
+        <span>{{ entry.label }}</span>
+        <span v-if="entry.count" class="count">{{ entry.count > 99 ? "99+" : entry.count }}</span>
       </RouterLink>
-      <template v-if="session.isSuperAdmin">
-        <span class="tabs-divider" />
-        <RouterLink
-          v-for="entry in PLATFORM_NAV"
-          :key="entry.name"
-          :to="{ name: entry.name }"
-        >
-          {{ entry.label }}
-        </RouterLink>
-      </template>
-    </nav>
-    <div class="topbar-right">
-      <!-- 登录账号也不露原始 openid：正文出 QQ号 / 短码，完整 id 收进「详情」 -->
-      <span v-if="session.signedIn" class="who">
-        <EntityLabel
-          :entity="session.identity?.user"
-          :fallback="session.identity?.userId ?? '（未登录）'"
-        />
-        <em v-if="session.isSuperAdmin">平台超管</em>
-      </span>
-      <span v-if="expiresIn" class="muted-text">{{ expiresIn }}</span>
       <button
-        v-if="session.signedIn"
         type="button"
-        class="link"
-        @click="signOut"
+        aria-controls="sidebar"
+        :aria-expanded="menuOpen"
+        @click="menuOpen = true"
       >
-        登出
+        <AppIcon name="menu" />
+        <span>更多</span>
       </button>
-    </div>
-  </header>
-  <main class="page">
-    <!-- 首次进来先问会话、再下载页面代码：这段时间别留一片空白 -->
-    <p v-if="!session.loaded" class="placeholder">加载中…</p>
-    <RouterView />
-  </main>
+    </nav>
+  </div>
 </template>

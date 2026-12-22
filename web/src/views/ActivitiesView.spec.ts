@@ -86,11 +86,12 @@ describe("ActivitiesView", () => {
       .map((option) => option.text());
     expect(options).toContain("名额");
     expect(options).toContain("递补方式");
-    // 还没选时停在提示项「改字段…」上，而不是一片空白
+    // 还没选时停在提示项上，而不是一片空白
     const select = wrapper.get("#activity-field-ACT001").element as HTMLSelectElement;
-    expect(select.selectedOptions[0]?.text).toBe("改字段…");
+    expect(select.selectedOptions[0]?.text).toBe("选择要改的项");
     // 只绑了归属群（1 个）：不能解绑
-    expect(wrapper.find(".chips .chip-with-action button").exists()).toBe(false);
+    expect(wrapper.find(".bound-groups li").exists()).toBe(true);
+    expect(wrapper.find(".bound-groups button").exists()).toBe(false);
     fetch.restore();
   });
 
@@ -201,6 +202,34 @@ describe("ActivitiesView", () => {
     // 够 120 能看列表，但没有任何可管理的群：新建的归属群下拉是空的、改字段那块不渲染
     expect(wrapper.find("#activity-field-ACT001").exists()).toBe(false);
     expect(wrapper.get("#activity-new-group").attributes("disabled")).toBeDefined();
+    fetch.restore();
+  });
+
+  it("取消活动要先确认，确认后才发请求", async () => {
+    signIn(130);
+    const fetch = stubFetch((call: StubbedCall) => {
+      if (call.path.startsWith("/api/activities/fields")) {
+        return { body: { fields: FIELDS } };
+      }
+      return call.method === "GET"
+        ? { body: { total: 1, page: 1, pageSize: 20, items: [activityItem(20)] } }
+        : { body: { result: { status: "cancelled", message: "活动已取消" } } };
+    });
+    const wrapper = await mountView();
+    const click = async (label: string): Promise<void> => {
+      await wrapper
+        .findAll("button")
+        .find((button) => button.text() === label)!
+        .trigger("click");
+      await flushPromises();
+    };
+
+    await click("取消活动");
+    expect(fetch.calls.some((call) => call.method !== "GET")).toBe(false);
+    await click("确认取消活动");
+    const writes = fetch.calls.filter((call) => call.method !== "GET");
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ path: "/api/activities/ACT001/cancel", csrf: true });
     fetch.restore();
   });
 });

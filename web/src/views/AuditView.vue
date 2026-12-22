@@ -7,6 +7,7 @@ import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
@@ -20,7 +21,7 @@ import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
  * 口径（docs/ADMIN-API.md 的 E1-g）：平台超管可以不选群查全量；
  * 其余人**必须选一个自己够审核员（120）的群**（服务端不带 `?group=` 会回 400）。
  *
- * 展示口径（E2-e）：正文只出「群号 / QQ号 → 短码」，完整官方长码收进每行末尾的「详情」折叠区。
+ * 展示口径（E2-e）：正文只出「群号 / QQ号 → 短码」，完整官方长码收进每行末尾的「详情」。
  */
 const session = useSessionStore();
 const { groupIds } = useGroupScope();
@@ -100,45 +101,87 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
 </script>
 
 <template>
-  <section class="card">
-    <h1>审计查询</h1>
+  <section>
+    <PageHead title="审计" sub="谁在什么时候做了什么、成功还是被拒。">
+      <GroupSelect
+        id="audit-group"
+        v-model="groupFilter"
+        :group-ids="groupIds"
+        :empty-label="needsGroup ? undefined : '全部群'"
+        @change="search"
+      />
+      <!--
+        导出走**同源下载链接**（靠 cookie 鉴权，所以用 <a> 而不是 fetch）：
+        默认那份是脱敏的（actor / target 只留首字符，与指令层 `/export audit` 同口径）；
+        「含完整 openid」那份更进一步 —— 服务端要求平台超管 240，而且两种都写审计。
+        **注意**：导出的筛选面只有「群 / 全量」，不跟随下面的时间 / 对象 / 状态筛选
+        （服务端按原始审计行导出，见 docs/ADMIN-API.md 的 E1-i 第 39 条）。
+      -->
+      <a
+        class="link button"
+        :href="adminApi.auditExportUrl({ group: groupFilter || undefined })"
+        title="导出所选范围的全部记录（人员只留首字符，不含下面的时间 / 对象 / 状态筛选）"
+      >
+        导出 CSV
+      </a>
+      <a
+        v-if="session.isSuperAdmin"
+        class="link button"
+        :href="
+          adminApi.auditExportUrl({ group: groupFilter || undefined, full: true })
+        "
+        title="含完整 openid，会记入审计；同样不含下面的筛选"
+      >
+        导出完整 CSV
+      </a>
+      <template #help>
+        <p>
+          导出的是所选群（或全部群）的全部记录，<b>不跟随下面的筛选条件</b>。
+          普通导出里人员只留首字符；完整导出含 openid，只有平台超管能用，会记入审计。
+        </p>
+        <p>操作人和操作对象可以填 QQ号、#短码或完整 id；动作填英文名，例如 <code>data_delete</code>。</p>
+      </template>
+    </PageHead>
 
-    <div class="toolbar">
+    <div class="filters">
       <span class="field">
-        <label for="audit-group">群</label>
-        <GroupSelect
-          id="audit-group"
-          v-model="groupFilter"
-          :group-ids="groupIds"
-          :empty-label="needsGroup ? undefined : '（全部群）'"
-          @change="search"
+        <label for="audit-actor">操作人</label>
+        <input
+          id="audit-actor"
+          v-model="actorFilter"
+          type="text"
+          placeholder="QQ号或 #短码"
+          @keyup.enter="search"
         />
       </span>
-      <input
-        v-model="actorFilter"
-        type="text"
-        placeholder="操作人（QQ号 / #短码 / 完整 id）"
-        @keyup.enter="search"
-      />
-      <input
-        id="audit-target"
-        v-model="targetFilter"
-        type="text"
-        placeholder="操作对象（QQ号 / #短码 / 完整 id）"
-        @keyup.enter="search"
-      />
-      <input
-        v-model="actionFilter"
-        type="text"
-        placeholder="动作（如 data_delete）"
-        @keyup.enter="search"
-      />
       <span class="field">
-        <label for="audit-from">时间</label>
+        <label for="audit-target">操作对象</label>
+        <input
+          id="audit-target"
+          v-model="targetFilter"
+          type="text"
+          placeholder="QQ号或 #短码"
+          @keyup.enter="search"
+        />
+      </span>
+      <span class="field">
+        <label for="audit-action">动作</label>
+        <input
+          id="audit-action"
+          v-model="actionFilter"
+          type="text"
+          placeholder="如 data_delete"
+          @keyup.enter="search"
+        />
+      </span>
+      <span class="field">
+        <label for="audit-from">从</label>
         <input id="audit-from" v-model="fromFilter" type="date" @change="search" />
       </span>
-      <span class="hint">→</span>
-      <input id="audit-to" v-model="toFilter" type="date" @change="search" />
+      <span class="field">
+        <label for="audit-to">到</label>
+        <input id="audit-to" v-model="toFilter" type="date" @change="search" />
+      </span>
       <label class="checkbox">
         <input
           id="audit-rejected"
@@ -149,31 +192,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
         只看被拒
       </label>
       <button type="button" :disabled="loading" @click="search">查询</button>
-      <!--
-        导出走**同源下载链接**（靠 cookie 鉴权，所以用 <a> 而不是 fetch）：
-        默认那份是脱敏的（actor / target 只留首字符，与指令层 `/export audit` 同口径）；
-        「含完整 openid」那份更进一步 —— 服务端要求平台超管 240，而且两种都写审计。
-        **注意**：导出的筛选面只有「群 / 全量」，不跟随上面的时间 / 对象 / 状态筛选
-        （服务端按原始审计行导出，见 docs/ADMIN-API.md 的 E1-i 第 39 条）。
-      -->
-      <a
-        class="link button"
-        :href="adminApi.auditExportUrl({ group: groupFilter || undefined })"
-        title="导出该群 / 全量的 CSV（默认脱敏：actor / target 只留首字符；不含上面的时间 / 对象 / 状态筛选）"
-      >
-        导出 CSV
-      </a>
-      <a
-        v-if="session.isSuperAdmin"
-        class="link button"
-        :href="
-          adminApi.auditExportUrl({ group: groupFilter || undefined, full: true })
-        "
-        title="导出含完整 openid 的 CSV（要平台超管，会写审计；同样不含上面的时间 / 对象 / 状态筛选）"
-      >
-        导出完整 CSV
-      </a>
-      <span class="hint">共 {{ total }} 条</span>
+      <span class="total">共 {{ total }} 条</span>
     </div>
 
     <PageFeedback
@@ -183,7 +202,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
       empty-text="没有符合条件的审计记录。"
     />
 
-    <div v-if="items.length > 0" class="table-wrap">
+    <div v-if="items.length > 0" class="table-wrap fold">
       <table class="table cards">
         <thead>
           <tr>
@@ -192,9 +211,9 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
             <th>操作人</th>
             <th>操作对象</th>
             <th>动作</th>
-            <th>状态</th>
+            <th>结果</th>
             <th>说明</th>
-            <th>详情</th>
+            <th class="end">操作</th>
           </tr>
         </thead>
         <tbody>
@@ -210,6 +229,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
             </td>
             <td data-label="操作人">
               <EntityLabel
+                class="strong"
                 :entity="record.actor"
                 :fallback="record.actorId"
                 :details="false"
@@ -225,20 +245,22 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
               <span v-else>—</span>
             </td>
             <td data-label="动作"><code>{{ record.action }}</code></td>
-            <td data-label="状态"><StatusBadge kind="audit" :value="record.status" /></td>
+            <td data-label="结果"><StatusBadge kind="audit" :value="record.status" /></td>
             <!-- 说明列：空值给「—」，长文本按 `.reason` 换行，不撑破表格 -->
             <td data-label="说明" class="reason">{{ record.reason || "—" }}</td>
             <!-- 详情：完整官方 id 只在这里出现 -->
-            <td data-label="详情">
-              <DetailFold class="audit-details">
-                <template v-for="row in auditIdRows(record)" :key="row.label">
-                  <dt>{{ row.label }}</dt>
-                  <dd>
-                    <span v-if="row.name">{{ row.name }} · </span>
-                    <span class="mono">{{ row.value }}</span>
-                  </dd>
-                </template>
-              </DetailFold>
+            <td class="ops">
+              <div class="row-actions">
+                <DetailFold class="audit-details" title="审计详情">
+                  <template v-for="row in auditIdRows(record)" :key="row.label">
+                    <dt>{{ row.label }}</dt>
+                    <dd>
+                      <span v-if="row.name">{{ row.name }} · </span>
+                      <span class="mono">{{ row.value }}</span>
+                    </dd>
+                  </template>
+                </DetailFold>
+              </div>
             </td>
           </tr>
         </tbody>

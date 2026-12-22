@@ -10,6 +10,7 @@ import {
 } from "@/api/admin";
 import { ApiError } from "@/api/client";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import { useTask } from "@/composables/useTask";
 import { formatUptime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
@@ -83,64 +84,80 @@ async function refreshTokens(): Promise<void> {
 </script>
 
 <template>
-  <section class="card">
-    <h1>状态</h1>
+  <section>
+    <PageHead title="运行状态" sub="机器人现在是否正常，哪里出了问题。">
+      <button
+        v-if="session.isSuperAdmin"
+        type="button"
+        class="link"
+        :disabled="loading"
+        @click="load"
+      >
+        刷新
+      </button>
+    </PageHead>
 
-    <p v-if="!session.isSuperAdmin" class="hint">
+    <p v-if="!session.isSuperAdmin" class="panel placeholder hint">
       需要平台超级管理员（240）才能查看运行状态。
     </p>
     <template v-else>
-      <div class="toolbar">
-        <button type="button" class="link" :disabled="loading" @click="load">
-          刷新
-        </button>
-      </div>
       <PageFeedback
         :error="error"
         :loading="loading"
         :empty="status === null"
       />
-      <dl v-if="status" class="facts">
-        <dt>版本</dt>
-        <dd><code>{{ status.version }}</code></dd>
-        <dt>运行时长</dt>
-        <dd>{{ formatUptime(status.uptimeMs) }}</dd>
-        <dt>数据库</dt>
-        <dd><code>{{ status.database }}</code></dd>
-        <dt>迁移问题</dt>
-        <dd>
-          <span v-if="status.migrationIssues === 0">无</span>
-          <span v-else class="error">
-            {{ status.migrationIssues }} 条（详情在机器人的 <code>/status proc</code>）
-          </span>
-        </dd>
-        <dt>未用登录令牌</dt>
-        <dd>{{ status.activeTokens }} 张</dd>
-        <dt>管理后台会话</dt>
-        <dd>{{ status.sessions }} 个（重启机器人即全部失效）</dd>
-      </dl>
-
-      <TaskMonitor v-if="tasks" :tasks="tasks" />
-      <p v-else-if="status && !loading" class="hint">
-        本进程没有周期任务调度器（只读巡检模式）：周期任务监测只在机器人进程内那口有。
-      </p>
+      <section v-if="status" class="panel pad">
+        <dl class="stats">
+          <div>
+            <dt>版本</dt>
+            <dd>{{ status.version }}</dd>
+          </div>
+          <div>
+            <dt>已运行</dt>
+            <dd>{{ formatUptime(status.uptimeMs) }}</dd>
+          </div>
+          <div>
+            <dt>已登录后台</dt>
+            <dd>{{ status.sessions }}</dd>
+          </div>
+          <div>
+            <dt>没用过的登录链接</dt>
+            <dd>{{ status.activeTokens }}</dd>
+          </div>
+        </dl>
+        <p v-if="status.migrationIssues > 0" class="error migration">
+          数据库升级有 {{ status.migrationIssues }} 个问题，私信机器人 <code>/status proc</code> 看详情。
+        </p>
+      </section>
 
       <!-- 运维只读：把 `/status proc` 的内容搬进来（进程 / 写队列 / 模块健康 / 恢复现场） -->
       <RuntimeHealth
         v-if="health"
         :health="health"
+        :database="status?.database ?? ''"
         :refresh-runtime="refreshRuntime"
         :refresh-health="refreshHealth"
       />
-      <p v-else-if="status && !loading" class="hint">
-        本进程没有运行时状态（只读巡检模式）：运维区块只在机器人进程内那口有。
+      <p v-else-if="status && !loading" class="panel placeholder">
+        现在是只读巡检模式，看不到模块和部署状态。
+      </p>
+
+      <TaskMonitor v-if="tasks" :tasks="tasks" />
+      <p v-else-if="status && !loading" class="panel placeholder">
+        现在是只读巡检模式，没有定时任务在跑。
       </p>
 
       <!-- 登录令牌（只读 + 吊销，平台超管 240）：回答「我发的登录链接还能不能被用掉」 -->
       <LoginTokens v-if="tokens" :tokens="tokens" :refresh="refreshTokens" />
-      <p v-else-if="status && !loading" class="hint">
-        本进程没有登录令牌仓储（内存模式）：令牌列表只在接了数据库时可用。
+      <p v-else-if="status && !loading" class="panel placeholder">
+        没有接数据库，看不到登录链接。
       </p>
     </template>
   </section>
 </template>
+
+<style scoped>
+.migration {
+  margin-top: 12px;
+}
+</style>

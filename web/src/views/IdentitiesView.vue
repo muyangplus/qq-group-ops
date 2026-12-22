@@ -7,6 +7,7 @@ import {
   type AdminApiIdentityItem,
 } from "@/api/admin";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import { useTask } from "@/composables/useTask";
 import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
@@ -65,31 +66,30 @@ onMounted(load);
 </script>
 
 <template>
-  <section class="card">
-    <h1>身份</h1>
-    <p class="hint">
-      群号 ↔ 群 ID、QQ号 ↔ openid 的映射（只读）。排查「这个人是谁 / 这个群号对应哪个群」时用；
-      <b>代绑（<code>/bind user</code>、<code>/bind groupid</code>）的写操作刻意不搬</b> ——
-      那是高权限动作，留在机器人里更安全。门槛：平台超管（240）。
-    </p>
+  <section>
+    <PageHead title="身份" sub="查某个 QQ 号或群号在机器人里对应哪个内部 ID。只能看，不能改。">
+      <button v-if="allowed" type="button" class="link" :disabled="loading" @click="load">
+        刷新
+      </button>
+      <template v-if="allowed" #help>
+        <p>
+          代绑（<code>/bind user</code>、<code>/bind groupid</code>）权限太高，只能在机器人里做。
+        </p>
+      </template>
+    </PageHead>
 
-    <p v-if="!allowed" class="hint">需要平台超管（240）才能看这个页面。</p>
+    <p v-if="!allowed" class="panel placeholder">需要平台超管（240）才能看这个页面。</p>
 
     <template v-else>
-      <div class="toolbar">
-        <span class="field">
-          <label for="identity-filter">过滤</label>
+      <div class="filters">
+        <span class="field grow">
+          <label for="identity-filter">查找</label>
           <input
             id="identity-filter"
             v-model="filter"
-            placeholder="群号 / QQ号 / openid"
-            title="按展示号或内部 ID 过滤（纯前端）"
+            type="search"
+            placeholder="QQ号、群号或 openid"
           />
-        </span>
-        <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
-        <span class="hint">
-          用户 {{ users.length }} / {{ view?.users.length ?? 0 }} · 群
-          {{ groups.length }} / {{ view?.groups.length ?? 0 }}
         </span>
       </div>
 
@@ -101,11 +101,13 @@ onMounted(load);
 
       <template v-if="view">
         <template v-for="section in sections" :key="section.title">
-          <h2 class="section-title">{{ section.title }}</h2>
-          <p v-if="section.rows.length === 0" class="placeholder">
-            还没有绑定（或都被过滤掉了）。
+          <h2 class="section-title">
+            {{ section.title }} <span class="hint">{{ section.rows.length }} 条</span>
+          </h2>
+          <p v-if="section.rows.length === 0" class="panel placeholder">
+            {{ filter.trim() ? "没有找到。" : "还没有人绑定。" }}
           </p>
-          <div v-else class="table-wrap">
+          <div v-else class="table-wrap fold">
             <table class="table cards">
               <thead>
                 <tr>
@@ -117,8 +119,8 @@ onMounted(load);
               </thead>
               <tbody>
                 <tr v-for="row in section.rows" :key="row.officialId">
-                  <td data-label="{{ section.external }}">{{ row.externalId }}</td>
-                  <td :data-label="section.official" class="mono">{{ row.officialId }}</td>
+                  <td :data-label="section.external" class="strong">{{ row.externalId }}</td>
+                  <td :data-label="section.official"><span class="mono">{{ row.officialId }}</span></td>
                   <td data-label="首次绑定" class="nowrap">{{ formatDateTime(row.createdAt) }}</td>
                   <td data-label="最近改绑" class="nowrap">{{ formatDateTime(row.updatedAt) }}</td>
                 </tr>
@@ -130,3 +132,9 @@ onMounted(load);
     </template>
   </section>
 </template>
+
+<style scoped>
+.grow {
+  flex: 0 1 360px;
+}
+</style>

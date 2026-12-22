@@ -8,6 +8,7 @@ import {
   type AdminApiSettingsView,
 } from "@/api/admin";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
@@ -95,13 +96,6 @@ function applyItem(updated: AdminApiSettingItem): void {
   };
 }
 
-function sourceLabel(item: AdminApiSettingItem): string {
-  if (item.source === "override") {
-    return "后台 / /config 覆盖";
-  }
-  return item.envBacked ? ".env 默认" : "内置默认";
-}
-
 /** 「恢复默认」的提示：说清会回到哪里（`.env` 值还是代码内置值）。 */
 function defaultHint(item: AdminApiSettingItem): string {
   return item.envBacked ? "改回 .env 里的值" : "改回代码内置默认值";
@@ -121,20 +115,21 @@ function envDisplay(item: AdminApiEnvItem): string {
 </script>
 
 <template>
-  <section class="card">
-    <h1>配置</h1>
+  <section>
+    <PageHead title="配置" sub="整个机器人的开关和数值，改完立即生效。">
+      <button v-if="allowed" type="button" class="link" :disabled="loading" @click="load">
+        刷新
+      </button>
+      <template v-if="allowed" #help>
+        <p>
+          和机器人里 <code>/config</code> 改的是同一份，每次修改都会记入审计。这些值存在数据库里，
+          <code>.env</code> 里的同名行只在第一次启动时导入，之后改文件不再起作用。
+        </p>
+      </template>
+    </PageHead>
 
-    <p v-if="!allowed" class="hint">
-      需要平台超级管理员（240）才能查看与修改配置。
-    </p>
+    <p v-if="!allowed" class="panel placeholder">需要平台超级管理员（240）才能查看与修改配置。</p>
     <template v-else>
-      <p class="hint">
-        这里能改的是<b>热改项</b>（与机器人 <code>/config</code> 同一套存储）：改完<b>立即生效</b>并写审计。
-        它们都<b>存在库里</b>：<code>.env</code> 里的同名行只在启动时导入一次，之后改文件不再有任何影响
-        （「来源」列写「内置默认」的项，默认值就在代码里）。下面一段是真正还留在
-        <code>.env</code> 里的核心项，只读展示（密钥类不回传值，改它们要登服务器改文件后重启）。
-      </p>
-
       <PageFeedback
         :error="error"
         :notice="notice"
@@ -142,99 +137,131 @@ function envDisplay(item: AdminApiEnvItem): string {
         :empty="view === null"
       />
 
-      <div class="toolbar">
-        <button type="button" class="link" :disabled="loading" @click="load">
-          刷新
-        </button>
-      </div>
-
       <template v-if="view">
-        <h2 class="section-title">可改的运行时配置</h2>
-        <div class="table-wrap">
-          <table class="table cards">
-            <thead>
-              <tr>
-                <th>配置项</th>
-                <th>当前值</th>
-                <th>来源</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in view.settings" :key="item.key">
-                <td data-label="配置项">
-                  <div>{{ item.label }}</div>
-                  <div class="hint"><code>{{ item.envKey }}</code><template v-if="item.unit"> · {{ item.unit }}</template></div>
-                </td>
-                <td data-label="当前值">
-                  <template v-if="editingKey === item.key">
-                    <select v-if="typeof item.value === 'boolean'" v-model="draft">
-                      <option value="true">开</option>
-                      <option value="false">关</option>
-                    </select>
-                    <input v-else v-model="draft" type="text" @keyup.enter="save(item)" />
-                  </template>
-                  <template v-else>
-                    {{ item.display }}
-                  </template>
-                </td>
-                <td data-label="来源" class="hint">{{ sourceLabel(item) }}</td>
-                <td data-label="操作">
-                  <div class="row-actions">
-                    <template v-if="editingKey === item.key">
-                      <button type="button" :disabled="saving" @click="save(item)">保存</button>
-                      <button type="button" class="link" @click="cancelEdit">取消</button>
-                    </template>
-                    <template v-else>
-                      <button type="button" class="link" @click="startEdit(item)">修改</button>
-                      <button
-                        type="button"
-                        class="link"
-                        :disabled="saving || item.source === 'env'"
-                        :title="item.source === 'env' ? (item.envBacked ? '当前就是 .env 默认值' : '当前就是内置默认值') : defaultHint(item)"
-                        @click="reset(item)"
-                      >
-                        恢复默认
-                      </button>
-                    </template>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <ul v-if="view.issues.length > 0" class="issues">
+          <li v-for="issue in view.issues" :key="issue" class="error">{{ issue }}</li>
+        </ul>
+
+        <div class="panel">
+          <ul class="queue">
+            <li v-for="item in view.settings" :key="item.key" class="setting">
+              <div>
+                <p class="strong">{{ item.label }}</p>
+                <p class="muted-text"><code>{{ item.envKey }}</code></p>
+              </div>
+              <template v-if="editingKey === item.key">
+                <div class="setting-value">
+                  <select
+                    v-if="typeof item.value === 'boolean'"
+                    v-model="draft"
+                    :aria-label="item.label"
+                  >
+                    <option value="true">开</option>
+                    <option value="false">关</option>
+                  </select>
+                  <input
+                    v-else
+                    v-model="draft"
+                    type="text"
+                    :aria-label="item.label"
+                    @keyup.enter="save(item)"
+                  />
+                  <span v-if="item.unit" class="hint">{{ item.unit }}</span>
+                </div>
+                <div class="actions">
+                  <button type="button" :disabled="saving" @click="save(item)">保存</button>
+                  <button type="button" class="link" @click="cancelEdit">取消</button>
+                </div>
+              </template>
+              <template v-else>
+                <div>
+                  <p>{{ item.display }}</p>
+                  <p class="muted-text">{{ item.source === "override" ? "改过" : "默认值" }}</p>
+                </div>
+                <div class="actions">
+                  <button
+                    v-if="item.source === 'override'"
+                    type="button"
+                    class="text"
+                    :disabled="saving"
+                    :title="defaultHint(item)"
+                    @click="reset(item)"
+                  >
+                    恢复默认
+                  </button>
+                  <button type="button" class="link" @click="startEdit(item)">修改</button>
+                </div>
+              </template>
+            </li>
+          </ul>
         </div>
 
-        <h2 class="section-title">.env 只读项</h2>
-        <p class="hint">
-          这些项在 <code>.env</code>（线上是 <code>data/.env</code>）里，改完要重启进程；
-          密钥类只显示有没有配。
+        <h2 class="section-title">只能在服务器上改的项</h2>
+        <p class="section-sub">
+          在 <code>.env</code>（线上是 <code>data/.env</code>）里改，改完要重启。密钥只显示有没有配。
         </p>
-        <div class="table-wrap">
+        <div class="table-wrap fold">
           <table class="table cards">
             <thead>
               <tr>
-                <th>键</th>
                 <th>说明</th>
-                <th>状态</th>
+                <th>名称</th>
+                <th>当前值</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="item in envItems" :key="item.key">
-                <td data-label="键"><code>{{ item.key }}</code></td>
                 <td data-label="说明">{{ item.label }}</td>
-                <td data-label="状态" :class="{ hint: !item.configured }">{{ envDisplay(item) }}</td>
+                <td data-label="名称"><code>{{ item.key }}</code></td>
+                <td data-label="当前值" class="reason" :class="{ hint: !item.configured }">
+                  {{ envDisplay(item) }}
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
-
-        <template v-if="view.issues.length > 0">
-          <h2 class="section-title">加载期问题</h2>
-          <ul class="list">
-            <li v-for="issue in view.issues" :key="issue" class="error">{{ issue }}</li>
-          </ul>
-        </template>
       </template>
     </template>
   </section>
 </template>
+
+<style scoped>
+.setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 160px;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.setting-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting-value input {
+  min-width: 0;
+  width: 100%;
+  max-width: 260px;
+}
+
+.setting .actions {
+  justify-content: flex-end;
+}
+
+.issues {
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 860px) {
+  .setting {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .setting > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+</style>

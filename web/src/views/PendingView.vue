@@ -2,16 +2,20 @@
 import { onMounted, ref } from "vue";
 
 import { adminApi, type AdminApiPendingItem } from "@/api/admin";
+import DetailFold from "@/components/DetailFold.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
-import { formatDateTime } from "@/lib/format";
+import { formatAgo, formatDateTime } from "@/lib/format";
+import { useQueueStore } from "@/stores/queue";
+import { useScopeStore } from "@/stores/scope";
 import {
   GROUP_ADMIN_LEVEL,
   MODERATOR_LEVEL,
@@ -29,10 +33,12 @@ import {
  */
 
 const session = useSessionStore();
+const queue = useQueueStore();
 const { groupIds } = useGroupScope();
-const groupFilter = ref("");
+/** 默认看全部群；在别的页选过群就接着看那个群。 */
+const groupFilter = ref(useScopeStore().initial(groupIds.value, ""));
 
-const { items, total, page, totalPages, loading, error, load, search, goto } =
+const { items, page, totalPages, loading, error, load, search, goto } =
   usePagedList<AdminApiPendingItem>({
     pageSize: 20,
     fetch: (paging) => adminApi.pending({ ...paging, group: groupFilter.value }),
@@ -93,6 +99,7 @@ async function sync(): Promise<void> {
   await runSync(async () => {
     const result = await adminApi.syncJoinRequests(group);
     notice.value = result.message;
+    void queue.refresh();
     await load();
   });
 }
@@ -117,6 +124,7 @@ async function confirmApprove(): Promise<void> {
     const result = await adminApi.approveJoin(item.requestId);
     notice.value = `${result.message}（${applicantLabel(item)}）`;
     approveTarget.value = null;
+    void queue.refresh();
     await load();
   });
 }
@@ -130,105 +138,110 @@ async function confirmReject(): Promise<void> {
     const result = await adminApi.rejectJoin(item.requestId, rejectReason.value);
     notice.value = `${result.message}（${applicantLabel(item)}）`;
     rejectTarget.value = null;
+    void queue.refresh();
     await load();
   });
 }
 </script>
 
 <template>
-  <section class="card">
-    <h1>待审批入群申请</h1>
-
-    <div class="toolbar">
-      <span class="field">
-        <label for="group-filter">群</label>
-        <GroupSelect
-          id="group-filter"
-          v-model="groupFilter"
-          :group-ids="groupIds"
-          empty-label="（我够权限的全部群）"
-          @change="search"
-        />
-      </span>
-      <button type="button" class="link" :disabled="loading" @click="load">
-        刷新
-      </button>
+  <section>
+    <PageHead title="入群审批" sub="等人工处理的入群申请。通过或拒绝后，结果会同步到 QQ。">
+      <GroupSelect
+        id="group-filter"
+        v-model="groupFilter"
+        :group-ids="groupIds"
+        empty-label="全部群"
+        @change="search"
+      />
       <!-- 同步是群维度、不存在「全部群」：必须先选一个具体群，且本群要够 120 -->
       <button
         type="button"
+        class="link"
         :disabled="syncing || groupFilter === '' || !canSync(groupFilter)"
         :title="
           groupFilter === ''
-            ? '先选一个群：同步官方队列是群维度的'
+            ? '先选一个群，再从 QQ 拉取这个群的申请'
             : canSync(groupFilter)
-              ? '拉一次官方队列（幂等）'
+              ? '从 QQ 拉一次最新的申请（重复点没有副作用）'
               : '需要该群的审核员（120）'
         "
         @click="sync"
       >
-        {{ syncing ? "同步中…" : "同步官方队列" }}
+        {{ syncing ? "同步中…" : "从 QQ 同步" }}
       </button>
-      <span class="hint">共 {{ total }} 条</span>
-    </div>
+      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <template #help>
+        <p>查看需要本群审核员（120），通过或拒绝需要本群群管理员（130）。</p>
+        <p>「从 QQ 同步」会拉一次官方队列，一次只能同步一个群，所以要先选群。</p>
+        <p>
+          资料里的学号只显示头尾几位；完整学号只在活动的完整名单里导出（需要群管理员，会记入审计）。
+        </p>
+      </template>
+    </PageHead>
 
-    <p class="hint">
-      「申请人资料」里的学号是后端脱敏后的（保留头尾几位）；完整学号只在活动名单导出里给
-      （<code>?full=1</code>，需本群群管理员并写审计）。
-    </p>
+    <PageFeedback :error="error" :notice="notice" />
 
-    <PageFeedback
-      :error="error"
-      :notice="notice"
-      :loading="loading"
-      :empty="items.length === 0"
-      empty-text="没有待审批的申请。"
-    />
-
-    <ul class="list">
-      <li v-for="item in items" :key="item.requestId">
-        <div class="row">
-          <div class="row-main">
-            <div class="row-title">
+    <div v-if="loading || items.length > 0 || !error" class="panel">
+      <PageFeedback
+        :loading="loading"
+        :empty="items.length === 0 && !error"
+        empty-text="没有待审批的申请。"
+      />
+      <ul v-if="items.length > 0" class="queue">
+        <li v-for="item in items" :key="item.requestId" class="request">
+          <div class="request-main">
+            <p class="request-head">
               <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
-              <EntityLabel :entity="item.group" :fallback="item.groupId" />
-              <span class="hint">{{ formatDateTime(item.createdAt) }}</span>
-            </div>
-            <div class="hint">
-              申请人 <EntityLabel :entity="item.applicant" :fallback="item.userId" />
-              <span v-if="item.reason"> · 理由：{{ item.reason }}</span>
-              <span v-else> · 未填写理由</span>
-            </div>
+              <EntityLabel class="strong" :entity="item.applicant" :fallback="item.userId" />
+              <span class="hint">
+                申请进群
+                <EntityLabel :entity="item.group" :fallback="item.groupId" :details="false" />
+              </span>
+              <time class="hint" :title="formatDateTime(item.createdAt)">
+                {{ formatAgo(item.createdAt) }}
+              </time>
+            </p>
+            <p class="answer" :class="{ hint: !item.reason }">
+              {{ item.reason || "没有填写理由" }}
+            </p>
             <!-- 申请人资料：卡片里填过的字段（学号已脱敏），一列不落；空资料明说「未填写」 -->
-            <div class="hint">
-              资料：<span v-if="profileText(item)">{{ profileText(item) }}</span>
-              <span v-else>未填写</span>
-            </div>
-            <div class="hint">
-              申请 <EntityLabel :entity="item.request" :fallback="item.requestId" />
-            </div>
+            <p class="muted-text">资料：{{ profileText(item) || "未填写" }}</p>
           </div>
-          <div class="row-actions">
+          <div class="request-actions">
             <button
               type="button"
               :disabled="!canDecide(item.groupId)"
-              :title="canDecide(item.groupId) ? '通过' : '需要该群的群管理员（130）'"
+              :title="canDecide(item.groupId) ? '' : '需要该群的群管理员（130）'"
               @click="approveTarget = item"
             >
               通过
             </button>
             <button
               type="button"
-              class="danger"
+              class="link danger"
               :disabled="!canDecide(item.groupId)"
-              :title="canDecide(item.groupId) ? '拒绝' : '需要该群的群管理员（130）'"
+              :title="canDecide(item.groupId) ? '' : '需要该群的群管理员（130）'"
               @click="openReject(item)"
             >
               拒绝
             </button>
+            <DetailFold title="申请详情">
+              <dt>申请时间</dt>
+              <dd>{{ formatDateTime(item.createdAt) }}</dd>
+              <dt>申请短码</dt>
+              <dd>{{ entityLabel(item.request, "—") }}</dd>
+              <dt>申请 ID</dt>
+              <dd class="mono">{{ item.requestId }}</dd>
+              <dt>申请人 ID</dt>
+              <dd class="mono">{{ item.userId }}</dd>
+              <dt>群 ID</dt>
+              <dd class="mono">{{ item.groupId }}</dd>
+            </DetailFold>
           </div>
-        </div>
-      </li>
-    </ul>
+        </li>
+      </ul>
+    </div>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
 
@@ -241,13 +254,12 @@ async function confirmReject(): Promise<void> {
       @close="approveTarget = null"
       @confirm="confirmApprove"
     >
-      <p v-if="approveTarget" class="hint">
-        申请人 <EntityLabel :entity="approveTarget.applicant" :fallback="approveTarget.userId" /> · 群
-        <EntityLabel :entity="approveTarget.group" :fallback="approveTarget.groupId" />
+      <p v-if="approveTarget">
+        <EntityLabel :entity="approveTarget.applicant" :fallback="approveTarget.userId" />
+        会加入群
+        <EntityLabel :entity="approveTarget.group" :fallback="approveTarget.groupId" />。
       </p>
-      <p class="hint">
-        会先调官方审批接口，成功后才改本地状态；群里没有任何回执。
-      </p>
+      <p class="muted-text">群里不会有提示。</p>
     </ModalDialog>
 
     <ModalDialog
@@ -260,11 +272,13 @@ async function confirmReject(): Promise<void> {
       @close="rejectTarget = null"
       @confirm="confirmReject"
     >
-      <p v-if="rejectTarget" class="hint">
-        申请人 <EntityLabel :entity="rejectTarget.applicant" :fallback="rejectTarget.userId" /> · 群
-        <EntityLabel :entity="rejectTarget.group" :fallback="rejectTarget.groupId" />
+      <p v-if="rejectTarget">
+        拒绝
+        <EntityLabel :entity="rejectTarget.applicant" :fallback="rejectTarget.userId" />
+        加入群
+        <EntityLabel :entity="rejectTarget.group" :fallback="rejectTarget.groupId" />。
       </p>
-      <label for="reject-reason">拒绝理由（留空 = 用默认文案）</label>
+      <label for="reject-reason">拒绝理由（对方会看到；留空用默认文案）</label>
       <input
         id="reject-reason"
         v-model="rejectReason"
@@ -272,9 +286,57 @@ async function confirmReject(): Promise<void> {
         maxlength="120"
         placeholder="例如：资料不完整，请补齐后重新申请"
       />
-      <p class="hint">
-        理由会发给申请人（官方 <code>reject_reason</code> 是单行字段：换行会被压成一行、超过 120 字截断）。
-      </p>
     </ModalDialog>
   </section>
 </template>
+
+<style scoped>
+.request {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.request-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.request-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.answer {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.request-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.request-actions .detail-fold {
+  margin-left: 6px;
+}
+
+@media (max-width: 860px) {
+  .request {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .request-actions > button {
+    flex: 1;
+  }
+
+  .request-actions .detail-fold {
+    padding: 0 10px;
+  }
+}
+</style>

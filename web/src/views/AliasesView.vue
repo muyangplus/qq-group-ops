@@ -8,6 +8,7 @@ import {
 } from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
+import PageHead from "@/components/PageHead.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
@@ -149,109 +150,105 @@ async function confirmRemove(): Promise<void> {
 </script>
 
 <template>
-  <section class="card">
-    <h1>别名</h1>
+  <section>
+    <PageHead title="别名" sub="把同学常用的简称对应到正式的班级、学院、专业名，所有群通用。">
+      <button v-if="allowed" type="button" class="link" :disabled="loading" @click="load">
+        刷新
+      </button>
+      <template v-if="allowed" #help>
+        <p>
+          群规则里的班级、学院限制和 <code>/profile</code> 填资料时都会用到：先按别名换成正式名，再去班级库里找。
+          匹配不看空格，长的别名优先。
+        </p>
+        <p>是班级、学院还是专业，按班级库自动判断。正式名必须在班级库里，不然存不进去。</p>
+        <p>
+          提示「班级库未加载」时，先在服务器上运行 <code>pnpm class:index</code>
+          生成班级库，再重启机器人。
+        </p>
+      </template>
+    </PageHead>
 
-    <p v-if="!allowed" class="hint">需要平台超管（240）</p>
+    <p v-if="!allowed" class="panel placeholder">需要平台超管（240）</p>
     <template v-else>
-      <p class="hint">
-        别名是「习惯写法 → 班级库里的规范名」，用在 <code>/rules</code> 的班级 / 学院匹配和
-        <code>/profile</code> 解析里：用户填的别名会先展开成规范名，再拿去班级库匹配。
-        匹配忽略空白差异、长别名优先；全局生效，重启不丢。
-      </p>
-      <p class="hint">
-        <b>类型（班级 / 学院 / 专业）由服务端按班级库自动判定</b>，这里不用选；
-        保存时目标必须是班级库里的班级 / 学院 / 专业，否则会被拒绝并说明原因。
-        只有<b>平台超管（240）</b>能维护别名表（服务端也会再判一次权限）。
-      </p>
+      <!-- `ok=false`（例如删一个本来就不存在的别名）按错误色显示，别当成成功 -->
+      <p v-if="notice" :class="noticeOk ? 'ok' : 'error'" role="status">{{ notice }}</p>
+
+      <section class="panel pad">
+        <h2 class="panel-title">加一个别名</h2>
+        <form class="filters add" @submit.prevent="submit">
+          <span class="field">
+            <label for="alias-name">别名</label>
+            <input
+              id="alias-name"
+              v-model="alias"
+              type="text"
+              maxlength="40"
+              placeholder="例如：计科"
+              :disabled="submitting"
+            />
+          </span>
+          <span class="field grow">
+            <label for="alias-target">正式名</label>
+            <input
+              id="alias-target"
+              v-model="target"
+              type="text"
+              placeholder="例如：计算机科学与技术"
+              :disabled="submitting"
+            />
+          </span>
+          <button type="submit" :disabled="!canSubmit || submitting">
+            {{ existing ? "覆盖" : "新增" }}
+          </button>
+        </form>
+        <p v-if="existing" class="muted-text">
+          「{{ existing.alias }}」已经对应「{{ existing.target }}」（{{ kindLabel(existing.kind) }}），提交会覆盖它。
+        </p>
+      </section>
 
       <PageFeedback
         :error="error"
         :loading="loading"
         :empty="aliases.length === 0"
+        empty-text="还没有配过别名。"
       />
-      <!-- `ok=false`（例如删一个本来就不存在的别名）按错误色显示，别当成成功 -->
-      <p v-if="notice" :class="noticeOk ? 'ok' : 'error'">{{ notice }}</p>
 
-      <h2 class="section-title">新增 / 覆盖</h2>
-      <div class="toolbar">
-        <input
-          v-model="alias"
-          type="text"
-          maxlength="40"
-          placeholder="别名（习惯写法）"
-          :disabled="submitting"
-        />
-        <span class="hint">→</span>
-        <input
-          v-model="target"
-          type="text"
-          placeholder="规范名（班级库里的班级 / 学院 / 专业）"
-          :disabled="submitting"
-        />
-        <button
-          type="button"
-          :disabled="!canSubmit || submitting"
-          :title="
-            !canSubmit
-              ? '别名与规范名都要填，且不能完全相同'
-              : existing
-                ? `这个别名已存在，提交会覆盖成新目标`
-                : '新增别名'
-          "
-          @click="submit"
-        >
-          {{ existing ? "覆盖" : "新增" }}
-        </button>
-        <span v-if="existing" class="badge">
-          已存在：「{{ existing.alias }}」→「{{ existing.target }}」（{{
-            kindLabel(existing.kind)
-          }}），提交会覆盖
-        </span>
-      </div>
-
-      <h2 class="section-title">别名表（{{ aliases.length }}）</h2>
-      <!-- 空表有两种常见原因，一起说清，避免只看到「空的」不知道自己该做什么 -->
-      <p v-if="aliases.length === 0 && !loading && !error" class="placeholder">
-        别名表为空（还没有配过别名）。
-      </p>
-      <div v-if="aliases.length > 0" class="table-wrap">
-        <table class="table cards">
-          <thead>
-            <tr>
-              <th>别名</th>
-              <th>规范名</th>
-              <th>类型</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="entry in aliases" :key="entry.alias">
-              <td data-label="别名"><code>{{ entry.alias }}</code></td>
-              <td data-label="规范名">{{ entry.target }}</td>
-              <td data-label="类型">
-                <!-- 服务端给的是 `class` / `college` / `major`，这里翻成人话 -->
-                {{ kindLabel(entry.kind) }}
-              </td>
-              <td data-label="操作">
-                <button
-                  type="button"
-                  class="link"
-                  :disabled="removeBusy"
-                  title="删除这条别名（会二次确认）"
-                  @click="openRemove(entry)"
-                >
-                  删除
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="hint">
-        如果保存时报「班级库未加载」，先在服务器执行 <code>pnpm class:index</code>
-        生成 <code>data/class-index.json</code> 并重启机器人 —— 别名表的类型判定依赖班级库。
-      </p>
+      <template v-if="aliases.length > 0">
+        <h2 class="section-title">
+          已有别名 <span class="hint">{{ aliases.length }} 个</span>
+        </h2>
+        <div class="table-wrap fold">
+          <table class="table cards">
+            <thead>
+              <tr>
+                <th>别名</th>
+                <th>正式名</th>
+                <th>类型</th>
+                <th class="end">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="entry in aliases" :key="entry.alias">
+                <td data-label="别名" class="strong">{{ entry.alias }}</td>
+                <td data-label="正式名">{{ entry.target }}</td>
+                <td data-label="类型">{{ kindLabel(entry.kind) }}</td>
+                <td class="ops">
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="link danger"
+                      :disabled="removeBusy"
+                      @click="openRemove(entry)"
+                    >
+                      删除
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </template>
     </template>
 
     <!-- 覆盖已有别名：说清楚旧的映射会被换掉 -->
@@ -264,12 +261,11 @@ async function confirmRemove(): Promise<void> {
       @close="overwriteConfirming = false"
       @confirm="save"
     >
-      <p v-if="existing" class="hint">
-        别名「{{ existing.alias }}」现在是 →「{{ existing.target }}」（{{
+      <p v-if="existing">
+        「{{ existing.alias }}」现在对应「{{ existing.target }}」（{{
           kindLabel(existing.kind)
-        }}），将改成 →「{{ target.trim() }}」。
+        }}），会改成「{{ target.trim() }}」。
       </p>
-      <p class="hint">新目标的类型由服务端按班级库自动判定。</p>
     </ModalDialog>
 
     <!-- 删除：不可逆，二次确认 -->
@@ -283,16 +279,19 @@ async function confirmRemove(): Promise<void> {
       @close="removeTarget = null"
       @confirm="confirmRemove"
     >
-      <template v-if="removeTarget">
-        <p class="hint">
-          将删除别名「{{ removeTarget.alias }}」→「{{ removeTarget.target }}」（{{
-            kindLabel(removeTarget.kind)
-          }}）。
-        </p>
-        <p class="hint">
-          删掉后这个写法不再被展开，班级 / 学院匹配与 <code>/profile</code> 解析都会按原文处理。
-        </p>
-      </template>
+      <p v-if="removeTarget">
+        删掉后，「{{ removeTarget.alias }}」不再当作「{{ removeTarget.target }}」，填这个写法的人会匹配不上。
+      </p>
     </ModalDialog>
   </section>
 </template>
+
+<style scoped>
+.add {
+  margin: 10px 0 0;
+}
+
+.grow {
+  flex: 1 1 240px;
+}
+</style>

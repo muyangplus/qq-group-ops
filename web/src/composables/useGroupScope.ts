@@ -1,5 +1,6 @@
 import { computed, ref, type ComputedRef, type Ref } from "vue";
 
+import { useScopeStore } from "@/stores/scope";
 import { useSessionStore } from "@/stores/session";
 
 export interface GroupScope {
@@ -43,7 +44,8 @@ export function useRequiredGroupFilter(
 ): RequiredGroupFilter {
   const session = useSessionStore();
   const { groupsAt } = useGroupScope();
-  const groupFilter = ref("");
+  const options = session.isSuperAdmin ? ["", ...groupsAt(level)] : groupsAt(level);
+  const groupFilter = ref(useScopeStore().initial(options, ""));
 
   function ensureGroup(): string | undefined {
     if (session.isSuperAdmin || groupFilter.value !== "") {

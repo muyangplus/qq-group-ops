@@ -50,9 +50,9 @@ export function useRulesPage() {
       return "先选一个群";
     }
     if (isGlobal.value && !session.isSuperAdmin) {
-      return "全局关键词需要平台超管（240）";
+      return "改全局规则需要平台超管（240）";
     }
-    return "改关键词需要本群群管理员（130）";
+    return "改规则需要本群群管理员（130）";
   });
 
   /**
@@ -62,7 +62,10 @@ export function useRulesPage() {
   const receiptFields = ref<string[] | null>(null);
   const overriddenFields = computed((): string[] =>
     receiptFields.value ??
-    (view.value?.override ? Object.keys(view.value.override).sort() : []),
+    // 覆盖行里带着 `groupId` 本身，它不是规则字段
+    Object.keys(view.value?.override ?? {})
+      .filter((field) => field !== "groupId")
+      .sort(),
   );
 
   /** 某字段的当前取值：**本群覆盖优先，其次生效配置**；都没有 = `undefined`。 */
