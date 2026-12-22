@@ -32,11 +32,14 @@ import type { ModerationNotifier } from "../../modules/sanctions/moderationNotif
 import type { PunishmentService } from "../../modules/sanctions/punishments.js";
 import type { PlatformSettingsStore } from "../../modules/settings/platformSettings.js";
 import type { AdminTokenRepository } from "../adminTokenRepository.js";
+import type { AuditFilters } from "../auditFilters.js";
 import type {
   AdminApiAuditRecord,
   AdminApiDeniedInput,
+  AdminApiRange,
   AdminApiReaders,
   AdminApiSettingsView,
+  AdminApiSlice,
   AdminApiStatusExtra,
   AdminApiTasksView,
   AdminApiWriters,
@@ -160,6 +163,11 @@ export interface AdminApiBackendDeps {
 export interface AdminApiBackend extends AdminApiReaders, AdminApiWriters {
   status(): Promise<AdminApiStatusExtra>;
   audit(): Promise<AdminApiAuditRecord[]>;
+  /** 审计的一页（新 → 旧）：先筛选，再只换算这一页。 */
+  auditPage(
+    filters: AuditFilters,
+    range: AdminApiRange,
+  ): Promise<AdminApiSlice<AdminApiAuditRecord>>;
   permissionsOf(userId: string): Promise<AdminApiPermissionsView>;
   /** 登录账号的展示信息（顶栏用）：QQ号 → 短码 → 完整 openid。 */
   userRefOf(userId: string): AdminApiEntityRef;

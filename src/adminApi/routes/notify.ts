@@ -1,13 +1,12 @@
 import type { FastifyInstance } from "fastify";
 
-import type {
-  AdminApiDeliveriesView,
-  AdminApiDeliveryItem,
-} from "../contract/index.js";
+import { countByStatus } from "../backend/notify.js";
+import type { AdminApiDeliveriesView } from "../contract/index.js";
 import { badRequest } from "../errors.js";
 import {
   bodyOf,
   paginate,
+  paginateFrom,
   queryOf,
   requireText,
   textOf,
@@ -38,7 +37,12 @@ export function registerNotifyRoutes(
     const group = textOf(query.group);
     const scope = await ctx.readScope(request);
     scope.requireGroupUnlessPlatform(group, "能看全量投递记录");
-    const all = await deliveries({ group, status: textOf(query.status) });
+    const filters = { group, status: textOf(query.status) };
+    const page = options.readers?.deliveryPage;
+    if (page) {
+      return paginateFrom((range) => page(filters, range), query);
+    }
+    const all = await deliveries(filters);
     return { ...paginate(all, query), counts: countByStatus(all) };
   });
 
@@ -119,17 +123,4 @@ function parseLevel(value: unknown): number {
     );
   }
   return level;
-}
-
-/** 按状态汇总，数量多的在前（一眼看「失败多少」）。 */
-function countByStatus(
-  items: readonly AdminApiDeliveryItem[],
-): Array<{ status: string; count: number }> {
-  const counts = new Map<string, number>();
-  for (const { status } of items) {
-    counts.set(status, (counts.get(status) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .map(([status, count]) => ({ status, count }))
-    .sort((left, right) => right.count - left.count);
 }

@@ -15,7 +15,7 @@ import type {
   AdminApiNotifyWriters,
 } from "../contract/index.js";
 import { badRequest } from "../errors.js";
-import { orBadRequest, requireService, truncate, type AdminApiBackendContext } from "./context.js";
+import { orBadRequest, requireService, sliceOf, truncate, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
 
@@ -71,26 +71,40 @@ export function createNotifyBackend(
       (topic) => deps.notifications?.topicLevel(topic) ?? 0,
     );
 
+  /** 符合条件的投递记录（新 → 旧）。 */
+  const selectDeliveries = async (options: {
+    group?: string | undefined;
+    status?: string | undefined;
+  }): Promise<NotificationDelivery[]> => {
+    const repository = requireService(
+      deps.notificationDeliveries,
+      "投递记录数据源未装配（只读巡检模式 / 缺少数据库）。",
+    );
+    const rows =
+      deps.notifications?.deliverySnapshot() ?? (await repository.findAll());
+    return rows
+      .filter(
+        (row) =>
+          (options.group === undefined || row.groupId === options.group) &&
+          (options.status === undefined || row.status === options.status),
+      )
+      .sort(
+        (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
+      );
+  };
+
   return {
     notifyTopics: notifyTopicViews,
 
-    deliveries: async (options) => {
-      const repository = requireService(
-        deps.notificationDeliveries,
-        "投递记录数据源未装配（只读巡检模式 / 缺少数据库）。",
-      );
-      const rows = await repository.findAll();
-      return rows
-        .filter(
-          (row) => options.group === undefined || row.groupId === options.group,
-        )
-        .filter(
-          (row) => options.status === undefined || row.status === options.status,
-        )
-        .sort(
-          (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
-        )
-        .map(deliveryItem);
+    deliveries: async (options) =>
+      (await selectDeliveries(options)).map(deliveryItem),
+
+    deliveryPage: async (options, range) => {
+      const rows = await selectDeliveries(options);
+      return {
+        ...sliceOf(rows, range, deliveryItem),
+        counts: countByStatus(rows),
+      };
     },
 
     /**
@@ -198,6 +212,19 @@ export function createNotifyBackend(
       };
     },
   };
+}
+
+/** 按状态汇总，数量多的在前（一眼看「失败多少」）。 */
+export function countByStatus(
+  items: readonly { status: string }[],
+): Array<{ status: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const { status } of items) {
+    counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([status, count]) => ({ status, count }))
+    .sort((left, right) => right.count - left.count);
 }
 
 /**

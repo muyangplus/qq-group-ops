@@ -178,7 +178,7 @@ async function permissionsOf(
   const [grants, configs, bindings] = await Promise.all([
     repositories.permissions.findAll(),
     repositories.groupConfigs.findAll(),
-    repositories.identityBindings.findAll(),
+    repositories.identityBindings.findAll("group"),
   ]);
   // 群集合 = 授权行的群 ∪ 有规则覆盖的群 ∪ **绑过群号的群**（与机器人进程同一口径）：
   // 刚 `/bind group` 完、还没写过规则 / 授权行的群也要出现在后台群列表里。

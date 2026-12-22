@@ -1,6 +1,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import type { AdminApiCsvExport } from "../contract/index.js";
+import type {
+  AdminApiCsvExport,
+  AdminApiRange,
+  AdminApiSlice,
+} from "../contract/index.js";
 import { badRequest } from "../errors.js";
 
 /** 请求 / 响应的公共小工具：路由只关心业务参数，不重复写类型判断。 */
@@ -81,13 +85,20 @@ export interface AdminApiPage<T> {
   items: T[];
 }
 
-/** 按 `?page=&pageSize=` 切页（默认每页 50，最多 200）。 */
+/** `?page=&pageSize=`（默认每页 50，最多 200）。 */
+function pageOf(query: Record<string, unknown>): { page: number; pageSize: number } {
+  return {
+    page: positiveQueryInt(query.page, 1),
+    pageSize: Math.min(positiveQueryInt(query.pageSize, 50), 200),
+  };
+}
+
+/** 按 `?page=&pageSize=` 切页。 */
 export function paginate<T>(
   items: readonly T[],
   query: Record<string, unknown>,
 ): AdminApiPage<T> {
-  const page = positiveQueryInt(query.page, 1);
-  const pageSize = Math.min(positiveQueryInt(query.pageSize, 50), 200);
+  const { page, pageSize } = pageOf(query);
   const start = (page - 1) * pageSize;
   return {
     total: items.length,
@@ -95,6 +106,16 @@ export function paginate<T>(
     pageSize,
     items: items.slice(start, start + pageSize),
   };
+}
+
+/** 数据源自己会切页时用它：只取当前页那一段，不必先把整张列表换算成 API 形状。 */
+export async function paginateFrom<S extends AdminApiSlice<unknown>>(
+  read: (range: AdminApiRange) => Promise<S>,
+  query: Record<string, unknown>,
+): Promise<S & { page: number; pageSize: number }> {
+  const { page, pageSize } = pageOf(query);
+  const slice = await read({ offset: (page - 1) * pageSize, limit: pageSize });
+  return { ...slice, page, pageSize };
 }
 
 /** CSV 下载。带 BOM：没有它 Excel 会按本地编码猜，中文列名直接乱码。 */

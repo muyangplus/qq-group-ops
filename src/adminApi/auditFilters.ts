@@ -78,11 +78,12 @@ export function parseAuditBound(raw: string, bound: "from" | "to"): Date {
 function matchesParty(
   raw: string,
   id: string | undefined,
-  ref: AuditFilterableRef | undefined,
+  resolve: () => AuditFilterableRef | undefined,
 ): boolean {
   if (id !== undefined && id === raw) {
     return true;
   }
+  const ref = resolve();
   if (!ref) {
     return false;
   }
@@ -103,19 +104,41 @@ export function filterAuditRecords<T extends AuditFilterableRecord>(
   records: readonly T[],
   filters: AuditFilters,
 ): T[] {
+  return selectAuditRecords(records, filters, {
+    actor: (record) => record.actor,
+    target: (record) => record.target,
+  });
+}
+
+/** 怎么从一条记录取到「人」的展示信息；只有按人筛选时才会调用。 */
+export interface AuditPartyResolver<T> {
+  actor(record: T): AuditFilterableRef;
+  target(record: T): AuditFilterableRef | undefined;
+}
+
+/** 与 `filterAuditRecords` 同一套判定，展示信息由调用方按需解析（先筛选、后换算）。 */
+export function selectAuditRecords<
+  T extends Omit<AuditFilterableRecord, "actor" | "target" | "createdAt"> & {
+    createdAt: string | number | Date;
+  },
+>(
+  records: readonly T[],
+  filters: AuditFilters,
+  parties: AuditPartyResolver<T>,
+): T[] {
   return records.filter((record) => {
     if (filters.group !== undefined && record.groupId !== filters.group) {
       return false;
     }
     if (
       filters.actor !== undefined &&
-      !matchesParty(filters.actor, record.actorId, record.actor)
+      !matchesParty(filters.actor, record.actorId, () => parties.actor(record))
     ) {
       return false;
     }
     if (
       filters.target !== undefined &&
-      !matchesParty(filters.target, record.targetUserId, record.target)
+      !matchesParty(filters.target, record.targetUserId, () => parties.target(record))
     ) {
       return false;
     }

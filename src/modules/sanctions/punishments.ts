@@ -110,9 +110,10 @@ export class PunishmentService {
   }
 
   public listByGroup(groupId: string, limit = 10): PunishmentRecord[] {
-    return this.listAll()
-      .filter((record) => record.groupId === groupId)
-      .slice(0, limit);
+    return newestFirst(
+      [...this.records.values()].filter((record) => record.groupId === groupId),
+      (record) => record.createdAt.getTime(),
+    ).slice(0, limit);
   }
 
   /**
