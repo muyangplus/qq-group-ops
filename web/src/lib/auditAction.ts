@@ -52,6 +52,8 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       "admin_api:activity_unbind": "活动解绑群",
       "admin_api:activity_export": "导出活动名单",
       export_activity_registrations: "导出活动名单",
+      poll_create: "发起群投票",
+      poll_end: "结束群投票",
     },
   },
   {

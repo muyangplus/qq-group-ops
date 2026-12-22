@@ -332,6 +332,7 @@ function opsCard(context: MenuContext): CardSpec {
       [
         cmdButton("list", "活动列表", "/activity"),
         cmdButton("pending", "待审批", "/pending"),
+        cmdButton("vote", "群投票", "/vote"),
       ],
       [menuButton("admin", "管理菜单", "admin"), backButton()],
     ],
