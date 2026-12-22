@@ -97,7 +97,8 @@ export const opsCallbacks = (ctx: OpsContext): CallbackDefinition[] => [
       if (action === "proc") {
         return processCard(ctx, userId).rich;
       }
-      return statusCard(ctx, groupId, userId, ["status", ...args]).rich;
+      // 按钮带的是内部群 id：直接当目标用，没绑过群号的群反查不出来
+      return statusCard(ctx, groupId ?? args[0], userId, ["status"]).rich;
     },
   },
   {

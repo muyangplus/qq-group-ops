@@ -30,11 +30,14 @@ export const joinCallbacks = (ctx: JoinContext): CallbackDefinition[] => [
         );
         return card.rich;
       }
-      return pendingCard(ctx, groupId, userId, [
-        "pending",
-        ...pageTargets(args),
-        `+${pageArg(args) ?? 1}`,
-      ]).rich;
+      // 按钮带的是内部群 id：直接当目标用，没绑过群号的群反查不出来
+      const [target] = pageTargets(args);
+      return pendingCard(
+        ctx,
+        groupId ?? target,
+        userId,
+        ["pending", `+${pageArg(args) ?? 1}`],
+      ).rich;
     },
   },
   {

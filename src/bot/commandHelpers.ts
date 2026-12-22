@@ -1,3 +1,4 @@
+import type { GroupLevel } from "../kernel/enums.js";
 import type { CardButton } from "./cardTemplate.js";
 import type { CardResult, CommandResult } from "./commandKit.js";
 import type { RichMessage } from "./richMessages.js";
@@ -27,6 +28,12 @@ export interface CommandHelpers {
   displayUsers(ids: readonly string[]): string;
   /** 展示用群标签（与 displayGroup 同源，便于个别卡片使用）。 */
   groupLabel(groupId: string): string;
+  /**
+   * 该用户达到某档位的全部群（私信里没写群号时用）。
+   *
+   * 来源：有授权的群 + 绑过群号的群 + 单独配过规则的群 + 有待审批申请的群。
+   */
+  manageableGroups(userId: string, level: GroupLevel): string[];
   /** 解析目标群：群号 / #群短码 / 内部 id。 */
   resolveTargetGroupId(
     groupId: string | undefined,

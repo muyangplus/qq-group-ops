@@ -24,6 +24,7 @@
 - 处罚记录与卡片改处罚（`/punish`）
 - 申诉（`/appeal`）
 - 黑名单（`/blacklist`）
+- 私信里不写群号
 - 审核日志导出（`/export audit`）
 - 新的入群申请
 - 申请队列的自动收敛
@@ -567,6 +568,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /announce show <编号>                        # 预览（含**后五次执行时间**与即将发出的内容）
 /announce send <编号>                        # 立即发一条试试（真实发送，计入每小时上限）
 /announce del <编号>                         # 删除
+/announce <群号|#群短码> <动作> …             # 私信里指定群（只管一个群时可省略）
 ```
 
 - **cron 语义**：`分 时 日 月 周`（本地时区）；`*`、`1-5`、`0-59/10`、`8,20` 都支持；
@@ -612,7 +614,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 
 ```text
 /status                       # 群内：本群运行状态 + 一行精简进程信息（审核员+）
-/status <群号|#群短码>          # 私信：查看指定群
+/status <群号|#群短码>          # 私信：查看指定群（不写群号：列出你管理的群）
 /status proc                  # 进程全套详情（仅全局超管；别名 sys / 诊断 / full）
 /restart                      # 重启机器人：打开确认卡，点确认才执行（仅全局超管）
 /stop                         # 停机 / 静默选择卡：确认停止 / 静默 1 小时 / 1 天 / 永久（仅全局超管，只在私信）
@@ -849,6 +851,21 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 - 同一处罚的同一人只保留**一条待处理申诉**，重复提交只更新理由，不会刷屏；
 - `/appeal` 不要求绑定 QQ 号，被处罚的成员可以直接申诉。
 
+## 私信里不写群号
+
+口径见 [DECISIONS.md](./DECISIONS.md) 的 **ADR-0076**。只列出你在该群达到指令门槛的群：
+
+| 你管理的群 | 查看类：`/status` `/pending` `/export` | 操作类：`/rules` `/punish` `/perm` `/sync` `/announce` |
+|---|---|---|
+| 只有一个 | 直接看那个群 | 直接对那个群执行 |
+| 多个 | 汇总卡：每个群一行摘要，点「进入N」看详情 | 选群卡：点「进入N」才执行 |
+| 没有 | 照旧提示要写群号 | 照旧提示要写群号 |
+
+- 每页 8 个群，翻页用按钮或 `+页码`（如 `/pending +2`）；`/pending` 按待审批条数从多到少排；
+- 全局超管私信裸发 `/rules` 看到的仍是**全局规则**，用卡片上的「选择群」（即 `/rules list`）进单个群；
+- `/announce` 在私信里把群写在动作前面：`/announce 654321 on 1`；管多个群又没写群号时不会执行，只提示选群；
+- 群里发指令不受影响，不写群号就是本群。
+
 ## 审核日志导出（`/export audit`）
 
 ```text
@@ -963,7 +980,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 
 - 使用者先绑定自己的 QQ 号：`/bind qq <QQ号>`
 - 在群内执行群指令前，本群要先绑定群号（由群管理员执行）：`/bind group <群号>`
-- 私信中操作某个群时，需要把该群已绑定的**群号**或 `group_openid` 写在指令里
+- 私信中操作某个群时，把该群的**群号**或 `#群短码` 写在指令里；不写时见「私信里不写群号」
 
 ### 1. 查看当前规则
 

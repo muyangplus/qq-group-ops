@@ -70,6 +70,8 @@ export function pendingCard(
   }
 
   const pageCount = Math.ceil(pending.length / PAGE_SIZE);
+  // 私信里翻页要带上群，否则会回到选群卡
+  const command = groupId ? "/pending" : `/pending ${groupLabel}`;
   const current = Math.min(Math.max(page, 1), pageCount);
   const slice = pending.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const config = ctx.configStore.get(targetGroupId);
@@ -85,8 +87,8 @@ export function pendingCard(
       pagingButtons(targetGroupId, current, pageCount),
     ],
     footer: [
-      ...(current < pageCount ? [`下一页：/pending +${current + 1}`] : []),
-      ...(current > 1 ? [`上一页：/pending +${current - 1}`] : []),
+      ...(current < pageCount ? [`下一页：${command} +${current + 1}`] : []),
+      ...(current > 1 ? [`上一页：${command} +${current - 1}`] : []),
     ],
   });
 }

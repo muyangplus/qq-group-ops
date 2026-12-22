@@ -1,3 +1,4 @@
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import { type CommandResult, normalize } from "../../bot/commandKit.js";
 import type { PermissionsContext } from "./context.js";
 import { describeLevel, PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
@@ -56,7 +57,23 @@ export function handlePermissionConfig(
 
   const action = normalize(parts[1]);
   if (!action || action === "list" || action === "列表") {
-    const targetGroupId = ctx.helpers.resolveTargetGroupId(groupId, parts[2]);
+    const scope = resolveGroupScope(ctx.helpers, {
+      groupId,
+      userId,
+      args: parts.slice(2),
+      level: PermissionLevel.SuperAdmin,
+      title: "权限配置",
+      command: "/perm list",
+      intro: () =>
+        `全局超级管理员：${ctx.helpers.displayUsers(ctx.permissions.listSuperAdmins())}\n\n请选择要查看权限的群：`,
+    });
+    if (scope.kind === "card") {
+      return scope.card;
+    }
+    const targetGroupId =
+      scope.kind === "group"
+        ? scope.groupId
+        : ctx.helpers.resolveTargetGroupId(groupId, parts[2]);
     return {
       ok: true,
       text: formatPermissionList(ctx, targetGroupId),

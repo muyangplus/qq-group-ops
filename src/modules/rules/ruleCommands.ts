@@ -1,9 +1,11 @@
 import { extractPageToken } from "../../bot/callbackData.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import {
   type CommandResult,
   isGlobalTarget,
   normalize,
 } from "../../bot/commandKit.js";
+import { PermissionLevel } from "../../kernel/enums.js";
 import type { RulesContext } from "./context.js";
 import { DEFAULT_GROUP_ID } from "./groupConfigCore.js";
 import {
@@ -12,6 +14,7 @@ import {
   type RuleEdit,
   setRule,
 } from "./ruleEdits.js";
+import { canManageGlobalRules } from "./ruleAccess.js";
 import { ruleOverridesCard, rulesCard } from "./ruleOverviewCards.js";
 import { rulesPanelCard } from "./rulePanels.js";
 
@@ -66,8 +69,48 @@ export async function handleRules(
     case "keywords":
     case "关键词":
       return handleKeywordPage(ctx, groupId, userId, parts);
+    case "list":
+    case "列表":
+      return overviewOrPicker(ctx, groupId, userId, parts, args);
     default:
-      return rulesCard(ctx, groupId, userId, parts);
+      // 超管私信裸发 `/rules` 看的是全局规则，选群走卡片上的「选择群」（`/rules list`）
+      return canManageGlobalRules(ctx, userId)
+        ? rulesCard(ctx, groupId, userId, parts)
+        : overviewOrPicker(ctx, groupId, userId, parts, parts.slice(1));
+  }
+}
+
+/** 规则概览；私信里没写群号时先选群。 */
+function overviewOrPicker(
+  ctx: RulesContext,
+  groupId: string | undefined,
+  userId: string,
+  parts: readonly string[],
+  args: readonly string[],
+): CommandResult {
+  const scope = resolveGroupScope(ctx.helpers, {
+    groupId,
+    userId,
+    args,
+    level: PermissionLevel.Moderator,
+    title: "群规则",
+    command: "/rules list",
+    intro: () => "请选择要查看或修改规则的群：",
+  });
+  switch (scope.kind) {
+    case "card":
+      return scope.card;
+    case "group":
+      return rulesCard(ctx, scope.groupId, userId, []);
+    case "none":
+      return rulesCard(
+        ctx,
+        groupId,
+        userId,
+        normalize(parts[1]) === "list" || parts[1] === "列表"
+          ? ["rules", ...args]
+          : parts,
+      );
   }
 }
 

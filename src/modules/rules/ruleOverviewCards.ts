@@ -57,14 +57,16 @@ export function rulesCard(
   notice?: string,
 ): CardResult {
   const target = parts[1];
+  // 「选择群」只在私信里有意义：群里 `/rules` 就是本群
+  const inPrivate = groupId === undefined;
   if (isGlobalTarget(target)) {
-    return globalRulesCard(ctx, userId);
+    return globalRulesCard(ctx, userId, inPrivate);
   }
   const targetGroupId = ctx.helpers.resolveTargetGroupId(groupId, target);
   if (!targetGroupId) {
     // 超管私信裸发 `/rules`：没有「本群」可言，直接给全局规则
     if (!target && canManageGlobalRules(ctx, userId)) {
-      return globalRulesCard(ctx, userId);
+      return globalRulesCard(ctx, userId, inPrivate);
     }
     return refusalCard("群规则", [
       "该指令需要在群内使用，或在私信中提供群号 / #群短码。",
@@ -153,7 +155,11 @@ function overviewRows(
  *
  * 与群规则**同一套子卡**，目标是 `DEFAULT_GROUP_ID`；只影响未单独覆盖该字段的群。
  */
-function globalRulesCard(ctx: RulesContext, userId: string): CardResult {
+function globalRulesCard(
+  ctx: RulesContext,
+  userId: string,
+  withGroupPicker: boolean,
+): CardResult {
   if (!canManageGlobalRules(ctx, userId)) {
     return globalRulesDeniedCard();
   }
@@ -174,6 +180,9 @@ function globalRulesCard(ctx: RulesContext, userId: string): CardResult {
         viewButton("refresh", "刷新", "rules", "all"),
         rulesHelpButton(),
       ],
+      withGroupPicker
+        ? [viewButton("pick-group", "选择群", "cmd", "run", "/rules list")]
+        : [],
     ],
     footer: [
       "只影响未单独覆盖该字段的群；单个群可用「恢复本页继承」回落到这里。",

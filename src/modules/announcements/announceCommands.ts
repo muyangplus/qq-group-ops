@@ -1,4 +1,5 @@
 import { PermissionLevel } from "../../kernel/enums.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import {
   type CommandResult,
   normalize,
@@ -22,6 +23,8 @@ import type { ScheduledAnnouncement } from "./scheduledAnnouncements.js";
  * - 触发幂等：同一任务同一分钟只发一次，重启不重发、错过的时间点不补发；
  * - 每次配置 / 查询都回**后五次执行时间**（确认 cron 写对没有）。
  *
+ * 私信里把群写在动作前面：`/announce <群号|#群短码> on 1`；只管一个群时可以省略。
+ *
  * 权限：本群 130；这里判一次，服务层不再判（后台写端点同样在 HTTP 层判本群 130）。
  */
 export async function handleAnnounce(
@@ -30,16 +33,84 @@ export async function handleAnnounce(
   userId: string,
   parts: readonly string[],
 ): Promise<CommandResult> {
-  const access = authorize(ctx, groupId, userId);
+  const target = locateGroup(ctx, groupId, userId, parts);
+  if (target.kind === "card") {
+    return target.card;
+  }
+  return runAnnounce(ctx, target, userId);
+}
+
+/** 目标群 + 去掉群参数之后的指令。 */
+interface AnnounceTarget {
+  readonly kind: "target";
+  readonly groupId: string | undefined;
+  readonly parts: readonly string[];
+  /** 卡片按钮用的指令前缀（私信里要带上群，否则点了找不到群）。 */
+  readonly command: string;
+}
+
+function locateGroup(
+  ctx: AnnouncementsContext,
+  groupId: string | undefined,
+  userId: string,
+  parts: readonly string[],
+): AnnounceTarget | { readonly kind: "card"; readonly card: CommandResult } {
+  if (groupId !== undefined || !ctx.scheduledAnnouncements) {
+    return { kind: "target", groupId, parts, command: "/announce" };
+  }
+  const inPrivate = (
+    target: string | undefined,
+    rest: readonly string[],
+  ): AnnounceTarget => ({
+    kind: "target",
+    groupId: target,
+    parts: rest,
+    command: target
+      ? `/announce ${ctx.helpers.displayGroup(target)}`
+      : "/announce",
+  });
+  const [name = "announce", first, ...rest] = parts;
+  const startsWithAction = isAction(normalize(first));
+  const named = startsWithAction
+    ? undefined
+    : ctx.helpers.resolveTargetGroupId(undefined, first);
+  if (named) {
+    return inPrivate(named, [name, ...rest]);
+  }
+  const scope = resolveGroupScope(ctx.helpers, {
+    groupId,
+    userId,
+    // 带动作但没写群：参数留着，只用来判断是哪个群
+    args: startsWithAction ? [] : parts.slice(1),
+    level: PermissionLevel.GroupAdmin,
+    title: "定时发言",
+    command: "/announce",
+    intro: () =>
+      startsWithAction
+        ? "你管理多个群，请先选群，或把群号写在动作前面："
+        : "请选择要配置定时发言的群：",
+  });
+  if (scope.kind === "card") {
+    return { kind: "card", card: { ...scope.card, ok: !startsWithAction } };
+  }
+  return inPrivate(scope.kind === "group" ? scope.groupId : undefined, parts);
+}
+
+async function runAnnounce(
+  ctx: AnnouncementsContext,
+  { groupId, parts, command }: AnnounceTarget,
+  userId: string,
+): Promise<CommandResult> {
+  const access = authorize(ctx, groupId, userId, command);
   if (!access.ok) {
     return access.result;
   }
   const { request } = access;
   const action = normalize(parts[1]);
-  if (action === "" || action === "list" || action === "列表") {
+  if (LIST_WORDS.has(action)) {
     return listCard(request, request.groupId);
   }
-  if (action === "add" || action === "新增" || action === "新建") {
+  if (ADD_WORDS.has(action)) {
     return addTask(request, parts);
   }
   const handler = taskAction(action);
@@ -48,6 +119,19 @@ export async function handleAnnounce(
   }
   const found = findTask(request, parts[2]);
   return found.ok ? handler(request, found, parts) : found.result;
+}
+
+const LIST_WORDS = new Set(["", "list", "列表"]);
+const ADD_WORDS = new Set(["add", "新增", "新建"]);
+
+/** 是不是动作词（空串不算）：私信里用来区分「先写群」还是「先写动作」。 */
+function isAction(word: string): boolean {
+  return (
+    word !== "" &&
+    (LIST_WORDS.has(word) ||
+      ADD_WORDS.has(word) ||
+      taskAction(word) !== undefined)
+  );
 }
 
 /** 一次已通过校验的 `/announce`：服务可用、在群里、发起人是本群群管理员。 */
@@ -78,6 +162,7 @@ function authorize(
   ctx: AnnouncementsContext,
   groupId: string | undefined,
   userId: string,
+  command: string,
 ): { ok: true; request: AnnounceRequest } | Rejected {
   const service = ctx.scheduledAnnouncements;
   if (!service) {
@@ -85,7 +170,7 @@ function authorize(
   }
   if (!groupId) {
     return reject(
-      "定时发言是**分群**的功能：请在目标群里发送 /announce（或去管理后台「定时发言」页配）。",
+      "定时发言是**分群**的功能：请在目标群里发送 /announce，私信里写成 /announce <群号|#群短码>（或去管理后台「定时发言」页配）。",
     );
   }
   if (!ctx.permissions.meetsInGroup(userId, groupId, PermissionLevel.GroupAdmin)) {
@@ -98,6 +183,7 @@ function authorize(
       groupId,
       userId,
       globalEnabled: ctx.platform?.get("scheduledAnnounceEnabled") ?? true,
+      command,
       displayGroup: (id) => ctx.helpers.displayGroup(id),
     },
   };

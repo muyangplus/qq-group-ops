@@ -1,4 +1,5 @@
 import { extractPageToken } from "../../bot/callbackData.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
 import {
   cardFromText,
   type CardResult,
@@ -7,6 +8,7 @@ import {
   normalize,
   parseDuration,
 } from "../../bot/commandKit.js";
+import { PermissionLevel } from "../../kernel/enums.js";
 import type { SanctionsContext } from "./context.js";
 import {
   adjustmentDenial,
@@ -47,10 +49,25 @@ export async function handlePunish(
   }
   const action = normalize(parts[1]);
   if (LIST_WORDS.has(action)) {
-    const targetGroupId = ctx.helpers.resolveTargetGroupId(
+    const scope = resolveGroupScope(ctx.helpers, {
       groupId,
-      groupId ? undefined : parts[2],
-    );
+      userId,
+      args: parts.slice(2),
+      level: PermissionLevel.Moderator,
+      title: "处罚记录",
+      command: "/punish list",
+      intro: () => "请选择要查看处罚记录的群：",
+    });
+    if (scope.kind === "card") {
+      return scope.card;
+    }
+    const targetGroupId =
+      scope.kind === "group"
+        ? scope.groupId
+        : ctx.helpers.resolveTargetGroupId(
+            groupId,
+            groupId ? undefined : parts[2],
+          );
     if (!targetGroupId) {
       return failure(
         `该指令需要在群内使用，或在私信中提供群号 / #群短码。\n\n${PUNISH_USAGE}`,
