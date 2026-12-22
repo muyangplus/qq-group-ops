@@ -3,9 +3,8 @@ import { getLogger } from "../../kernel/logger.js";
 import type { ActivityWaitlistEntry } from "./activityWaitlistRepository.js";
 
 /**
- * activity 的类型、常量与纯函数（从 activity.ts 拆出；主文件会原样再导出公开名字）。
+ * 活动的类型、常量与纯函数（公开名字由 activity.ts 再导出）。
  */
-
 
 export type { ActivityWaitlistEntry };
 
@@ -143,22 +142,6 @@ export interface ActivityEligibility {
   year: string;
 }
 
-/**
- * 活动模块：发布 / 报名 / 管理。
- *
- * - 活动归属一个群（`groupId`），可另外记一个展示用群号；
- * - 每个活动有随机 Base62 短码（`code`），用户用 `#A7K2Q9` 报名与管理；
- * - 报名限制：学院/年级白名单 + 黑名单（黑名单优先），年级取学号前两位 22-26；
- * - 额外字段（链接、限制）存在独立的 `activity_details` 表，老库升级无需 ALTER。
- */
-export function studentYear(studentId: string): string {
-  const trimmed = studentId.trim();
-  if (!/^\d{11}$/u.test(trimmed)) {
-    throw new ActivityRuleError("个人资料里的学号不是 11 位，请用 /profile set id 重新填写");
-  }
-  return trimmed.slice(0, 2);
-}
-
 export function detailsOf(activity: Activity): ActivityDetails {
   return {
     activityId: activity.activityId,
@@ -248,30 +231,109 @@ export function applySettings(activity: Activity, bucket: ReadonlyMap<string, st
   };
 }
 
-/** 活动扩展设置的持久化载荷。 */
-export function settingsOf(activity: Activity): {
-  mentionAll: boolean;
-  notifyCreator: boolean;
-  waitlistPromotion: WaitlistPromotionMode;
-  heldSlots: number;
-  closeAt?: string;
-  remindAt?: string;
-} {
-  return {
-    mentionAll: activity.mentionAll,
-    notifyCreator: activity.notifyCreator,
-    waitlistPromotion: activity.waitlistPromotion,
-    heldSlots: activity.heldSlots,
-    ...(activity.closeAt !== undefined
-      ? { closeAt: activity.closeAt.toISOString() }
-      : {}),
-    ...(activity.remindAt !== undefined
-      ? { remindAt: activity.remindAt.toISOString() }
-      : {}),
-  };
+/**
+ * 活动扩展设置的 KV 行（写库顺序即此顺序）；值为 `undefined` 表示删掉该行。
+ */
+export function settingEntries(
+  activity: Activity,
+): [key: string, value: string | undefined][] {
+  return [
+    [ACTIVITY_SETTING_KEYS.mentionAll, String(activity.mentionAll)],
+    [ACTIVITY_SETTING_KEYS.notifyCreator, String(activity.notifyCreator)],
+    [ACTIVITY_SETTING_KEYS.waitlistPromotion, activity.waitlistPromotion],
+    [ACTIVITY_SETTING_KEYS.closeAt, activity.closeAt?.toISOString()],
+    [
+      ACTIVITY_SETTING_KEYS.heldSlots,
+      activity.heldSlots > 0 ? String(activity.heldSlots) : undefined,
+    ],
+    [ACTIVITY_SETTING_KEYS.remindAt, activity.remindAt?.toISOString()],
+  ];
 }
 
-export function normalizeList(values: readonly string[]): string[] {
+/** 学院 / 年级限制的种类与名单方向（白名单 / 黑名单）。 */
+export type RuleKind = "college" | "year";
+export type RuleMode = "allow" | "deny";
+
+const RULE_FIELDS = {
+  college: { allow: "allowColleges", deny: "denyColleges" },
+  year: { allow: "allowYears", deny: "denyYears" },
+} as const;
+
+/** 某类限制对应的活动字段名。 */
+export function ruleField(
+  kind: RuleKind,
+  mode: RuleMode,
+): "allowColleges" | "denyColleges" | "allowYears" | "denyYears" {
+  return RULE_FIELDS[kind][mode];
+}
+
+/** 标题去空白；空标题抛错。 */
+export function requireTitle(raw: string): string {
+  const title = raw.trim();
+  if (title.length === 0) {
+    throw new Error("activity title must not be empty");
+  }
+  return title;
+}
+
+/** 名额必须为正数；`undefined` = 不限。 */
+export function assertCapacity(capacity: number | undefined): void {
+  if (capacity !== undefined && capacity <= 0) {
+    throw new Error("activity capacity must be positive");
+  }
+}
+
+/** 套用修改，返回新的活动对象；值不合法时抛错。 */
+export function applyPatch(activity: Activity, patch: UpdateActivityInput): Activity {
+  const next = cloneActivity(activity);
+  if (patch.title !== undefined) {
+    next.title = requireTitle(patch.title);
+  }
+  if (patch.description !== undefined) {
+    next.description = patch.description.trim();
+  }
+  if (patch.groupNumber !== undefined) {
+    next.groupNumber = patch.groupNumber.trim();
+  }
+  if (patch.links !== undefined) {
+    next.links = [...patch.links];
+  }
+  for (const field of ["allowColleges", "denyColleges", "allowYears", "denyYears"] as const) {
+    const values = patch[field];
+    if (values !== undefined) {
+      next[field] = normalizeList(values);
+    }
+  }
+  next.mentionAll = patch.mentionAll ?? next.mentionAll;
+  next.notifyCreator = patch.notifyCreator ?? next.notifyCreator;
+  next.waitlistPromotion = patch.waitlistPromotion ?? next.waitlistPromotion;
+  // 下面三项可以被清掉：键存在且值为 `undefined` = 清除（名额 = 不限），键不存在 = 不改
+  if ("capacity" in patch) {
+    assertCapacity(patch.capacity);
+    assignOrClear(next, "capacity", patch.capacity);
+  }
+  if ("closeAt" in patch) {
+    assignOrClear(next, "closeAt", patch.closeAt);
+  }
+  if ("remindAt" in patch) {
+    assignOrClear(next, "remindAt", patch.remindAt);
+  }
+  return next;
+}
+
+function assignOrClear<K extends "capacity" | "closeAt" | "remindAt">(
+  activity: Activity,
+  key: K,
+  value: Activity[K] | undefined,
+): void {
+  if (value === undefined) {
+    delete activity[key];
+  } else {
+    activity[key] = value;
+  }
+}
+
+function normalizeList(values: readonly string[]): string[] {
   const result: string[] = [];
   for (const value of values) {
     const trimmed = value.trim();
@@ -280,12 +342,4 @@ export function normalizeList(values: readonly string[]): string[] {
     }
   }
   return result;
-}
-
-/** 学院匹配：完全相等或互为子串（允许「环境」匹配「环境科学与工程学院」）。 */
-export function matchesCollege(list: readonly string[], college: string): boolean {
-  return list.some(
-    (value) =>
-      value === college || college.includes(value) || value.includes(college),
-  );
 }

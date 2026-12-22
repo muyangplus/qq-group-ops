@@ -1,7 +1,8 @@
 import type { AppealRecord } from "./appealRepository.js";
+import { AppealRotation } from "./appealRotation.js";
 import type { PunishmentRecord } from "./punishmentRepository.js";
 import { getLogger } from "../../kernel/logger.js";
-import { valueOf, type Provider } from "../../kernel/provider.js";
+import type { Provider } from "../../kernel/provider.js";
 import { PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import {
@@ -17,11 +18,6 @@ import type { PermissionService } from "../permissions/permissions.js";
 import { emptySummary, type PushSummary } from "../notifications/pushService.js";
 
 const log = getLogger("moderation-notifier");
-
-/** 没有可推送对象时的空汇总。 */
-function emptyPushSummary(): PushSummary {
-  return emptySummary(0);
-}
 
 export interface ModerationNotifierOptions {
   notifications: NotificationService;
@@ -46,24 +42,14 @@ export interface ModerationNotifierOptions {
   now?: (() => number) | undefined;
 }
 
-/** 申诉当前「值班」的审核员与超时时间。 */
-interface AppealAssignment {
-  holderId: string;
-  /** 已经轮到第几个人（1 = 第一位；每转派一次 +1）。 */
-  attempt: number;
-  assignedAt: number;
-}
-
 /**
  * 处罚 / 申诉的私信推送（§B7 / §B8）。
  *
  * - **处罚通知**：推给 `notifications.subscribersFor(groupId, "punish")` 的全部订阅者
  *   （订阅是本人主动行为，一条处罚只推一次）；每张卡片按接收者渲染，因此「拉黑全局」
- *   只出现在全局超管的卡上，按钮也带 `specifyUserIds` 只允许本人点击。
- * - **申诉通知**：§B8 真机反馈「同时通知所有人会打扰大家、一个人处理了别人也不知道」，
- *   改成**值班轮转单人**：按订阅顺序只推给**一个**审核员，超过 `appealHoldMs` 未处理
- *   自动转给下一位（见 `forwardAppealIfStale`）；处理完成后由 `notifyAppealHandled`
- *   把结果同步给其余订阅者。
+ *   只出现在全局超管的卡上；点击权限由服务端校验。
+ * - **申诉通知**：管理员全部通知，审核员轮单（派给谁由 `AppealRotation` 决定）；
+ *   处理完成后由 `notifyAppealHandled` 把结果同步给收到过的人。
  */
 export class ModerationNotifier {
   private readonly notifications: NotificationService;
@@ -72,12 +58,8 @@ export class ModerationNotifier {
   private readonly userLabel: (userId: string) => string;
   /** 只给短码的标签（申诉人卡片上的处理人）。 */
   private readonly userShortLabel: (userId: string) => string;
-  private readonly appealHoldMs: Provider<number>;
   private readonly now: () => number;
-  /** 申诉 → 当前值班人（内存态；重启后由值班轮转服务重新从第一人开始派发）。 */
-  private readonly assignments = new Map<string, AppealAssignment>();
-  /** 每个群的下一个值班起点（让多条申诉轮流落在不同人身上）。 */
-  private readonly groupCursor = new Map<string, number>();
+  private readonly rotation: AppealRotation;
 
   public constructor(options: ModerationNotifierOptions) {
     this.notifications = options.notifications;
@@ -85,8 +67,8 @@ export class ModerationNotifier {
     this.groupLabel = options.groupLabel ?? ((groupId) => groupId);
     this.userLabel = options.userLabel ?? ((userId) => userId);
     this.userShortLabel = options.userShortLabel ?? this.userLabel;
-    this.appealHoldMs = options.appealHoldMs ?? 0;
     this.now = options.now ?? Date.now;
+    this.rotation = new AppealRotation(options.appealHoldMs ?? 0, this.now);
   }
 
   /**
@@ -122,90 +104,65 @@ export class ModerationNotifier {
     punishment: PunishmentRecord,
   ): Promise<PushSummary> {
     const audience = this.appealAudience(appeal.groupId);
-    const moderator = this.nextModerator(
+    const assignment = this.rotation.assignFirst(
       appeal.groupId,
       appeal.appealId,
       audience.moderators,
-      1,
     );
     const recipients = [
       ...audience.admins,
-      ...(moderator ? [moderator.holderId] : []),
+      ...(assignment ? [assignment.holderId] : []),
     ];
     if (recipients.length === 0) {
       log.warn("no reviewer available for appeal", {
         appealId: appeal.appealId,
         groupId: appeal.groupId,
       });
-      return emptyPushSummary();
+      return emptySummary(0);
     }
     return this.deliverAppeal(appeal, punishment, recipients, 1);
   }
 
   /**
-   * 值班超时转派：把超过 `appealHoldMs` 仍未处理的申诉转给**下一位审核员**。
-   *
-   * 由 [`AppealWatcher`](./appealWatcher.ts) 周期调用；返回是否发生了转派。
-   * 没有值班记录（例如进程刚重启）时重新从第一位审核员开始派发 ——
-   * 去重键保证不会重复打扰同一位。
+   * 值班超时转派，返回是否发生了转派。由 [`AppealWatcher`](./appealWatcher.ts) 周期调用。
    */
   public async forwardAppealIfStale(
     appeal: AppealRecord,
     punishment: PunishmentRecord,
   ): Promise<boolean> {
-    if (valueOf(this.appealHoldMs) <= 0) {
-      return false;
-    }
-    const audience = this.appealAudience(appeal.groupId);
-    if (audience.moderators.length === 0) {
-      // 没有审核员可轮：管理员已经收到过，不再转派
-      return false;
-    }
-    const current = this.assignments.get(appeal.appealId);
-    if (!current) {
-      // 重启后内存态为空：重新派给第一位审核员（`attempt:1` 的旧投递会被去重拦下）
-      const first = this.nextModerator(
-        appeal.groupId,
-        appeal.appealId,
-        audience.moderators,
-        1,
-      );
-      return first !== undefined;
-    }
-    if (this.now() - current.assignedAt < valueOf(this.appealHoldMs)) {
-      return false;
-    }
-    const nextAttempt = current.attempt + 1;
-    const next = this.nextModerator(
+    const { moderators } = this.appealAudience(appeal.groupId);
+    const forward = this.rotation.forwardIfStale(
       appeal.groupId,
       appeal.appealId,
-      audience.moderators,
-      nextAttempt,
+      moderators,
     );
-    if (!next) {
-      // 所有审核员都轮过一遍了：不再无限转派，等有人处理
-      log.warn("appeal forwarded to every moderator", {
-        appealId: appeal.appealId,
-        attempts: current.attempt,
-      });
-      this.assignments.set(appeal.appealId, {
-        ...current,
-        assignedAt: this.now(),
-      });
-      return false;
+    switch (forward.kind) {
+      case "none":
+        return false;
+      case "restarted":
+        return true;
+      case "exhausted":
+        log.warn("appeal forwarded to every moderator", {
+          appealId: appeal.appealId,
+          attempts: forward.attempts,
+        });
+        return false;
+      case "forwarded": {
+        const { holderId, attempt } = forward.assignment;
+        await this.deliverAppeal(appeal, punishment, [holderId], attempt);
+        return true;
+      }
     }
-    await this.deliverAppeal(appeal, punishment, [next.holderId], nextAttempt);
-    return true;
   }
 
   /** 当前轮到的审核员（测试与排查用）。 */
   public appealHolder(appealId: string): string | undefined {
-    return this.assignments.get(appealId)?.holderId;
+    return this.rotation.holderOf(appealId);
   }
 
-  /** 清掉已处理申诉的值班记录（避免内存无限增长）。 */
+  /** 清掉已处理申诉的值班记录。 */
   public releaseAppeal(appealId: string): void {
-    this.assignments.delete(appealId);
+    this.rotation.release(appealId);
   }
 
   /**
@@ -222,7 +179,7 @@ export class ModerationNotifier {
     reviewerId: string,
   ): Promise<PushSummary> {
     const audience = this.appealAudience(appeal.groupId);
-    const holder = this.assignments.get(appeal.appealId)?.holderId;
+    const holder = this.rotation.holderOf(appeal.appealId);
     this.releaseAppeal(appeal.appealId);
     const recipients = [
       ...new Set(
@@ -236,7 +193,7 @@ export class ModerationNotifier {
         appealId: appeal.appealId,
         groupId: appeal.groupId,
       });
-      return emptyPushSummary();
+      return emptySummary(0);
     }
     return this.notifications.pushToSubscribers({
       groupId: appeal.groupId,
@@ -309,43 +266,6 @@ export class ModerationNotifier {
     return { admins, moderators };
   }
 
-  /**
-   * 选出本次值班的审核员。
-   *
-   * - 第 1 次（`attempt === 1`）：按**群内游标**取一位，游标前进 —— 所以连续几条申诉会落到不同人；
-   * - 转派（`attempt > 1`）：从当前值班人的**下一位**继续；轮完一圈返回 `undefined`，不再无限转派。
-   */
-  private nextModerator(
-    groupId: string,
-    appealId: string,
-    moderators: readonly string[],
-    attempt: number,
-  ): AppealAssignment | undefined {
-    if (moderators.length === 0) {
-      return undefined;
-    }
-    let index: number;
-    if (attempt <= 1) {
-      const cursor = this.groupCursor.get(groupId) ?? 0;
-      this.groupCursor.set(groupId, cursor + 1);
-      index = cursor % moderators.length;
-    } else {
-      const current = this.assignments.get(appealId);
-      const start = current ? moderators.indexOf(current.holderId) : -1;
-      index = start >= 0 ? start + 1 : 0;
-    }
-    if (index >= moderators.length) {
-      return undefined;
-    }
-    const assignment: AppealAssignment = {
-      holderId: moderators[index]!,
-      attempt,
-      assignedAt: this.now(),
-    };
-    this.assignments.set(appealId, assignment);
-    return assignment;
-  }
-
   private async deliverAppeal(
     appeal: AppealRecord,
     punishment: PunishmentRecord,
@@ -388,7 +308,6 @@ export class ModerationNotifier {
       actions: record.actions,
       detail: record.detail,
       createdAt: record.createdAt,
-      recipientId,
       withButtons: this.keyboardAvailable,
       canBlacklistGlobal: this.permissions.meetsGlobal(
         recipientId,
@@ -411,7 +330,6 @@ export class ModerationNotifier {
       messageExcerpt: punishment.messageExcerpt,
       actions: punishment.actions,
       createdAt: appeal.createdAt,
-      recipientId,
       withButtons: this.keyboardAvailable,
       canBlacklistGlobal: this.permissions.meetsGlobal(
         recipientId,
@@ -421,15 +339,11 @@ export class ModerationNotifier {
   }
 
   /** 申诉引导卡（点群内「我要申诉」按钮后私信给当事人）。 */
-  public appealGuide(
-    punishment: PunishmentRecord,
-    recipientId: string,
-  ): RichMessage {
+  public appealGuide(punishment: PunishmentRecord): RichMessage {
     return buildAppealGuideCard({
       recordId: punishment.recordId,
       groupLabel: this.groupLabel(punishment.groupId),
       messageExcerpt: punishment.messageExcerpt,
-      recipientId,
       withButtons: this.keyboardAvailable,
     });
   }
@@ -446,7 +360,6 @@ export class ModerationNotifier {
       groupLabel: this.groupLabel(appeal.groupId),
       messageExcerpt: punishment.messageExcerpt,
       updated,
-      recipientId: appeal.userId,
       withButtons: this.keyboardAvailable,
     });
   }

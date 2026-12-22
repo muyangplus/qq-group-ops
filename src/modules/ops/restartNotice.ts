@@ -3,8 +3,8 @@ import { dirname } from "node:path";
 
 import { getLogger } from "../../kernel/logger.js";
 import { formatDisplayTime } from "../../kernel/timeFormat.js";
-import { encodeCallback } from "../../bot/callbackData.js";
-import { renderCard, type CardButton } from "../../bot/cardTemplate.js";
+import { viewButton } from "../../bot/commandKit.js";
+import { renderCard } from "../../bot/cardTemplate.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 
 const log = getLogger("restart-notice");
@@ -165,14 +165,14 @@ export function preflightFailedCard(input: {
     lines,
     rows: [
       [
-        callbackButton("retry", "重新检查并重启", encodeCallback("restart", "go")),
-        callbackButton("report", "自检结果", encodeCallback("restart", "detail")),
+        viewButton("retry", "重新检查并重启", "restart", "go"),
+        viewButton("report", "自检结果", "restart", "detail"),
       ],
       [
-        callbackButton("force", "强制重启", encodeCallback("restart", "force")),
-        callbackButton("again", "再次检查", encodeCallback("restart", "again")),
+        viewButton("force", "强制重启", "restart", "force"),
+        viewButton("again", "再次检查", "restart", "again"),
       ],
-      [callbackButton("proc", "看看进程状态", encodeCallback("status", "proc"))],
+      [viewButton("proc", "看看进程状态", "status", "proc")],
     ],
   });
 }
@@ -191,15 +191,6 @@ export function inlineSummary(
   return text.length > max
     ? `${text.slice(0, max)}…（完整内容点「自检结果」）`
     : text;
-}
-
-/** 本地小工具：避免服务层依赖命令层（与 `deployWatcher.ts` 同样的做法）。 */
-function callbackButton(
-  id: string,
-  label: string,
-  callbackData: string,
-): CardButton {
-  return { id, label, callbackData };
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
+import type { CardResult } from "../../bot/commandKit.js";
 import type { RulesContext } from "./context.js";
 import {
   clearKeywordsCard,
@@ -9,14 +10,137 @@ import {
   resetAllRulesCard,
   resetRulePageCard,
   rosterToggleCard,
-  ruleOverridesCard,
-  rulesCard,
-  rulesPanelCard,
   toggleRulesCard,
-} from "./ruleCommands.js";
+} from "./ruleActions.js";
+import type { RosterMode } from "./ruleFields.js";
+import { ruleOverridesCard, rulesCard } from "./ruleOverviewCards.js";
+import { rulesPanelCard } from "./rulePanels.js";
+
+/** 点按钮的人与所在群（私信时 `groupId` 为空）。 */
+interface Actor {
+  readonly userId: string;
+  readonly groupId: string | undefined;
+}
+
+type ActionHandler = (
+  ctx: RulesContext,
+  args: readonly string[],
+  actor: Actor,
+) => CardResult | Promise<CardResult> | undefined;
+
+const pageOf = (raw: string | undefined): number =>
+  Number.parseInt(raw ?? "1", 10) || 1;
+
+const modeOf = (raw: string | undefined): RosterMode =>
+  raw === "deny" ? "deny" : "allow";
+
+const openPanel: ActionHandler = (ctx, args, { userId }) => {
+  const [target, panel, page, mode] = args;
+  return target && panel
+    ? rulesPanelCard(
+        ctx,
+        panel,
+        target,
+        userId,
+        undefined,
+        pageOf(page),
+        modeOf(mode),
+      )
+    : undefined;
+};
+
+/** 动作 → 处理函数；必填参数缺失时返回 `undefined`（不产生消息）。 */
+const ACTIONS: ReadonlyMap<string, ActionHandler> = new Map<
+  string,
+  ActionHandler
+>([
+  ["panel", openPanel],
+  ["panelPage", openPanel],
+  ["all", (ctx, _args, { userId, groupId }) =>
+    rulesCard(ctx, groupId, userId, ["rules", "all"])],
+  ["overrides", (ctx, [page], { userId }) =>
+    ruleOverridesCard(ctx, userId, pageOf(page))],
+  ["keywords", (ctx, [target, page], { userId, groupId }) =>
+    target
+      ? keywordListCard(ctx, target, userId, pageOf(page), groupId)
+      : undefined],
+  ["toggle", (ctx, args, { userId, groupId }) => {
+    const [target, field, value, panel, page, mode] = args;
+    return target && field && value
+      ? toggleRulesCard(
+          ctx,
+          target,
+          field,
+          value,
+          userId,
+          panel,
+          groupId,
+          pageOf(page),
+          modeOf(mode),
+        )
+      : undefined;
+  }],
+  ["punishToggle", (ctx, [target, key], { userId, groupId }) =>
+    target && key
+      ? punishToggleCard(ctx, target, key, userId, groupId)
+      : undefined],
+  ["rosterToggle", (ctx, args, { userId, groupId }) => {
+    const [target, field, mode, option, page] = args;
+    return target && field && option
+      ? rosterToggleCard(
+          ctx,
+          target,
+          field,
+          modeOf(mode),
+          option,
+          userId,
+          groupId,
+          pageOf(page),
+        )
+      : undefined;
+  }],
+  ["delKeyword", (ctx, [target, serial, page], { userId, groupId }) =>
+    target
+      ? delKeywordCard(
+          ctx,
+          target,
+          Number.parseInt(serial ?? "0", 10),
+          pageOf(page),
+          userId,
+          groupId,
+        )
+      : undefined],
+  ["clearKeyword", (ctx, [target], { userId, groupId }) =>
+    target ? clearKeywordsCard(ctx, target, userId, groupId) : undefined],
+  ["clearList", (ctx, [target, field], { userId, groupId }) =>
+    target && field
+      ? clearRuleListCard(ctx, target, field, userId, groupId)
+      : undefined],
+  ["resetPage", (ctx, args, { userId, groupId }) => {
+    const [target, panel, fields, page, mode] = args;
+    return target && panel && fields
+      ? resetRulePageCard(
+          ctx,
+          target,
+          panel,
+          fields,
+          userId,
+          groupId,
+          pageOf(page),
+          modeOf(mode),
+        )
+      : undefined;
+  }],
+  ["resetAll", (ctx, [target], { userId, groupId }) =>
+    target ? resetAllRulesCard(ctx, target, userId, groupId) : undefined],
+]);
+
+/** 其余动作（`view` 与旧按钮）都打开规则概览。 */
+const openOverview: ActionHandler = (ctx, args, { userId, groupId }) =>
+  rulesCard(ctx, groupId, userId, ["rules", ...args]);
 
 /**
- * 按钮回调（`cb:<namespace>:<action>[:args]`）。
+ * 按钮回调（`cb:rules:<action>[:args]`）。
  *
  * 每个被调用的卡片函数都会**重新做权限校验**，不能信按钮（见 docs/CARD-STANDARD.md §5）。
  */
@@ -25,157 +149,8 @@ export const rulesCallbacks = (ctx: RulesContext): CallbackDefinition[] => [
     namespace: "rules",
     health: "config",
     render: async ({ action, args, userId, groupId }) => {
-      // 所有规则回调都在这里重新做权限校验（见 docs/CARD-STANDARD.md §5）：
-      // `toggle` / `resetPage` / `resetAll` / `delKeyword` / `clearKeyword` / `rosterToggle`
-      // 需要群管理员（或超管），`panel` / `all` / `overrides` 至少需要审核员（查看）；
-      // 具体校验在对应方法内部完成，越权返回「权限不足」卡片。
-      if (action === "toggle") {
-        const [targetGroupId, field, value, panel, page, mode] = args;
-        if (!targetGroupId || !field || !value) {
-          return undefined;
-        }
-        const card = await toggleRulesCard(
-          ctx,
-          targetGroupId,
-          field,
-          value,
-          userId,
-          panel,
-          groupId,
-          Number.parseInt(page ?? "1", 10) || 1,
-          mode === "deny" ? "deny" : "allow",
-        );
-        return card.rich;
-      }
-      if (action === "punishToggle") {
-        const [targetGroupId, key] = args;
-        if (!targetGroupId || !key) {
-          return undefined;
-        }
-        return punishToggleCard(ctx, targetGroupId, key, userId, groupId).rich;
-      }
-      if (action === "keywords") {
-        // 词表走私信：群内明文列出违规词会被平台判「消息内容违规」
-        const [targetGroupId, page] = args;
-        if (!targetGroupId) {
-          return undefined;
-        }
-        const card = await keywordListCard(
-          ctx,
-          targetGroupId,
-          userId,
-          Number.parseInt(page ?? "1", 10) || 1,
-          groupId,
-        );
-        return card.rich;
-      }
-      if (action === "panel") {
-        const [targetGroupId, panel, page, mode] = args;
-        if (!targetGroupId || !panel) {
-          return undefined;
-        }
-        return rulesPanelCard(
-          ctx,
-          panel,
-          targetGroupId,
-          userId,
-          undefined,
-          Number.parseInt(page ?? "1", 10) || 1,
-          mode === "deny" ? "deny" : "allow",
-        ).rich;
-      }
-      if (action === "panelPage") {
-        const [targetGroupId, panel, page, mode] = args;
-        if (!targetGroupId || !panel) {
-          return undefined;
-        }
-        return rulesPanelCard(
-          ctx,
-          panel,
-          targetGroupId,
-          userId,
-          undefined,
-          Number.parseInt(page ?? "1", 10) || 1,
-          mode === "deny" ? "deny" : "allow",
-        ).rich;
-      }
-      if (action === "delKeyword") {
-        const [targetGroupId, serial, page] = args;
-        if (!targetGroupId) {
-          return undefined;
-        }
-        return delKeywordCard(
-          ctx,
-          targetGroupId,
-          Number.parseInt(serial ?? "0", 10),
-          Number.parseInt(page ?? "1", 10) || 1,
-          userId,
-          groupId,
-        ).rich;
-      }
-      if (action === "clearList") {
-        const [targetGroupId, field] = args;
-        if (!targetGroupId || !field) {
-          return undefined;
-        }
-        return clearRuleListCard(ctx, targetGroupId, field, userId, groupId)
-          .rich;
-      }
-      if (action === "clearKeyword") {
-        const [targetGroupId] = args;
-        if (!targetGroupId) {
-          return undefined;
-        }
-        return clearKeywordsCard(ctx, targetGroupId, userId, groupId).rich;
-      }
-      if (action === "resetPage") {
-        const [targetGroupId, panel, fields, page, mode] = args;
-        if (!targetGroupId || !panel || !fields) {
-          return undefined;
-        }
-        return resetRulePageCard(
-          ctx,
-          targetGroupId,
-          panel,
-          fields,
-          userId,
-          groupId,
-          Number.parseInt(page ?? "1", 10) || 1,
-          mode === "deny" ? "deny" : "allow",
-        ).rich;
-      }
-      if (action === "resetAll") {
-        const [targetGroupId] = args;
-        if (!targetGroupId) {
-          return undefined;
-        }
-        return resetAllRulesCard(ctx, targetGroupId, userId, groupId).rich;
-      }
-      if (action === "rosterToggle") {
-        const [targetGroupId, field, mode, option, page] = args;
-        if (!targetGroupId || !field || !option) {
-          return undefined;
-        }
-        return rosterToggleCard(
-          ctx,
-          targetGroupId,
-          field,
-          mode === "deny" ? "deny" : "allow",
-          option,
-          userId,
-          groupId,
-          Number.parseInt(page ?? "1", 10) || 1,
-        ).rich;
-      }
-      if (action === "overrides") {
-        return ruleOverridesCard(
-          ctx,
-          userId,
-          Number.parseInt(args[0] ?? "1", 10) || 1,
-        ).rich;
-      }
-      const parts = action === "all" ? ["rules", "all"] : ["rules", ...args];
-      return rulesCard(ctx, groupId, userId, parts).rich;
+      const handler = ACTIONS.get(action) ?? openOverview;
+      return (await handler(ctx, args, { userId, groupId }))?.rich;
     },
   },
 ];

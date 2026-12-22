@@ -1,0 +1,95 @@
+import type { EffectiveGroupConfig } from "./groupConfigCore.js";
+import { describePunishActions } from "./groupConfigCore.js";
+import { RULE_KEYWORD_MAX_LENGTH } from "./ruleFields.js";
+
+/** `/rules` 的用法说明、拒绝文案与「当前生效配置」的纯文本渲染。 */
+
+const RULE_FIELDS_HELP = [
+  "  keywords 广告,刷屏 / keywords clear",
+  "  warning <文案> / warning clear",
+  "  muteDuration <秒>",
+  "  wordFilter on|off",
+  "  joinAudit on|off",
+  "  autoApprove on|off",
+  "  export on|off",
+  "  enabled on|off",
+  "  punish 警告,撤回,禁言                  违规处理（**多选**；none = 全关；不自动踢人）",
+  "  joinDecision manual|auto_approve|approve_on_match|reject_on_match|reject_on_mismatch",
+  "  joinRequireClass on|off               入群答案必须包含班级库中的班级",
+  "  joinRequireName on|off                入群答案必须包含姓名",
+  "  joinAnswerPattern <正则> / clear      入群答案必须匹配的额外正则",
+  "  joinReviewOpinion on|off              人工审核时是否给出审核意见",
+  "  notifyAutoApproved on|off             机器人自动通过/拒绝的申请是否也推送给审核员",
+  "  welcome on|off                        新成员加入时是否在群内 @ 他并发出欢迎卡",
+  "  welcomeMessage <文案>                 欢迎语；用 {成员} 代表 @ 该成员（清空 = 恢复默认）",
+  "  allowColleges / denyColleges <学院列表>   学院白/黑名单（clear 清空）",
+  "  allowYears / denyYears <年级列表>     年级白/黑名单（22/23/…，clear 清空）",
+  "  rawMessageRetentionDays <天数>        原始消息保留天数（0 = 不保留，clear 归零）",
+];
+
+export const RULES_SET_USAGE = [
+  "用法：/rules set <字段> <值>",
+  "字段：",
+  ...RULE_FIELDS_HELP,
+  "私信中使用：/rules set <group_openid> <字段> <值>",
+].join("\n");
+
+/** `/rules add` 的用法（关键词 / 正则 / 白名单逐条增删，§C）。 */
+export const RULES_ADD_USAGE = [
+  "用法：/rules add keyword <词>",
+  "      /rules add regex <正则>          消息侧正则（§B1，命中与关键词同一条处罚管道）",
+  "      /rules add whitelist <QQ号|#短码|userId>   用户白名单（豁免关键词 / 正则判断）",
+  "私信：/rules add <群号|#群短码> <keyword|regex|whitelist> <值>",
+  "全局：/rules add all <字段> <值>（仅超管）",
+  `关键词会 trim、去重、按字典序保存，单条不超过 ${RULE_KEYWORD_MAX_LENGTH} 字；`,
+  "正则会校验合法性、单条不超过 200 字；白名单按用户解析成内部 id。",
+].join("\n");
+
+export const RULES_DEL_USAGE = [
+  "用法：/rules del keyword <词>",
+  "      /rules del regex <序号|正则>     删除一条正则（序号见规则子卡）",
+  "      /rules del whitelist <QQ号|#短码|userId>   移出用户白名单",
+  "私信：/rules del <群号|#群短码> <keyword|regex|whitelist> <值>",
+  "全局：/rules del all <字段> <值>（仅超管）",
+].join("\n");
+
+export const GLOBAL_RULES_SET_USAGE = [
+  "用法：/rules set all <字段> <值>（仅超级管理员）",
+  "字段：",
+  ...RULE_FIELDS_HELP,
+].join("\n");
+
+export const GLOBAL_RULES_DENIED =
+  "权限不足：全局规则仅超级管理员可以查看与修改。";
+
+const joinOr = (items: readonly string[], empty: string): string =>
+  items.length > 0 ? items.join("、") : empty;
+
+export function formatEffectiveConfig(
+  config: EffectiveGroupConfig,
+  header: string,
+): string {
+  const pattern = config.joinAnswerPattern
+    ? ` · 正则 /${config.joinAnswerPattern}/`
+    : "";
+  return [
+    header,
+    `启用：${config.enabled}`,
+    `关键词过滤：${config.wordFilterEnabled}`,
+    `关键词：${joinOr(config.keywords, "（未配置）")}`,
+    `违规处理：${describePunishActions(config.punishActions)}`,
+    `入群审核：${config.joinAuditEnabled}`,
+    `入群决策：${config.joinDecision}`,
+    `入群要求：班级 ${config.joinRequireClass} · 姓名 ${config.joinRequireName}${pattern}`,
+    `审核意见：${config.joinReviewOpinion}`,
+    `自动通过：${config.autoApproveJoin}`,
+    `自动处理也通知：${config.notifyAutoApproved}`,
+    `导出功能：${config.exportEnabled}`,
+    `警告文案：${config.warningMessage}`,
+    `禁言时长：${config.muteDurationSeconds} 秒`,
+    `允许学院：${joinOr(config.allowColleges, "（不限）")}`,
+    `禁止学院：${joinOr(config.denyColleges, "（无）")}`,
+    `允许年级：${joinOr(config.allowYears, "（不限）")}`,
+    `禁止年级：${joinOr(config.denyYears, "（无）")}`,
+  ].join("\n");
+}
