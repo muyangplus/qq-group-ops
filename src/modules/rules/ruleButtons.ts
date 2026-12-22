@@ -3,6 +3,7 @@ import type { CardButton } from "../../bot/cardTemplate.js";
 import { viewButton, viewButtonWithOptions } from "../../bot/commandKit.js";
 import type { KeyboardModal } from "../../infra/qq/qqOfficial.js";
 import {
+  ROSTER_FIELDS,
   RULE_PANEL_FIELDS,
   type RosterMode,
   type RuleField,
@@ -84,9 +85,47 @@ export function ruleChoiceButton(
 }
 
 /**
+ * 名单子卡的学院 / 年级按钮：点一下切换选中，其余已选项不变。
+ *
+ * 学院独占一行，用 `● ` 标已选；年级 5 个一行，加 `● ` 会超过一行 12 字，只用高亮（正文会列出已选）。
+ */
+export function rosterChoiceButton(
+  groupId: string,
+  {
+    kind,
+    value,
+    selected,
+    mode,
+    page,
+  }: {
+    kind: "college" | "year";
+    value: string;
+    selected: boolean;
+    mode: RosterMode;
+    page: number;
+  },
+): CardButton {
+  return highlight(
+    viewButton(
+      `${kind}-${value}`,
+      `${selected && kind === "college" ? "● " : ""}${value}`,
+      "rules",
+      "rosterToggle",
+      groupId,
+      ROSTER_FIELDS[mode][kind],
+      mode,
+      value,
+      page,
+    ),
+    selected,
+  );
+}
+
+/**
  * 名单子卡的白/黑名单切换按钮：用 `panelPage` 打开同一子卡的另一个模式。
  *
  * 不能用 `toggle`——那是「设置某字段」的回调，`/rules set` 里没有 `rosterMode` 字段。
+ * 与翻页按钮同一行（3+3+3+3 = 12 字），所以只用高亮、不加 `● `。
  */
 export function rosterModeButton(
   groupId: string,
@@ -96,7 +135,7 @@ export function rosterModeButton(
   return highlight(
     viewButton(
       `roster-${mode}`,
-      `${selected ? "● " : ""}${mode === "allow" ? "白名单" : "黑名单"}`,
+      mode === "allow" ? "白名单" : "黑名单",
       "rules",
       "panelPage",
       groupId,

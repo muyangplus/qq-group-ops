@@ -13,8 +13,8 @@ export const RULE_LIST_MAX_COUNT = 50;
 /** 关键词子卡每页条数（每行一个关键词 + 删除按钮，受 5 行键盘上限约束）。 */
 export const RULE_KEYWORD_PAGE_SIZE = 3;
 
-/** 学院点选每页条数（一行一个学院名，留出行给模式切换与翻页）。 */
-export const RULE_COLLEGE_PAGE_SIZE = 4;
+/** 学院点选每页条数：一行一个学院名，另外 3 行是模式 + 翻页、年级、恢复 + 返回（键盘上限 5 行）。 */
+export const RULE_COLLEGE_PAGE_SIZE = 2;
 
 export type RuleField = keyof GroupConfigOverride;
 

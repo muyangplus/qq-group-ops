@@ -10,15 +10,16 @@ import { PROFILE_ENTRY_YEARS } from "../profile/userProfiles.js";
 import type { RulesContext } from "./context.js";
 import type { EffectiveGroupConfig } from "./groupConfigCore.js";
 import {
+  rosterChoiceButton,
   rosterModeButton,
   ruleBackButton,
-  ruleChoiceButton,
   ruleClearButton,
   rulePagingButtons,
   ruleRestoreButton,
 } from "./ruleButtons.js";
 import {
   ROSTER_FIELDS,
+  type RosterMode,
   RULE_COLLEGE_PAGE_SIZE,
   RULE_KEYWORD_PAGE_SIZE,
 } from "./ruleFields.js";
@@ -32,7 +33,7 @@ import {
 
 /** 列表类子卡：关键词、正则 / 白名单、名单筛选。 */
 
-/** 正则子卡正文里最多列出的条数。 */
+/** 正则子卡正文里最多列出的白名单人数。 */
 const PREVIEW_COUNT = 5;
 
 /**
@@ -114,7 +115,7 @@ export function keywordPanel(
   );
 }
 
-/** 子卡：正则规则 + 用户白名单（§B1）。 */
+/** 子卡：正则规则 + 用户白名单（§B1）。正则与关键词一样只给条数，内容走私信。 */
 export function regexPanel(
   ctx: RulesContext,
   request: RulePanelRequest,
@@ -136,11 +137,8 @@ export function regexPanel(
     "群规则 · 正则 / 白名单",
     [
       `**正则规则**：${regexRules.length > 0 ? `${regexRules.length} 条` : "（未配置）"}`,
-      ...preview(regexRules),
-      ...(regexRules.length > PREVIEW_COUNT
-        ? [
-            `…… 还有 ${regexRules.length - PREVIEW_COUNT} 条（用 /rules del regex <序号> 删除）`,
-          ]
+      ...(regexRules.length > 0
+        ? ["正则内容**只走私信**：点「看正则」查看编号，再用 `/rules del regex <序号>` 删除。"]
         : []),
       `**用户白名单**：${userWhitelist.length > 0 ? `${userWhitelist.length} 人` : "（未配置）"}`,
       ...preview(userWhitelist.map((id) => ctx.helpers.displayUser(id))),
@@ -153,6 +151,7 @@ export function regexPanel(
       [
         actionButton("add-regex", "加正则", "/rules add regex "),
         actionButton("add-whitelist", "加白名单", "/rules add whitelist "),
+        viewButton("list-regex", "看正则", "rules", "regexes", groupId),
       ],
       [
         clear("clear-regex", "清空正则", "本群正则规则", "regexRules"),
@@ -177,13 +176,12 @@ export function rosterPanel(
   );
   const { items, page, pageCount } = paged;
   const choice = (kind: "college" | "year", value: string) =>
-    ruleChoiceButton(groupId, {
-      id: `${kind}-${value}`,
-      label: value,
-      field: fields[kind],
-      panel: "roster",
+    rosterChoiceButton(groupId, {
+      kind,
       value,
       selected: config[fields[kind]].includes(value),
+      mode,
+      page,
     });
 
   const colleges =
@@ -203,8 +201,8 @@ export function rosterPanel(
     [
       ...ctx.helpers.renderNotice(notice),
       `**当前模式**：${mode === "allow" ? "白名单（允许）" : "黑名单（禁止）"}`,
-      `**学院**：${rosterSummary(config, "college", "学院")} · 第 ${page} / ${pageCount} 页`,
-      `**年级**：${rosterSummary(config, "year", "年级")}（点一下切换选中）`,
+      `**学院**：${rosterSummary(config, mode, "college", "学院")} · 第 ${page} / ${pageCount} 页`,
+      `**年级**：${rosterSummary(config, mode, "year", "年级")}（点一下切换选中，高亮 = 已选）`,
       "",
       ruleInheritanceLine(ctx, groupId, "allowColleges"),
     ].join("\n"),
@@ -235,18 +233,18 @@ export function rosterPanel(
   );
 }
 
-/** 当前生效的限制：白名单优先展示，都没配就是「不限」。 */
+/** 当前生效的限制：正在看的模式优先展示，都没配就是「不限」。 */
 function rosterSummary(
   config: EffectiveGroupConfig,
+  mode: RosterMode,
   kind: "college" | "year",
   label: string,
 ): string {
-  const allowed = config[ROSTER_FIELDS.allow[kind]];
-  const denied = config[ROSTER_FIELDS.deny[kind]];
-  if (allowed.length > 0) {
-    return `允许${label}：${allowed.join("、")}`;
+  for (const shown of [mode, mode === "allow" ? "deny" : "allow"] as const) {
+    const values = config[ROSTER_FIELDS[shown][kind]];
+    if (values.length > 0) {
+      return `${shown === "allow" ? "允许" : "禁止"}${label}：${values.join("、")}`;
+    }
   }
-  return denied.length > 0
-    ? `禁止${label}：${denied.join("、")}`
-    : `${label}：不限`;
+  return `${label}：不限`;
 }
