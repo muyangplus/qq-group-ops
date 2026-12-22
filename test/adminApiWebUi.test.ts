@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -22,6 +23,8 @@ const CONFIG = loadAdminApiConfig({
   ADMIN_API_ENABLED: "true",
   ADMIN_API_SESSION_SECRET: "y".repeat(40),
 });
+
+const BIG_SCRIPT = `// 中文注释\n${"console.log(1);\n".repeat(500)}`;
 
 function memoryTokens(): AdminTokenRepository {
   return {
@@ -52,6 +55,8 @@ describe("管理前台静态托管", () => {
     mkdirSync(join(webRoot, "assets"), { recursive: true });
     writeFileSync(join(webRoot, "index.html"), "<!DOCTYPE html><div id=app></div>", "utf8");
     writeFileSync(join(webRoot, "assets", "index-abc.js"), "console.log(1)", "utf8");
+    writeFileSync(join(webRoot, "assets", "big-abc.js"), BIG_SCRIPT, "utf8");
+    writeFileSync(join(webRoot, "assets", "photo-abc.png"), Buffer.alloc(4096));
     writeFileSync(join(dir, "secret.txt"), "不该被读到", "utf8");
 
     app = buildAdminApiServer({
@@ -92,6 +97,60 @@ describe("管理前台静态托管", () => {
 
     const index = await app.inject({ method: "GET", url: "/login" });
     expect(index.headers["cache-control"]).toBe("no-cache");
+  });
+
+  const get = (url: string, encoding?: string, method: "GET" | "HEAD" = "GET") =>
+    app.inject({
+      method,
+      url,
+      headers: encoding === undefined ? {} : { "accept-encoding": encoding },
+    });
+
+  it("浏览器支持 gzip 时压缩发送，解开后与原文件一致，长缓存不变", async () => {
+    const response = await get("/assets/big-abc.js", "gzip, deflate, br");
+    expect(response.headers["content-encoding"]).toBe("gzip");
+    expect(response.headers.vary).toBe("Accept-Encoding");
+    expect(response.headers["content-type"]).toContain("text/javascript");
+    expect(response.headers["cache-control"]).toContain("immutable");
+    expect(Number(response.headers["content-length"])).toBe(response.rawPayload.length);
+    expect(response.rawPayload.length).toBeLessThan(BIG_SCRIPT.length / 2);
+    expect(gunzipSync(response.rawPayload).toString("utf8")).toBe(BIG_SCRIPT);
+
+    const head = await get("/assets/big-abc.js", "gzip", "HEAD");
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["content-encoding"]).toBe("gzip");
+    expect(head.rawPayload).toHaveLength(0);
+  });
+
+  it("不支持或明确拒绝 gzip 时发原文件，仍带 Vary", async () => {
+    for (const encoding of [undefined, "br", "gzip;q=0", "*, gzip; q=0.0", "*;q=0"]) {
+      const response = await get("/assets/big-abc.js", encoding);
+      expect(response.headers["content-encoding"]).toBeUndefined();
+      expect(response.headers.vary).toBe("Accept-Encoding");
+      expect(response.body).toBe(BIG_SCRIPT);
+    }
+    for (const encoding of ["GZIP;q=0.5", "*"]) {
+      const response = await get("/assets/big-abc.js", encoding);
+      expect(response.headers["content-encoding"]).toBe("gzip");
+    }
+  });
+
+  it("图片、很小的文件和接口不压缩", async () => {
+    for (const url of ["/assets/photo-abc.png", "/assets/index-abc.js", "/api/status"]) {
+      const response = await get(url, "gzip");
+      expect(response.headers["content-encoding"]).toBeUndefined();
+    }
+  });
+
+  it("文件更新后发新内容，不会一直发旧的压缩结果", async () => {
+    const file = join(webRoot, "page.html");
+    for (const mark of ["a", "b"]) {
+      const content = mark.repeat(3000);
+      writeFileSync(file, content, "utf8");
+      const response = await get("/page.html", "gzip");
+      expect(gunzipSync(response.rawPayload).toString("utf8")).toBe(content);
+      expect(response.headers["cache-control"]).toBe("no-cache");
+    }
   });
 
   it("缺失的资源不回退 HTML；路径穿越被挡", async () => {
