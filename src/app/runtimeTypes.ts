@@ -57,6 +57,8 @@ import { PollService } from "../modules/polls/pollService.js";
 import type { PollRepository } from "../modules/polls/pollRepository.js";
 import type { PrivacyRepository } from "../modules/privacy/privacyRepository.js";
 import type { ClassAliasRepository } from "../modules/profile/classAliasRepository.js";
+import type { PrivateFaqRepository } from "../modules/faq/faqRepository.js";
+import type { PrivateFaqService } from "../modules/faq/faqService.js";
 import { ClassAliasService } from "../modules/profile/classAliases.js";
 import type { UserProfileRepository } from "../modules/profile/userProfileRepository.js";
 import { UserProfileService } from "../modules/profile/userProfiles.js";
@@ -99,6 +101,7 @@ export interface Runtime {
   activityNotifications: ActivityNotificationService;
   userProfiles: UserProfileService;
   classAliases: ClassAliasService;
+  privateFaq: PrivateFaqService;
   exportService: ExportService;
   notifications: NotificationService;
   /** 通知话题门槛（全局一套，存 `group_settings.__default__`）。 */
@@ -219,6 +222,7 @@ export interface RuntimeRepositories {
   shortCodes?: ShortCodeRepository;
   userProfiles?: UserProfileRepository;
   classAliases?: ClassAliasRepository;
+  privateFaqs?: PrivateFaqRepository;
   menuDeliveries?: MenuDeliveryRepository;
   polls?: PollRepository;
   /** 平台级热配置（`/config`）。 */

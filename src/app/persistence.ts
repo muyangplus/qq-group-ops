@@ -89,6 +89,10 @@ import {
   SqlMenuDeliveryRepository,
   type MenuDeliveryRepository,
 } from "../modules/guide/menuDeliveryRepository.js";
+import {
+  SqlPrivateFaqRepository,
+  type PrivateFaqRepository,
+} from "../modules/faq/faqRepository.js";
 import { migrate, type MigrationResult } from "../infra/db/migrate.js";
 import {
   SqlNotificationDeliveryRepository,
@@ -265,6 +269,8 @@ export interface RepositorySet {
   shortCodes: ShortCodeRepository;
   userProfiles: UserProfileRepository;
   classAliases: ClassAliasRepository;
+  /** 私信常见问答。 */
+  privateFaqs: PrivateFaqRepository;
   activityDetails: ActivityDetailsRepository;
   menuDeliveries: MenuDeliveryRepository;
   /** 群投票与选票。 */
@@ -303,6 +309,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     shortCodes: new SqlShortCodeRepository(db),
     userProfiles: new SqlUserProfileRepository(db),
     classAliases: new SqlClassAliasRepository(db),
+    privateFaqs: new SqlPrivateFaqRepository(db),
     menuDeliveries: new SqlMenuDeliveryRepository(db),
     polls: new SqlPollRepository(db),
     privacy: new SqlPrivacyRepository(db),

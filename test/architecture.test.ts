@@ -44,6 +44,7 @@ const MODULE_ORDER = [
   "polls",
   "privacy",
   "lookup",
+  "faq",
   "guide",
   "ops",
 ];

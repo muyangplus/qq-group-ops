@@ -49,6 +49,7 @@ export function menuContext(
     // 与 buildHelp 保持一致：未注入身份映射时（单元测试）视为已绑定
     bound: ctx.identityMap ? Boolean(ctx.identityMap.getQq(userId)) : true,
     permissions: ctx.permissions,
+    hasFaq: (ctx.privateFaq?.listEnabled().length ?? 0) > 0,
   };
   if (ctx.display) {
     context.userLabel = ctx.display.user(userId);

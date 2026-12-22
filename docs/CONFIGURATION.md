@@ -177,6 +177,7 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `polls`、`poll_votes` | 群投票、选票 |
 | `activity_notifications`、`activity_subscriptions` | 活动通知去重与每日计数、旧版活动订阅 |
 | `notification_subscriptions`、`notification_deliveries` | 通知订阅、投递记录 |
+| `private_faqs` | 私信常见问答（全平台一份） |
 | `menu_deliveries` | 私信首次菜单的去重 |
 | `platform_settings` | 热改项的覆盖值 |
 | `admin_api_tokens` | 后台一次性登录令牌（只存哈希） |

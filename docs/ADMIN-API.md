@@ -62,6 +62,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `activity` | ✅ | ✅ | 活动与名单导出 |
 | `announce` | ✅ | ✅ | 定时发言 |
 | `alias` | ✅ | ✅ | 别名表 |
+| `private` | ✅ | ✅ | 私信常见问答 |
 | `settings` | ✅ | ✅ | 热改配置 |
 | `reports` | ✅ | | 报表与导出 |
 | `status` | ✅ | ✅ | 状态、周期任务、健康、模块重试 |
@@ -98,7 +99,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 
 | 端点 | 门槛 |
 |---|---|
-| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases` | 240 |
+| `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases`、`/api/private/faqs` | 240 |
 | `GET /api/notify/topics`、`/api/notify/subscriptions`、`/api/rules/overrides` | 240 |
 | `GET /api/rules?group=` | 本群 120；全局规则（`__default__`）240 |
 | `GET /api/pending`、`/api/activities` | 按本群 120 裁剪，看不到的群不返回，不报错 |
@@ -221,6 +222,10 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 ### 别名
 
 `GET /api/aliases`、`PUT /api/aliases { alias, target }`、`DELETE /api/aliases/:alias`：班级 / 学院 / 专业别名，类型按班级库自动判断；没有加载班级库时返回 400。
+
+### 私信问答
+
+`GET /api/private/faqs`、`POST /api/private/faqs { question, answer, keywords?, enabled? }`、`PUT /api/private/faqs/:id`（只传要改的字段）、`DELETE /api/private/faqs/:id`，都要 240。写操作返回整份新列表。
 
 ### 活动（E1-d、E1-k）
 

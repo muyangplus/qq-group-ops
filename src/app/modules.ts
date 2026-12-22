@@ -4,6 +4,7 @@ import { createActivityModule } from "../modules/activity/index.js";
 import { createAnnouncementsModule } from "../modules/announcements/index.js";
 import { createAuditModule } from "../modules/audit/index.js";
 import { createBlacklistModule } from "../modules/blacklist/index.js";
+import { createFaqModule } from "../modules/faq/index.js";
 import { createGuideModule } from "../modules/guide/index.js";
 import { createIdentityModule } from "../modules/identity/index.js";
 import { createJoinModule } from "../modules/join/index.js";
@@ -38,6 +39,7 @@ export function createModules(ctx: AppContext): BotModule[] {
     createPollsModule(ctx),
     createPrivacyModule(ctx),
     createOpsModule(ctx),
+    createFaqModule(ctx),
     createGuideModule(ctx),
     createAdminApiModule(ctx),
   ];

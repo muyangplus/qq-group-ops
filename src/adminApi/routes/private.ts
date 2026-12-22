@@ -1,0 +1,78 @@
+import type { FastifyInstance } from "fastify";
+
+import { badRequest } from "../errors.js";
+import {
+  bodyOf,
+  paramsOf,
+  requireText,
+  stringItems,
+  stringOf,
+} from "../http/request.js";
+import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
+
+/** 私信：常见问答（平台超管 240）。 */
+export function registerPrivateRoutes(
+  app: FastifyInstance,
+  ctx: AdminApiRouteContext,
+): void {
+  app.get("/api/private/faqs", async (request) => {
+    (await ctx.readScope(request)).requirePlatform();
+    const faqs = requireSource(
+      ctx.options.readers?.faqs,
+      "私信问答未装配（只读巡检模式）：请用机器人进程内的管理监听口查看。",
+    );
+    return { faqs: await faqs() };
+  });
+
+  /** 新增：`{ question, answer, keywords?, enabled? }`，默认启用。 */
+  app.post("/api/private/faqs", async (request) => {
+    const writers = ctx.writers();
+    const body = bodyOf(request);
+    return writers.createFaq({
+      question: requireText(body.question, "需要 question（问题）。"),
+      answer: requireText(body.answer, "需要 answer（回答）。"),
+      keywords: keywordsOf(body.keywords) ?? [],
+      enabled: enabledOf(body.enabled) ?? true,
+      actorId: ctx.actorOf(request),
+    });
+  });
+
+  /** 修改：只传要改的字段。 */
+  app.put("/api/private/faqs/:id", async (request) => {
+    const writers = ctx.writers();
+    const body = bodyOf(request);
+    return writers.updateFaq({
+      id: paramsOf<"id">(request).id,
+      question: stringOf(body.question),
+      answer: stringOf(body.answer),
+      keywords: keywordsOf(body.keywords),
+      enabled: enabledOf(body.enabled),
+      actorId: ctx.actorOf(request),
+    });
+  });
+
+  app.delete("/api/private/faqs/:id", async (request) => {
+    const writers = ctx.writers();
+    return writers.removeFaq({
+      id: paramsOf<"id">(request).id,
+      actorId: ctx.actorOf(request),
+    });
+  });
+}
+
+function keywordsOf(value: unknown): string[] | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(value)) {
+    throw badRequest("keywords 要是字符串数组。");
+  }
+  return stringItems(value);
+}
+
+function enabledOf(value: unknown): boolean | undefined {
+  if (value !== undefined && typeof value !== "boolean") {
+    throw badRequest("enabled 要是 true / false。");
+  }
+  return value;
+}
