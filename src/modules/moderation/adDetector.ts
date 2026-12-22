@@ -23,13 +23,18 @@ export interface AdFinding {
   readonly suspect: boolean;
 }
 
-/** 带协议的网址；域名只认 ASCII，后面直接跟汉字时不会把汉字算进去。 */
-const SCHEME_URL = /https?:\/\/[\x21-\x7e]+/giu;
+/**
+ * 带协议的网址；域名只认 ASCII，后面直接跟汉字或标点（`https://a.cn,`、`(https://a.cn)`）时不会算进去。
+ *
+ * `@` 之前是账号，真正打开的是 `@` 后面的域名，所以要一起取出来。
+ */
+const SCHEME_URL =
+  /https?:\/\/(?:[\x21\x22\x24-\x2e\x30-\x3e\x40-\x5b\x5d-\x7e]*@)?[a-z0-9.\-_%]*(?::\d+)?(?:[/?#\\][\x21-\x7e]*)?/giu;
 /** 汉字域名：解析不可靠，交给人看。 */
 const NON_ASCII_URL = /https?:\/\/[^\x00-\x7f]/iu;
-/** 没写协议的域名；前面是 `@` 的是邮箱，不算。 */
+/** 没写协议的域名；邮箱的前半段（`li.wang@a.cn`）和后半段都不算。 */
 const BARE_DOMAIN =
-  /(?<![\w@.\-/])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,}))(?![\w-]|\.[a-z0-9])(:\d+)?(\/[\x21-\x7e]*)?/giu;
+  /(?<![\w@.\-/])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+([a-z]{2,}))(?![\w-]|\.[a-z0-9]|@[a-z0-9-]+\.[a-z])(:\d+)?(\/[\x21-\x7e]*)?/giu;
 /** 不写协议也算网址的后缀；`md`、`js`、`py` 这类更像文件名，不收。 */
 const COMMON_TLDS: ReadonlySet<string> = new Set(
   "com cn org top xyz vip cc club shop site online info win icu fun ltd link live store wang ink biz pro mobi asia hk tw".split(" "),

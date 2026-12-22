@@ -101,6 +101,37 @@ describe("刷屏", () => {
     expect(api.sentMessages).toHaveLength(1);
   });
 
+  it("刷屏没勾撤回：同时命中的关键词只撤回当前这条", async () => {
+    configure({
+      floodEnabled: true,
+      floodMaxMessages: 3,
+      floodActions: { recall: false, mute: true, kick: false, blacklist: false, warn: true },
+      wordFilterEnabled: true,
+      keywords: ["兼职刷单"],
+      punishActions: { recall: true, mute: false, kick: false, blacklist: false, warn: true },
+    });
+    await send("一");
+    await send("二");
+    await send("兼职刷单");
+    expect(api.recalledMessages.map(([, id]) => id)).toEqual(["m3"]);
+    expect(api.mutedMembers).toHaveLength(1);
+  });
+
+  it("后续消息命中只警告的关键词：照样撤回", async () => {
+    configure({
+      floodEnabled: true,
+      floodMaxMessages: 3,
+      wordFilterEnabled: true,
+      keywords: ["兼职刷单"],
+      punishActions: { recall: false, mute: false, kick: false, blacklist: false, warn: true },
+    });
+    for (const text of ["一", "二", "三", "兼职刷单"]) {
+      await send(text);
+    }
+    expect(api.recalledMessages.map(([, id]) => id)).toContain("m4");
+    expect(api.mutedMembers).toHaveLength(1);
+  });
+
   it("慢慢发、不同的人发，都不算", async () => {
     configure({ floodEnabled: true, floodMaxMessages: 3 });
     for (const text of ["一", "二", "三", "四"]) {
@@ -190,6 +221,33 @@ describe("广告识别", () => {
       expect(found.every((item) => item.startsWith("?"))).toBe(true);
     },
   );
+
+  it("放行的网址后面跟着标点也放行；标点后面的别的网址照拦", () => {
+    const rules = {
+      blockLinks: true,
+      blockGroupNumbers: true,
+      blockCards: true,
+      allowedHosts: ["bilibili.com"],
+    };
+    const found = (content: string) =>
+      detectAds(newIncomingMessage("g1", "u1", "m1", content), rules).map(
+        ({ detail }) => detail,
+      );
+    for (const text of [
+      "https://bilibili.com,然后",
+      "(https://bilibili.com)",
+      "[视频](https://www.bilibili.com)",
+      "https://bilibili.com...",
+      'https://bilibili.com"',
+      "发到 li.wang@xx.edu.cn 或 zhang.top@qq.com",
+    ]) {
+      expect(found(text), text).toEqual([]);
+    }
+    expect(found("https://bilibili.com,evil.com")).toEqual(["evil.com"]);
+    expect(found("https://bilibili.com@evil.com/a")).toEqual(["evil.com"]);
+    expect(found("https://evil.com:abc")).toEqual(["evil.com"]);
+    expect(found("evil.top@张三")).toEqual(["evil.top"]);
+  });
 
   it("分享卡片：放行的网址、位置和图片不算，群相册转人工", () => {
     const card = (type: string, url?: string) =>

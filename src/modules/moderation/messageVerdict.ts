@@ -46,6 +46,9 @@ const NO_ACTION: ModerationPlan = {
   muteDurationSeconds: 0,
 };
 
+/** 同一波刷屏的后续消息：只撤回。 */
+const TAIL_PLAN: ModerationPlan = { ...NO_ACTION, recall: true };
+
 /** 放行原因：群关闭了审查 / 审核员豁免 / 白名单 / 没有命中。 */
 export type PassReason = "disabled" | "exempt" | "whitelisted" | "no_match";
 
@@ -236,7 +239,11 @@ export class MessageJudge {
       return { hit: false, reason: "no_match" };
     }
     const matches = violations.flatMap((violation) => violation.matches);
-    const plan = mergePlans(violations.map((violation) => violation.plan));
+    const plan = mergePlans([
+      ...violations.map((violation) => violation.plan),
+      // 刷屏的后续消息又命中了别的规则：该撤回的照样撤回
+      ...(flood === "tail" ? [TAIL_PLAN] : []),
+    ]);
     const base = {
       hit: true,
       matches,
@@ -246,7 +253,7 @@ export class MessageJudge {
     } as const;
     // 全是疑似时计划里没有动作，仍然是「转人工」
     const action =
-      violations.length === 1 || certain.length === 0
+      (violations.length === 1 && flood !== "tail") || certain.length === 0
         ? first.action
         : actionOf(plan);
     const escalation = this.escalationOf(message, config, action, plan);
@@ -297,7 +304,8 @@ export class MessageJudge {
       case "flood": {
         const plan = {
           ...planOf(config.floodActions, config.muteDurationSeconds),
-          earlierMessageIds: result.earlierIds,
+          // 刷屏没勾「撤回」时不能带上：同时命中的关键词要撤回的只是当前这条
+          earlierMessageIds: config.floodActions.recall ? result.earlierIds : [],
         };
         const action = actionOf(plan);
         return {
@@ -451,7 +459,7 @@ function tailVerdict(config: EffectiveGroupConfig): MessageVerdict {
     hit: true,
     action,
     matches: [violationMatch("flood", "刷屏：同一波的后续消息，只撤回", action)],
-    plan: { ...NO_ACTION, recall: true },
+    plan: TAIL_PLAN,
     config,
     kinds: ["刷屏"],
     source: "flood",
