@@ -44,7 +44,7 @@ export function renderConfigCard(view: CardView, input: ActivityCardInput): Rich
       [
         activityButton("college", "学院限制", "college", code, "allow", 1),
         activityButton("year", "年级限制", "year", code, "allow", 1),
-        { ...commandButton("questions", "附加题", `/activity set ${code} questions `), fillOnly: true },
+        commandButton("questions", "附加题", `/activity set ${code} questions `, { fillOnly: true }),
       ],
       [
         activityButton("closeAt-clear", "不限截止", "set", code, "closeAt", "clear"),
