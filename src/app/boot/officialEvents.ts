@@ -1,0 +1,196 @@
+import { getLogger } from "../../kernel/logger.js";
+import { formatDisplayTime } from "../../kernel/timeFormat.js";
+import type { Runtime } from "../runtimeTypes.js";
+import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
+import {
+  NOTIFY_SCOPE_ALL,
+  topicOfOfficialEvent,
+} from "../../modules/notifications/notifyTopics.js";
+import { sendWelcome } from "../../modules/guide/welcome.js";
+
+const log = getLogger("main");
+
+function isRecordLike(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** 取第一个非空字符串字段（官方不同事件的下划线写法不完全一致）。 */
+function firstString(
+  data: Record<string, unknown>,
+  ...keys: string[]
+): string | undefined {
+  for (const key of keys) {
+    const value = data[key];
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+    if (typeof value === "number") {
+      return String(value);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 官方事件的统一入口（WS 与 Webhook 共用）：
+ *
+ * 1. `GROUP_MEMBER_ADD` → 先尝试**群内迎新**（`/rules set welcome on`，默认关）；
+ * 2. 再按原有口径给全部全局超管出一张告警卡（每类型一次，由 mapper 去重）。
+ */
+export async function handleOfficialEvent(
+  runtime: Runtime,
+  info: { eventType: string; payload: unknown },
+): Promise<void> {
+  if (info.eventType === "GROUP_MEMBER_ADD") {
+    await maybeWelcomeMember(runtime, info.payload);
+  }
+  await alertUnknownEvent(runtime, info);
+}
+
+/** `GROUP_MEMBER_ADD` → 群内迎新（成员 openid 缺失或没开迎新时什么都不做）。 */
+async function maybeWelcomeMember(
+  runtime: Runtime,
+  payload: unknown,
+): Promise<void> {
+  const data = isRecordLike(payload) ? payload : undefined;
+  const groupId = data
+    ? firstString(data, "group_openid", "groupopenid")
+    : undefined;
+  const memberId = data
+    ? firstString(data, "member_openid", "memberopenid")
+    : undefined;
+  if (!groupId || !memberId) {
+    return;
+  }
+  const outcome = await sendWelcome(
+    { configStore: runtime.configStore, sender: runtime.richMessages },
+    groupId,
+    memberId,
+  );
+  if (outcome === "sent") {
+    log.info("welcome sent", { groupId });
+  }
+}
+
+/**
+ * 机器人/群成员变动：
+ *
+ * - `GROUP_ADD_ROBOT` = **机器人被拉进群**；
+ * - `GROUP_DEL_ROBOT` = **机器人被移出群**（带 `op_member_openid` 操作人）；
+ * - `GROUP_MEMBER_ADD` = **群成员加入**（payload 只有 `group_openid` + `member_openid`，
+ *   没有操作人字段）—— **不是**「机器人入群」：机器人自己入群走 `GROUP_ADD_ROBOT`。
+ *   ⚠️ 待真机核对：若把机器人拉进测试群时也收到 `GROUP_MEMBER_ADD`（机器人也是成员），
+ *   说明它还会因机器人入群触发；payload 里没有任何能识别「机器人自己」的字段，
+ *   届时应由官方文档或实际 openid 对比来决定怎么挡（目前只记日志、不做猜测）。
+ */
+const BOT_MEMBERSHIP_EVENTS: Record<
+  string,
+  "added" | "removed" | "member_added"
+> = {
+  GROUP_ADD_ROBOT: "added",
+  GROUP_DEL_ROBOT: "removed",
+  GROUP_MEMBER_ADD: "member_added",
+};
+
+/**
+ * 未处理事件类型：私信**订阅了该话题的人**（默认超管开，可退订；未知事件每类型一次）。
+ *
+ * 其中「机器人入群 / 被移出群 / 群成员加入 / 好友变动」各自对应一个话题，
+ * 标题与正文写清楚发生了什么，不再报「未知事件」。
+ *
+ * 内容含类型、顶层字段名与**截断后的 payload**（用户确认要原文，便于直接判断怎么映射）——
+ * 注意 payload 里可能含用户 openid / 发言内容，只发给订阅者；文本一律过 `escapeCardText`
+ * （真机踩过：JSON 里的成对下划线被 Markdown 当斜体吃掉，`scene_param` 显示成 `sceneparam`）。
+ */
+async function alertUnknownEvent(
+  runtime: Runtime,
+  info: { eventType: string; payload: unknown },
+): Promise<void> {
+  const topic = topicOfOfficialEvent(info.eventType);
+  const recipients = runtime.notifications.topicSubscribers(topic);
+  if (recipients.length === 0) {
+    // 没人订阅这类通知是正常状态（不是错误），只留 debug
+    log.debug("no subscribers for official event", {
+      eventType: info.eventType,
+      topic,
+    });
+    return;
+  }
+  const membership = BOT_MEMBERSHIP_EVENTS[info.eventType];
+  const data = isRecordLike(info.payload) ? info.payload : undefined;
+  const payload =
+    typeof info.payload === "string"
+      ? info.payload
+      : (() => {
+          try {
+            return JSON.stringify(info.payload) ?? String(info.payload);
+          } catch {
+            return String(info.payload);
+          }
+        })();
+  const keys = data ? Object.keys(data).slice(0, 20) : [];
+  const groupId = data
+    ? firstString(data, "group_openid", "groupopenid")
+    : undefined;
+  const operator = data
+    ? firstString(data, "op_member_openid", "member_openid", "openid")
+    : undefined;
+  const payloadLine = escapeCardText(payload, 800);
+
+  const lines = [
+    `**事件类型**：${info.eventType}`,
+    ...(groupId
+      ? [`**群**：${runtime.identityMap.getGroupNumber(groupId) ?? groupId}`]
+      : []),
+    ...(operator ? [`**相关成员**：${operator}`] : []),
+    `**时间**：${formatDisplayTime(new Date())}`,
+    "",
+    `**顶层字段**：${escapeCardText(
+      keys.length > 0 ? keys.join("、") : "（非对象）",
+    )}`,
+    "",
+    "**原始 payload（截断 800 字）**：",
+    payloadLine,
+  ];
+  const card = renderCard({
+    title:
+      membership === "added"
+        ? "机器人入群"
+        : membership === "removed"
+          ? "机器人被移出群"
+          : membership === "member_added"
+            ? "群成员加入"
+            : topic === "friend"
+              ? "好友变动"
+              : "未知事件类型",
+    lines,
+    footer: [
+      "可在 /notify 里调整或退订这类通知（卡片底部也有「取消订阅」按钮）。",
+      ...(topic === "member_join"
+        ? [
+            "迎新已可用：群管理员在群内发 /rules →「更多设置 → 迎新」，或 /rules set welcome on。",
+          ]
+        : []),
+      ...(topic === "unknown_event"
+        ? ["该事件类型目前没有被机器人处理；如需支持请告知开发者。"]
+        : []),
+    ],
+  });
+  for (const userId of recipients) {
+    // 每张卡底部带「取消订阅此通知」，按钮只允许收件人本人点 → 每人一张
+    await runtime.notifications.sendPrivateCard(
+      userId,
+      runtime.notifications.withUnsubscribeRow(
+        card,
+        topic,
+        NOTIFY_SCOPE_ALL,
+        userId,
+      ),
+    );
+  }
+  log.info("official event alerted", {
+    eventType: info.eventType,
+    topic,
+    recipients: recipients.length,
+  });
+}

@@ -1,15 +1,14 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
 import { pageArg } from "../../bot/callbackData.js";
 import type { NotificationsContext } from "./context.js";
+import { notifyCard } from "./notifyCards.js";
 import {
-  isNotifyChannel,
-  notifyCard,
-  notifyLevelPanel,
-  notifyResetLevelsCard,
   notifyTestCard,
   notifyToggleCard,
   notifyUnsubscribeCard,
 } from "./notifyCommands.js";
+import { notifyLevelPanel, notifyResetLevelsCard } from "./notifyLevelCards.js";
+import { isNotifyChannel } from "./notifyTopics.js";
 
 /**
  * 按钮回调（`cb:<namespace>:<action>[:args]`）。
@@ -29,7 +28,7 @@ export const notificationsCallbacks = (
         if (!channel || !scope || (value !== "on" && value !== "off")) {
           return undefined;
         }
-        const card = await notifyToggleCard(
+        const card = notifyToggleCard(
           ctx,
           channel,
           scope,

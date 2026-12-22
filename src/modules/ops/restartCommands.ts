@@ -1,11 +1,11 @@
 import type { KeyboardModal } from "../../infra/qq/qqOfficial.js";
 import { formatUptime, runningVersionOf } from "../../kernel/buildInfo.js";
-import { PlatformLevel } from "../../kernel/enums.js";
 import { STARTUP_CHECK_FILE, readStartupCheckFile } from "./startupCheck.js";
 import { encodeCallback } from "../../bot/callbackData.js";
 import { renderCard } from "../../bot/cardTemplate.js";
 import { inlineSummary } from "./restartNotice.js";
 import type { OpsContext } from "./context.js";
+import { deniedCard, helpButton, isSuperAdmin } from "./opsCards.js";
 import {
   cardFromText,
   type CardResult,
@@ -22,17 +22,8 @@ export function confirmRestartModal(): KeyboardModal {
   };
 }
 
-function isSuperAdmin(ctx: OpsContext, userId: string): boolean {
-  return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
-}
-
 function denied(title: string, text: string): CardResult {
-  const card = renderCard({
-    title,
-    lines: [text],
-    rows: [[viewButton("help", "指令帮助", "help", "topic", "restart")]],
-  });
-  return { ok: false, text: card.text, rich: card };
+  return deniedCard(title, text, "restart");
 }
 
 /**
@@ -77,7 +68,7 @@ export function restartCard(
             encodeCallback("restart", "go"),
             { modal: confirmRestartModal() },
           ),
-          viewButton("help", "指令帮助", "help", "topic", "restart"),
+          helpButton("restart"),
         ],
       ],
     },
@@ -125,7 +116,7 @@ export function restartNowCard(
     rows: [
       [
         viewButton("refresh", "重启后看进程", "status", "proc"),
-        viewButton("help", "指令帮助", "help", "topic", "restart"),
+        helpButton("restart"),
       ],
     ],
   });
@@ -165,7 +156,7 @@ export function restartCheckCard(
               encodeCallback("restart", "go"),
               { modal: confirmRestartModal() },
             ),
-            viewButton("help", "指令帮助", "help", "topic", "restart"),
+            helpButton("restart"),
           ],
         ],
       },
@@ -191,7 +182,7 @@ export function restartCheckCard(
         viewButton("force", "强制重启", "restart", "force"),
         viewButton("again", "再次检查", "restart", "again"),
       ],
-      [viewButton("help", "指令帮助", "help", "topic", "restart")],
+      [helpButton("restart")],
     ],
   });
   return { ok: false, text: card.text, rich: card };
@@ -228,7 +219,7 @@ export function startupCheckCard(
       {
         rows: [
           [viewButton("retry", "重新检查并重启", "restart", "go")],
-          [viewButton("help", "指令帮助", "help", "topic", "restart")],
+          [helpButton("restart")],
         ],
       },
     );
@@ -250,7 +241,7 @@ export function startupCheckCard(
     ],
     rows: [
       [viewButton("retry", "重新检查并重启", "restart", "go")],
-      [viewButton("help", "指令帮助", "help", "topic", "restart")],
+      [helpButton("restart")],
     ],
   });
   return { ok: summary.ok !== false, text: card.text, rich: card };

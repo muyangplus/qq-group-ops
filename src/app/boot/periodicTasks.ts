@@ -1,0 +1,157 @@
+import { rawMessageDaysResolver } from "../../modules/privacy/excerptRetention.js";
+import { getLogger } from "../../kernel/logger.js";
+import type { Runtime } from "../runtimeTypes.js";
+import { ActivityReminderService } from "../../modules/activity/activityReminder.js";
+import { AppealWatcher } from "../../modules/sanctions/appealWatcher.js";
+import {
+  RetentionService,
+  DEFAULT_RETENTION_INTERVAL_MS,
+} from "../../modules/privacy/retention.js";
+import { TickScheduler } from "../../kernel/tickScheduler.js";
+import type { Deployment } from "./deployment.js";
+
+const log = getLogger("main");
+
+/** 建好调度器并注册全部周期任务（还没开始跑：由入口决定何时 `runOnce` / `start`）。 */
+export function createPeriodicTasks(
+  runtime: Runtime,
+  deployment: Deployment,
+): TickScheduler {
+  const retention = new RetentionService(
+    runtime.auditLog,
+    runtime.joinAudit,
+    {
+      // 保留期是热配置：每次运行都取当前值
+      auditLogRetentionDays: () =>
+        runtime.platform.get("auditLogRetentionDays"),
+      // 已审批入群申请跟审计记录同期保留（同一个保留期参数是有意的：`joinRequestTtlDays` 管的是
+      // **待审批**的过期，不是历史记录的清理期限）
+      joinRequestRetentionDays: () =>
+        runtime.platform.get("auditLogRetentionDays"),
+      // 原文保留期按**群**算：群（或全局默认规则）显式设过就用群值，否则用平台默认值
+      rawMessageDaysFor: rawMessageDaysResolver(
+        runtime.configStore,
+        runtime.platform,
+      ),
+    },
+    runtime.notifications,
+    runtime.activityNotifications,
+    runtime.punishments,
+    runtime.appeals,
+  );
+
+  // C3 活动定时提醒：每轮扫描 `activity_settings.remindAt`，到点在所有绑定群广播一次
+  const activityReminder = new ActivityReminderService({
+    activity: runtime.activity,
+    notifications: runtime.activityNotifications,
+  });
+
+  // §B8 申诉值班轮转：超时未处理的申诉转给下一位审核员（管理员本来就全通知）
+  const appealWatcher = new AppealWatcher(
+    runtime.moderationNotifier,
+    runtime.appeals,
+    runtime.punishments,
+  );
+
+  // 统一计时：全项目只跑一个定时器（`SCAN_INTERVAL_MS`，0 = 关闭所有周期任务）；
+  // 各任务只声明自己的最小间隔，是否到点由调度器判断。
+  // 扫描周期是热配置：每轮节拍按当前值排；改完立刻按新节拍重启定时器
+  const scheduler = new TickScheduler({
+    intervalMs: () => runtime.platform.get("scanIntervalMs"),
+  });
+  runtime.platform.onChange((key) => {
+    if (key === "scanIntervalMs") {
+      scheduler.restart();
+    }
+  });
+  /**
+   * 停机静默（ADR-0070）期间**会发消息**的周期任务一律不跑：定时发言 / 活动提醒 / 申诉轮转 /
+   * 入群对账。清理类（保留期清理）与运维类（部署监测 / 包安装器）继续跑 —— 它们不发用户消息，
+   * 停掉反而有害（该清的隐私数据要清、部署要能落地）。
+   */
+  const notSilenced = (): boolean => !runtime.stop.silenced();
+  scheduler.register({
+    name: "retention",
+    minIntervalMs: DEFAULT_RETENTION_INTERVAL_MS,
+    enabled: () =>
+      runtime.health.isAllAvailable(["audit", "join", "notify", "sanction"]),
+    run: async () => {
+      await retention.runOnce();
+    },
+  });
+  scheduler.register({
+    name: "activity-reminder",
+    enabled: () => notSilenced() && runtime.health.isAvailable("activity"),
+    run: async () => {
+      await activityReminder.runOnce();
+    },
+  });
+  scheduler.register({
+    name: "appeal-watcher",
+    // 启动时不扫（与旧行为一致：首次派发在 notifyAppeal 里完成）
+    runOnStart: false,
+    enabled: () => notSilenced() && runtime.health.isAvailable("sanction"),
+    run: async () => {
+      await appealWatcher.runOnce();
+    },
+  });
+  // 待审批申请 TTL：纯内存检查，每轮都跑（过期申请立刻从 /pending 消失）
+  scheduler.register({
+    name: "join-pending-ttl",
+    enabled: () => runtime.health.isAvailable("join"),
+    run: () => {
+      runtime.joinAudit.expireStalePending();
+    },
+  });
+  scheduler.register({
+    name: "deploy-watcher",
+    minIntervalMs: () => runtime.platform.get("deployCheckIntervalMs"),
+    run: async () => {
+      await deployment.watcher.runOnce();
+    },
+  });
+  // 包安装器（ADR-0065）：扫 `incoming/` 的 `deploy-*.json` 标记 + `.tgz`。
+  // 与部署监测同一条节拍（同一个 `TickScheduler`）；没开管理 API 也能用（不依赖后台）。
+  scheduler.register({
+    name: "deploy-installer",
+    minIntervalMs: () => runtime.platform.get("deployCheckIntervalMs"),
+    run: async () => {
+      await deployment.installer.runOnce();
+    },
+  });
+  // 入群申请**对账**：按绑定群拉一次官方待审批列表，把「官方已不再返回」的本地待审批
+  // 标记过期 —— 别人在群管理后台 / 其它机器人处理掉的申请不会一直挂在 /pending 里
+  // （真机报过：点「通过」收到 `400 申请已经被处理`，那条却没被自动删除）。
+  scheduler.register({
+    name: "join-reconcile",
+    minIntervalMs: () => runtime.platform.get("joinSyncIntervalMs"),
+    enabled: () =>
+      notSilenced() &&
+      runtime.platform.get("joinSyncIntervalMs") > 0 &&
+      runtime.health.isAvailable("join"),
+    run: async () => {
+      for (const group of runtime.identityMap.listGroups()) {
+        try {
+          await runtime.joinSync.syncGroup(group.officialId);
+        } catch (error) {
+          // 单群失败（限流 / 未开审核 / 网络）不打断其它群，也不刷 error
+          log.debug("join reconcile skipped", {
+            groupId: group.officialId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
+    },
+  });
+  // 定时发言（TODO §5「已发版」；口径 ADR-0062）：总开关关着就整条跳过（任务保留，只是不触发）；
+  // 精度 = 扫描周期（最小 1 分钟），够 cron 的分钟粒度用。
+  scheduler.register({
+    name: "scheduled-announce",
+    enabled: () =>
+      notSilenced() && runtime.platform.get("scheduledAnnounceEnabled"),
+    run: async () => {
+      await runtime.scheduledAnnouncements.runOnce();
+    },
+  });
+  return scheduler;
+}

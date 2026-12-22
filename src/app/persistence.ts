@@ -1,3 +1,4 @@
+import { formatError } from "../kernel/errors.js";
 import type { Settings } from "../kernel/config.js";
 import { getLogger } from "../kernel/logger.js";
 import {
@@ -306,9 +307,6 @@ async function createPgPool(connectionString: string): Promise<PersistencePool> 
   return pool as unknown as PersistencePool;
 }
 
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /**
  * 迁移里的非致命问题：记日志、不拦启动（业务侧会跳过读不出来的数据）。
@@ -324,4 +322,3 @@ function logMigrationIssues(result: MigrationResult, target: string): void {
     });
   }
 }
-
