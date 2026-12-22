@@ -34,7 +34,8 @@ export type NotifyChannel =
   | "friend"
   | "member_join"
   | "unknown_event"
-  | "startup";
+  | "startup"
+  | "bot_access";
 
 export const NOTIFY_CHANNELS: readonly NotifyChannel[] = [
   "join",
@@ -46,6 +47,7 @@ export const NOTIFY_CHANNELS: readonly NotifyChannel[] = [
   "member_join",
   "unknown_event",
   "startup",
+  "bot_access",
 ];
 
 export function isNotifyChannel(
@@ -131,6 +133,12 @@ export const NOTIFY_TOPIC_META: Readonly<Record<NotifyChannel, NotifyTopicMeta>>
     hint: "启动时模块降级、数据迁移失败，或模块重试恢复时私信超管",
     defaultLevel: PlatformLevel.GlobalSuperAdmin,
   },
+  bot_access: {
+    label: "机器人权限变化",
+    short: "权限",
+    hint: "机器人被取消管理员、关掉权限、收不到所有消息或不能主动发消息（以及恢复）时私信你",
+    defaultLevel: PlatformLevel.GlobalSuperAdmin,
+  },
 };
 
 /** 官方事件类型 → 通知话题（没有映射的类型统一进 `unknown_event`）。 */
@@ -142,6 +150,10 @@ export const OFFICIAL_EVENT_TOPICS: Readonly<Record<string, NotifyChannel>> = {
   FRIEND_DEL: "friend",
   C2C_FRIEND_ADD: "friend",
   C2C_FRIEND_DEL: "friend",
+  GROUP_MEMBER_ROLE_CHANGE: "bot_access",
+  GROUP_BOT_PERMISSION_CHANGE: "bot_access",
+  GROUP_BOT_RECV_SCOPE_CHANGE: "bot_access",
+  GROUP_BOT_PROACTIVE_MSG_CHANGE: "bot_access",
 };
 
 export function topicOfOfficialEvent(eventType: string): NotifyChannel {
