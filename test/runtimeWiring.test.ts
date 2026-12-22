@@ -182,7 +182,7 @@ describe("runtime 仓储装配完整性", () => {
       "utf8",
     );
     const runtimeSource = readFileSync(
-      fileURLToPath(new URL("../src/runtime.ts", import.meta.url)),
+      fileURLToPath(new URL("../src/app/runtime.ts", import.meta.url)),
       "utf8",
     );
 
@@ -226,7 +226,7 @@ describe("runtime 仓储装配完整性", () => {
 
     // 选项本身必填（缺省值就是那次事故的成因）—— 类型层面也钉住
     const source = readFileSync(
-      fileURLToPath(new URL("../src/services/deployInstaller.ts", import.meta.url)),
+      fileURLToPath(new URL("../src/modules/ops/deployInstaller.ts", import.meta.url)),
       "utf8",
     );
     const optionsAt = source.indexOf("export interface DeployInstallerOptions {");
@@ -244,7 +244,7 @@ describe("runtime 仓储装配完整性", () => {
    */
   it("群消息响应门槛在生产装配里显式传入（ADR-0074）", () => {
     const runtimeSource = readFileSync(
-      fileURLToPath(new URL("../src/runtime.ts", import.meta.url)),
+      fileURLToPath(new URL("../src/app/runtime.ts", import.meta.url)),
       "utf8",
     );
     const at = runtimeSource.indexOf("new EventRouter(");
@@ -255,7 +255,7 @@ describe("runtime 仓储装配完整性", () => {
 
     // 构造函数本身必填（给缺省值 = 旧行为静默复活）
     const routerSource = readFileSync(
-      fileURLToPath(new URL("../src/services/eventRouter.ts", import.meta.url)),
+      fileURLToPath(new URL("../src/app/eventRouter.ts", import.meta.url)),
       "utf8",
     );
     expect(routerSource).toContain(

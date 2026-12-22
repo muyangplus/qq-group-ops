@@ -7,8 +7,8 @@ import {
   findMenuSection,
   type MenuContext,
   type MenuView,
-} from "../src/services/menu.js";
-import { PermissionService } from "../src/services/permissions.js";
+} from "../src/modules/guide/menu.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 
 function createPermissions(): PermissionService {
   return new PermissionService({

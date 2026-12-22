@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { writeBuildInfo } from "../src/core/buildInfo.js";
+import { writeBuildInfo } from "../src/kernel/buildInfo.js";
 import {
   DeployInstaller,
   PACKAGE_ARCHIVE_DIR,
@@ -25,7 +25,7 @@ import {
   trimArchive,
   trimIncoming,
   type InstallNotice,
-} from "../src/services/deployInstaller.js";
+} from "../src/modules/ops/deployInstaller.js";
 
 /**
  * 机器人自解产物包（ADR-0065 第 2、3 条）。

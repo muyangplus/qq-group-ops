@@ -4,12 +4,12 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { FakeEventGateway } from "../src/adapters/fakeEventGateway.js";
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { loadSettings } from "../src/config.js";
-import { attachGateway } from "../src/gatewayRunner.js";
-import { createRuntime } from "../src/runtime.js";
-import { StopService, parseStopDuration } from "../src/services/stop.js";
+import { FakeEventGateway } from "../src/infra/qq/fakeEventGateway.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { loadSettings } from "../src/kernel/config.js";
+import { attachGateway } from "../src/app/gatewayRunner.js";
+import { createRuntime } from "../src/app/runtime.js";
+import { StopService, parseStopDuration } from "../src/modules/ops/stop.js";
 
 /**
  * 停机 / 静默（ADR-0070，用户 2026-10-12 提出）。

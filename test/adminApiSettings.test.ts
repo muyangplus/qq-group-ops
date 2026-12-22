@@ -3,11 +3,11 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-import { loadSettings } from "../src/config.js";
+import { loadSettings } from "../src/kernel/config.js";
 import type {
   PlatformSetting,
   PlatformSettingsRepository,
-} from "../src/db/platformSettingsRepository.js";
+} from "../src/modules/settings/platformSettingsRepository.js";
 import {
   ENV_LABELS,
   buildEnvItems,
@@ -17,7 +17,7 @@ import {
 import {
   PlatformSettingsStore,
   SETTING_DEFINITIONS,
-} from "../src/services/platformSettings.js";
+} from "../src/modules/settings/platformSettings.js";
 
 class FakeRepository implements PlatformSettingsRepository {
   public readonly rows = new Map<string, string>();
@@ -154,7 +154,7 @@ describe("配置项覆盖（漂移守卫）", () => {
 
   it("config.ts / adminApi-config.ts 读的 env 键与所有热改项的 envKey 都出现在配置页", () => {
     const sources = [
-      readFileSync(`${ROOT}src/config.ts`, "utf8"),
+      readFileSync(`${ROOT}src/kernel/config.ts`, "utf8"),
       readFileSync(`${ROOT}src/adminApi/config.ts`, "utf8"),
     ];
     const keys = new Set<string>();

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { MenuDeliveryRepository } from "../src/db/menuDeliveryRepository.js";
-import { WriteQueue } from "../src/db/writeQueue.js";
+import type { MenuDeliveryRepository } from "../src/modules/guide/menuDeliveryRepository.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
 import {
   MemoryFirstMenuPushState,
   PersistentFirstMenuPushState,
-} from "../src/services/firstMenuPush.js";
+} from "../src/modules/guide/firstMenuPush.js";
 
 class FakeMenuDeliveryRepository implements MenuDeliveryRepository {
   public readonly pushed = new Map<string, string>();

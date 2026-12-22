@@ -2,14 +2,14 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../../src/adapters/fakeQqOfficial.js";
-import { loadSettings } from "../../src/config.js";
-import { WriteQueue } from "../../src/db/writeQueue.js";
-import type { AdminCommandContext } from "../../src/services/commands/context.js";
-import { processCard } from "../../src/services/commands/statusCommands.js";
-import { JoinAuditService } from "../../src/services/joinAudit.js";
-import { NotificationService } from "../../src/services/notifications.js";
-import { PermissionService } from "../../src/services/permissions.js";
+import { FakeQQOfficialAPI } from "../../src/infra/qq/fakeQqOfficial.js";
+import { loadSettings } from "../../src/kernel/config.js";
+import { WriteQueue } from "../../src/infra/db/writeQueue.js";
+import type { AdminCommandContext } from "../../src/bot/context.js";
+import { processCard } from "../../src/modules/ops/statusCommands.js";
+import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
+import { NotificationService } from "../../src/modules/notifications/notifications.js";
+import { PermissionService } from "../../src/modules/permissions/permissions.js";
 import { service } from "../helpers/adminCommandsHarness.js";
 
 /** 手工拼一个只含 `/status proc` 需要的那几项的上下文（测试用）。 */

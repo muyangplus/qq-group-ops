@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { StandardWebSocketFactory } from "../src/adapters/standardWebSocketFactory.js";
-import type { WebSocketLike } from "../src/adapters/webSocketGateway.js";
+import { StandardWebSocketFactory } from "../src/infra/qq/standardWebSocketFactory.js";
+import type { WebSocketLike } from "../src/infra/qq/webSocketGateway.js";
 
 class FakeWebSocket implements WebSocketLike {
   public readonly url: string;

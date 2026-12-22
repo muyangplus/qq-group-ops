@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { confirmMigrateModal } from "../../src/services/commands/migrateCommands.js";
-import { DataMigrationService } from "../../src/services/dataMigration.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { confirmMigrateModal } from "../../src/modules/ops/migrateCommands.js";
+import { DataMigrationService } from "../../src/modules/ops/dataMigration.js";
 import {
   auditLog,
   configStore,
@@ -53,7 +53,7 @@ describe("AdminCommandService · /migrate", () => {
       activityDetails: new FakeMigrationActivityDetailsRepository(),
       shortCodes: new FakeMigrationShortCodeRepository(),
       generateCode: () => "AAA111",
-      // 执行前自动备份（真实现见 src/services/dbBackup.ts）
+      // 执行前自动备份（真实现见 src/modules/ops/dbBackup.ts）
       backup: () => ({
         ok: true,
         path: "data/qq-group-ops_20260929_114503.db",

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { HealthRegistry } from "../../src/services/health.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { HealthRegistry } from "../../src/kernel/health.js";
 import {
   auditLog,
   configStore,

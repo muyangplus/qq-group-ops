@@ -1,17 +1,17 @@
 import { randomUUID } from "node:crypto";
 
-import { closeLogging, configureLogging, getLogger } from "../core/logger.js";
-import { AuditStatus } from "../core/enums.js";
-import { loadSettings } from "../config.js";
-import { loadEnvFile } from "../env.js";
-import { connectPersistence } from "../persistence.js";
-import { IdentityMapService } from "../services/identityMap.js";
-import { PlatformSettingsStore } from "../services/platformSettings.js";
+import { closeLogging, configureLogging, getLogger } from "../kernel/logger.js";
+import { AuditStatus } from "../kernel/enums.js";
+import { loadSettings } from "../kernel/config.js";
+import { loadEnvFile } from "../kernel/env.js";
+import { connectPersistence } from "../infra/db/persistence.js";
+import { IdentityMapService } from "../modules/identity/identityMap.js";
+import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import {
   ANNOUNCEMENT_SETTING_KEY,
   parseStoredAnnouncements,
-} from "../services/scheduledAnnouncements.js";
-import { ShortCodeService } from "../services/shortCodes.js";
+} from "../modules/announcements/scheduledAnnouncements.js";
+import { ShortCodeService } from "../modules/identity/shortCodes.js";
 import {
   aggregateActiveAdminTokens,
   announcementsViewOf,

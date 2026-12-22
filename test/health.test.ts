@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { HealthRegistry } from "../src/services/health.js";
+import { HealthRegistry } from "../src/kernel/health.js";
 import {
   moduleForCallback,
   moduleStatusLines,
   startupReportText,
-} from "../src/services/commands/healthCommands.js";
+} from "../src/modules/ops/healthCommands.js";
 
 /**
  * 层 1（模块隔离加载）：一个模块失败不影响其它模块与进程启动。

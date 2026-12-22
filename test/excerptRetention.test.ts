@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { loadSettings } from "../src/config.js";
-import type { PlatformSettingsRepository } from "../src/db/platformSettingsRepository.js";
-import { rawMessageDaysResolver } from "../src/services/excerptRetention.js";
-import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/services/groupConfig.js";
-import { PlatformSettingsStore } from "../src/services/platformSettings.js";
+import { loadSettings } from "../src/kernel/config.js";
+import type { PlatformSettingsRepository } from "../src/modules/settings/platformSettingsRepository.js";
+import { rawMessageDaysResolver } from "../src/modules/privacy/excerptRetention.js";
+import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
 import { FakeGroupConfigRepository } from "./helpers/fakeGroupConfigRepositories.js";
 
 class FakeRepository implements PlatformSettingsRepository {

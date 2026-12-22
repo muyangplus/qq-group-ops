@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ActivityService } from "../src/services/activity.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
 import {
   ACTIVITY_SETTING_FIELDS,
   applyActivitySettingValue,
   describeActivitySetting,
   resolveActivitySetting,
-} from "../src/services/activitySettings.js";
+} from "../src/modules/activity/activitySettings.js";
 
 /**
  * `/activity set` 与管理后台「改活动字段」的**共享解析层**。

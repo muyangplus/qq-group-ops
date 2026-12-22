@@ -1,7 +1,7 @@
 import type {
   ActivityNotification,
   ActivityNotificationRepository,
-} from "../../src/db/activityNotificationRepository.js";
+} from "../../src/modules/activity/activityNotificationRepository.js";
 
 /**
  * 只读内存替身：`activity_notifications` 去重表。

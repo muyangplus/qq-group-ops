@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SqlMenuDeliveryRepository } from "../src/db/menuDeliveryRepository.js";
+import { SqlMenuDeliveryRepository } from "../src/modules/guide/menuDeliveryRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 import { TEST_DATABASES } from "./helpers/testDatabases.js";
 

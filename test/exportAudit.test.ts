@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { AuditStatus } from "../src/core/enums.js";
-import { AdminCommandService } from "../src/services/adminCommands.js";
-import { ExportService } from "../src/services/export.js";
-import { RichMessageSender } from "../src/services/richMessages.js";
+import { AuditStatus } from "../src/kernel/enums.js";
+import { AdminCommandService } from "../src/app/adminCommands.js";
+import { ExportService } from "../src/modules/audit/export.js";
+import { RichMessageSender } from "../src/bot/richMessages.js";
 import {
   api,
   auditLog,

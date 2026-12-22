@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { ActivityService } from "../src/services/activity.js";
-import { ActivityReminderService } from "../src/services/activityReminder.js";
-import type { ActivityNotificationService } from "../src/services/activityNotifications.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { ActivityReminderService } from "../src/modules/activity/activityReminder.js";
+import type { ActivityNotificationService } from "../src/modules/activity/activityNotifications.js";
 
 /** 建一个「已开放、绑定 g1+g2」的活动。 */
 function makeActivity(): { activity: ActivityService; activityId: string } {

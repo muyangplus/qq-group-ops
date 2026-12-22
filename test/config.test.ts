@@ -6,7 +6,7 @@ import {
   loadSettings,
   resolveDatabaseTarget,
   resolveEventMode,
-} from "../src/config.js";
+} from "../src/kernel/config.js";
 
 describe("loadSettings", () => {
   it("loads defaults", () => {

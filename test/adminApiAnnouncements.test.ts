@@ -7,24 +7,24 @@ import {
   buildAdminApiServer,
   type AdminApiWriters,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/db/adminTokenRepository.js";
-import { WriteQueue } from "../src/db/writeQueue.js";
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { FakeGroupSettingsRepository } from "./helpers/fakeGroupConfigRepositories.js";
 import { FakeAnnouncementSender } from "./helpers/fakeAnnouncementSender.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
-import { ActivityService } from "../src/services/activity.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/services/groupConfig.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { PlatformSettingsStore } from "../src/services/platformSettings.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 import {
   ScheduledAnnouncementService,
   ScheduledAnnouncementStore,
-} from "../src/services/scheduledAnnouncements.js";
-import { loadSettings } from "../src/config.js";
+} from "../src/modules/announcements/scheduledAnnouncements.js";
+import { loadSettings } from "../src/kernel/config.js";
 
 /**
  * 管理 API 的定时发言面（本群群管 130 自治）。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AdminCommandService } from "../../src/services/adminCommands.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
 import {
   auditLog,
   configStore,

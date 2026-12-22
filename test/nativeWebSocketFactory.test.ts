@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   NativeWebSocketFactory,
   type NativeWebSocketLike,
-} from "../src/adapters/nativeWebSocketFactory.js";
-import type { WebSocketLike } from "../src/adapters/webSocketGateway.js";
+} from "../src/infra/qq/nativeWebSocketFactory.js";
+import type { WebSocketLike } from "../src/infra/qq/webSocketGateway.js";
 
 class FakeNativeSocket implements NativeWebSocketLike {
   public static readonly instances: FakeNativeSocket[] = [];

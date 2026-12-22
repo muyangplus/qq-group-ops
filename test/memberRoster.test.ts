@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { MemberRoster } from "../src/services/memberRoster.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 
 const syntheticIndex = {
   yearFrom: 2022,

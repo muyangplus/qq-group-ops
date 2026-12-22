@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { HELP_TOPICS, findHelpTopic } from "../src/services/helpTopics.js";
+import { HELP_TOPICS, findHelpTopic } from "../src/modules/guide/helpTopics.js";
 
 describe("help topic registry", () => {
   it("keeps names and aliases unique", () => {

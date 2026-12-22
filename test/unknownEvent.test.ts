@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   QQOfficialEventMapper,
   REPEATING_EVENT_TYPES,
-} from "../src/adapters/qqOfficialEventMapper.js";
-import { topicOfOfficialEvent } from "../src/services/notifyTopics.js";
+} from "../src/infra/qq/qqOfficialEventMapper.js";
+import { topicOfOfficialEvent } from "../src/modules/notifications/notifyTopics.js";
 
 /**
  * 未处理事件类型：每次记 warn（由 logger 负责），回调装配方（话题订阅）——

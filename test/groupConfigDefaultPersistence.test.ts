@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { WriteQueue } from "../src/db/writeQueue.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
 import {
   DEFAULT_GROUP_ID,
   GroupConfigStore,
-} from "../src/services/groupConfig.js";
+} from "../src/modules/rules/groupConfig.js";
 import {
   FakeGroupConfigRepository,
   FakeGroupSettingsRepository,

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { ActivityStatus } from "../src/core/enums.js";
+import { ActivityStatus } from "../src/kernel/enums.js";
 import {
   ActivityCardService,
   COLLEGE_PAGE_SIZE,
   SIGNUP_PAGE_SIZE,
-} from "../src/services/activityCards.js";
-import type { Activity, ActivityRegistration, ActivityWaitlistEntry } from "../src/services/activity.js";
-import type { UserProfile } from "../src/services/userProfiles.js";
+} from "../src/modules/activity/activityCards.js";
+import type { Activity, ActivityRegistration, ActivityWaitlistEntry } from "../src/modules/activity/activity.js";
+import type { UserProfile } from "../src/modules/profile/userProfiles.js";
 
 /**
  * 活动卡片（§B2）的渲染约束。

@@ -10,7 +10,7 @@ import {
   formatEntry,
   getLogger,
   resolveColorEnabled,
-} from "../src/core/logger.js";
+} from "../src/kernel/logger.js";
 
 describe("logger", () => {
   it("writes structured debug logs to file", async () => {

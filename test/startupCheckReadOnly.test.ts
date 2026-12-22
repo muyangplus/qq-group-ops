@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { NOTIFY_SCOPE_ALL } from "../src/services/notifications.js";
+import { NOTIFY_SCOPE_ALL } from "../src/modules/notifications/notifications.js";
 import { createPersistentRuntime } from "./helpers/persistenceRuntime.js";
 import { createSqliteTestDatabase } from "./helpers/testDatabases.js";
 

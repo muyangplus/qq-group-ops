@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FetchTransport } from "../src/adapters/fetchTransport.js";
+import { FetchTransport } from "../src/infra/qq/fetchTransport.js";
 
 describe("FetchTransport", () => {
   it("sends JSON and parses JSON responses", async () => {

@@ -1,4 +1,4 @@
-import { JoinRequestStatus } from "../../src/core/enums.js";
+import { JoinRequestStatus } from "../../src/kernel/enums.js";
 import {
   describe,
   expect,

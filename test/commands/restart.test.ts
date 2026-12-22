@@ -4,13 +4,13 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { AdminCommandContext } from "../../src/services/commands/context.js";
+import type { AdminCommandContext } from "../../src/bot/context.js";
 import {
   restartCard,
   restartCheckCard,
-} from "../../src/services/commands/restartCommands.js";
-import { PermissionService } from "../../src/services/permissions.js";
-import { createRestartHook } from "../../src/services/restart.js";
+} from "../../src/modules/ops/restartCommands.js";
+import { PermissionService } from "../../src/modules/permissions/permissions.js";
+import { createRestartHook } from "../../src/modules/ops/restart.js";
 import { restartRequests, service } from "../helpers/adminCommandsHarness.js";
 
 /**

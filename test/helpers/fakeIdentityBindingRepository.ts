@@ -2,7 +2,7 @@ import type {
   IdentityBinding,
   IdentityBindingKind,
   IdentityBindingRepository,
-} from "../../src/db/identityBindingRepository.js";
+} from "../../src/modules/identity/identityBindingRepository.js";
 
 export class FakeIdentityBindingRepository
   implements IdentityBindingRepository

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { loadSettings } from "../src/config.js";
+import { loadSettings } from "../src/kernel/config.js";
 import type {
   PlatformSetting,
   PlatformSettingsRepository,
-} from "../src/db/platformSettingsRepository.js";
+} from "../src/modules/settings/platformSettingsRepository.js";
 import {
   PlatformSettingsStore,
   SETTING_DEFINITIONS,
   findDefinition,
-} from "../src/services/platformSettings.js";
+} from "../src/modules/settings/platformSettings.js";
 
 class FakePlatformSettingsRepository implements PlatformSettingsRepository {
   public readonly rows = new Map<string, string>();

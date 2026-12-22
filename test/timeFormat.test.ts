@@ -6,7 +6,7 @@ import {
   formatDisplayTime,
   formatLogTime,
   setDisplayTimeZone,
-} from "../src/core/timeFormat.js";
+} from "../src/kernel/timeFormat.js";
 
 /**
  * 展示时区（用户口径）：默认 UTC+8，env 可覆盖；库里仍存 UTC。

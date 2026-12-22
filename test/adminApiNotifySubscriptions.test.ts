@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
-import { ActivityService } from "../src/services/activity.js";
-import { ActivityExportService } from "../src/services/activityExport.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/services/groupConfig.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
-import { NOTIFY_SCOPE_ALL } from "../src/services/notifyTopics.js";
-import { NotificationService } from "../src/services/notifications.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
+import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { NOTIFY_SCOPE_ALL } from "../src/modules/notifications/notifyTopics.js";
+import { NotificationService } from "../src/modules/notifications/notifications.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 
 /**
  * 管理后台「订阅关系只读」（`GET /api/notify/subscriptions`，平台超管 240）。

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { describePermissions } from "../src/adminApi/permissions.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 import { loadAdminApiConfig } from "../src/adminApi/config.js";
 import { buildAdminApiServer } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/db/adminTokenRepository.js";
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 
 /**
  * 权限画像（E2-d）：与机器人共用两轴模型，前端据此隐藏入口（服务端仍强校验）。

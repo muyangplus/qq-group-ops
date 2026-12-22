@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadSettings } from "../src/config.js";
+import { loadSettings } from "../src/kernel/config.js";
 import {
   adminLoginUrl,
   DEFAULT_ADMIN_API_PORT,
@@ -17,8 +17,8 @@ import { SessionStore } from "../src/adminApi/session.js";
 import type {
   PlatformSetting,
   PlatformSettingsRepository,
-} from "../src/db/platformSettingsRepository.js";
-import { PlatformSettingsStore } from "../src/services/platformSettings.js";
+} from "../src/modules/settings/platformSettingsRepository.js";
+import { PlatformSettingsStore } from "../src/modules/settings/platformSettings.js";
 
 /**
  * E1-a 骨架：配置解析、会话、限流。

@@ -1,11 +1,11 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { JoinRequestStatus } from "../src/core/enums.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { GroupConfigStore } from "../src/services/groupConfig.js";
-import { JoinApprovalService } from "../src/services/joinApproval.js";
-import { JoinAuditService } from "../src/services/joinAudit.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { JoinRequestStatus } from "../src/kernel/enums.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 
 describe("JoinApprovalService", () => {
   let api: FakeQQOfficialAPI;

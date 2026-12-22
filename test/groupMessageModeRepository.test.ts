@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SqlGroupMessageModeRepository } from "../src/db/groupMessageModeRepository.js";
+import { SqlGroupMessageModeRepository } from "../src/modules/rules/groupMessageModeRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 describe("SqlGroupMessageModeRepository", () => {

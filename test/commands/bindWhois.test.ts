@@ -1,5 +1,5 @@
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { IdentityMapService } from "../../src/services/identityMap.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { IdentityMapService } from "../../src/modules/identity/identityMap.js";
 import { FakeIdentityBindingRepository } from "../helpers/fakeIdentityBindingRepository.js";
 import {
   describe,

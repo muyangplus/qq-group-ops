@@ -1,11 +1,11 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { AuditStatus } from "../src/core/enums.js";
-import { utcNow } from "../src/core/models.js";
-import type { Activity, ActivityRegistration } from "../src/services/activity.js";
-import { AuditLogStore } from "../src/services/audit.js";
-import { ExportService, maskIdentifier } from "../src/services/export.js";
-import { PermissionService } from "../src/services/permissions.js";
+import { AuditStatus } from "../src/kernel/enums.js";
+import { utcNow } from "../src/kernel/models.js";
+import type { Activity, ActivityRegistration } from "../src/modules/activity/activity.js";
+import { AuditLogStore } from "../src/modules/audit/audit.js";
+import { ExportService, maskIdentifier } from "../src/modules/audit/export.js";
+import { PermissionService } from "../src/modules/permissions/permissions.js";
 
 describe("ExportService", () => {
   let auditLog: AuditLogStore;

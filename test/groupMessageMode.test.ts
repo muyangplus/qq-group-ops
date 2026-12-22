@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GroupMessageModeRegistry } from "../src/services/groupMessageMode.js";
+import { GroupMessageModeRegistry } from "../src/modules/rules/groupMessageMode.js";
 
 describe("GroupMessageModeRegistry", () => {
   it("tracks group message modes", () => {

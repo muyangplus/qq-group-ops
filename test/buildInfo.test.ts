@@ -11,7 +11,7 @@ import {
   readBuildInfo,
   verifyBuildInfo,
   writeBuildInfo,
-} from "../src/core/buildInfo.js";
+} from "../src/kernel/buildInfo.js";
 
 /**
  * 构建指纹（`distFingerprint`）：部署监测用「产物内容」区分「版本号变了」与「代码真的换了」。

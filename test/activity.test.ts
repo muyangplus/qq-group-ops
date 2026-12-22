@@ -1,28 +1,28 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { ActivityStatus } from "../src/core/enums.js";
+import { ActivityStatus } from "../src/kernel/enums.js";
 import type {
   ActivityDetails,
   ActivityDetailsRepository,
-} from "../src/db/activityDetailsRepository.js";
+} from "../src/modules/activity/activityDetailsRepository.js";
 import type {
   ActivitySettingEntry,
   ActivitySettingsRepository,
-} from "../src/db/activitySettingsRepository.js";
+} from "../src/modules/activity/activitySettingsRepository.js";
 import type {
   ActivityWaitlistEntry,
   ActivityWaitlistRepository,
-} from "../src/db/activityWaitlistRepository.js";
+} from "../src/modules/activity/activityWaitlistRepository.js";
 import type {
   ActivityGroup,
   ActivityGroupRepository,
-} from "../src/db/activityGroupRepository.js";
+} from "../src/modules/activity/activityGroupRepository.js";
 import type {
   Activity,
   ActivityRegistration,
   ActivityRepository,
-} from "../src/services/activity.js";
-import { ActivityService } from "../src/services/activity.js";
+} from "../src/modules/activity/activity.js";
+import { ActivityService } from "../src/modules/activity/activity.js";
 
 class FakeActivityRepository implements ActivityRepository {
   public readonly activities: Activity[] = [];

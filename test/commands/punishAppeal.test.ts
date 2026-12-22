@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { KeywordPunish } from "../../src/core/enums.js";
-import { newIncomingMessage } from "../../src/core/models.js";
+import { KeywordPunish } from "../../src/kernel/enums.js";
+import { newIncomingMessage } from "../../src/kernel/models.js";
 import {
   MessageGuardService,
   RAW_MESSAGE_EXCERPT_MAX,
-} from "../../src/services/messageGuard.js";
-import { RuleEngine } from "../../src/services/moderation.js";
-import { RichMessageSender } from "../../src/services/richMessages.js";
+} from "../../src/modules/rules/messageGuard.js";
+import { RuleEngine } from "../../src/modules/rules/moderation.js";
+import { RichMessageSender } from "../../src/bot/richMessages.js";
 import {
   api,
   appeals,

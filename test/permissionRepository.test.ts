@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SqlPermissionRepository } from "../src/db/permissionRepository.js";
+import { SqlPermissionRepository } from "../src/modules/permissions/permissionRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 describe("SqlPermissionRepository", () => {

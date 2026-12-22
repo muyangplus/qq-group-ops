@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { FakeQQOfficialAPI } from "../src/adapters/fakeQqOfficial.js";
-import { FakeEventGateway } from "../src/adapters/fakeEventGateway.js";
-import { loadSettings } from "../src/config.js";
-import { attachGateway } from "../src/gatewayRunner.js";
-import { MemberRoster } from "../src/services/memberRoster.js";
-import { createRuntime } from "../src/runtime.js";
+import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
+import { FakeEventGateway } from "../src/infra/qq/fakeEventGateway.js";
+import { loadSettings } from "../src/kernel/config.js";
+import { attachGateway } from "../src/app/gatewayRunner.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
+import { createRuntime } from "../src/app/runtime.js";
 import { FakeIdentityBindingRepository } from "./helpers/fakeIdentityBindingRepository.js";
 
 describe("createRuntime", () => {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/services/groupConfig.js";
-import type { RichMessage } from "../src/services/richMessages.js";
+import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/modules/rules/groupConfig.js";
+import type { RichMessage } from "../src/bot/richMessages.js";
 import {
   sendWelcome,
   WELCOME_MEMBER_PLACEHOLDER,
   type WelcomeDeps,
-} from "../src/services/welcome.js";
+} from "../src/modules/guide/welcome.js";
 
 /**
  * §H5 迎新：**仅群内**（用户明确不做私信欢迎）。

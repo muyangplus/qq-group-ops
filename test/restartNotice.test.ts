@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { appVersion } from "../src/core/buildInfo.js";
+import { appVersion } from "../src/kernel/buildInfo.js";
 import {
   PREFLIGHT_SUMMARY_INLINE_MAX,
   inlineSummary,
@@ -12,7 +12,7 @@ import {
   restartDoneCard,
   takeRestartNotice,
   writeRestartNotice,
-} from "../src/services/restartNotice.js";
+} from "../src/modules/ops/restartNotice.js";
 
 /**
  * 重启回执：`/restart` 退出前写一行文件，新进程起来读走它并私信发起人 ——

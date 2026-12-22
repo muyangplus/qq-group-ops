@@ -1,9 +1,9 @@
-import { JoinRequestStatus } from "../../src/core/enums.js";
-import { AdminCommandService } from "../../src/services/adminCommands.js";
-import { JoinRuleEvaluator } from "../../src/services/joinRules.js";
-import { DEFAULT_REJECT_REASON } from "../../src/services/joinRequestCard.js";
-import { MemberRoster } from "../../src/services/memberRoster.js";
-import { NOTIFY_SCOPE_ALL } from "../../src/services/notifications.js";
+import { JoinRequestStatus } from "../../src/kernel/enums.js";
+import { AdminCommandService } from "../../src/app/adminCommands.js";
+import { JoinRuleEvaluator } from "../../src/modules/join/joinRules.js";
+import { DEFAULT_REJECT_REASON } from "../../src/modules/join/joinRequestCard.js";
+import { MemberRoster } from "../../src/modules/profile/memberRoster.js";
+import { NOTIFY_SCOPE_ALL } from "../../src/modules/notifications/notifications.js";
 import {
   describe,
   expect,

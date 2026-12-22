@@ -5,7 +5,7 @@ import {
   startOfToday,
   type PushDeliveryRecord,
   type PushStore,
-} from "../src/services/pushService.js";
+} from "../src/modules/notifications/pushService.js";
 
 interface Entry extends PushDeliveryRecord {
   key: string;

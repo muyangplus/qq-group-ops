@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WriteQueue } from "../src/db/writeQueue.js";
+import { WriteQueue } from "../src/infra/db/writeQueue.js";
 
 describe("WriteQueue", () => {
   it("runs tasks in enqueue order", async () => {

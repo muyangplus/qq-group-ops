@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { JoinRequestStatus } from "../src/core/enums.js";
-import { utcNow } from "../src/core/models.js";
-import { SqlJoinRequestRepository } from "../src/db/joinRequestRepository.js";
+import { JoinRequestStatus } from "../src/kernel/enums.js";
+import { utcNow } from "../src/kernel/models.js";
+import { SqlJoinRequestRepository } from "../src/modules/join/joinRequestRepository.js";
 import { FakeQueryable } from "./helpers/fakeQueryable.js";
 
 describe("SqlJoinRequestRepository", () => {

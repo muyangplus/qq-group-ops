@@ -1,5 +1,5 @@
-import { getLogger, type Logger } from "../core/logger.js";
-import type { AdminTokenRepository } from "../db/adminTokenRepository.js";
+import { getLogger, type Logger } from "../kernel/logger.js";
+import type { AdminTokenRepository } from "./adminTokenRepository.js";
 import type { AdminApiBackend } from "./backend.js";
 import {
   adminLoginUrl,
