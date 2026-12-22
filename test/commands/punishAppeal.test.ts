@@ -114,6 +114,23 @@ describe("CommandService · blacklist / punish / appeal", () => {
     expect(appeals.get(appeal.appealId)?.status).toBe("accepted");
   });
 
+  it("动作没做成时，标题不写成已完成", async () => {
+    const record = await createPunishment("member");
+    const fail = async (): Promise<void> => {
+      throw new Error("no permission");
+    };
+    api.removeGroupMember = fail;
+    api.muteGroupMember = fail;
+    const kicked = await punishCallbackCard(service.context, "kick", [record.recordId], "mod");
+    expect(kicked?.text).toContain("没有移出群");
+    expect(kicked?.text).not.toContain("已移出群");
+    const muted = await punishCallbackCard(service.context, "setmute",
+      [record.recordId, "3600"],
+      "mod",
+    );
+    expect(muted?.text).toContain("禁言时长没有改成");
+  });
+
   it("lets reviewers adjust the mute duration from the card callbacks", async () => {
     const record = await createPunishment("member");
 

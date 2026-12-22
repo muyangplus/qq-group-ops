@@ -171,12 +171,16 @@ export class ClassAliasService {
     if (this.aliases.size === 0) {
       return text;
     }
-    let result = text;
-    for (const entry of this.matching(text, kinds)) {
-      // 允许文本里别名中间带空白（匹配时本来就忽略空白）
-      result = result.replace(aliasPattern(entry.alias), entry.target);
+    const matched = this.matching(text, kinds);
+    if (matched.length === 0) {
+      return text;
     }
-    return result;
+    // 一次替换完（长别名在前）：逐条替换时，短别名会再命中刚换上去的规范名
+    const pattern = matched.map(({ alias }) => aliasPattern(alias)).join("|");
+    return text.replace(
+      new RegExp(pattern, "gu"),
+      (written) => this.get(written)?.target ?? written,
+    );
   }
 
   /** 文本里命中的第一个别名（最长优先），供展示「命中了哪条别名」。 */
@@ -222,10 +226,9 @@ export class ClassAliasService {
   }
 }
 
-/** 别名 → 正则：允许字符之间夹任意空白（`环工2214` 也能匹配 `环工 2214`）。 */
-function aliasPattern(alias: string): RegExp {
-  const body = [...alias]
+/** 别名 → 正则片段：允许字符之间夹任意空白（`环工2214` 也能匹配 `环工 2214`）。 */
+function aliasPattern(alias: string): string {
+  return [...compactText(alias)]
     .map((char) => char.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
     .join("\\s*");
-  return new RegExp(body, "gu");
 }

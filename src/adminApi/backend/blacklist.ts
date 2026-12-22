@@ -88,7 +88,7 @@ export function createBlacklistBackend(
       return {
         action: "add",
         ok: result.ok,
-        message: `已加入${scope === "global" ? "全局" : "本群"}黑名单。${result.detail}`,
+        message: `${result.detail}。`,
         scope,
         groupId,
         userId: input.userId,
@@ -100,7 +100,12 @@ export function createBlacklistBackend(
       const service = requireBlacklist();
       const { scope } = input;
       const groupId = requireTarget(input, "解除");
-      const removed = await service.remove(scope, groupId, input.userId);
+      const removed = await service.remove(
+        scope,
+        groupId,
+        input.userId,
+        input.actorId,
+      );
       audit({
         groupId,
         actorId: input.actorId,

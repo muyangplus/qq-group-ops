@@ -3,6 +3,7 @@ import {
   type CardResult,
   viewButton,
 } from "../../bot/commandKit.js";
+import { formatDuration } from "../../kernel/duration.js";
 import type { RulesContext } from "./context.js";
 import {
   describePunishActions,
@@ -160,9 +161,7 @@ function decisionPanel(
         }),
       ],
       [
-        ruleRestoreButton(groupId, "decision", {
-          fields: ["joinDecision", "joinRequireClass", "joinRequireName"],
-        }),
+        ruleRestoreButton(groupId, "decision"),
         ruleBackButton(groupId),
       ],
     ],
@@ -199,13 +198,13 @@ function punishPanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
     [
       ruleInheritanceLine(ctx, groupId, "punishActions"),
       `**当前动作**：${describePunishActions(punishActions)}（点按钮切换，可多选）`,
-      `**禁言时长**：${muteDurationSeconds} 秒`,
+      `**禁言时长**：${formatDuration(muteDurationSeconds)}`,
       "**拉黑**：只落本群黑名单并尝试官方拉黑，**不会自动踢人**（官方要求目标不在群中）。",
     ],
     [
       [action("warn"), action("recall"), action("mute")],
       [action("kick"), action("blacklist")],
-      [duration(60, "60秒"), duration(600, "600秒"), duration(3600, "1小时")],
+      [duration(60, "1分钟"), duration(600, "10分钟"), duration(3600, "1小时")],
       [rulePanelButton(groupId, "regex", "正则白名单", "regex-panel")],
       [ruleRestoreButton(groupId, "punish"), ruleBackButton(groupId)],
     ],
@@ -265,7 +264,7 @@ function morePanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
     [
       ruleInheritanceLine(ctx, groupId, "enabled"),
       `**警告文案**：${config.warningMessage}`,
-      `**禁言时长**：${config.muteDurationSeconds} 秒 · **回答正则**：${config.joinAnswerPattern || "（未设置）"}`,
+      `**禁言时长**：${formatDuration(config.muteDurationSeconds)} · **回答正则**：${config.joinAnswerPattern || "（未设置）"}`,
       `**消息保留**：${
         config.rawMessageRetentionDays > 0
           ? `${config.rawMessageRetentionDays} 天`

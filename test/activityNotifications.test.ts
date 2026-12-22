@@ -380,6 +380,43 @@ describe("ActivityNotificationService", () => {
     expect(groupCards.map((item) => item.groupId)).toEqual(["g1", "g2"]);
   });
 
+  it("定时提醒再设一次会再发，同一次提醒重启后不重发", async () => {
+    const stored: Array<{
+      activityId: string;
+      userId: string;
+      kind: string;
+      createdAt: Date;
+    }> = [];
+    let now = new Date("2026-09-25T10:00:10");
+    const make = (): ActivityNotificationService =>
+      new ActivityNotificationService(
+        createSpySender().notifications,
+        createMemoryNotificationRepository(stored),
+        {
+          now: () => now,
+          groupSender: createGroupSender({
+            onSend: async () => ({ ok: true, detail: "", mode: "markdown" }),
+          }),
+        },
+      );
+    const input = { activityId: "a1", groupIds: ["g1"], card: CARD, kind: "remind" as const };
+    const first = make();
+    const since = new Date("2026-09-25T10:00:00");
+    expect(await first.notifyGroupsCard({ ...input, since })).toMatchObject({ sent: 1 });
+    await first.flush();
+
+    const restarted = make();
+    await restarted.load();
+    expect(await restarted.notifyGroupsCard({ ...input, since })).toMatchObject({
+      sent: 0,
+      skipped: 1,
+    });
+    now = new Date("2026-09-26T10:00:10");
+    expect(
+      await restarted.notifyGroupsCard({ ...input, since: new Date("2026-09-26T10:00:00") }),
+    ).toMatchObject({ sent: 1 });
+  });
+
   it("reports unavailable when no group sender is wired, and never throws", async () => {
     const spy = createSpySender();
     const service = new ActivityNotificationService(spy.notifications);

@@ -265,7 +265,7 @@ export class ActivityNotificationService {
   }
 
   /**
-   * 群卡片广播（§B4 满员卡）：给每个群发**同一条群消息**，每个群只发一次。
+   * 群卡片广播（§B4 满员卡）：给每个群发**同一条群消息**，每个群只发一次（定时提醒是每次提醒一次）。
    *
    * - 不占用户的每日私信额度（群消息不是私信），但**共用同一张去重表**：
    *   键是 `(activityId, "group:<groupId>", kind)`；
@@ -278,6 +278,8 @@ export class ActivityNotificationService {
     groupIds: readonly string[];
     card: RichMessage;
     kind?: ActivityNotificationKind;
+    /** 只有这个时间之后发过的才算发过；不传则发过一次就不再发。 */
+    since?: Date | undefined;
   }): Promise<ActivityGroupBroadcastResult> {
     const kind = input.kind ?? "full";
     const groups = [...new Set(input.groupIds)].sort();
@@ -301,7 +303,10 @@ export class ActivityNotificationService {
       // 群消息的「接收者」是伪用户 `group:<群ID>`：与真实用户 ID 不冲突，
       // 且不会进入某个用户的每日计数（`countSince` 按 user_id 过滤）。
       const target = groupTargetId(groupId);
-      if (this.sent.has(notificationKey({ activityId: input.activityId, userId: target, kind }))) {
+      const last = this.sent.get(
+        notificationKey({ activityId: input.activityId, userId: target, kind }),
+      );
+      if (last && (input.since === undefined || last.createdAt >= input.since)) {
         result.skipped += 1;
         continue;
       }

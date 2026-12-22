@@ -245,7 +245,7 @@ describe("/announce 指令", () => {
     expect(again.ok).toBe(true);
     expect(again.text).toContain("本来就是启用状态");
 
-    const off = await service.handle("g1", "admin", "/announce off 1");
+    const off = await service.handle("g1", "admin", "/announce 停用 1");
     expect(off.ok).toBe(true);
     expect(off.text).toContain("已停用");
 

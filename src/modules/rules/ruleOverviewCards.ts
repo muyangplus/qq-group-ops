@@ -6,6 +6,7 @@ import {
   viewButton,
 } from "../../bot/commandKit.js";
 import { encodeCallback } from "../../bot/callbackData.js";
+import { formatDuration } from "../../kernel/duration.js";
 import type { RulesContext } from "./context.js";
 import { DEFAULT_GROUP_ID } from "./groupConfigCore.js";
 import {
@@ -28,6 +29,8 @@ import { formatEffectiveConfig, keywordSummary } from "./ruleUsage.js";
 /** 概览类卡片：本群规则、全局默认规则、覆盖率总览。 */
 
 const OVERRIDES_PAGE_SIZE = 5;
+
+const onOff = (value: boolean): string => (value ? "开" : "关");
 
 export function formatRules(ctx: RulesContext, targetGroupId: string): string {
   return formatEffectiveConfig(
@@ -106,10 +109,10 @@ function overviewLines(ctx: RulesContext, groupId: string): string[] {
     "",
     `**关键词**：${keywordSummary(config.keywords)}`,
     `**警告文案**：${config.warningMessage}`,
-    `**禁言时长**：${config.muteDurationSeconds} 秒`,
-    `**入群要求**：班级 ${config.joinRequireClass} · 姓名 ${config.joinRequireName} · 审核意见 ${config.joinReviewOpinion}`,
+    `**禁言时长**：${formatDuration(config.muteDurationSeconds)}`,
+    `**入群要求**：班级 ${onOff(config.joinRequireClass)} · 姓名 ${onOff(config.joinRequireName)} · 审核意见 ${onOff(config.joinReviewOpinion)}`,
     `**名单筛选**：学院 ${config.allowColleges.length}/${config.denyColleges.length} · 年级 ${config.allowYears.length}/${config.denyYears.length}`,
-    `**机器人启用**：${config.enabled ? "开" : "关"} · 导出 ${config.exportEnabled ? "开" : "关"}`,
+    `**机器人启用**：${onOff(config.enabled)} · 导出 ${onOff(config.exportEnabled)}`,
   ];
 }
 

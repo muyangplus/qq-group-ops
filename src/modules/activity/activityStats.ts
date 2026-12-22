@@ -78,6 +78,7 @@ export class ActivityStatsService {
     activity: Activity,
     registrations: readonly ActivityRegistration[],
     profiles?: ReadonlyMap<string, UserProfile> | undefined,
+    waitlistCount = 0,
   ): Promise<Buffer | undefined> {
     try {
       const font = await this.resolveFont();
@@ -92,6 +93,7 @@ export class ActivityStatsService {
         activity,
         registrations,
         profiles,
+        waitlistCount,
         now: this.now(),
       });
     } catch (error) {

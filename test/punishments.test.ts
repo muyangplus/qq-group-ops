@@ -596,6 +596,34 @@ describe("PunishmentService", () => {
     expect(blacklist.hasGlobal("u1")).toBe(true);
     expect(punishments.get(record.recordId)?.actions.blacklist).toBe("global");
   });
+
+  it("拉黑时没踢成功，就不记成已移出群", async () => {
+    const { api, punishments } = setup();
+    api.removeGroupMember = async () => {
+      throw new Error("no permission");
+    };
+    const record = await punishments.create({
+      groupId: "g1",
+      userId: "u1",
+      actions: {
+        recalled: false,
+        muted: false,
+        muteDurationSeconds: 0,
+        kicked: false,
+        blacklist: "",
+      },
+    });
+    await punishments.blacklistUser({
+      code: record.recordId,
+      scope: "group",
+      actorId: "mod",
+      reason: "",
+    });
+    expect(punishments.get(record.recordId)?.actions).toMatchObject({
+      blacklist: "group",
+      kicked: false,
+    });
+  });
 });
 
 describe("AppealService", () => {
