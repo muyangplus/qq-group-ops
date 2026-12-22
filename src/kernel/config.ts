@@ -34,6 +34,7 @@ export const DEFAULT_DEPLOY_CHECK_INTERVAL_MS = 60_000;
 export const DEFAULT_JOIN_SYNC_INTERVAL_MS = 600_000;
 export const DEFAULT_SCHEDULED_ANNOUNCE_ENABLED = false;
 export const DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT = 6;
+export const DEFAULT_MENTION_EVERYONE_ENABLED = false;
 /** SQLite 定时备份：默认每天一份。 */
 export const DEFAULT_DB_BACKUP_INTERVAL_HOURS = 24;
 /** SQLite 定时备份：默认留最近 7 份。 */
@@ -147,6 +148,8 @@ export interface Settings {
   scheduledAnnounceEnabled: boolean;
   /** 定时发言每群每小时上限（默认 6；`0` = 不限制）。 */
   scheduledAnnounceHourlyLimit: number;
+  /** 活动与定时发言能不能 @全体成员（默认关；先用 `/testat all` 试通再开）。 */
+  mentionEveryoneEnabled: boolean;
   /** SQLite 定时备份的间隔（小时，默认 24；`0` = 关闭）。PostgreSQL 不由机器人备份。 */
   dbBackupIntervalHours: number;
   /** 定时备份保留最近几份（默认 7，至少 1）。 */
@@ -341,6 +344,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     joinSyncIntervalMs: DEFAULT_JOIN_SYNC_INTERVAL_MS,
     scheduledAnnounceEnabled: DEFAULT_SCHEDULED_ANNOUNCE_ENABLED,
     scheduledAnnounceHourlyLimit: DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT,
+    mentionEveryoneEnabled: DEFAULT_MENTION_EVERYONE_ENABLED,
     dbBackupIntervalHours: DEFAULT_DB_BACKUP_INTERVAL_HOURS,
     dbBackupKeep: DEFAULT_DB_BACKUP_KEEP,
     digestHour: DEFAULT_DIGEST_HOUR,

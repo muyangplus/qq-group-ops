@@ -10,10 +10,8 @@ import {
   type CardResult,
   type CommandResult,
   normalize,
-  stripMarkdownForText,
   viewButton,
 } from "../../bot/commandKit.js";
-import { AT_ALL_PROBES } from "./atProbes.js";
 
 const log = getLogger("test-commands");
 
@@ -63,11 +61,8 @@ export function handleTestMenu(
    * 1. 纯文本 `content` + `<@!我>`（实测无效，保留作对照）；
    * 2. Markdown 卡片，首行 `<@!我>`（实测有效）；
    * 3. Markdown 卡片，正文中间的 `<@!我>`（实测有效）；
-   * 4. 仅 `/testat all`：一组 @全体候选写法（markdown 里的 `@everyone` / `<@!all>` /
-   *    `<@!everyone>` / `@全体成员` / `<@all>`，以及纯文本里的 `<@!all>` / `<@all>` / `@everyone`），
-   *    找出哪个（如果有）真能 @ 全群。`<@all>` 与 `@everyone` 是 R1 抓到的官方入站原文形态。
-   *
-   * 最后回一张汇总卡，请操作者回答哪几条真的 @ 到了，据此决定活动发布的 @全体实现方式。
+   * 4. 仅 `/testat all`：用官方写法 @ 一次全体（`/testat all card` 改走 Markdown）。
+   *    每群每天只有 1 次，所以一次只试一种通道。旧的 8 种写法已在真机确认无效，不再重发。
    */
 export async function handleTestAt(
   ctx: GuideContext,
@@ -91,7 +86,7 @@ export async function handleTestAt(
         ok: false,
         text:
           "请在群里执行 /testat（要验证的是群消息里的 @ 渲染）。\n" +
-          "额外验证 @全体成员候选写法：/testat all（会真的打扰全群，请谨慎）。",
+          "试 @全体成员：/testat all（会真的打扰全群，每群每天只能 1 次）。",
         noMention: true,
       };
     }
@@ -131,17 +126,18 @@ export async function handleTestAt(
     await record("3. Markdown 卡片（正文中间 @，已知有效）", cardMiddle);
 
     if (wantAll) {
-      let index = 4;
-      for (const probe of AT_ALL_PROBES) {
-        const result =
-          probe.kind === "card"
-            ? await sender.sendToGroup(groupId, {
-                markdown: probe.content,
-                text: stripMarkdownForText(probe.content),
-              })
-            : await sender.sendPlainToGroup(groupId, probe.content);
-        await record(`${index}. ${probe.label}`, result);
-        index += 1;
+      const channel = normalize(parts[2]) === "card" ? "markdown" : "text";
+      const result = await ctx.everyoneMention?.probe(
+        groupId,
+        "【@测试 4】这条会 @全体成员。",
+        channel,
+      );
+      const label = `4. @全体成员（${channel === "text" ? "纯文本" : "Markdown"}）`;
+      if (result?.status === "sent") {
+        lines.push(`${label}：已发送`);
+      } else {
+        lines.push(`${label}：没有发出（${result?.reason ?? "未装配"}）`);
+        failures.push(label);
       }
     }
     const sent = lines.length;
@@ -149,14 +145,14 @@ export async function handleTestAt(
     const card = renderCard({
       title: "@ 测试结果",
       lines: [
-        `已在群里发送 ${sent} 条测试消息（本条是汇总）：`,
+        `测试了 ${sent} 条（本条是汇总）：`,
         ...lines,
         "",
-        "**请回复：哪几条真的 @ 到了你 / 全体员工？**",
+        "**请看：哪几条真的 @ 到了你 / 全体成员？**",
         "判断标准：昵称/「全体成员」被高亮、收到 @ 提醒、手机收到通知。",
         wantAll
-          ? `上面第 4–${sent} 条是 @全体候选写法。**已知结论（2026-09-26 真机）：8 种写法全部不生效，机器人无法 @全体**；若这次有任意一条真的提醒了全群，说明平台放开了能力，请把编号反馈给我。`
-          : "想继续找能真正 @ 全群的写法：点下面按钮（会再次打扰全群）。",
+          ? "第 4 条提醒到了全群，就可以私信发 `/config set mentionEveryoneEnabled on` 打开总开关。没提醒到，换一个群（或明天）用 `/testat all card` 再试。"
+          : "想试 @全体成员：点下面按钮（会打扰全群，每群每天只能 1 次）。",
         failures.length > 0
           ? `发送失败的条目：${failures.join("、")}`
           : "",
@@ -166,17 +162,16 @@ export async function handleTestAt(
       rows: [
         [
           actionButton("again", "再测一次", "/testat"),
-          actionButton("all", "@全体候选", "/testat all", {
+          actionButton("all", "试 @全体", "/testat all", {
             style: 3,
             modal: {
-              content: "会向全群发多条 @全体候选消息，确认发送？",
+              content: "会 @ 全群一次，并用掉本群今天的次数，确认？",
               confirmText: "发送",
               cancelText: "取消",
             },
           }),
         ],
       ],
-      footer: ["测完请把有效的编号告诉开发者，据此实现活动发布的 @全体。"],
     });
     // §F1：test 模块按现状豁免，不在群里自动 @
     return { ok: true, text: card.text, rich: card, noMention: true };

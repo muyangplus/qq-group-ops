@@ -181,7 +181,7 @@ describe("CommandService · cards", () => {
 
     const result = await svc.handle("g1", "root", "/testat");
     expect(result.ok).toBe(true);
-    expect(result.text).toContain("已在群里发送 3 条测试消息");
+    expect(result.text).toContain("测试了 3 条");
 
     // 第 1 条是纯文本（无 markdown），提及走 content
     const plain = api.sentMessages[0]!;

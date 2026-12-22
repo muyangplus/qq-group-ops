@@ -312,7 +312,9 @@ async function sendTask(
   return result.ok
     ? {
         ok: true,
-        text: `已立即发一条（#${index}）。这是真实发送，同样计入每小时上限。`,
+        text: `已立即发一条（#${index}）。这是真实发送，同样计入每小时上限。${
+          task.content.mentionAll ? "试发不会 @全体，到点才会。" : ""
+        }`,
       }
     : failure(`${result.detail}\n\n${ANNOUNCE_USAGE}`);
 }

@@ -124,7 +124,7 @@ export function subscribeCard(
     "订阅后：该群发布新活动时会私信发你一张活动卡；不会再往群里发通知。",
     `**已订阅的群**：${groups.map((id) => ctx.helpers.groupLabel(id)).join("、") || "无"}`,
     "",
-    "说明：机器人无法 @全体成员；主动私信有人数限额，因此只推送给订阅者与当事人。",
+    "说明：主动私信有人数限额，因此只推送给订阅者与当事人。",
   ];
   return cardFromText("新活动订阅", lines.join("\n"), {
     rows: [

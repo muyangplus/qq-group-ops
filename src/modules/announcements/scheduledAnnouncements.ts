@@ -4,6 +4,7 @@ import { AuditStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import type { AuditLog } from "../audit/audit.js";
+import type { EveryoneMentionService } from "../notifications/everyoneMention.js";
 import {
   describeContent,
   describeUpdate,
@@ -97,6 +98,8 @@ export interface ScheduledAnnouncementServiceOptions {
   sender?: AnnouncementSender | undefined;
   /** 图片目录；没有时不能给任务加图片。 */
   images?: AnnouncementImageStore | undefined;
+  /** 没有时任务里的 @全体 不生效，正文照发。 */
+  everyoneMention?: EveryoneMentionService | undefined;
   audit?: AuditLog | undefined;
   now?: (() => Date) | undefined;
   /** 每群每小时触发上限（热配置；`0` = 不限制）。 */
@@ -132,6 +135,7 @@ export class ScheduledAnnouncementService {
     this.delivery = new AnnouncementDelivery({
       sender: options.sender,
       images: options.images,
+      everyoneMention: options.everyoneMention,
       now: this.now,
       groupLabel: options.groupLabel ?? ((groupId) => groupId),
     });
@@ -462,7 +466,10 @@ export class ScheduledAnnouncementService {
     at: Date,
     actorId = ownerOf(task),
   ): Promise<{ ok: boolean; degraded: boolean }> {
-    const outcome = await this.delivery.send(task);
+    // 手动试发不 @：免得试一下就用掉当天唯一的一次
+    const outcome = await this.delivery.send(task, {
+      mentionAll: trigger === "到点发送",
+    });
     // 先记「这一分钟处理过了」：失败也不重试（下一轮不是同一个触发时刻）。
     // 手动发送不记，否则同一分钟到点的那条会被当成已经发过
     if (trigger === "到点发送") {
@@ -474,7 +481,13 @@ export class ScheduledAnnouncementService {
       groupId: task.groupId,
       detail: outcome.detail,
     };
-    const { imageError } = outcome;
+    const { imageError, mention } = outcome;
+    const mentionNote =
+      mention && mention.status !== "sent"
+        ? [`没有确认 @ 到全体：${mention.reason}`]
+        : mention
+          ? ["已 @全体"]
+          : [];
     if (!outcome.ok) {
       this.auditFire(task, actorId, AuditStatus.Rejected, `${trigger}失败：${outcome.detail}`);
       log.warn("scheduled announcement failed", fields);
@@ -488,6 +501,7 @@ export class ScheduledAnnouncementService {
     const notes = [
       outcome.detail,
       ...(imageError === undefined ? [] : [`图片没发出去：${imageError}`]),
+      ...mentionNote,
     ].filter((note) => note.length > 0);
     const detail = notes.length > 0 ? `（${notes.join("；")}）` : "";
     this.auditFire(
@@ -503,6 +517,14 @@ export class ScheduledAnnouncementService {
         task,
         `${imageError}。正文已经发出，图片不会自动重发。`,
         "定时发言的图片没有发出去",
+      );
+    }
+    // 总开关关着、当天用过属于正常情况，只记审计
+    if (mention?.status === "failed") {
+      await this.delivery.notifyFailure(
+        task,
+        `${mention.reason}。正文已经发出。请确认机器人是群管理员，并且群主允许它 @全体成员。`,
+        "定时发言没能 @全体成员",
       );
     }
     return {

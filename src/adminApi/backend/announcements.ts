@@ -23,6 +23,11 @@ import { requireService, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
 
+type AnnouncementSwitches = Pick<
+  AdminApiAnnouncementsView,
+  "enabled" | "hourlyLimit" | "mentionEveryoneEnabled"
+>;
+
 export function createAnnouncementsBackend(
   ctx: AdminApiBackendContext,
 ): AdminApiAnnouncementsReaders & AdminApiAnnouncementsWriters {
@@ -40,11 +45,12 @@ export function createAnnouncementsBackend(
     );
 
   /** 总开关 / 每小时上限都是热配置；没装配 platform 时按「关 + 默认上限」如实回。 */
-  const announceSettings = (): { enabled: boolean; hourlyLimit: number } => ({
+  const announceSettings = (): AnnouncementSwitches => ({
     enabled: deps.platform?.get("scheduledAnnounceEnabled") ?? false,
     hourlyLimit:
       deps.platform?.get("scheduledAnnounceHourlyLimit") ??
       DEFAULT_ANNOUNCEMENT_HOURLY_LIMIT,
+    mentionEveryoneEnabled: deps.platform?.get("mentionEveryoneEnabled") ?? false,
   });
 
   const announcementsView = (groupId: string): AdminApiAnnouncementsView =>
@@ -211,6 +217,7 @@ export function createAnnouncementsBackend(
         ok: true,
         message:
           "已立即发一条（这是真实发送，同样计入每小时上限）。" +
+          (task.content.mentionAll ? " 试发不会 @全体，到点才会。" : "") +
           (task.enabled ? "" : " 注意：这条任务还是停用状态。"),
         announcement: announcementItemOf({ task, entities }),
         announcements: announcementsView(task.groupId),
@@ -259,6 +266,7 @@ export function announcementItemOf(options: {
       reply: button.reply === true,
     })),
     ...(task.content.image ? { image: task.content.image } : {}),
+    mentionAll: task.content.mentionAll,
     reference: task.content.reference,
     nextTimes: nextTimesOfCron(task.cron, now, ANNOUNCEMENT_NEXT_TIMES).map(
       minuteKeyOf,
@@ -274,13 +282,13 @@ export function announcementItemOf(options: {
 }
 
 /** 定时发言列表视图：条目 + 总数 + 总开关 / 每小时上限（热配置，页面据此提示）。 */
-export function announcementsViewOf(options: {
-  tasks: readonly ScheduledAnnouncement[];
-  entities: AdminApiEntities;
-  enabled: boolean;
-  hourlyLimit: number;
-  now?: Date;
-}): AdminApiAnnouncementsView {
+export function announcementsViewOf(
+  options: AnnouncementSwitches & {
+    tasks: readonly ScheduledAnnouncement[];
+    entities: AdminApiEntities;
+    now?: Date;
+  },
+): AdminApiAnnouncementsView {
   const items = options.tasks.map((task) =>
     announcementItemOf({
       task,
@@ -293,5 +301,6 @@ export function announcementsViewOf(options: {
     total: items.length,
     enabled: options.enabled,
     hourlyLimit: options.hourlyLimit,
+    mentionEveryoneEnabled: options.mentionEveryoneEnabled,
   };
 }

@@ -40,6 +40,7 @@ const ITEM = {
   quote: "原文",
   buttons: [{ label: "查看", command: "/activity", reply: false }],
   reference: false,
+  mentionAll: false,
   nextTimes: [
     "2026-10-04 09:00",
     "2026-10-05 09:00",
@@ -52,7 +53,7 @@ const ITEM = {
   updatedAt: "2026-10-03T00:00:00.000Z",
 };
 
-const VIEW = { items: [ITEM], total: 1, enabled: true, hourlyLimit: 6 };
+const VIEW = { items: [ITEM], total: 1, enabled: true, hourlyLimit: 6, mentionEveryoneEnabled: false };
 
 /** 写端点的响应形状：`{ ok, result }`（见 `src/adminApi/routes/announcements.ts`）。 */
 function written<T extends { ok: boolean }>(result: T): { ok: boolean; result: T } {
@@ -131,6 +132,8 @@ describe("AnnouncementsView", () => {
     await wrapper.get("#announcement-text").setValue("该交作业了");
     await wrapper.get("#announcement-buttons").setValue("查看 /activity");
     await wrapper.get("#announcement-reference").setValue(true);
+    await wrapper.get("#announcement-mention-all").setValue(true);
+    expect(wrapper.get("#announcement-mention-off").text()).toContain("到点只发正文");
     await wrapper.get("#announcement-form").trigger("submit");
     await flushPromises();
 
@@ -145,6 +148,7 @@ describe("AnnouncementsView", () => {
       title: "作业提醒",
       text: "该交作业了",
       reference: true,
+      mentionAll: true,
       buttons: [{ label: "查看", command: "/activity" }],
     });
     expect(wrapper.get("#announcement-notice").text()).toContain("默认停用");

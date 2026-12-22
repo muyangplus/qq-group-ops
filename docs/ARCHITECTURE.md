@@ -131,7 +131,7 @@ modules/<功能>/
 已经确认的：
 
 - 普通消息要能收到，需要群管理员在机器人资料页开启「接收所有消息」；没开启时只能收到 @ 机器人的消息。
-- 机器人无法 @全体成员（见 DECISIONS.md 与 [真机速查清单](./REAL-MACHINE-CHECKLIST.md) 的 R17）。
+- @全体成员：官方写法是 `<qqbot-at-everyone />`，要求机器人是群管理员，每群每个自然日 1 次。已接上但还没在真实群里验证，总开关默认关（ADR-0092）。
 - `batch_remove_members`（移出群）与 `member_blacklist`（官方黑名单）只对白名单机器人开放，未开通返回 `11253`。加入官方黑名单要求目标不在群里，所以顺序是先移出、再拉黑。
 - `restrict_chat_setting`（禁言）每分钟最多 60 次，最长 30 天。
 - 审批接口 `approval_join_request` 与申请列表 `join_request_list` 的请求形状见 ADR-0025。

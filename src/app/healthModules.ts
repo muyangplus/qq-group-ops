@@ -24,6 +24,7 @@ export function createHealthRegistry(
     privateFaq,
     notifyTopics,
     announcementStore,
+    everyoneMention,
     polls,
     notifications,
     blacklist,
@@ -53,6 +54,7 @@ export function createHealthRegistry(
       key: "notify",
       load: async () => {
         await notifyTopics.load();
+        await everyoneMention.load();
         await notifications.load();
       },
     },

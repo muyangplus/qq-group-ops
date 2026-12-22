@@ -255,7 +255,7 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | 端点 | 说明 |
 |---|---|
 | `GET /api/scheduled-announcements?group=` | 列表，附后五次执行时间、总开关状态和每小时上限 |
-| `POST /api/scheduled-announcements` | 新建，字段为 `group`、`cron`、`text`，可选 `mode`、`title`、`quote`、`buttons`、`reference`；默认停用 |
+| `POST /api/scheduled-announcements` | 新建，字段为 `group`、`cron`、`text`，可选 `mode`、`title`、`quote`、`buttons`、`reference`、`mentionAll`；默认停用 |
 | `PUT /api/scheduled-announcements/:id` | 只传要改的字段，`enabled` 控制启停 |
 | `POST /api/scheduled-announcements/:id/image { data }` | 加图片或换一张，`data` 是 base64；只收 png / jpg，最大 5 MB |
 | `GET /api/scheduled-announcements/:id/image` | 原图，供页面预览 |

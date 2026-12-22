@@ -406,9 +406,8 @@ export class GroupConfigStore {
       repository.deleteOverride(groupId),
     );
     this.saveKeywords(groupId, []);
-    this.enqueueSetting("group-config.settings.delete", (repository) =>
-      repository.removeAll(groupId),
-    );
+    // 同一张表里还有定时发言、通知门槛等，只删规则自己的键
+    this.removeSettings(groupId, SETTING_FIELDS);
   }
 
   public listOverrides(): GroupConfigOverride[] {

@@ -248,7 +248,7 @@ describe("ActivityCardService", () => {
     expect(buttons.find((button) => button.id === "promotion")?.label).toBe("递补 手动");
     expect(buttons.find((button) => button.id === "open")?.action.modal).toBeDefined();
     expect(buttons.find((button) => button.id === "cancel")?.action.modal).toBeDefined();
-    expect(card.markdown).toContain("机器人无法 @全体成员");
+    expect(card.markdown).toContain("每群每天 1 次；要先打开总开关");
   });
 
   it("renders the manage card and only shows release when slots are held", () => {

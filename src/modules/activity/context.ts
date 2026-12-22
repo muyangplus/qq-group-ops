@@ -1,6 +1,7 @@
 import type { CommandHelpers } from "../../bot/commandHelpers.js";
 import type { RichMessageSender } from "../../bot/richMessages.js";
 import type { IdentityMapService } from "../identity/identityMap.js";
+import type { EveryoneMentionService } from "../notifications/everyoneMention.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { MemberRoster } from "../profile/memberRoster.js";
 import type { UserProfileService } from "../profile/userProfiles.js";
@@ -32,4 +33,5 @@ export interface ActivityContext {
   readonly activity: ActivityService | undefined;
   readonly activityCards: ActivityCardService | undefined;
   readonly activityNotifications: ActivityNotificationService | undefined;
+  readonly everyoneMention: EveryoneMentionService | undefined;
 }

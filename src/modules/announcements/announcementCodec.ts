@@ -118,6 +118,7 @@ function parseContent(raw: unknown): AnnouncementContent | undefined {
       ? raw.buttons.map(parseButton).filter((button) => button !== undefined)
       : [],
     ...(image ? { image } : {}),
+    mentionAll: raw.mentionAll === true,
     reference: raw.reference === true,
   };
 }

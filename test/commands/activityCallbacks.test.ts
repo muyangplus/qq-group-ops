@@ -19,6 +19,7 @@ import { JoinApprovalService } from "../../src/modules/join/joinApproval.js";
 import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../../src/modules/join/joinAuditSync.js";
 import { MemberRoster } from "../../src/modules/profile/memberRoster.js";
+import { EveryoneMentionService } from "../../src/modules/notifications/everyoneMention.js";
 import { NotificationService } from "../../src/modules/notifications/notifications.js";
 import { PermissionService } from "../../src/modules/permissions/permissions.js";
 import { RichMessageSender } from "../../src/bot/richMessages.js";
@@ -82,7 +83,7 @@ describe("activity card callbacks (§B2)", async () => {
   });
 
   /** 装配活动相关服务（个人资料 / 班级库 / 通知）。 */
-  function withActivity(): {
+  function withActivity(options: { mentionEveryone?: boolean } = {}): {
     svc: CommandService;
     profiles: UserProfileService;
     sender: RichMessageSender;
@@ -148,6 +149,10 @@ describe("activity card callbacks (§B2)", async () => {
       activityNotifications,
       richMessages: sender,
       cardSender: sender,
+      everyoneMention: new EveryoneMentionService({
+        sender,
+        enabled: () => options.mentionEveryone === true,
+      }),
     });
     return { svc, profiles, sender };
   }
@@ -506,23 +511,63 @@ describe("activity card callbacks (§B2)", async () => {
     expect(opened.text).toContain("活动卡片已发送到 1 个绑定群");
   });
 
-  it("tells the operator that @everyone is impossible when mentionAll is on", async () => {
+  const everyoneMessages = () =>
+    api.sentMessages.filter((item) =>
+      JSON.stringify(item).includes("qqbot-at-everyone"),
+    );
+  const receiptOf = (userId: string) =>
+    String(
+      api.sentPrivateMessages
+        .filter((item) => item.userOpenid === userId)
+        .map((item) => String(item.markdown ?? ""))
+        .filter((text) => text.includes("活动已发布"))
+        .at(-1),
+    );
+
+  it("总开关关着：开了 mentionAll 也不 @，回执写明并请操作者手动 @", async () => {
     const { svc } = withActivity();
     await svc.handle("g1", "admin", "/activity create 迎新晚会");
     await svc.handle("g1", "admin", "/activity set #ACT001 mentionAll on");
     const opened = await svc.handle("g1", "admin", "/activity open #ACT001");
-    expect(opened.ok).toBe(true);
 
-    const receipt = api.sentPrivateMessages
-      .filter((item) => item.userOpenid === "admin")
-      .map((item) => String(item.markdown ?? ""))
-      .join("\n");
-    expect(receipt).toContain("无法 @全体成员");
-    expect(receipt).toContain("手动 @ 一条");
-    // 不得假装能 @：卡片正文里不会有 @everyone / <@!all>
-    const groupCard = String(api.sentMessages.at(-1)?.markdown ?? "");
-    expect(groupCard).not.toContain("@everyone");
-    expect(groupCard).not.toContain("<@!all>");
+    expect(opened.ok).toBe(true);
+    expect(everyoneMessages()).toEqual([]);
+    expect(receiptOf("admin")).toContain("总开关关着");
+    expect(receiptOf("admin")).toContain("手动 @ 一条");
+  });
+
+  it("总开关开着：先发卡片再 @ 一次，同一天重新开放不再 @", async () => {
+    const { svc } = withActivity({ mentionEveryone: true });
+    await svc.handle("g1", "admin", "/activity create 迎新<qqbot-at-everyone />晚会");
+    await svc.handle("g1", "admin", "/activity set #ACT001 mentionAll on");
+    await svc.handle("g1", "admin", "/activity open #ACT001");
+
+    const [first, second] = api.sentMessages.slice(-2);
+    expect(first?.markdown).toContain("迎新");
+    // 标题里的标签被拆掉，只剩我们自己加的那一个
+    expect(String(second?.content).match(/<qqbot-at-everyone/gu)).toHaveLength(1);
+    expect(second?.markdown).toBeUndefined();
+    expect(receiptOf("admin")).toContain("已发 @全体");
+
+    await svc.handle("g1", "admin", "/activity close #ACT001");
+    await svc.handle("g1", "admin", "/activity open #ACT001");
+    expect(api.sentMessages.filter((item) => item.markdown === undefined)).toHaveLength(1);
+    expect(receiptOf("admin")).toContain("本群今天已经 @ 过全体");
+  });
+
+  it("没开 mentionAll 就不 @；别的群没有群管理员权限也不 @", async () => {
+    const { svc } = withActivity({ mentionEveryone: true });
+    await svc.handle("g1", "admin", "/activity create 迎新晚会");
+    await svc.handle("g1", "admin", "/activity open #ACT001");
+    expect(everyoneMessages()).toEqual([]);
+
+    await svc.handle("g1", "admin", "/activity close #ACT001");
+    await svc.handle("g1", "admin", "/activity set #ACT001 mentionAll on");
+    const { activityId } = activity.listActivities("g1")[0]!;
+    activity.bindGroup(activityId, "g9", "admin");
+    await svc.handle("g1", "admin", "/activity open #ACT001");
+    expect(everyoneMessages().map((item) => item.groupId)).toEqual(["g1"]);
+    expect(receiptOf("admin")).toContain("你不是这个群的群管理员");
   });
 
   it("notifies participants when the activity changes", async () => {

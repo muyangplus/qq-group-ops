@@ -18,8 +18,6 @@ export interface GroupSettingsRepository {
   findAll(): Promise<GroupSetting[]>;
   save(setting: GroupSetting): Promise<void>;
   remove(groupId: string, key: string): Promise<void>;
-  /** 删除某个群（或 `__default__`）的全部扩展配置。 */
-  removeAll(groupId: string): Promise<void>;
 }
 
 interface GroupSettingRow {
@@ -41,11 +39,6 @@ DELETE FROM group_settings
 WHERE group_id = $1 AND setting_key = $2
 `.trim();
 
-const DELETE_ALL_SQL = `
-DELETE FROM group_settings
-WHERE group_id = $1
-`.trim();
-
 const SELECT_ALL_SQL = `
 SELECT group_id, setting_key, setting_value
 FROM group_settings
@@ -65,10 +58,6 @@ export class SqlGroupSettingsRepository implements GroupSettingsRepository {
 
   public async remove(groupId: string, key: string): Promise<void> {
     await this.db.query(DELETE_SQL, [groupId, key]);
-  }
-
-  public async removeAll(groupId: string): Promise<void> {
-    await this.db.query(DELETE_ALL_SQL, [groupId]);
   }
 
   public async findAll(): Promise<GroupSetting[]> {

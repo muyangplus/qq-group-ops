@@ -22,6 +22,8 @@ export interface AdminApiAnnouncementItem {
   buttons: Array<{ label: string; command: string; reply: boolean }>;
   /** 随发言一起发的图片；换图后 `file` 会变。 */
   image?: { file: string; bytes: number };
+  /** 到点时 @全体成员。 */
+  mentionAll: boolean;
   reference: boolean;
   /** 后五次执行时间（`YYYY-MM-DD HH:mm`，本地时区）。 */
   nextTimes: string[];
@@ -39,6 +41,8 @@ export interface AdminApiAnnouncementsView {
   /** 总开关（热配置）：关着时任务照旧保留，但一条都不会触发。 */
   enabled: boolean;
   hourlyLimit: number;
+  /** @全体成员的总开关；关着时勾了也不会 @。 */
+  mentionEveryoneEnabled: boolean;
 }
 
 /** 定时发言的新建 / 修改入参（只传要改的字段）。 */
@@ -48,6 +52,7 @@ export interface AdminApiAnnouncementInput {
   text?: string;
   quote?: string;
   reference?: boolean;
+  mentionAll?: boolean;
   buttons?: Array<{ label: string; command: string; reply?: boolean }>;
 }
 

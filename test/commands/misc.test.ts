@@ -335,28 +335,23 @@ describe("CommandService · misc", () => {
     expect(profiles.get("member")?.className).toBe("");
   });
 
-  it("probes several @everyone spellings for /testat all and reports failures", async () => {
+  it("/testat all 只用官方写法 @ 一次全体，同一天不再发第二次", async () => {
     const svc = withSender();
 
     const all = await svc.handle("g1", "root", "/testat all");
+
     expect(all.ok).toBe(true);
-    // 3 条基础测试 + 8 条 @全体候选
-    expect(all.text).toContain("已在群里发送 11 条测试消息");
-    expect(api.sentMessages).toHaveLength(11);
-    const probeTexts = api.sentMessages
-      .slice(3)
-      .map((message) => String(message.markdown ?? message.content ?? ""));
-    const joined = probeTexts.join("\n");
-    expect(joined).toContain("@everyone");
-    expect(joined).toContain("<@!all>");
-    expect(joined).toContain("<@!everyone>");
-    expect(joined).toContain("@全体成员");
-    // R1 抓到的官方入站原文形态（不带 `!`）必须在候选里
-    expect(joined).toContain("<@all>");
-    // 卡片与纯文本两种通道都要试到（纯文本条目不带 markdown）
+    expect(all.text).toContain("4. @全体成员（纯文本）：已发送");
+    expect(api.sentMessages).toHaveLength(4);
+    expect(api.sentMessages[3]?.content).toContain("<qqbot-at-everyone />");
+
+    const again = await svc.handle("g1", "root", "/testat all card");
+    expect(again.text).toContain("本群今天已经 @ 过全体");
     expect(
-      api.sentMessages.filter((message) => message.markdown === undefined),
-    ).toHaveLength(4);
+      api.sentMessages.filter((message) =>
+        JSON.stringify(message).includes("qqbot-at-everyone"),
+      ),
+    ).toHaveLength(1);
 
     // 群发送整体失败：汇总卡如实报告，不抛错
     api.failGroupMessages = true;

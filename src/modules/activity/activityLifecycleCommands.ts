@@ -17,8 +17,10 @@ import {
 import {
   notifyActivityCancelled,
   notifyPromoted,
+  mentionEveryoneForActivity,
   pushNewActivity,
   sendMemberCardToGroups,
+  type EveryoneMentionReport,
   type GroupDelivery,
 } from "./activityBroadcasts.js";
 import { activityManageNotice, configCardOf } from "./activityCardCommands.js";
@@ -94,9 +96,15 @@ export async function publishActivity(
         "publish",
       )) ?? { sent: [], failed: ctx.activity.listBoundGroups(activityId) };
       const published = sent.length > 0 && failed.length === 0;
+      const mentions = opened.mentionAll
+        ? await mentionEveryoneForActivity(ctx, opened, userId, sent)
+        : undefined;
       await ctx.helpers
         .cardSender()
-        ?.sendToUser(userId, publishReceiptCard(ctx, opened, { sent, failed }))
+        ?.sendToUser(
+          userId,
+          publishReceiptCard(ctx, opened, { sent, failed }, mentions),
+        )
         .catch(() => undefined);
       log.info("activity published", {
         activityId,
@@ -116,11 +124,12 @@ export async function publishActivity(
   );
 }
 
-/** 操作者私信回执：各群发送结果 + 「@全体不可用」提示 + 重发 / 关停入口。 */
+/** 操作者私信回执：各群发送结果 + @全体 的结果 + 重发 / 关停入口。 */
 function publishReceiptCard(
   ctx: EnabledContext,
   activity: Activity,
   { sent, failed }: GroupDelivery,
+  mentions: EveryoneMentionReport | undefined,
 ): RichMessage {
   const code = codeOf(activity);
   const groupList = (groupIds: readonly string[]): string =>
@@ -133,9 +142,7 @@ function publishReceiptCard(
       `**成功**：${groupList(sent)}`,
       `**失败**：${groupList(failed)}`,
       "",
-      activity.mentionAll
-        ? "你开启了「提醒@全体」：**机器人无法 @全体成员**，如需通知全群请手动 @ 一条。"
-        : "机器人无法 @全体成员；如需通知全群请手动 @ 一条。",
+      ...mentionLines(ctx, mentions),
     ],
     rows: [
       [
@@ -145,6 +152,27 @@ function publishReceiptCard(
       [viewButton("info", "查看详情", "activity", "info", code)],
     ],
   });
+}
+
+function mentionLines(
+  ctx: EnabledContext,
+  mentions: EveryoneMentionReport | undefined,
+): string[] {
+  if (!mentions) {
+    return ["这次没有 @全体成员；如需通知全群，请手动 @ 一条。"];
+  }
+  const { mentioned, missed } = mentions;
+  const name = (groupId: string): string => ctx.helpers.displayGroup(groupId);
+  return [
+    ...(mentioned.length > 0
+      ? [`**已发 @全体**：${formatGroupList(mentioned, name)}`]
+      : []),
+    ...missed.map(
+      ({ groupId, reason }) =>
+        `**没有 @全体**：${name(groupId)}（${escapeCardText(reason)}）`,
+    ),
+    ...(missed.length > 0 ? ["没提醒到的群，请手动 @ 一条。"] : []),
+  ];
 }
 
 /** `/activity close` 与管理卡「关闭报名」。 */

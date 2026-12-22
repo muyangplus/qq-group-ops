@@ -101,7 +101,7 @@ function configLines(view: CardView, input: ActivityCardInput): string[] {
       activity.remindAt === undefined ? "未设置" : formatMonthDayTime(activity.remindAt)
     }`,
     `**递补**：${promotionLabel(activity)}`,
-    `**提醒@全体**：${activity.mentionAll ? "开" : "关"}（机器人无法 @全体成员，开启后只提示操作者手动 @）`,
+    `**提醒@全体**：${activity.mentionAll ? "开" : "关"}（开放报名时 @ 一次，每群每天 1 次；要先打开总开关）`,
     `**报名通知**：${activity.notifyCreator ? "开" : "关"}（有人报名时私信发起人）`,
     ...(activity.questions?.length
       ? [

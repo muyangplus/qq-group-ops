@@ -48,6 +48,8 @@ export interface AnnouncementContent {
   buttons: readonly AnnouncementButton[];
   /** 图片单独成一条消息，先于正文发出；两种形态都能带。 */
   image?: AnnouncementImage | undefined;
+  /** 到点发送时 @全体成员（总开关开着、当天没用过才会真的 @）。 */
+  mentionAll: boolean;
   /**
    * 发送时**引用回复本群上一条机器人消息**（尽力而为）。
    *
@@ -90,4 +92,5 @@ export interface AnnouncementContentInput {
   reference?: boolean | undefined;
   /** `null` = 去掉图片。 */
   image?: AnnouncementImage | null | undefined;
+  mentionAll?: boolean | undefined;
 }

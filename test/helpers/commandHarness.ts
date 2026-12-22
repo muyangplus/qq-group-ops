@@ -17,6 +17,7 @@ import { JoinApprovalService } from "../../src/modules/join/joinApproval.js";
 import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../../src/modules/join/joinAuditSync.js";
 import { MemberRoster } from "../../src/modules/profile/memberRoster.js";
+import { EveryoneMentionService } from "../../src/modules/notifications/everyoneMention.js";
 import { NotificationService } from "../../src/modules/notifications/notifications.js";
 import { NotifyTopicLevelStore } from "../../src/modules/notifications/notifyTopics.js";
 import { PermissionService } from "../../src/modules/permissions/permissions.js";
@@ -81,6 +82,10 @@ export function withSender(): CommandService {
       notifications,
       display: new DisplayNameService(identityMap, shortCodes),
       richMessages: new RichMessageSender(api),
+      everyoneMention: new EveryoneMentionService({
+        sender: new RichMessageSender(api),
+        enabled: () => false,
+      }),
     });
   }
 

@@ -99,14 +99,6 @@ export class FakeGroupSettingsRepository implements GroupSettingsRepository {
     this.rows.delete(settingsKey(groupId, key));
   }
 
-  public async removeAll(groupId: string): Promise<void> {
-    for (const key of [...this.rows.keys()]) {
-      if (key.startsWith(`${groupId}\u0000`)) {
-        this.rows.delete(key);
-      }
-    }
-  }
-
   public async findAll(): Promise<GroupSetting[]> {
     return [...this.rows.values()].map((row) => ({ ...row }));
   }
