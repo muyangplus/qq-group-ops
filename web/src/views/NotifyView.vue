@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 
-import {
-  adminApi,
-  type AdminApiNotifySubscriptionItem,
-  type AdminApiNotifyTopic,
-} from "@/api/admin";
-import { ApiError } from "@/api/client";
-import EntityLabel from "@/components/EntityLabel.vue";
+import { adminApi, type AdminApiNotifyLevelResult, type AdminApiNotifyTopic } from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
+import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
+import SubscriptionTable from "@/views/notify/SubscriptionTable.vue";
+import { levelLabel } from "@/views/notify/levels";
+import { useSubscriptions } from "@/views/notify/useSubscriptions";
 
 /**
  * 通知（P2 + 收尾批次）：话题门槛 + 测试推送 + **订阅关系只读**。
@@ -25,99 +23,39 @@ import { useSessionStore } from "@/stores/session";
  *   判据与推送**同一份**（`checkTopicReach`），所以这一页能直接回答「我说了怎么没通知」。
  */
 const session = useSessionStore();
+const allowed = computed(() => session.isSuperAdmin);
 
 const topics = ref<AdminApiNotifyTopic[]>([]);
-const loading = ref(false);
+const subscriptions = useSubscriptions();
 const error = ref("");
 const notice = ref("");
-const testing = ref(false);
-const saving = ref(false);
+
+function fail(text: string): void {
+  error.value = text;
+}
+
+const { pending: loading, run: runLoad } = useTask(fail);
+
+async function load(): Promise<void> {
+  await runLoad(async () => {
+    topics.value = await adminApi.notifyTopics();
+    error.value = "";
+  });
+}
+
+onMounted(async () => {
+  await load();
+  await subscriptions.load(1);
+});
+
+// —— 改门槛
 /** 正在编辑的话题与输入值（还没提交）。 */
 const editing = ref<{ topic: string; level: string } | null>(null);
 /** 待确认的改动（弹窗期间保持，确认后才发请求）。 */
 const pendingChange = ref<{ topic: string; level: string } | null>(null);
 /** 「恢复默认门槛」的确认弹窗。 */
 const confirmingReset = ref(false);
-
-// —— 订阅关系（只读，平台超管 240）：回答「我说了怎么没通知」的另一半
-const subscriptions = ref<AdminApiNotifySubscriptionItem[]>([]);
-const subsTotal = ref(0);
-const subsPage = ref(1);
-const subsPageSize = 20;
-/** 筛选：话题（空 = 全部）+ 「只看收不到的」。 */
-const subsTopic = ref("");
-const subsIneligibleOnly = ref(false);
-const subsError = ref("");
-
-const allowed = computed(() => session.isSuperAdmin);
-
-/** 门槛数值的人话（与机器人 `/notify level` 的展示一致）。 */
-function levelLabel(level: number): string {
-  if (level <= 0) {
-    return "不限";
-  }
-  const groupAxis: Record<number, string> = {
-    110: "群成员",
-    120: "审核员",
-    130: "群管理员",
-    140: "本群超管",
-  };
-  const named = groupAxis[level];
-  if (named !== undefined) {
-    return `${level}（${named}）`;
-  }
-  if (level >= 210 && level <= 240) {
-    return `${level}（平台档）`;
-  }
-  return String(level);
-}
-
-async function load(): Promise<void> {
-  loading.value = true;
-  try {
-    topics.value = await adminApi.notifyTopics();
-    error.value = "";
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    loading.value = false;
-  }
-}
-
-/**
- * 订阅关系（只读，平台超管 240）：服务端回全量、这里分页。
- *
- * 非超管**连请求都不发**（服务端也会 403）：订阅是别人的个人偏好。
- */
-async function loadSubscriptions(page: number): Promise<void> {
-  if (!allowed.value) {
-    return;
-  }
-  try {
-    const view = await adminApi.notifySubscriptions({
-      ...(subsTopic.value.length > 0 ? { topic: subsTopic.value } : {}),
-      ...(subsIneligibleOnly.value ? { ineligible: true } : {}),
-      page,
-      pageSize: subsPageSize,
-    });
-    subscriptions.value = view.items;
-    subsTotal.value = view.total;
-    subsPage.value = view.page;
-    subsError.value = "";
-  } catch (err) {
-    subsError.value = err instanceof ApiError ? err.message : String(err);
-  }
-}
-
-/** 改筛选条件：回第 1 页重查（否则页码可能越界）。 */
-async function applySubsFilter(): Promise<void> {
-  await loadSubscriptions(1);
-}
-
-onMounted(async () => {
-  await load();
-  await loadSubscriptions(1);
-});
+const { pending: saving, run: runSave } = useTask(fail);
 
 function startEdit(topic: AdminApiNotifyTopic): void {
   editing.value = { topic: topic.topic, level: String(topic.level) };
@@ -137,6 +75,14 @@ function askSave(): void {
   pendingChange.value = { ...editing.value };
 }
 
+/** 回执带全部话题的新状态：整体替换，不再拉一次。 */
+function applyLevels(result: AdminApiNotifyLevelResult): void {
+  topics.value = result.topics;
+  notice.value = result.message;
+  error.value = "";
+  editing.value = null;
+}
+
 async function save(): Promise<void> {
   const change = pendingChange.value;
   if (!change) {
@@ -144,58 +90,37 @@ async function save(): Promise<void> {
   }
   const level = Number.parseInt(change.level.trim(), 10);
   if (Number.isNaN(level)) {
-    error.value = "门槛要写整数（-1 = 不限、110–140 群内档、210–240 平台档）。";
+    fail("门槛要写整数（-1 = 不限、110–140 群内档、210–240 平台档）。");
     pendingChange.value = null;
     return;
   }
-  saving.value = true;
-  try {
-    const result = await adminApi.setNotifyLevel(change.topic, level);
-    topics.value = result.topics;
-    notice.value = result.message;
-    error.value = "";
-    editing.value = null;
-    pendingChange.value = null;
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-    pendingChange.value = null;
-  } finally {
-    saving.value = false;
-  }
+  await runSave(async () => {
+    applyLevels(await adminApi.setNotifyLevel(change.topic, level));
+  });
+  pendingChange.value = null;
 }
 
 async function resetLevels(): Promise<void> {
-  saving.value = true;
-  try {
-    const result = await adminApi.resetNotifyLevels();
-    topics.value = result.topics;
-    notice.value = result.message;
-    error.value = "";
-    editing.value = null;
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    saving.value = false;
-    confirmingReset.value = false;
-  }
+  await runSave(async () => {
+    applyLevels(await adminApi.resetNotifyLevels());
+  });
+  confirmingReset.value = false;
 }
+
+// —— 测试推送
+const { pending: testing, run: runTest } = useTask(fail);
 
 /** 测试卡只发给自己：测的是私聊通道，不打扰任何人。 */
 async function sendTest(): Promise<void> {
-  testing.value = true;
-  try {
-    const response = await adminApi.sendNotifyTest();
-    if (response.result.ok) {
-      notice.value = response.result.message;
+  await runTest(async () => {
+    const { result } = await adminApi.sendNotifyTest();
+    if (result.ok) {
+      notice.value = result.message;
       error.value = "";
     } else {
-      error.value = response.result.message;
+      fail(result.message);
     }
-  } catch (err) {
-    error.value = err instanceof ApiError ? err.message : String(err);
-  } finally {
-    testing.value = false;
-  }
+  });
 }
 </script>
 
@@ -297,93 +222,11 @@ async function sendTest(): Promise<void> {
       </button>
     </div>
 
-    <!-- 订阅关系（只读）：回答「我说了怎么没通知」的另一半 -->
-    <template v-if="allowed">
-      <h2 class="section-title">订阅关系（只读）</h2>
-      <p class="hint">
-        订阅是每个人的偏好，后台<b>只看不改</b>（改仍在机器人里用 <code>/notify</code>）。
-        状态「收不到」= 订阅还在，但按<b>现在的门槛</b>他不够格（角色掉了，或活动通知订「全部群」
-        却没绑 QQ 号）—— 推送会跳过这些人，这正是「说好要通知我怎么没收到」最常见的原因。
-      </p>
-
-      <div class="toolbar">
-        <label>
-          话题
-          <select id="subs-topic" v-model="subsTopic" @change="applySubsFilter">
-            <option value="">全部</option>
-            <option v-for="topic in topics" :key="topic.topic" :value="topic.topic">
-              {{ topic.label }}
-            </option>
-          </select>
-        </label>
-        <label>
-          <input
-            id="subs-ineligible"
-            v-model="subsIneligibleOnly"
-            type="checkbox"
-            @change="applySubsFilter"
-          />
-          只看收不到的
-        </label>
-        <span v-if="subsTotal > 0" class="hint">共 {{ subsTotal }} 行</span>
-      </div>
-
-      <p v-if="subsError" class="error">{{ subsError }}</p>
-      <p v-else-if="subscriptions.length === 0" class="hint">没有符合条件的订阅行。</p>
-      <table v-else id="notify-subscriptions" class="table">
-        <thead>
-          <tr>
-            <th>成员</th>
-            <th>话题</th>
-            <th>订阅范围</th>
-            <th>当前状态</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="row in subscriptions"
-            :key="`${row.topic}|${row.userId}|${row.scope}`"
-          >
-            <td><EntityLabel :entity="row.user" :fallback="row.userId" /></td>
-            <td>{{ row.topicLabel }}</td>
-            <td>
-              <template v-if="row.scope === 'all'">
-                全部群（他担任审核员的群）
-              </template>
-              <EntityLabel
-                v-else-if="row.group"
-                :entity="row.group"
-                :fallback="row.groupId ?? ''"
-              />
-              <span v-else class="hint">—</span>
-            </td>
-            <td>
-              <span v-if="row.eligible">可收到</span>
-              <span v-else class="error">收不到：{{ row.reason }}</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <div v-if="subsTotal > subsPageSize" class="toolbar">
-        <button
-          type="button"
-          class="link"
-          :disabled="subsPage <= 1"
-          @click="loadSubscriptions(subsPage - 1)"
-        >
-          上一页
-        </button>
-        <span class="hint">第 {{ subsPage }} 页</span>
-        <button
-          type="button"
-          class="link"
-          :disabled="subsPage * subsPageSize >= subsTotal"
-          @click="loadSubscriptions(subsPage + 1)"
-        >
-          下一页
-        </button>
-      </div>
-    </template>
+    <SubscriptionTable
+      v-if="allowed"
+      :subscriptions="subscriptions"
+      :topics="topics"
+    />
 
     <!-- 改门槛的二次确认：改完全群立即生效，值得停一下 -->
     <ModalDialog
