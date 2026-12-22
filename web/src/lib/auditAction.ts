@@ -1,0 +1,109 @@
+/**
+ * 审计动作码 → 中文。
+ *
+ * 同一件事在机器人里做和在后台做，动作码不同（后台的带 `admin_api:` 前缀），名字写成一样，
+ * 后台的那条在筛选里注明「（后台）」。没收录的动作原样显示，不藏掉。
+ */
+const PREFIX = "admin_api:";
+
+/** 分组只影响筛选下拉的排列。 */
+const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> = [
+  {
+    title: "入群",
+    actions: {
+      approve_join_request: "通过入群申请",
+      reject_join_request: "拒绝入群申请",
+      expire_join_request: "入群申请过期",
+      "admin_api:approve_join": "通过入群申请",
+      "admin_api:reject_join": "拒绝入群申请",
+      "admin_api:join_sync": "从 QQ 同步申请",
+    },
+  },
+  {
+    title: "处罚与申诉",
+    actions: {
+      "moderation:warn": "警告",
+      "moderation:recall": "撤回消息",
+      "moderation:mute": "禁言",
+      "moderation:kick": "移出群",
+      "moderation:review": "转人工审核",
+      "moderation:release": "解除处罚",
+      "admin_api:punish_release": "解除处罚",
+      "admin_api:punish_mute": "改禁言时长",
+      "admin_api:punish_kick": "移出群",
+      "admin_api:punish_blacklist": "拉黑",
+      "admin_api:appeal_accept": "通过申诉",
+      "admin_api:appeal_reject": "驳回申诉",
+      "blacklist:add:group": "加入本群黑名单",
+      "blacklist:add:global": "加入全局黑名单",
+      "admin_api:blacklist_add": "加入黑名单",
+      "admin_api:blacklist_remove": "解除黑名单",
+    },
+  },
+  {
+    title: "活动",
+    actions: {
+      "admin_api:activity_create": "新建活动",
+      "admin_api:activity_update": "修改活动",
+      "admin_api:activity_open": "开放报名",
+      "admin_api:activity_close": "结束报名",
+      "admin_api:activity_cancel": "取消活动",
+      "admin_api:activity_bind": "活动绑定群",
+      "admin_api:activity_unbind": "活动解绑群",
+      "admin_api:activity_export": "导出活动名单",
+      export_activity_registrations: "导出活动名单",
+    },
+  },
+  {
+    title: "规则与配置",
+    actions: {
+      "admin_api:rule_update": "修改群规则",
+      "admin_api:rule_keywords": "增删关键词",
+      "admin_api:rule_reset": "恢复默认规则",
+      "admin_api:setting_update": "修改配置",
+      "admin_api:setting_clear": "恢复默认配置",
+      platform_config_set: "修改配置",
+      platform_config_clear: "恢复默认配置",
+      platform_config_import: "导入配置",
+      platform_config_import_problem: "导入配置出错",
+      "admin_api:notify_level": "修改通知门槛",
+      "admin_api:notify_level_reset": "恢复默认通知门槛",
+      "admin_api:notify_test": "发送测试通知",
+      "admin_api:alias_set": "设置别名",
+      "admin_api:alias_remove": "删除别名",
+    },
+  },
+  {
+    title: "数据与运维",
+    actions: {
+      data_delete: "删除个人数据",
+      data_export: "导出个人数据",
+      data_migrate: "迁移数据",
+      export_audit_records: "导出审计",
+      "admin_api:audit_export": "导出审计",
+      "admin_api:report_export": "导出报表",
+      "admin_api:token_revoke": "撤销登录",
+      "admin_api:module_retry": "重试加载模块",
+      "admin_api:deploy_rollback": "回滚版本",
+      platform_silence: "静默机器人",
+      platform_resume: "恢复服务",
+      platform_stop: "停机",
+      "admin_api:denied": "越权访问",
+    },
+  },
+];
+
+const LABELS = new Map(GROUPS.flatMap((group) => Object.entries(group.actions)));
+
+export function auditActionText(action: string): string {
+  return LABELS.get(action) ?? action;
+}
+
+/** 筛选下拉的选项，按分组排好；值是后端认的动作码。 */
+export const AUDIT_ACTION_OPTIONS = GROUPS.map((group) => ({
+  title: group.title,
+  options: Object.entries(group.actions).map(([value, label]) => ({
+    value,
+    label: value.startsWith(PREFIX) && value !== "admin_api:denied" ? `${label}（后台）` : label,
+  })),
+}));

@@ -33,16 +33,16 @@
   :root {
     color-scheme: light;
     --font: "Manrope Variable";
-    --bg: #eaf3ff;
+    --bg: #f1f6fd;
     --bg-image:
-      radial-gradient(60% 70% at 88% 0%, #c9d8ff 0, #c9d8ff00 70%),
-      radial-gradient(55% 60% at 8% 8%, #bfe6ff 0, #bfe6ff00 70%),
-      radial-gradient(60% 60% at 70% 100%, #e4dcff 0, #e4dcff00 70%),
-      linear-gradient(#eef5ff, #f6f8ff);
+      radial-gradient(50% 46% at 92% 0%, #d5e0ff 0, #d5e0ff00 70%),
+      radial-gradient(46% 46% at 4% 0%, #cdeafc 0, #cdeafc00 70%),
+      linear-gradient(#f1f6fd, #f5f8fd);
+    --head: #f1f6fdd9;
     /* card = 页面上的面板，可以透一点底色；surface = 浮在上面的东西，必须不透明 */
-    --card: #ffffffd9;
+    --card: #ffffff;
     --surface: #ffffff;
-    --row: #fbfdff;
+    --row: #ffffff;
     --sunken: #eef4fdb3;
     --row-hover: #f2f7ff;
     --soft: #1f4a8a14;
@@ -64,11 +64,11 @@
     --warning-soft: #fff0d1;
     --ok: #0b7050;
     --ok-soft: #d8f5e9;
-    --radius: 22px;
-    --radius-control: 13px;
+    --radius: 18px;
+    --radius-control: 12px;
     --radius-button: 999px;
     --control-height: 40px;
-    --shadow-card: 0 1px 1px #1730570a, 0 12px 36px #1f4a8a14;
+    --shadow-card: 0 0 0 1px #17305712, 0 1px 2px #1730570a, 0 8px 24px #1f4a8a0d;
     --shadow-pop: 0 16px 48px #17305733;
     --shadow-primary: 0 5px 14px #0869e83d;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -78,13 +78,13 @@
     color-scheme: dark;
     --bg: #0d1526;
     --bg-image:
-      radial-gradient(60% 70% at 88% 0%, #22357099 0, #22357000 70%),
-      radial-gradient(55% 60% at 8% 8%, #0f406699 0, #0f406600 70%),
-      radial-gradient(60% 60% at 70% 100%, #35296699 0, #35296600 70%),
+      radial-gradient(50% 46% at 92% 0%, #22357080 0, #22357000 70%),
+      radial-gradient(46% 46% at 4% 0%, #0f406680 0, #0f406600 70%),
       linear-gradient(#0d1526, #0f1424);
-    --card: #1a2439d9;
+    --head: #0f182bd9;
+    --card: #182238;
     --surface: #1d2840;
-    --row: #1a2439;
+    --row: #182238;
     --sunken: #121a2cb3;
     --row-hover: #212d47;
     --soft: #a9c4ff1f;
@@ -105,7 +105,7 @@
     --warning-soft: #43331a;
     --ok: #74d9b1;
     --ok-soft: #123f36;
-    --shadow-card: 0 12px 36px #00000040;
+    --shadow-card: 0 0 0 1px #a9c4ff17, 0 8px 24px #00000033;
     --shadow-pop: 0 16px 48px #000000a6;
     --shadow-primary: none;
   }
@@ -114,6 +114,7 @@
     --font: "Geist Variable";
     --bg: #ffffff;
     --bg-image: none;
+    --head: #ffffffe0;
     --card: #ffffff;
     --surface: #ffffff;
     --row: #ffffff;
@@ -149,6 +150,7 @@
   :root[data-look="mono"][data-theme="dark"] {
     --bg: #0e0f11;
     --bg-image: none;
+    --head: #0e0f11e0;
     --card: #0e0f11;
     --surface: #1a1b1f;
     --row: #0e0f11;
@@ -312,10 +314,19 @@
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s,
+      transform 0.15s;
   }
 
   button:hover {
     background: var(--primary-hover);
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.97);
   }
 
   button:disabled {
@@ -419,7 +430,7 @@
     flex-direction: column;
     height: calc(100vh - 32px);
     margin: 16px 0 16px 16px;
-    border-radius: 24px;
+    border-radius: 22px;
     background: var(--card);
     box-shadow: var(--shadow-card);
   }
@@ -685,6 +696,21 @@
     color: var(--brand);
   }
 
+  /* 可以点的小标签（例如常用理由） */
+  button.chip.pick {
+    min-height: 32px;
+    color: var(--ink);
+    box-shadow: none;
+    font-weight: 500;
+    white-space: normal;
+    text-align: left;
+  }
+
+  button.chip.pick:hover {
+    background: var(--brand-soft);
+    color: var(--brand);
+  }
+
   .segments .count {
     margin: 0;
     padding: 0;
@@ -825,6 +851,101 @@
     height: 100%;
     border-radius: 999px;
     background: var(--bar);
+  }
+
+  .loading-rows {
+    @apply grid gap-3 py-3;
+  }
+
+  .loading-rows i {
+    height: 52px;
+    border-radius: var(--radius-control);
+    background: var(--soft);
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+
+  .loading-rows i:nth-of-type(2) {
+    animation-delay: 0.12s;
+  }
+
+  .loading-rows i:nth-of-type(3) {
+    animation-delay: 0.24s;
+  }
+
+  .loading-rows i:nth-of-type(4) {
+    animation-delay: 0.36s;
+  }
+
+  /* —— 一条条的记录：头像、一句话、时间和群、直接能点的操作 —— */
+
+  .records {
+    overflow: hidden;
+  }
+
+  .record {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) minmax(150px, max-content) minmax(170px, max-content);
+    align-items: center;
+    gap: 4px 16px;
+    padding: 12px 22px;
+    border-top: 1px solid var(--line);
+    transition: background-color 0.15s;
+  }
+
+  .compact .record {
+    grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+    column-gap: 24px;
+  }
+
+  .compact .record-avatar {
+    margin-right: -8px;
+  }
+
+  .record:first-child,
+  .record-day + .record {
+    border-top: 0;
+  }
+
+  .record:hover {
+    background: var(--row-hover);
+  }
+
+  .record-day {
+    padding: 9px 22px;
+    background: var(--sunken);
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .record-avatar.avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+  }
+
+  .record-title {
+    @apply flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15px] leading-snug;
+  }
+
+  .record-text {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-top: 2px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .record-meta {
+    @apply grid text-[13px] leading-5 text-muted;
+    justify-items: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .record-actions.row-actions {
+    margin: 0;
   }
 
   /* —— 表格 —— */
@@ -1341,6 +1462,86 @@
   }
 }
 
+/* —— 电脑上标题和筛选操作一直留在顶上，往下翻也点得到 —— */
+
+@media (min-width: 861px) {
+  .page {
+    padding-top: 12px;
+  }
+
+  /* 让标题行相对整页吸顶，而不是只在页头里吸 */
+  .page-head {
+    display: contents;
+  }
+
+  .page-head-row,
+  [data-look="mono"] .page-head-row {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    margin: 0 -28px;
+    padding: 12px 28px;
+  }
+
+  .page.scrolled .page-head-row {
+    border-bottom: 1px solid var(--line);
+    background: var(--head);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+
+  .page-sub {
+    margin: 0 0 18px;
+  }
+
+  .page-head > .page-head-row:last-child {
+    margin-bottom: 14px;
+  }
+
+  .page-help-body {
+    margin: -6px 0 18px;
+  }
+}
+
+/* —— 动效：短、轻；系统设了「减少动态效果」就全关 —— */
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+
+.modal[open] {
+  animation: rise 0.18s ease-out;
+}
+
+.drawer[open] {
+  animation: slide-in 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* —— 手机 / 窄屏：侧栏收进「更多」，底部放标签栏 —— */
 
 @media (max-width: 860px) {
@@ -1368,6 +1569,54 @@
 
   .page-head h1 {
     font-size: 25px;
+  }
+
+  /* 手机上一条分三行：谁 + 怎么了、时间和群、操作 */
+  .record {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: start;
+    padding: 14px 16px;
+  }
+
+  .record-avatar {
+    grid-row: span 3;
+  }
+
+  .record-day {
+    padding: 8px 16px;
+  }
+
+  .compact .record {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: 16px;
+  }
+
+  .compact .record-avatar {
+    grid-row: span 2;
+    margin-right: 0;
+  }
+
+  .compact .record-main {
+    grid-column: 2 / -1;
+  }
+
+  .record-meta {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2;
+    gap: 0 12px;
+  }
+
+  .record-actions.row-actions {
+    grid-column: 2;
+    justify-content: flex-start;
+    gap: 10px;
+    margin-top: 6px;
+  }
+
+  .compact .record-actions.row-actions {
+    grid-column: 3;
+    margin: 0;
   }
 
   .sidebar,
@@ -1645,6 +1894,12 @@
 
   .drawer-body {
     padding: 18px 18px 30px;
+  }
+}
+
+@media (max-width: 860px) {
+  .drawer[open] {
+    animation-name: rise;
   }
 }
 

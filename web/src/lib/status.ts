@@ -52,3 +52,14 @@ const STATUS: Record<StatusKind, Record<string, StatusText>> = {
 export function statusText(kind: StatusKind, value: string): StatusText {
   return STATUS[kind][value] ?? { label: value, tone: "muted" };
 }
+
+/** 处罚、黑名单是怎么来的。 */
+const SOURCES: Record<string, string> = {
+  keyword: "命中群规则",
+  manual: "人工操作",
+  card: "在卡片上操作",
+};
+
+export function sourceText(value: string): string {
+  return SOURCES[value] ?? value;
+}

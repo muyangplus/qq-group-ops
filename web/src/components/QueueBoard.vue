@@ -127,7 +127,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 <style scoped>
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 18px;
 }
 
@@ -209,7 +209,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 /* 列表比屏幕长时，详情和按钮都留在眼前 */
 .detail > :first-child {
   position: sticky;
-  top: 0;
+  top: 60px; /* 让开吸顶的标题行 */
 }
 
 .detail .say {

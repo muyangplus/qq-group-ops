@@ -18,7 +18,7 @@ defineProps<{
 
 <template>
   <li class="todo" :class="{ narrow }">
-    <PersonAvatar :id="userId" :name="name" />
+    <PersonAvatar :id="userId" :name="name" :entity="person" />
     <div class="min-w-0">
       <p class="flex items-baseline gap-2">
         <span class="font-bold">

@@ -49,6 +49,27 @@ export function formatAgo(value: string, now = Date.now()): string {
   return days <= 30 ? `${days} 天前` : formatDateTime(value).slice(0, 10);
 }
 
+/** 哪一天：`今天` / `昨天` / `12 月 20 日`；不是今年的带上年份。 */
+export function formatDay(value: string, now = Date.now()): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  const today = new Date(now);
+  const midnight = (day: Date): number => Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
+  const days = (midnight(today) - midnight(date)) / 86_400_000;
+  if (days === 0 || days === 1) {
+    return days === 0 ? "今天" : "昨天";
+  }
+  const text = `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+  return date.getFullYear() === today.getFullYear() ? text : `${date.getFullYear()} 年 ${text}`;
+}
+
+/** 几点几分：`09:05`；和 `formatDay` 的分组标题配着用。 */
+export function formatClock(value: string): string {
+  return formatDateTime(value).slice(11, 16) || value;
+}
+
 /** 毫秒 → `1 天 2 小时 3 分钟`（为 0 的天 / 小时不出，分钟总是出）。 */
 export function formatUptime(ms: number): string {
   const seconds = Math.floor(ms / 1000);

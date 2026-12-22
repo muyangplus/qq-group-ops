@@ -210,7 +210,7 @@ async function confirm(): Promise<void> {
           <dd>
             <ul class="chips members">
               <li v-for="member in roleListOf('super')?.members ?? []" :key="member.userId">
-                <EntityLabel :entity="member.user" :fallback="member.userId" />
+                <EntityLabel avatar :entity="member.user" :fallback="member.userId" />
               </li>
             </ul>
           </dd>
@@ -224,7 +224,7 @@ async function confirm(): Promise<void> {
                 <span v-if="list.members.length === 0" class="hint">没有人</span>
                 <ul v-else class="chips members">
                   <li v-for="member in list.members" :key="member.userId">
-                    <EntityLabel :entity="member.user" :fallback="member.userId" />
+                    <EntityLabel avatar :entity="member.user" :fallback="member.userId" />
                   </li>
                 </ul>
               </dd>

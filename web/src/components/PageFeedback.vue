@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import LoadingRows from "@/components/LoadingRows.vue";
+
 /**
  * 页面顶部的报错 / 回执，以及列表的「加载中 / 没有数据」占位。
  *
@@ -19,7 +21,7 @@ defineProps<{
   <p v-if="error" class="error" role="alert">{{ error }}</p>
   <p v-if="notice" class="ok" role="status">{{ notice }}</p>
   <template v-if="empty">
-    <p v-if="loading" class="placeholder" role="status">加载中…</p>
+    <LoadingRows v-if="loading" />
     <p v-else-if="!error && emptyText" class="placeholder">{{ emptyText }}</p>
   </template>
 </template>
