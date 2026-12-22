@@ -19,6 +19,8 @@ export interface DiscoveredJoinRequest {
 export interface JoinRequestSyncOptions {
   /** 每发现一条新申请调用一次（按规则处理、按需推送）；失败只记日志，申请仍在待审批里。 */
   onDiscovered?: (found: DiscoveredJoinRequest) => Promise<unknown>;
+  /** 列表里每个申请人都调用一次（含已入队的）：昵称只有这里和事件里有。 */
+  onApplicantSeen?: ((userId: string, nickname: string | undefined) => void) | undefined;
   minIntervalMs?: number;
   clock?: () => number;
 }
@@ -34,6 +36,7 @@ export class JoinRequestSyncService {
   private readonly minIntervalMs: number;
   private readonly clock: () => number;
   private readonly onDiscovered: JoinRequestSyncOptions["onDiscovered"];
+  private readonly onApplicantSeen: JoinRequestSyncOptions["onApplicantSeen"];
 
   public constructor(
     private readonly api: QQOfficialAPI,
@@ -43,6 +46,7 @@ export class JoinRequestSyncService {
     this.minIntervalMs = options.minIntervalMs ?? DEFAULT_SYNC_INTERVAL_MS;
     this.clock = options.clock ?? Date.now;
     this.onDiscovered = options.onDiscovered;
+    this.onApplicantSeen = options.onApplicantSeen;
   }
 
   /** 距离下次允许同步还剩多少毫秒；0 表示可以立即同步。 */
@@ -90,6 +94,8 @@ export class JoinRequestSyncService {
         continue;
       }
       remoteIds.add(requestId);
+      const applicantName = firstString(item, "username");
+      this.onApplicantSeen?.(userId, applicantName);
       if (this.joinAudit.has(requestId)) {
         continue;
       }
@@ -98,7 +104,7 @@ export class JoinRequestSyncService {
         firstString(item, "reason", "comment") ?? verify.answer ?? "";
       discovered.push({
         request: this.joinAudit.submit(groupId, userId, reason, requestId),
-        applicantName: firstString(item, "username"),
+        applicantName,
         questions: verify.questions,
       });
     }

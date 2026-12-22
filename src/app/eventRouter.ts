@@ -5,6 +5,7 @@ import { getLogger } from "../kernel/logger.js";
 import { newIncomingMessage } from "../kernel/models.js";
 import type { JoinApprovalService } from "../modules/join/joinApproval.js";
 import type { JoinAuditService } from "../modules/join/joinAudit.js";
+import type { PublicProfileService } from "../modules/identity/publicProfiles.js";
 import type { NotificationService } from "../modules/notifications/notifications.js";
 import type { MessageGuardService } from "../modules/moderation/messageGuard.js";
 import type { CommandService } from "./commandService.js";
@@ -61,7 +62,17 @@ export class EventRouter {
     private readonly joinApproval?: JoinApprovalService,
     private readonly notifications?: NotificationService,
     private readonly interactionHandler?: InteractionHandler,
+    /** 顺手记下事件里的昵称 / 头像，给管理后台展示。 */
+    private readonly publicProfiles?: PublicProfileService,
   ) {}
+
+  private observeProfile(event: QQEvent): void {
+    if (event.type === "join_request") {
+      this.publicProfiles?.observe(event.userId, { nickname: event.applicantName });
+    } else if (event.type === "group_message" || event.type === "private_message") {
+      this.publicProfiles?.observe(event.userId, event);
+    }
+  }
 
   public async handle(event: QQEvent): Promise<EventRouterResult> {
     log.debug("route", {
@@ -69,6 +80,7 @@ export class EventRouter {
       userId: event.userId,
       ...("groupId" in event ? { groupId: event.groupId } : {}),
     });
+    this.observeProfile(event);
     switch (event.type) {
       case "group_message": {
         const content = event.content.trim();
