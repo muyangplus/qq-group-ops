@@ -48,6 +48,17 @@ import { SendThrottle } from "./sendThrottle.js";
 
 const log = getLogger("qq-official-api");
 
+/** 单次接口调用超过这个时长（毫秒）就记一条日志。 */
+const SLOW_REQUEST_MS = 1_000;
+
+/** 日志里只留接口形状：去掉查询串，并把路径里的群 / 用户 / 消息 id 换成 `:id`。 */
+function maskPathIds(path: string): string {
+  return (path.split("?")[0] ?? "").replace(
+    /(\/(?:groups|users|messages|interactions|approval_join_request)\/)[^/]+/gu,
+    "$1:id",
+  );
+}
+
 export class QQOfficialClient implements QQOfficialAPI {
   public readonly appId: string;
   private readonly clientSecret: string;
@@ -667,14 +678,27 @@ export class QQOfficialClient implements QQOfficialAPI {
       throw new Error("transport is required");
     }
     const url = `${this.endpoints.baseUrl.replace(/\/$/u, "")}${path}`;
-    const response = await this.transport.request(
-      method,
-      url,
-      this.headers(),
-      json,
-    );
-    raiseForStatus(response);
-    return response;
+    const startedAt = this.clock();
+    try {
+      const response = await this.transport.request(
+        method,
+        url,
+        this.headers(),
+        json,
+      );
+      raiseForStatus(response);
+      return response;
+    } finally {
+      const durationMs = this.clock() - startedAt;
+      if (durationMs >= SLOW_REQUEST_MS) {
+        // 用户等得久多半是在等官方接口：留下耗时，排查时不用猜
+        log.info("slow official api call", {
+          method,
+          path: maskPathIds(path),
+          durationMs,
+        });
+      }
+    }
   }
 
   private headers(): Record<string, string> {

@@ -19,6 +19,7 @@ import {
   distFingerprint,
   runningVersionOf,
 } from "./kernel/buildInfo.js";
+import { drainBackgroundTasks } from "./kernel/backgroundTasks.js";
 import { hasQqCredentials, loadSettings } from "./kernel/config.js";
 import { loadEnvFile } from "./kernel/env.js";
 import { formatError } from "./kernel/errors.js";
@@ -209,18 +210,9 @@ async function main(): Promise<void> {
     installer: deployInstaller,
   });
   scheduler = tasks;
-  await tasks.runOnce();
-  tasks.start();
 
   const gateway = createEventGateway(settings, runtime);
-  const cacheStatus = await runtime.api.cacheStatus?.();
-  log.info("bot cache status", {
-    ...cacheStatus,
-    cacheFile: settings.qqBotCacheFile || "（仅内存）",
-  });
-  await startGateway(runtime, gateway);
-  log.info("event gateway started", { mode: settings.eventMode });
-
+  // 停机与信号处理先装好：接上事件后马上可能收到 `/restart` 或 SIGTERM
   const shutdown = async (): Promise<void> => {
     tasks.stop();
     deployWatcher.stop();
@@ -228,6 +220,7 @@ async function main(): Promise<void> {
     releaseInstanceLock();
     await adminApiHost?.close();
     await gateway.stop();
+    await drainBackgroundTasks();
     await runtime.flush();
     await persistence?.close();
     await closeLogging();
@@ -240,6 +233,19 @@ async function main(): Promise<void> {
   process.once("SIGTERM", () => {
     void shutdown();
   });
+
+  const cacheStatus = await runtime.api.cacheStatus?.();
+  log.info("bot cache status", {
+    ...cacheStatus,
+    cacheFile: settings.qqBotCacheFile || "（仅内存）",
+  });
+  // 先接事件、同时跑首轮周期任务：首轮里的入群对账要等 QQ 接口（线上约 0.7 秒），
+  // 排在前面会让这段时间的回调全部落空。对账与实时申请并发是平时就有的情况，已按申请去重。
+  await Promise.all([
+    startGateway(runtime, gateway),
+    tasks.runOnce().then(() => tasks.start()),
+  ]);
+  log.info("event gateway started", { mode: settings.eventMode });
 }
 
 void main().catch((error: unknown) => {

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,6 +17,7 @@ import type {
   HttpResponse,
   JsonValue,
 } from "../src/infra/qq/qqOfficial.js";
+import { closeLogging, configureLogging } from "../src/kernel/logger.js";
 import { SendThrottle } from "../src/infra/qq/sendThrottle.js";
 
 interface CallRecord {
@@ -52,6 +53,42 @@ class FakeTransport implements AsyncTransport {
 }
 
 describe("QQOfficialClient", () => {
+  it("接口超过 1 秒时记下耗时，日志不带群与成员的 id", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "qqops-slow-"));
+    const file = join(dir, "bot.log");
+    try {
+      configureLogging({ level: "info", file, console: false });
+      let now = 0;
+      const transport = new FakeTransport();
+      const inner = transport.request.bind(transport);
+      let costMs = 1_500;
+      transport.request = async (...args) => {
+        now += costMs;
+        return inner(...args);
+      };
+      const client = new QQOfficialClient("app", "secret", {
+        transport,
+        token: "tok",
+        clock: () => now,
+      });
+      await client.approveJoinRequest("GROUPX", "MEMBERX", true);
+      costMs = 200;
+      await client.recallGroupMessage("GROUPX", "MSGX");
+      await closeLogging();
+
+      const slow = readFileSync(file, "utf8")
+        .split("\n")
+        .filter((line) => line.includes("slow official api call"));
+      expect(slow).toHaveLength(1);
+      expect(slow[0]).toContain('"durationMs":1500');
+      expect(slow[0]).toContain("/v2/groups/:id/approval_join_request/:id");
+      expect(slow[0]).not.toMatch(/GROUPX|MEMBERX/u);
+    } finally {
+      configureLogging({ level: "info", console: false, file: "" });
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("fetches a token and sends a group message", async () => {
     const transport = new FakeTransport([
       { statusCode: 200, jsonData: { access_token: "tok" }, text: "" },

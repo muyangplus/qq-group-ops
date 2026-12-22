@@ -6,6 +6,8 @@ import type { AdminApiBackend } from "../src/adminApi/backend.js";
 import { createAdminApiEntities } from "../src/adminApi/entityRef.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
 import { loadSettings } from "../src/kernel/config.js";
+import { drainBackgroundTasks } from "../src/kernel/backgroundTasks.js";
+import type { ModerationNotifier } from "../src/modules/sanctions/moderationNotifier.js";
 import { WriteQueue } from "../src/infra/db/writeQueue.js";
 import { ActivityService } from "../src/modules/activity/activity.js";
 import { applyActivitySettingValue } from "../src/modules/activity/activitySettings.js";
@@ -46,7 +48,9 @@ interface Harness {
   activityEffects: string[];
 }
 
-function harness(): Harness {
+function harness(
+  overrides: { moderationNotifier?: ModerationNotifier } = {},
+): Harness {
   const api = new FakeQQOfficialAPI();
   const writeQueue = new WriteQueue();
   const activityEffects: string[] = [];
@@ -123,6 +127,7 @@ function harness(): Harness {
     blacklist,
     appeals,
     classAliases,
+    ...overrides,
   });
   return {
     backend,
@@ -886,6 +891,39 @@ describe("管理 API P2：申诉复核", () => {
     expect(
       h.auditLog.all().some((row) => row.action === "admin_api:appeal_accept"),
     ).toBe(true);
+  });
+
+  it("结论落定就返回，不等私信通知；停机前会等通知发完", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const steps: string[] = [];
+    const h = harness({
+      moderationNotifier: {
+        notifyAppealDecision: async () => {
+          await gate;
+          steps.push("appellant");
+          return { ok: true, detail: "" };
+        },
+        notifyAppealHandled: async () => {
+          steps.push("reviewers");
+        },
+      } as unknown as ModerationNotifier,
+    });
+    const appealId = await seedAppeal(h);
+
+    const result = await h.backend.decideAppeal({
+      code: appealId,
+      decision: "rejected",
+      actorId: "mod",
+    });
+    expect(result.appeal.status).toBe("rejected");
+    expect(steps).toEqual([]);
+
+    release();
+    await drainBackgroundTasks();
+    expect(steps).toEqual(["appellant", "reviewers"]);
   });
 
   it("通过：官方解禁失败时报 409，申诉保持待处理", async () => {
