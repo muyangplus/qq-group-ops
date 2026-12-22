@@ -2,7 +2,10 @@ import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
 import { JoinDecisionMode, JoinRequestStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { BlacklistService } from "../blacklist/blacklist.js";
-import type { GroupConfigStore } from "../rules/groupConfig.js";
+import type {
+  EffectiveGroupConfig,
+  GroupConfigStore,
+} from "../rules/groupConfig.js";
 import type { JoinRuleEvaluator } from "./joinRules.js";
 import type { JoinAuditService, JoinRequest } from "./joinAudit.js";
 
@@ -10,6 +13,9 @@ const log = getLogger("join-approval");
 
 /** 黑名单自动拒绝的审核人标记（审计里可区分于规则引擎）。 */
 const BLACKLIST_ACTOR = "bot:blacklist";
+
+/** 入群规则自动处理的审核人标记。 */
+const RULES_ACTOR = "bot:auto";
 
 /** 官方已经处理过这条申请时，本地移出待审批的审计理由。 */
 export const ALREADY_HANDLED_REASON =
@@ -39,6 +45,31 @@ export function isAlreadyHandledError(error: unknown): boolean {
   );
 }
 
+/** 按规则自动处理一条申请的结果。 */
+export interface JoinRuleOutcome {
+  action: "approve" | "reject" | "manual";
+  opinion: string;
+  /**
+   * 是否推送给审核员：需要人工处理时总是推送；机器人已自动处理时，
+   * 只有群配置 `notifyAutoApproved` 开启才推送结果。
+   */
+  notify: boolean;
+}
+
+/** 机器人已经做出、等待执行的自动决定。 */
+interface AutoDecision {
+  approve: boolean;
+  /** 写入审计的审核人标记。 */
+  actorId: string;
+  /** 拒绝理由；为空时不传给官方。 */
+  reason: string;
+  opinion: string;
+  notify: boolean;
+  successLog: string;
+  failureLog: string;
+  logFields: Record<string, unknown>;
+}
+
 /**
  * 入群审批。
  *
@@ -56,82 +87,43 @@ export class JoinApprovalService {
   ) {}
 
   /**
-   * 按群配置的入群规则自动决策；无法确定时保持人工审核。
+   * 按黑名单与群配置的入群规则自动决策；无法确定时保持人工审核。
    *
-   * 决策一律「先官方、后本地」：官方接口失败时申请保持待审批。
-   *
-   * 返回值里的 `notify` 表示是否要推送给审核员：
-   * - 需要人工处理（`manual`）→ 总是推送；
-   * - 机器人自动通过/拒绝 → 只有群配置 `notifyAutoApproved` 开启时才推送（告知结果）。
+   * 黑名单先于群开关、决策模式和名单规则。官方接口失败时申请保持待审批，转人工。
    */
   public async applyJoinRules(
     groupId: string,
     requestId: string,
-  ): Promise<{
-    action: "approve" | "reject" | "manual";
-    opinion: string;
-    notify: boolean;
-  }> {
+  ): Promise<JoinRuleOutcome> {
     const request = this.joinAudit.get(requestId);
     const config = this.configStore.get(groupId);
-    const notifyAuto = config.notifyAutoApproved;
 
-    // §A5 黑名单是**最高优先级**：命中即拒绝，先于开关判断、joinDecision、名单/班级规则。
-    // 官方接口失败时退回人工审核，避免「机器人以为拒绝了、官方那边还挂着」。
     const blacklisted = this.blacklist?.hitFor(groupId, request.userId);
     if (blacklisted) {
       const reason =
         blacklisted.scope === "global"
           ? "申请人在全局黑名单中。"
           : "申请人在本群黑名单中。";
-      try {
-        await this.api.approveJoinRequest(groupId, request.userId, false, {
-          joinRequestId: requestId,
-          reason,
-        });
-        this.joinAudit.reject(requestId, BLACKLIST_ACTOR, reason);
-        log.info("join request auto rejected by blacklist", {
-          groupId,
-          requestId,
-          scope: blacklisted.scope,
-        });
-        return { action: "reject", opinion: reason, notify: notifyAuto };
-      } catch (error) {
-        // 官方说「已经被处理」→ 本地立即移出待审批，并如实说明（不是「保持人工审核」）
-        if (isAlreadyHandledError(error)) {
-          this.dropAlreadyHandled(requestId, groupId);
-          return { action: "manual", opinion: ALREADY_HANDLED_MESSAGE, notify: false };
-        }
-        log.error("blacklist auto reject failed, keeping manual review", {
-          groupId,
-          requestId,
-          scope: blacklisted.scope,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        return { action: "manual", opinion: reason, notify: true };
-      }
+      return this.execute(groupId, request, {
+        approve: false,
+        actorId: BLACKLIST_ACTOR,
+        reason,
+        opinion: reason,
+        notify: config.notifyAutoApproved,
+        successLog: "join request auto rejected by blacklist",
+        failureLog: "blacklist auto reject failed, keeping manual review",
+        logFields: { scope: blacklisted.scope },
+      });
     }
 
-    // 群关闭机器人或关闭入群审核时不自动决策
-    if (!config.enabled || !config.joinAuditEnabled) {
-      return { action: "manual", opinion: "", notify: true };
-    }
-
-    const mode =
-      config.joinDecision !== JoinDecisionMode.Manual
-        ? config.joinDecision
-        : config.autoApproveJoin
-          ? JoinDecisionMode.AutoApprove
-          : JoinDecisionMode.Manual;
-
-    // 纯自动通过不需要规则评估器；按规则决策则需要
+    const mode = effectiveMode(config);
     if (mode === JoinDecisionMode.Manual) {
-      return { action: "manual", opinion: "", notify: true };
+      return manualReview("");
     }
+    // 纯自动通过不需要规则评估器；按规则决策则需要
     if (mode !== JoinDecisionMode.AutoApprove && !this.joinRules) {
-      return { action: "manual", opinion: "", notify: true };
+      return manualReview("");
     }
-
     const evaluation = this.joinRules?.evaluate(request.reason, {
       mode,
       requireClass: config.joinRequireClass,
@@ -150,48 +142,21 @@ export class JoinApprovalService {
         requestId,
         matched: evaluation.matched,
       });
-      return { action: "manual", opinion: evaluation.opinion, notify: true };
+      return manualReview(evaluation.opinion);
     }
-
-    const reviewerId = "bot:auto";
-    try {
-      if (evaluation.action === "approve") {
-        await this.api.approveJoinRequest(groupId, request.userId, true, {
-          joinRequestId: requestId,
-        });
-        this.joinAudit.approve(requestId, reviewerId);
-        log.info("auto approved join request", { groupId, requestId, mode });
-        return {
-          action: "approve",
-          opinion: evaluation.opinion,
-          notify: notifyAuto,
-        };
-      }
-      const reason = buildRejectReason(evaluation.opinion);
-      await this.api.approveJoinRequest(groupId, request.userId, false, {
-        joinRequestId: requestId,
-        ...(reason ? { reason } : {}),
-      });
-      this.joinAudit.reject(requestId, reviewerId, reason);
-      log.info("auto rejected join request", { groupId, requestId, mode });
-      return {
-        action: "reject",
-        opinion: evaluation.opinion,
-        notify: notifyAuto,
-      };
-    } catch (error) {
-      // 已经被别处处理掉了：不必再推给审核员（推了也是点一下报错），本地顺手清掉
-      if (isAlreadyHandledError(error)) {
-        this.dropAlreadyHandled(requestId, groupId);
-        return { action: "manual", opinion: ALREADY_HANDLED_MESSAGE, notify: false };
-      }
-      log.error("auto join decision failed, keeping manual review", {
-        groupId,
-        requestId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return { action: "manual", opinion: evaluation.opinion, notify: true };
-    }
+    const approve = evaluation.action === "approve";
+    return this.execute(groupId, request, {
+      approve,
+      actorId: RULES_ACTOR,
+      reason: approve ? "" : buildRejectReason(evaluation.opinion),
+      opinion: evaluation.opinion,
+      notify: config.notifyAutoApproved,
+      successLog: approve
+        ? "auto approved join request"
+        : "auto rejected join request",
+      failureLog: "auto join decision failed, keeping manual review",
+      logFields: { mode },
+    });
   }
 
   public async approve(
@@ -201,14 +166,7 @@ export class JoinApprovalService {
     reason = "",
   ): Promise<JoinRequest> {
     const request = this.requireRequest(groupId, requestId);
-    try {
-      await this.api.approveJoinRequest(groupId, request.userId, true, {
-        joinRequestId: requestId,
-        ...(reason ? { reason } : {}),
-      });
-    } catch (error) {
-      this.throwOrDropAlreadyHandled(error, groupId, requestId);
-    }
+    await this.reviewOfficially(groupId, request, true, reason);
     log.info("approved join request", { groupId, requestId, reviewerId });
     return this.joinAudit.approve(requestId, reviewerId);
   }
@@ -220,17 +178,9 @@ export class JoinApprovalService {
     reason = "",
   ): Promise<JoinRequest> {
     const request = this.requireRequest(groupId, requestId);
-    // 人工拒绝的理由是审核员手写的自由文本（`/reject <短码> <自定义理由>`）：
-    // 压成单行并截断，避免长文/换行撑坏官方 `reject_reason`
+    // 人工理由是自由文本，压成单行并截断，避免长文 / 换行撑坏官方 `reject_reason`
     const normalizedReason = buildRejectReason(reason);
-    try {
-      await this.api.approveJoinRequest(groupId, request.userId, false, {
-        joinRequestId: requestId,
-        ...(normalizedReason ? { reason: normalizedReason } : {}),
-      });
-    } catch (error) {
-      this.throwOrDropAlreadyHandled(error, groupId, requestId);
-    }
+    await this.reviewOfficially(groupId, request, false, normalizedReason);
     log.info("rejected join request", {
       groupId,
       requestId,
@@ -240,24 +190,76 @@ export class JoinApprovalService {
     return this.joinAudit.reject(requestId, reviewerId, normalizedReason);
   }
 
-  /**
-   * 官方返回「申请已经被处理」时：本地立即移出待审批（复用对账那条路径 + `expire_join_request`
-   * 审计），然后**抛一条人话**给操作者；其它错误原样抛出（该申请保持待审批，可重试）。
-   *
-   * 为什么这里要抛：审批**确实没成功**（别人已经在官方那边定了结果），不能假装通过；
-   * 但本地队列必须干净 —— 真机现象就是「每条申请点一下报一次 `400 申请已经被处理`，
-   * 而它一直挂在待审批里没被自动删除」。
-   */
-  private throwOrDropAlreadyHandled(
-    error: unknown,
+  /** 执行自动决定：先官方、后本地；官方失败时退回人工审核。 */
+  private async execute(
     groupId: string,
-    requestId: string,
-  ): never {
-    if (!isAlreadyHandledError(error)) {
-      throw error;
+    request: JoinRequest,
+    decision: AutoDecision,
+  ): Promise<JoinRuleOutcome> {
+    const { requestId } = request;
+    const { approve, actorId, reason, opinion, notify, logFields } = decision;
+    try {
+      await this.callOfficial(groupId, request, approve, reason);
+      if (approve) {
+        this.joinAudit.approve(requestId, actorId);
+      } else {
+        this.joinAudit.reject(requestId, actorId, reason);
+      }
+      log.info(decision.successLog, { groupId, requestId, ...logFields });
+      return { action: approve ? "approve" : "reject", opinion, notify };
+    } catch (error) {
+      // 已经被别处处理：不必再推给审核员，推了也是点一下报错
+      if (isAlreadyHandledError(error)) {
+        this.dropAlreadyHandled(requestId, groupId);
+        return {
+          action: "manual",
+          opinion: ALREADY_HANDLED_MESSAGE,
+          notify: false,
+        };
+      }
+      log.error(decision.failureLog, {
+        groupId,
+        requestId,
+        ...logFields,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return manualReview(opinion);
     }
-    this.dropAlreadyHandled(requestId, groupId);
-    throw new Error(ALREADY_HANDLED_MESSAGE);
+  }
+
+  /**
+   * 人工审批的官方调用。
+   *
+   * 官方说「已经被处理」时，本地立即移出待审批，再抛一条给人看的说明：审批确实没成功，
+   * 不能假装通过，但也不能让它一直挂在队列里。其它错误原样抛出，申请保持待审批，可重试。
+   */
+  private async reviewOfficially(
+    groupId: string,
+    request: JoinRequest,
+    approve: boolean,
+    reason: string,
+  ): Promise<void> {
+    try {
+      await this.callOfficial(groupId, request, approve, reason);
+    } catch (error) {
+      if (!isAlreadyHandledError(error)) {
+        throw error;
+      }
+      this.dropAlreadyHandled(request.requestId, groupId);
+      throw new Error(ALREADY_HANDLED_MESSAGE);
+    }
+  }
+
+  private async callOfficial(
+    groupId: string,
+    request: JoinRequest,
+    approve: boolean,
+    reason: string,
+  ): Promise<void> {
+    await this.api.approveJoinRequest(groupId, request.userId, approve, {
+      joinRequestId: request.requestId,
+      ...(reason ? { reason } : {}),
+    });
   }
 
   /** 把「官方已处理」的本地申请移出待审批（幂等；已经不是待审批就什么都不做）。 */
@@ -283,6 +285,23 @@ export class JoinApprovalService {
     }
     return request;
   }
+}
+
+function manualReview(opinion: string): JoinRuleOutcome {
+  return { action: "manual", opinion, notify: true };
+}
+
+/** 群关闭机器人或入群审核时一律人工；`autoApproveJoin` 是决策模式出现之前的旧开关。 */
+function effectiveMode(config: EffectiveGroupConfig): JoinDecisionMode {
+  if (!config.enabled || !config.joinAuditEnabled) {
+    return JoinDecisionMode.Manual;
+  }
+  if (config.joinDecision !== JoinDecisionMode.Manual) {
+    return config.joinDecision;
+  }
+  return config.autoApproveJoin
+    ? JoinDecisionMode.AutoApprove
+    : JoinDecisionMode.Manual;
 }
 
 /** 拒绝理由统一处理：压成单行（多行用「；」连接）并截断到 120 字；自动 / 人工两条路径共用。 */
