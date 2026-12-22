@@ -27,15 +27,22 @@ export function applicantRejectReason(input: RejectReasonInput): string {
     return `没有填写回答，请写明${required}后重新申请。`;
   }
 
-  const problems: string[] = [];
-  if (needClass && !detail?.className) {
-    problems.push(classProblem(detail));
-  }
-  if (needName && !detail?.name) {
-    problems.push("没有识别到姓名");
-  }
-  if (problems.length > 0) {
-    return `${problems.join("，")}。请写明${required}后重新申请。`;
+  const noClass = needClass && !detail?.className;
+  const noName = needName && !detail?.name;
+  if (noClass || noName) {
+    const problems = [
+      ...(noClass ? [classProblem(detail)] : []),
+      ...(noName ? ["没有识别到姓名"] : []),
+    ].join("，");
+    const missing = [
+      ...(noClass ? ["班级"] : []),
+      ...(noName ? ["姓名"] : []),
+    ].join("和");
+    // 写错了要改，没写才是补
+    const wrong =
+      noClass &&
+      (detail?.certainty === "uncertain" || detail?.hint === "not_found");
+    return `${problems}。请${wrong ? "写对" : "补上"}${missing}后重新申请。`;
   }
   if (input.violated.length > 0) {
     return `按你填写的班级，${input.violated.join("和")}不在本群允许范围内。`;

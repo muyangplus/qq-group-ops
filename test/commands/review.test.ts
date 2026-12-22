@@ -344,7 +344,7 @@ describe("CommandService · review", () => {
     await localService.handle("g1", "admin", "/reject r3");
 
     expect(api.joinRequestReviews.map(({ reason }) => reason)).toEqual([
-      "没有识别到姓名。请写明班级和姓名后重新申请。",
+      "没有识别到姓名。请补上姓名后重新申请。",
       "人数已满",
       DEFAULT_REJECT_REASON,
     ]);

@@ -30,6 +30,14 @@ const SURNAMES = new Set(
 const COMPOUND_SURNAMES =
   /^(?:欧阳|上官|司马|诸葛|东方|皇甫|尉迟|公孙|慕容|令狐|司徒|夏侯|端木|南宫|长孙|宇文)/u;
 
+/** 两到四个汉字，且以常见姓氏开头。 */
+export function looksLikeName(text: string): boolean {
+  return (
+    new RegExp(`^[${HAN}]{2,4}$`, "u").test(text) &&
+    (SURNAMES.has(text[0]!) || COMPOUND_SURNAMES.test(text))
+  );
+}
+
 /**
  * @param text 已经去掉班级写法的回答
  * @param blocked 专业与学院名：不会是姓名
@@ -66,9 +74,7 @@ export function recognizeName(
       !blocked.some((word) => word.startsWith(run)),
   );
   const name =
-    candidates.find(
-      (run) => SURNAMES.has(run[0]!) || COMPOUND_SURNAMES.test(run),
-    ) ?? candidates[0];
+    candidates.find(looksLikeName) ?? candidates[0];
   if (name !== undefined) {
     return { name, uncertain: false };
   }

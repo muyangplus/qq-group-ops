@@ -327,7 +327,7 @@ describe("JoinRuleEvaluator", () => {
 
     // 关掉审核意见也有理由
     expect(evaluator.evaluate("你好", settings).rejectReason).toBe(
-      "没有写班级。请写明班级后重新申请。",
+      "没有写班级。请补上班级后重新申请。",
     );
     const wrongPattern = evaluator.evaluate("材化2211", settings);
     expect(wrongPattern.action).toBe("reject");
@@ -397,10 +397,10 @@ describe("JoinRuleEvaluator", () => {
 
     it.each([
       ["", "没有填写回答，请写明班级和姓名后重新申请。"],
-      ["让我进去", "没有写班级。请写明班级和姓名后重新申请。"],
-      ["材料化学 张三", "只写了专业或学院，没有写班级。请写明班级和姓名后重新申请。"],
-      ["材化0911 张三", "没有找到你写的班级。请写明班级和姓名后重新申请。"],
-      ["材化2211", "没有识别到姓名。请写明班级和姓名后重新申请。"],
+      ["让我进去", "没有写班级。请补上班级后重新申请。"],
+      ["材料化学 张三", "只写了专业或学院，没有写班级。请补上班级后重新申请。"],
+      ["材化0911 张三", "没有找到你写的班级。请写对班级后重新申请。"],
+      ["材化2211", "没有识别到姓名。请补上姓名后重新申请。"],
     ])("拒绝理由写明具体原因：%s", (answer, reason) => {
       const result = flexible.evaluate(answer, strict);
       expect(result.action).toBe("reject");

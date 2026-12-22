@@ -1,5 +1,5 @@
 import type { ClassInfo, MemberRoster } from "./memberRoster.js";
-import { recognizeName } from "./nameRecognizer.js";
+import { looksLikeName, recognizeName } from "./nameRecognizer.js";
 
 /**
  * 从入群回答里识别班级与姓名。
@@ -33,10 +33,15 @@ export interface RecognizedAnswer {
 
 interface ClassEntry {
   className: string;
-  /** 去掉分隔符后的规范名。 */
+  /** 去掉分隔符与括号标注后的规范名。 */
   key: string;
-  /** 班号前的文字与专业全称：写其中任何一个都算写对。 */
+  /** 规范名里班号前的文字。 */
+  prefix: string;
+  /** `prefix` 与专业全称（都不含标注）：写其中任何一个都算写对。 */
   names: string[];
+  college: string;
+  /** 括号里的标注（`师范`、`中外合作办学`、`3+4`）。 */
+  tags: string[];
   /** 班号原文（`2211`）；规范名里没有班号时为空。 */
   serial: string;
   /** 两位年级与班号数值，用来对「22级…11班」。 */
@@ -69,15 +74,24 @@ interface Compact {
   boundary: boolean[];
 }
 
-const entriesCache = new WeakMap<MemberRoster, ClassEntry[]>();
+interface ClassIndex {
+  entries: ClassEntry[];
+  /** 索引里出现过的全部标注，长的在前。 */
+  tags: string[];
+  /** 专业与学院名（含、不含标注的写法都有）：不会是姓名。 */
+  words: string[];
+}
+
+const indexCache = new WeakMap<MemberRoster, ClassIndex>();
 
 export function recognizeAnswer(
   roster: MemberRoster,
   answer: string,
 ): RecognizedAnswer {
-  const text = normalize(answer);
+  const index = indexOf(roster);
+  const { text, tags } = takeTags(normalize(answer), index.tags);
   const compact = compactOf(text);
-  const found = recognizeClass(roster, compact);
+  const found = recognizeClass(index, compact, tags);
 
   let rest = text;
   for (const { start, end } of found.spans) {
@@ -85,10 +99,7 @@ export function recognizeAnswer(
     const to = compact.source[end - 1]! + 1;
     rest = rest.slice(0, from) + " ".repeat(to - from) + rest.slice(to);
   }
-  const { name, uncertain } = recognizeName(rest, [
-    ...roster.listMajors(),
-    ...roster.listColleges(),
-  ]);
+  const { name, uncertain } = recognizeName(rest, index.words);
   return {
     ...(found.className !== undefined
       ? { className: found.className, info: roster.infoFor(found.className) }
@@ -110,24 +121,20 @@ interface ClassResult {
   spans: Span[];
 }
 
-function recognizeClass(roster: MemberRoster, compact: Compact): ClassResult {
-  const entries = entriesOf(roster);
+function recognizeClass(
+  { entries, words }: ClassIndex,
+  compact: Compact,
+  tags: readonly string[],
+): ClassResult {
   const resolved = findMentions(compact).map((found) => {
-    const resolution = resolveMention(found, compact, entries);
+    const resolution = resolveMention(found, compact, entries, tags);
     return { ...resolution, mention: trimLeading(found, resolution, compact) };
   });
   const mentions = resolved.map(({ mention }) => mention);
-  const exact = findExact(compact, entries).filter(
-    // 「应用化学2211」里的「化学2211」不算：外面那个更长的写法才是申请人要写的
-    (hit) =>
-      !resolved.some(
-        ({ mention, certainty, entry }) =>
-          certainty === "exact" &&
-          entry?.className !== hit.entry.className &&
-          mention.start <= hit.start &&
-          mention.end >= hit.end &&
-          mention.end - mention.start > hit.end - hit.start,
-      ),
+  // 「文字 + 班号」的写法由 resolveMention 判断；这里只补规范名不是这种形式的班
+  const exact = findExact(
+    compact,
+    entries.filter((entry) => entry.hasSuffix || entry.serial.length !== 4),
   );
 
   const spans: Span[] = [...exact, ...mentions];
@@ -189,8 +196,8 @@ function recognizeClass(roster: MemberRoster, compact: Compact): ClassResult {
   if (mentions.length > 0) {
     return { certainty: "none", hint: "not_found", spans };
   }
-  const majorOnly = [...roster.listMajors(), ...roster.listColleges()].some(
-    (word) => compact.text.includes(compactOf(normalize(word)).text),
+  const majorOnly = words.some((word) =>
+    compact.text.includes(compactOf(word).text),
   );
   return {
     certainty: "none",
@@ -221,10 +228,10 @@ function findExact(
 }
 
 const YEAR_FIRST =
-  /(?<!\p{N})(?:20)?(\d{2})级?([^\p{N}级]{1,16}?)(?:专业)?第?(\d{1,2})班?(?!\p{N})/gu;
+  /(?<!\p{N})(?:20)?(\d{2})级?([^\p{N}级]{1,40}?)(?:专业)?第?(\d{1,2})班?(?!\p{N})/gu;
 const YEAR_MIDDLE =
-  /([^\p{N}]{1,16}?)(?:专业)?(?:20)?(\d{2})级第?(\d{1,2})班?(?!\p{N})/gu;
-const SERIAL_LAST = /([^\p{N}]{1,16})(\p{N}+)/gu;
+  /([^\p{N}]{1,40}?)(?:专业)?(?:20)?(\d{2})级第?(\d{1,2})班?(?!\p{N})/gu;
+const SERIAL_LAST = /([^\p{N}]{1,40})(\p{N}+)/gu;
 
 function findMentions(compact: Compact): Mention[] {
   const { text } = compact;
@@ -338,6 +345,7 @@ function resolveMention(
   mention: Mention,
   { boundary }: Compact,
   entries: readonly ClassEntry[],
+  tags: readonly string[],
 ): Resolution {
   const sameClass = entries.filter((entry) =>
     mention.serial !== undefined
@@ -356,19 +364,29 @@ function resolveMention(
     if (hits.length === 0) {
       continue;
     }
-    const entry = hits[0]!;
     const clean =
       from === 0 ||
       boundary[mention.wordsStart + from] === true ||
-      LEAD_IN.test(words.slice(0, from));
+      isLeadIn(words.slice(0, from), hits, entries);
+    if (strong.length > 0) {
+      const picked = pickByTags(name, strong, tags);
+      return clean && picked
+        ? { ...picked, from }
+        : { certainty: "uncertain", from };
+    }
     // 「环工2214」对得上「环境类2214」，但库里另有「环工」的班：可能是写错班号
-    const otherName =
-      strong.length === 0 &&
-      entries.some((other) => other.names.includes(name));
-    if (hits.length > 1 || !clean || entry.hasSuffix || otherName) {
+    const otherName = entries.some((other) => other.names.includes(name));
+    // 「智能2211」既像「智能建造」也像「人工智能」：不看首字也只剩一个才算唯一
+    const similar = sameClass.filter((entry) =>
+      entry.names.some((full) => isSubsequence(name, full)),
+    );
+    const entry = similar.length === 1 ? similar[0]! : undefined;
+    if (!entry || !clean || otherName || !fitsTags(entry, tags)) {
       return { certainty: "uncertain", from };
     }
-    return { certainty: strong.length > 0 ? "exact" : "inferred", entry, from };
+    return entry.hasSuffix
+      ? { certainty: "uncertain", from }
+      : { certainty: "inferred", entry, from };
   }
 
   const typo = sameClass.flatMap((entry) => typoOf(words, entry))[0];
@@ -386,6 +404,81 @@ function resolveMention(
   };
 }
 
+/**
+ * 多个班的名字都写得对时，用标注分出是哪一个。
+ *
+ * 没写标注、而同名同号还有带标注的班：选不带标注的那个，但只算推断。
+ */
+function pickByTags(
+  name: string,
+  hits: readonly ClassEntry[],
+  tags: readonly string[],
+): { certainty: ClassCertainty; entry: ClassEntry } | undefined {
+  const usable = hits.filter((entry) => !entry.hasSuffix);
+  if (usable.length < hits.length) {
+    return undefined;
+  }
+  const only = (
+    list: readonly ClassEntry[],
+  ): ClassEntry | undefined => {
+    if (list.length <= 1) {
+      return list[0];
+    }
+    // 「化学2211」既是规范名、又是另一个班的专业全称：以规范名为准
+    const canonical = list.filter((entry) => entry.prefix === name);
+    return canonical.length === 1 ? canonical[0] : undefined;
+  };
+  if (tags.length > 0) {
+    const entry = only(usable.filter((item) => fitsTags(item, tags)));
+    return entry && { certainty: "exact", entry };
+  }
+  const plain = usable.filter((entry) => entry.tags.length === 0);
+  const entry = only(plain.length > 0 ? plain : usable);
+  return (
+    entry && {
+      certainty: plain.length === usable.length ? "exact" : "inferred",
+      entry,
+    }
+  );
+}
+
+function fitsTags(entry: ClassEntry, tags: readonly string[]): boolean {
+  return tags.every((tag) => entry.tags.includes(tag));
+}
+
+/**
+ * 班级前面连着写的字是不是与班级无关：引导语、姓名，或这个班自己的学院 / 专业。
+ *
+ * 其余情况（「建筑电气2211」的「建筑」）说明申请人写的是另一个专业，不能只看后半截。
+ */
+function isLeadIn(
+  before: string,
+  hits: readonly ClassEntry[],
+  entries: readonly ClassEntry[],
+): boolean {
+  if (LEAD_IN.test(before)) {
+    return true;
+  }
+  if (
+    hits.some((entry) =>
+      [entry.college, ...entry.names].some(
+        (word) => word.length > 0 && before.endsWith(word),
+      ),
+    )
+  ) {
+    return true;
+  }
+  const name = before.replace(/^(?:我是|我叫|本人|姓名|名字|叫|是)+/u, "");
+  return (
+    looksLikeName(name) &&
+    !entries.some((entry) =>
+      [entry.college, ...entry.names].some((word) =>
+        word.includes(name.slice(0, 2)),
+      ),
+    )
+  );
+}
+
 /** 班级前面常见的引导语；后面接的才是班级。 */
 const LEAD_IN =
   /(?:我是|我叫|本人|来自|就读于|班级|专业|学院|书院|系|是|在|的|你好|您好|大[一二三四])$/u;
@@ -396,18 +489,24 @@ function isAbbreviation(name: string, entry: ClassEntry): boolean {
     return false;
   }
   return entry.names.some((full) => {
-    if (full.length <= name.length || full[0] !== name[0]) {
+    return (
+      full.length > name.length &&
+      full[0] === name[0] &&
+      isSubsequence(name, full)
+    );
+  });
+}
+
+/** `name` 的每个字按顺序都出现在 `full` 里。 */
+function isSubsequence(name: string, full: string): boolean {
+  let at = 0;
+  for (const char of name) {
+    at = full.indexOf(char, at) + 1;
+    if (at === 0) {
       return false;
     }
-    let at = 0;
-    for (const char of name) {
-      at = full.indexOf(char, at) + 1;
-      if (at === 0) {
-        return false;
-      }
-    }
-    return true;
-  });
+  }
+  return true;
 }
 
 /** 结尾几个字与班级名 / 专业名只差一个字。 */
@@ -442,7 +541,7 @@ function findIncomplete(
   ) {
     return { start: serial.index, end: serial.index + 4 };
   }
-  for (const match of text.matchAll(/([^\p{N}]{2,16}?)第?\d{1,2}班/gu)) {
+  for (const match of text.matchAll(/([^\p{N}]{2,40}?)第?\d{1,2}班/gu)) {
     const words = match[1]!;
     if (
       entries.some(
@@ -470,24 +569,29 @@ function overlaps(left: Span, right: Span): boolean {
   return left.start < right.end && right.start < left.end;
 }
 
-function entriesOf(roster: MemberRoster): ClassEntry[] {
-  const cached = entriesCache.get(roster);
+function indexOf(roster: MemberRoster): ClassIndex {
+  const cached = indexCache.get(roster);
   if (cached) {
     return cached;
   }
   const entries = roster
     .listClasses()
     .map((className): ClassEntry => {
-      const key = compactOf(normalize(className)).text;
+      const info = roster.infoFor(className);
+      const own = splitTags(normalize(className));
+      const major = splitTags(normalize(info?.major ?? ""));
+      const key = compactOf(own.base).text;
       const [, prefix = "", serial = "", suffix = ""] =
         /^([^\p{N}]*)(\d{3,5})(.*)$/u.exec(key) ?? [];
-      const major = compactOf(
-        normalize(roster.infoFor(className)?.major ?? ""),
-      ).text;
       return {
         className,
         key,
-        names: [...new Set([prefix, major])].filter((name) => name.length > 0),
+        prefix,
+        names: [...new Set([prefix, compactOf(major.base).text])].filter(
+          (name) => name.length > 0,
+        ),
+        college: compactOf(normalize(info?.college ?? "")).text,
+        tags: [...new Set([...own.tags, ...major.tags])],
         serial,
         year: serial.slice(0, 2),
         number: serial ? Number(serial.slice(2)) : Number.NaN,
@@ -496,8 +600,59 @@ function entriesOf(roster: MemberRoster): ClassEntry[] {
     })
     .filter((entry) => entry.key.length > 0)
     .sort((left, right) => right.key.length - left.key.length);
-  entriesCache.set(roster, entries);
-  return entries;
+  const words = [...roster.listMajors(), ...roster.listColleges()].flatMap(
+    (word) => [normalize(word), splitTags(normalize(word)).base.trim()],
+  );
+  const index: ClassIndex = {
+    entries,
+    tags: [...new Set(entries.flatMap((entry) => entry.tags))].sort(
+      (left, right) => right.length - left.length,
+    ),
+    words: [...new Set(words)]
+      .filter((word) => word.length > 0)
+      .sort((left, right) => right.length - left.length),
+  };
+  indexCache.set(roster, index);
+  return index;
+}
+
+const BRACKETED = /[([{【〔]([^)\]}】〕]*)[)\]}】〕]/gu;
+
+/** 「物流管理[3+4]」→ 「物流管理」 + 标注「3+4」。 */
+function splitTags(text: string): { base: string; tags: string[] } {
+  const tags = [...text.matchAll(BRACKETED)]
+    .map((match) => match[1]!.trim())
+    .filter((tag) => tag.length > 0);
+  return { base: text.replace(BRACKETED, " "), tags };
+}
+
+/**
+ * 取出回答里写到的标注，原位留空格（下标不变）。
+ *
+ * 标注里常有数字（`3+4`），不先拿掉会和班号混在一起。只认索引里有的标注；没带括号时后面要紧跟班号。
+ */
+function takeTags(
+  answer: string,
+  known: readonly string[],
+): { text: string; tags: string[] } {
+  const tags: string[] = [];
+  let text = answer;
+  for (const tag of known) {
+    const pattern = new RegExp(
+      `[([{【〔]\\s*${escapeRegExp(tag)}\\s*[)\\]}】〕]|${escapeRegExp(tag)}(?=\\s*\\p{N})`,
+      "gu",
+    );
+    const next = text.replace(pattern, (whole) => " ".repeat(whole.length));
+    if (next !== text) {
+      tags.push(tag);
+      text = next;
+    }
+  }
+  return { text, tags };
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 }
 
 const CHINESE_DIGITS = "一二三四五六七八九";
