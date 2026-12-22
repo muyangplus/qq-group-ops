@@ -11,6 +11,8 @@ export interface JoinOpinionInput {
   action: "approve" | "reject" | "manual";
   /** 是否配置了任何规则要求。 */
   hasRequirements: boolean;
+  /** 班级是按简称推断的：申请人的原写法。 */
+  inferredFrom?: string | undefined;
 }
 
 const SUGGESTIONS: Record<JoinOpinionInput["action"], string> = {
@@ -45,7 +47,12 @@ function recognizedText(input: JoinOpinionInput): string {
     ]
       .filter(Boolean)
       .join(" / ");
-    hits.push(`班级 ${input.className}${detail ? `（${detail}）` : ""}`);
+    const inferred = input.inferredFrom
+      ? `，按「${input.inferredFrom}」推断`
+      : "";
+    hits.push(
+      `班级 ${input.className}${detail ? `（${detail}）` : ""}${inferred}`,
+    );
   }
   if (input.name) {
     hits.push(`姓名 ${input.name}`);

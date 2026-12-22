@@ -108,7 +108,9 @@ export function createJoinBackend(
     rejectJoin: async (rawRequestId, actorId, reason) => {
       const request = requirePending(rawRequestId);
       requireGroupAdmin(actorId, request.groupId, "拒绝入群申请");
-      const trimmed = reason.trim();
+      const trimmed =
+        reason.trim() ||
+        deps.joinApproval.suggestRejectReason(request.requestId);
       await review(() =>
         deps.joinApproval.reject(
           request.groupId,

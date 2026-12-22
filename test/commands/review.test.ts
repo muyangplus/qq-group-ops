@@ -1,6 +1,7 @@
 import { notifyToggleCard } from "../../src/modules/notifications/notifyCommands.js";
 import { JoinRequestStatus } from "../../src/kernel/enums.js";
 import { CommandService } from "../../src/app/commandService.js";
+import { JoinApprovalService } from "../../src/modules/join/joinApproval.js";
 import { JoinRuleEvaluator } from "../../src/modules/join/joinRules.js";
 import { DEFAULT_REJECT_REASON } from "../../src/modules/join/joinRequestCard.js";
 import { MemberRoster } from "../../src/modules/profile/memberRoster.js";
@@ -309,5 +310,43 @@ describe("CommandService · review", () => {
     const result = await localService.handle("g1", "mod", "/pending");
 
     expect(result.text).toContain("学院黑名单（化学学院）");
+  });
+
+  it("点「拒绝」不写理由时，按入群规则告诉申请人缺什么", async () => {
+    const rules = new JoinRuleEvaluator(
+      MemberRoster.fromIndex({ classes: ["材化2211"] }),
+    );
+    const localService = new CommandService({
+      permissions,
+      joinAudit,
+      configStore,
+      joinApproval: new JoinApprovalService(api, joinAudit, configStore, rules),
+      joinSync,
+      auditLog,
+      joinRules: rules,
+    });
+    configStore.setOverride({
+      groupId: "g1",
+      joinRequireClass: true,
+      joinRequireName: true,
+    });
+    joinAudit.submit("g1", "u1", "材化2211", "r1");
+    joinAudit.submit("g1", "u2", "材化2211", "r2");
+    joinAudit.submit("g1", "u3", "材化2211 张三", "r3");
+
+    const card = await localService.handle(
+      "g1",
+      "admin",
+      `/reject r1 ${DEFAULT_REJECT_REASON}`,
+    );
+    expect(card.text).toContain("理由：没有识别到姓名");
+    await localService.handle("g1", "admin", "/reject r2 人数已满");
+    await localService.handle("g1", "admin", "/reject r3");
+
+    expect(api.joinRequestReviews.map(({ reason }) => reason)).toEqual([
+      "没有识别到姓名。请写明班级和姓名后重新申请。",
+      "人数已满",
+      DEFAULT_REJECT_REASON,
+    ]);
   });
 });

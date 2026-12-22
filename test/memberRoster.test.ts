@@ -44,24 +44,6 @@ describe("MemberRoster", () => {
     expect(roster.majorCount).toBe(3);
   });
 
-  it("prefers explicitly labelled names", () => {
-    expect(roster.extractName("材化2211 姓名：张三")).toBe("张三");
-    expect(roster.extractName("我叫李四，材化2211")).toBe("李四");
-  });
-
-  it("skips majors, colleges and label words when guessing names", () => {
-    expect(roster.extractName("材料化学 材化2211 张三", "材化2211")).toBe("张三");
-    expect(
-      roster.extractName("化学与生命科学学院 材化2211 李四", "材化2211"),
-    ).toBe("李四");
-    expect(roster.extractName("材化2211 申请入群", "材化2211")).toBeUndefined();
-  });
-
-  it("returns undefined when the answer has no name", () => {
-    expect(roster.extractName("材化2211", "材化2211")).toBeUndefined();
-    expect(roster.extractName("", "材化2211")).toBeUndefined();
-  });
-
   it("rejects malformed index payloads", () => {
     expect(() => MemberRoster.fromIndex(null)).toThrow(/必须是对象/u);
     const empty = MemberRoster.fromIndex({});

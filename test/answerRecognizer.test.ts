@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+
+import { recognizeAnswer } from "../src/modules/profile/answerRecognizer.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
+
+const info = (major: string, college: string, year = "2022") => ({
+  major,
+  college,
+  year,
+});
+const classInfo = {
+  材化2211: info("材料化学", "化学与生命科学学院"),
+  材化2212: info("材料化学", "化学与生命科学学院"),
+  化学2211: info("化学", "化学与生命科学学院"),
+  应化2211: info("应用化学", "化学与生命科学学院"),
+  环工2211: info("环境工程", "环境科学与工程学院"),
+  环境类2214: info("环境工程", "环境科学与工程学院"),
+  软件工程2301: info("软件工程", "计算机学院", "2023"),
+  计科2301: info("计算机科学与技术", "计算机学院", "2023"),
+  工管2301: info("工程管理", "土木学院", "2023"),
+  电气2205: info("电气工程及其自动化", "电气学院"),
+  电子2205: info("电子信息工程", "电子学院"),
+  英语2201A: info("英语", "外语学院"),
+};
+const roster = MemberRoster.fromIndex({
+  classes: Object.keys(classInfo),
+  majors: [...new Set(Object.values(classInfo).map(({ major }) => major))],
+  classInfo,
+});
+const of = (answer: string) => recognizeAnswer(roster, answer);
+
+describe("recognizeAnswer", () => {
+  it.each([
+    ["材化2211 张三"],
+    ["张三 材化2211"],
+    ["材化 2211，张三"],
+    ["张三材化2211"],
+    ["张三22级材化11班"],
+    ["材化-2211-张三"],
+    ["材化2211班张三"],
+    ["我是材化2211的张三"],
+    ["班级：材化２２１１ 姓名：张三"],
+    ["22级材化11班 张三"],
+    ["2022级材化11班张三"],
+    ["材化22级11班 张三"],
+    ["材化22级十一班 张三"],
+    ["材化202211 张三"],
+    ["材料化学2211 张三"],
+    ["22级材料化学专业11班，张三"],
+    ["化学与生命科学学院 材料化学 材化2211 张三 22123456789"],
+    ["材化221122123456789张三"],
+    ["你好，我是22级材化11班的张三，麻烦通过一下，谢谢"],
+  ])("认得出标准与非标准写法：%s", (answer) => {
+    expect(of(answer)).toMatchObject({
+      className: "材化2211",
+      certainty: "exact",
+      name: "张三",
+    });
+  });
+
+  it.each([
+    ["软工2301 张三", "软件工程2301"],
+    ["23级软工1班 张三", "软件工程2301"],
+    ["我是软工2301 张三", "软件工程2301"],
+    ["计算机2301 张三", "计科2301"],
+  ])("唯一对得上的简称按推断处理：%s", (answer, className) => {
+    expect(of(answer)).toMatchObject({
+      className,
+      certainty: "inferred",
+      name: "张三",
+    });
+  });
+
+  it("更长的专业名优先，不会认成名字里包含的另一个班", () => {
+    expect(of("应用化学2211 张三").className).toBe("应化2211");
+    expect(of("化学2211 张三").className).toBe("化学2211");
+  });
+
+  it.each([
+    ["环工2214 张三", "库里另有环工的班，可能写错班号"],
+    ["材化2299 张三", "专业对、班号不存在"],
+    ["材花2211 张三", "错一个字"],
+    ["张三 材花2211", "错一个字，姓名在前"],
+    ["张三材化2299", "班号不存在，姓名连写"],
+    ["材化22111 张三", "班号多一位"],
+    ["材化2211 计科2301 张三", "写了两个班"],
+    ["材化11班 张三", "没写年级"],
+    ["电工2205 张三", "认不出是哪个专业时不乱猜"],
+    ["土木工程2301 张三", "只有结尾两个字像另一个专业"],
+    ["英语2201 张三", "同号有 A/B 班"],
+  ])("拿不准时不猜：%s（%s）", (answer) => {
+    const result = of(answer);
+    expect(result.className).toBeUndefined();
+    expect(result.name).toBe("张三");
+    expect(["uncertain", "none"]).toContain(result.certainty);
+  });
+
+  it("像班级但对不上的都明确标成拿不准", () => {
+    for (const answer of [
+      "环工2214 张三",
+      "材化2299 张三",
+      "材花2211 张三",
+      "材化22111 张三",
+      "材化2211 计科2301 张三",
+      "材化11班 张三",
+      "英语2201 张三",
+      "2211材化 张三",
+      "某某2211 张三",
+    ]) {
+      expect(of(answer).certainty, answer).toBe("uncertain");
+    }
+  });
+
+  it("没写班级时说明看到了什么", () => {
+    expect(of("张三")).toMatchObject({ certainty: "none", name: "张三" });
+    expect(of("张三").hint).toBeUndefined();
+    expect(of("材料化学 张三").hint).toBe("major_only");
+    expect(of("材化0911 张三")).toMatchObject({
+      certainty: "none",
+      hint: "not_found",
+    });
+    expect(of("")).toMatchObject({ certainty: "none", nameUncertain: false });
+  });
+
+  it("姓名：标注优先，不把简称、客套话和专业当成姓名", () => {
+    expect(of("材化2211 姓名：张三").name).toBe("张三");
+    expect(of("我叫李四，材化2211").name).toBe("李四");
+    expect(of("环工2211 小明").name).toBe("小明");
+    expect(of("材化2211 阿依古丽·买买提").name).toBe("阿依古丽·买买提");
+    for (const answer of [
+      "材化2211",
+      "材化2211 申请入群",
+      "材化2211 你好 谢谢",
+      "软工2301",
+      "材料化学 材化2211",
+      "",
+    ]) {
+      expect(of(answer).name, answer).toBeUndefined();
+      expect(of(answer).nameUncertain, answer).toBe(false);
+    }
+  });
+
+  it("外文名或一长串字：标成认不准", () => {
+    expect(of("材化2211 John Smith")).toMatchObject({ nameUncertain: true });
+    expect(of("John Smith").nameUncertain).toBe(false);
+  });
+});
