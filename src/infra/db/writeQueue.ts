@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 
 const log = getLogger("write-queue");
@@ -58,8 +59,4 @@ export class WriteQueue {
   public get lastError(): string | undefined {
     return this.lastFailure;
   }
-}
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
