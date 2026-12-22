@@ -33,6 +33,8 @@ interface ResolvedRule {
   isRegex: boolean;
   enabled: boolean;
   caseSensitive: boolean;
+  /** 小写后的 `pattern`：不区分大小写的关键词用它匹配，免得每条消息都重算。 */
+  loweredPattern: string;
 }
 
 export class RuleEngine {
@@ -49,6 +51,7 @@ export class RuleEngine {
       isRegex: rule.isRegex ?? false,
       enabled: rule.enabled ?? true,
       caseSensitive: rule.caseSensitive ?? false,
+      loweredPattern: rule.pattern.toLowerCase(),
     }));
 
     for (const rule of this.resolvedRules) {
@@ -77,8 +80,9 @@ export class RuleEngine {
 
   public evaluate(content: string): RuleMatch[] {
     const matches: RuleMatch[] = [];
+    const lowered = content.toLowerCase();
     for (const rule of this.resolvedRules) {
-      if (!rule.enabled || !this.matches(rule, content)) {
+      if (!rule.enabled || !this.matches(rule, content, lowered)) {
         continue;
       }
       matches.push({
@@ -93,7 +97,11 @@ export class RuleEngine {
   }
 
   public highestAction(content: string): ModerationAction {
-    const matches = this.evaluate(content);
+    return RuleEngine.highestOf(this.evaluate(content));
+  }
+
+  /** 一组命中里最重的动作；没有命中时放行。 */
+  public static highestOf(matches: readonly RuleMatch[]): ModerationAction {
     if (matches.length === 0) {
       return ModerationAction.Allow;
     }
@@ -152,13 +160,17 @@ export class RuleEngine {
     return new RuleEngine(valid);
   }
 
-  private matches(rule: ResolvedRule, content: string): boolean {
+  private matches(
+    rule: ResolvedRule,
+    content: string,
+    lowered: string,
+  ): boolean {
     if (rule.isRegex) {
       return this.compiled.get(rule.ruleId)?.test(content) ?? false;
     }
     if (rule.caseSensitive) {
       return content.includes(rule.pattern);
     }
-    return content.toLowerCase().includes(rule.pattern.toLowerCase());
+    return lowered.includes(rule.loweredPattern);
   }
 }

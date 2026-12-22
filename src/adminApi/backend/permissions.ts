@@ -50,7 +50,7 @@ export function createPermissionsBackend(
       // 以前**不会**出现在后台的群列表里（真机报过：`/whois` 查得到这个群，
       // 管理平台里却只有别的群）—— 群列表是「这个机器人管得到的群」，
       // 绑定表就是这份权威来源；`describePermissions` 只保留本人 ≥120 的群，不会越权展示。
-      const boundGroupIds = ((await deps.identityBindings?.findAll()) ?? [])
+      const boundGroupIds = ((await deps.identityBindings?.findAll("group")) ?? [])
         .filter((row) => row.kind === "group")
         .map((row) => row.officialId);
       const groupIds = new Set<string>([

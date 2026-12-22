@@ -1,5 +1,6 @@
 import type { AdminApiEntityRef } from "../entityRef.js";
-import type { AdminApiCsvExport } from "./common.js";
+import type { AuditFilters } from "../auditFilters.js";
+import type { AdminApiCsvExport, AdminApiRange, AdminApiSlice } from "./common.js";
 
 export interface AdminApiAuditRecord {
   recordId: string;
@@ -21,6 +22,13 @@ export interface AdminApiAuditRecord {
 /** 审计数据源：入口用仓储实现（`persistence.audit.findAll()`）。 */
 export interface AdminApiAuditReader {
   list(): Promise<AdminApiAuditRecord[]>;
+  /** 先筛选、再只换算这一页；没提供时由路由对 `list()` 的结果筛选切页。 */
+  page?:
+    | ((
+        filters: AuditFilters,
+        range: AdminApiRange,
+      ) => Promise<AdminApiSlice<AdminApiAuditRecord>>)
+    | undefined;
 }
 
 /** 审计：写操作。 */

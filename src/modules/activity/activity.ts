@@ -297,6 +297,11 @@ export class ActivityService {
     return this.store.registrationsOf(activityId);
   }
 
+  /** 正式报名人数（只要数字时用它，不必取整份名单）。 */
+  public countRegistrations(activityId: string): number {
+    return this.store.registrationCount(activityId);
+  }
+
   public findRegistration(
     activityId: string,
     userId: string,

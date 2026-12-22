@@ -4,6 +4,7 @@ import { badRequest } from "../errors.js";
 import {
   bodyOf,
   paginate,
+  paginateFrom,
   paramsOf,
   queryOf,
   stringOf,
@@ -31,8 +32,11 @@ export function registerSanctionRoutes(
     const group = textOf(query.group);
     const scope = await ctx.readScope(request);
     scope.requireGroupUnlessPlatform(group, "能看全量处罚记录");
-    const all = await punishments({ group, status: textOf(query.status) });
-    return paginate(all, query);
+    const filters = { group, status: textOf(query.status) };
+    const page = options.readers?.punishmentPage;
+    return page
+      ? paginateFrom((range) => page(filters, range), query)
+      : paginate(await punishments(filters), query);
   });
 
   /** 处罚动作：`release | mute | kick | blacklist`。 */

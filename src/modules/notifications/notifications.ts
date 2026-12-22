@@ -21,6 +21,7 @@ import {
   withUnsubscribeRow,
 } from "./notificationDelivery.js";
 import type {
+  NotificationDelivery,
   NotificationDeliveryRepository,
   NotificationSubscriptionRepository,
 } from "./notificationRepository.js";
@@ -141,6 +142,15 @@ export class NotificationService {
       subscribers: this.subscriptions.userIds().length,
       deliveries: this.deliveryLog.size,
     };
+  }
+
+  /**
+   * 全部投递记录（管理后台列表与报表用），免得每次打开页面都把整张表读一遍。
+   *
+   * 内存里没有完整数据时返回 `undefined`，调用方改读仓储。
+   */
+  public deliverySnapshot(): NotificationDelivery[] | undefined {
+    return this.deliveryLog.snapshot();
   }
 
   /* ------------------------------ 发送通道 ------------------------------ */

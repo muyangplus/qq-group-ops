@@ -1,4 +1,5 @@
 import type { AdminApiEntityRef } from "../entityRef.js";
+import type { AdminApiRange, AdminApiSlice } from "./common.js";
 
 /** 处罚记录（`/api/punishments`，P1 只读）：与指令层 `/punish list` 同一份数据。 */
 export interface AdminApiPunishmentItem {
@@ -98,6 +99,13 @@ export interface AdminApiSanctionsReaders {
         group?: string | undefined;
         status?: string | undefined;
       }) => Promise<AdminApiPunishmentItem[]>)
+    | undefined;
+  /** 处罚列表的一页；没提供时由路由对 `punishments` 的结果切页。 */
+  punishmentPage?:
+    | ((
+        options: { group?: string | undefined; status?: string | undefined },
+        range: AdminApiRange,
+      ) => Promise<AdminApiSlice<AdminApiPunishmentItem>>)
     | undefined;
   appeals?:
     | ((options: {

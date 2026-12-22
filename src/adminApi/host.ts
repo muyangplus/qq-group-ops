@@ -69,7 +69,10 @@ export async function startAdminApiHost(
     statusProvider: () => backend.status(),
     tasksProvider: () => backend.tasks(),
     settingsProvider: () => backend.settings(),
-    auditReader: { list: () => backend.audit() },
+    auditReader: {
+      list: () => backend.audit(),
+      page: (filters, range) => backend.auditPage(filters, range),
+    },
     readers: backend,
     writers: backend,
     permissionsOf: (userId) => backend.permissionsOf(userId),

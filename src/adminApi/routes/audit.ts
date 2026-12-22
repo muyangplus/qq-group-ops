@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 
 import { filterAuditRecords, parseAuditBound } from "../auditFilters.js";
 import { badRequest } from "../errors.js";
-import { paginate, queryOf, sendCsv, textOf } from "../http/request.js";
+import { paginate, paginateFrom, queryOf, sendCsv, textOf } from "../http/request.js";
 import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
 
 /** 审计：查询与导出。 */
@@ -27,7 +27,7 @@ export function registerAuditRoutes(
     const scope = await ctx.readScope(request);
     scope.requireGroupUnlessPlatform(group, "能查全量审计");
 
-    const records = filterAuditRecords(await reader.list(), {
+    const filters = {
       group,
       actor: textOf(query.actor),
       target: textOf(query.target),
@@ -35,8 +35,11 @@ export function registerAuditRoutes(
       status: textOf(query.status),
       from,
       to,
-    });
-    return paginate(records, query);
+    };
+    const { page } = reader;
+    return page
+      ? paginateFrom((range) => page(filters, range), query)
+      : paginate(filterAuditRecords(await reader.list(), filters), query);
   });
 
   /**

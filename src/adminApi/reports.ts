@@ -327,6 +327,11 @@ function totalsOf(
   groups: AdminApiReportGroupRow[],
   dailyPoints: AdminApiReportDailyPoint[],
 ): AdminApiReportTotals {
+  const scopedActivities = new Set(
+    input.activities
+      .filter((activity) => window.inScope(activity.groupId))
+      .map((activity) => activity.activityId),
+  );
   return {
     events: groups.reduce((sum, row) => sum + row.events, 0),
     approvals: groups.reduce((sum, row) => sum + row.approvals, 0),
@@ -334,12 +339,9 @@ function totalsOf(
     expired: dailyPoints.reduce((sum, point) => sum + point.expired, 0),
     punishments: groups.reduce((sum, row) => sum + row.punishments, 0),
     registrations: groups.reduce((sum, row) => sum + row.registrations, 0),
-    waitlist: input.waitlist.filter((entry) => {
-      const activity = input.activities.find(
-        (candidate) => candidate.activityId === entry.activityId,
-      );
-      return activity !== undefined && window.inScope(activity.groupId);
-    }).length,
+    waitlist: input.waitlist.filter((entry) =>
+      scopedActivities.has(entry.activityId),
+    ).length,
     deliveries: groups.reduce((sum, row) => sum + row.deliveries, 0),
     deliveryFailed: input.deliveries.filter(
       (delivery) =>

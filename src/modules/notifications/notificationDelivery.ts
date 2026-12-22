@@ -20,6 +20,7 @@ function deliveryKey({ groupId, requestId, userId }: DeliveryId): string {
 /** 投递记录（内存为准 + 写穿透）：去重依据，重启后仍然有效。 */
 export class NotificationDeliveryLog implements PushStore<NotificationDelivery> {
   private readonly records = new Map<string, NotificationDelivery>();
+  private loaded = false;
 
   public constructor(
     private readonly repository: NotificationDeliveryRepository | undefined,
@@ -36,6 +37,12 @@ export class NotificationDeliveryLog implements PushStore<NotificationDelivery> 
     for (const delivery of deliveries) {
       this.records.set(deliveryKey(delivery), delivery);
     }
+    this.loaded = this.repository !== undefined;
+  }
+
+  /** 全部投递记录；还没从库里载入（或没有持久化）时返回 `undefined`，由调用方改读仓储。 */
+  public snapshot(): NotificationDelivery[] | undefined {
+    return this.loaded ? [...this.records.values()] : undefined;
   }
 
   public has(key: string): boolean {

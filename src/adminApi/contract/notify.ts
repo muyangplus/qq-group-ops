@@ -1,4 +1,5 @@
 import type { AdminApiEntityRef } from "../entityRef.js";
+import type { AdminApiRange, AdminApiSlice } from "./common.js";
 
 export interface AdminApiNotifyTopic {
   topic: string;
@@ -88,6 +89,16 @@ export interface AdminApiNotifyReaders {
         group?: string | undefined;
         status?: string | undefined;
       }) => Promise<AdminApiDeliveryItem[]>)
+    | undefined;
+  /** 投递记录的一页 + 全部符合条件记录的状态计数；没提供时由路由对 `deliveries` 的结果切页。 */
+  deliveryPage?:
+    | ((
+        options: { group?: string | undefined; status?: string | undefined },
+        range: AdminApiRange,
+      ) => Promise<
+        AdminApiSlice<AdminApiDeliveryItem> &
+          Pick<AdminApiDeliveriesView, "counts">
+      >)
     | undefined;
   /**
    * 订阅关系只读（`GET /api/notify/subscriptions`，平台超管 240）：

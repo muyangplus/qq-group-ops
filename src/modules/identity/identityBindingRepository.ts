@@ -18,7 +18,8 @@ export interface IdentityBindingRepository {
     officialId: string,
     externalId: string,
   ): Promise<void>;
-  findAll(): Promise<IdentityBinding[]>;
+  /** 全部绑定；给了 `kind` 时可以只返回那一类（调用方仍要自己按 `kind` 过滤）。 */
+  findAll(kind?: IdentityBindingKind): Promise<IdentityBinding[]>;
 }
 
 export interface IdentityBindingRow {
@@ -48,6 +49,13 @@ FROM identity_bindings
 ORDER BY kind ASC, official_id ASC
 `.trim();
 
+const SELECT_BY_KIND_SQL = `
+SELECT kind, official_id, external_id, created_at, updated_at
+FROM identity_bindings
+WHERE kind = $1
+ORDER BY official_id ASC
+`.trim();
+
 /**
  * 绑定关系仓储（SQLite / PostgreSQL 通用）。
  *
@@ -68,8 +76,10 @@ export class SqlIdentityBindingRepository
     await this.db.query(INSERT_SQL, [kind, officialId, externalId]);
   }
 
-  public async findAll(): Promise<IdentityBinding[]> {
-    const result = await this.db.query<IdentityBindingRow>(SELECT_ALL_SQL);
+  public async findAll(kind?: IdentityBindingKind): Promise<IdentityBinding[]> {
+    const result = await (kind === undefined
+      ? this.db.query<IdentityBindingRow>(SELECT_ALL_SQL)
+      : this.db.query<IdentityBindingRow>(SELECT_BY_KIND_SQL, [kind]));
     return result.rows.map(rowToIdentityBinding);
   }
 }

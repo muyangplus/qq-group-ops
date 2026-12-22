@@ -47,7 +47,8 @@ export function createReportsBackend(
       waitlist: activities.flatMap((activity) =>
         deps.activity.listWaitlist(activity.activityId),
       ),
-      deliveries: await repository.findAll(),
+      deliveries:
+        deps.notifications?.deliverySnapshot() ?? (await repository.findAll()),
       entities,
     });
   };

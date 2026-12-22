@@ -36,6 +36,9 @@ export class ActivityStore {
   private readonly activities = new Map<string, Activity>();
   private readonly registrations = new Map<string, ActivityRegistration>();
   private readonly waitlist = new Map<string, ActivityWaitlistEntry>();
+  /** 按活动分桶的报名 / 候补（与上面两张表同步）：列名单、数人数时不用扫全部活动的记录。 */
+  private readonly registrationsByActivity = new ActivityIndex<ActivityRegistration>();
+  private readonly waitlistByActivity = new ActivityIndex<ActivityWaitlistEntry>();
   /**
    * 活动 → 绑定群集合（§B4）。
    *
@@ -71,6 +74,8 @@ export class ActivityStore {
     this.activities.clear();
     this.registrations.clear();
     this.waitlist.clear();
+    this.registrationsByActivity.clear();
+    this.waitlistByActivity.clear();
     this.boundGroups.clear();
 
     for (const group of groups) {
@@ -88,10 +93,10 @@ export class ActivityStore {
       }
     }
     for (const registration of registrations) {
-      this.registrations.set(registration.registrationId, registration);
+      this.rememberRegistration(registration);
     }
     for (const entry of waitlist) {
-      this.waitlist.set(waitlistKey(entry.activityId, entry.userId), entry);
+      this.rememberWaitlistEntry(entry);
     }
     const buckets = new Map<string, Map<string, string>>();
     for (const { activityId, key, value } of settings) {
@@ -237,7 +242,12 @@ export class ActivityStore {
 
   /** 活动的正式报名（按报名时间排序）。 */
   public registrationsOf(activityId: string): ActivityRegistration[] {
-    return byCreatedAt(this.registrations.values(), activityId);
+    return byCreatedAt(this.registrationsByActivity.of(activityId));
+  }
+
+  /** 正式报名人数。 */
+  public registrationCount(activityId: string): number {
+    return this.registrationsByActivity.count(activityId);
   }
 
   public getRegistration(registrationId: string): ActivityRegistration | undefined {
@@ -249,8 +259,8 @@ export class ActivityStore {
     activityId: string,
     userId: string,
   ): ActivityRegistration | undefined {
-    for (const item of this.registrations.values()) {
-      if (item.activityId === activityId && item.userId === userId) {
+    for (const item of this.registrationsByActivity.of(activityId)) {
+      if (item.userId === userId) {
         return { ...item };
       }
     }
@@ -258,7 +268,7 @@ export class ActivityStore {
   }
 
   public addRegistration(registration: ActivityRegistration): void {
-    this.registrations.set(registration.registrationId, registration);
+    this.rememberRegistration(registration);
     const { activities } = this.repositories;
     if (activities) {
       this.queue?.enqueue("activity.registration.save", () =>
@@ -268,7 +278,11 @@ export class ActivityStore {
   }
 
   public removeRegistration(registrationId: string): void {
-    this.registrations.delete(registrationId);
+    const registration = this.registrations.get(registrationId);
+    if (registration) {
+      this.registrations.delete(registrationId);
+      this.registrationsByActivity.delete(registration.activityId, registrationId);
+    }
     const { activities } = this.repositories;
     if (activities) {
       this.queue?.enqueue("activity.registration.delete", () =>
@@ -281,7 +295,7 @@ export class ActivityStore {
 
   /** 活动的候补名单（按加入时间排序）。 */
   public waitlistOf(activityId: string): ActivityWaitlistEntry[] {
-    return byCreatedAt(this.waitlist.values(), activityId);
+    return byCreatedAt(this.waitlistByActivity.of(activityId));
   }
 
   public findWaitlistEntry(
@@ -293,7 +307,7 @@ export class ActivityStore {
   }
 
   public addWaitlistEntry(entry: ActivityWaitlistEntry): void {
-    this.waitlist.set(waitlistKey(entry.activityId, entry.userId), entry);
+    this.rememberWaitlistEntry(entry);
     const { waitlist } = this.repositories;
     if (waitlist) {
       this.queue?.enqueue("activity.waitlist.save", () => waitlist.save(entry));
@@ -301,7 +315,9 @@ export class ActivityStore {
   }
 
   public removeWaitlistEntry(activityId: string, userId: string): void {
-    this.waitlist.delete(waitlistKey(activityId, userId));
+    const key = waitlistKey(activityId, userId);
+    this.waitlist.delete(key);
+    this.waitlistByActivity.delete(activityId, key);
     const { waitlist } = this.repositories;
     if (waitlist) {
       this.queue?.enqueue("activity.waitlist.delete", () =>
@@ -309,14 +325,55 @@ export class ActivityStore {
       );
     }
   }
+
+  private rememberRegistration(registration: ActivityRegistration): void {
+    const { registrationId, activityId } = registration;
+    this.registrations.set(registrationId, registration);
+    this.registrationsByActivity.set(activityId, registrationId, registration);
+  }
+
+  private rememberWaitlistEntry(entry: ActivityWaitlistEntry): void {
+    const key = waitlistKey(entry.activityId, entry.userId);
+    this.waitlist.set(key, entry);
+    this.waitlistByActivity.set(entry.activityId, key, entry);
+  }
 }
 
-function byCreatedAt<T extends { activityId: string; createdAt: Date }>(
-  items: Iterable<T>,
-  activityId: string,
-): T[] {
+/** 活动 → 该活动的记录（桶内保持写入顺序；空桶不留）。 */
+class ActivityIndex<T> {
+  private readonly buckets = new Map<string, Map<string, T>>();
+
+  public of(activityId: string): Iterable<T> {
+    return this.buckets.get(activityId)?.values() ?? [];
+  }
+
+  public count(activityId: string): number {
+    return this.buckets.get(activityId)?.size ?? 0;
+  }
+
+  public set(activityId: string, key: string, item: T): void {
+    const bucket = this.buckets.get(activityId);
+    if (bucket) {
+      bucket.set(key, item);
+      return;
+    }
+    this.buckets.set(activityId, new Map([[key, item]]));
+  }
+
+  public delete(activityId: string, key: string): void {
+    const bucket = this.buckets.get(activityId);
+    if (bucket?.delete(key) && bucket.size === 0) {
+      this.buckets.delete(activityId);
+    }
+  }
+
+  public clear(): void {
+    this.buckets.clear();
+  }
+}
+
+function byCreatedAt<T extends { createdAt: Date }>(items: Iterable<T>): T[] {
   return [...items]
-    .filter((item) => item.activityId === activityId)
     .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
     .map((item) => ({ ...item }));
 }

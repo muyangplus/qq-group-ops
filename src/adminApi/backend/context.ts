@@ -6,6 +6,7 @@ import {
   PlatformLevel,
   type GroupLevel,
 } from "../../kernel/enums.js";
+import type { AdminApiRange, AdminApiSlice } from "../contract/index.js";
 import { createAdminApiEntities, type AdminApiEntities } from "../entityRef.js";
 import { badRequest, forbidden, unavailable } from "../errors.js";
 import type { AdminApiBackendDeps } from "./types.js";
@@ -112,6 +113,18 @@ export function createBackendContext(
       }
       return deps.identityMap?.resolveUserId(value) ?? value;
     },
+  };
+}
+
+/** 取列表的一段，**只换算这一段**：一页几十条，不该把几万条历史都换算一遍。 */
+export function sliceOf<Row, Item>(
+  rows: readonly Row[],
+  { offset, limit }: AdminApiRange,
+  itemOf: (row: Row) => Item,
+): AdminApiSlice<Item> {
+  return {
+    total: rows.length,
+    items: rows.slice(offset, offset + limit).map((row) => itemOf(row)),
   };
 }
 
