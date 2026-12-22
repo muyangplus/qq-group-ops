@@ -110,9 +110,11 @@
 
 ### E1-a 骨架与安全底座（P0）
 
-1. `src/adminApi/`：`host.ts`（同进程回环监听口，E1-d）+ `backend.ts`（接到真实服务图的读 + 写后端，
-   E1-d）+ `server.ts`（Fastify 装配）+ `main.ts`（只读巡检进程入口）+ `config.ts` / `session.ts` /
-   `rateLimit.ts` / `errors.ts` / `db/adminTokenRepository.ts`（令牌表仓储）；
+1. `src/adminApi/`：`host.ts`（同进程回环监听口，E1-d）+ `backend.ts`（把 `backend/<域>.ts`
+   的读写业务接到真实服务图，E1-d）+ `server.ts`（Fastify 装配）+ `routes/<域>.ts`（路由）+
+   `http/`（鉴权 / CSRF / 只读范围 / 分页）+ `contract/`（请求与响应类型）+
+   `main.ts`（只读巡检进程入口）与它的数据源 `inspection.ts` + `config.ts` / `session.ts` /
+   `rateLimit.ts` / `errors.ts` / `adminTokenRepository.ts`（令牌表仓储）；
    `/healthz` 不鉴权，只回 `{ ok, version, uptime }`（不暴露群 / 用户信息）；
 2. 配置项进 `.env.example`：`ADMIN_API_ENABLED` / `ADMIN_API_HOST` / `ADMIN_API_PORT` /
    `ADMIN_API_SESSION_SECRET` / `ADMIN_API_COOKIE_SECURE` / `ADMIN_API_PUBLIC_BASE_URL` /
@@ -139,7 +141,7 @@
    平台超管（240），可用 `ADMIN_API_ALLOWED_OPENIDS` 进一步收窄；
 9. 每个路由声明所需门槛（例：`GET /api/audit` 需某群 130 或平台 240），统一前置钩子判定，
    失败返回 403 并写明原因，**同时写审计** —— 只读端点的最终口径落在 **E1-g**（下面），
-   写端点由领域层（`backend.ts`）判定，两者都写 `admin_api:denied`；
+   写端点由领域层（`backend/<域>.ts`，门槛与越权审计统一在 `backend/context.ts`）判定，两者都写 `admin_api:denied`；
 10. 机器人侧：`/admin login`（默认仅全局超管、只私信）→ 签发一次性令牌 → 私信链接与令牌；
     `PUBLIC_BASE_URL` 没配时只给令牌（浏览器里手工粘贴）；
 11. 应急 CLI：`pnpm admin:token --user=<openid|#短码> [--ttl=10]` —— 直接落一行令牌并打印链接/令牌，
@@ -166,7 +168,7 @@
     `GET /api/activities/:code/export.csv` **默认脱敏**（清空学号 / 班级 / 学院），
     `?full=1` 才带隐私列 —— 两种都要求本群 130 且都写审计，响应带 UTF-8 BOM 便于 Excel 直开；
 19. **进程模型**：管理 API 作为机器人进程内的第二个 Fastify 监听口（`src/adminApi/host.ts`），
-    读写都与指令层共用同一份服务图（`src/adminApi/backend.ts`：审批 / 规则 / 活动都调领域服务，
+    读写都与指令层共用同一份服务图（`src/adminApi/backend/`：审批 / 规则 / 活动都调领域服务，
     审计读 `auditLog.all()`）；`pnpm admin:api` 降级为只读巡检。
     （部署回滚这条写端点见 **E1-u**：`POST /api/deploy/rollback`，平台超管 240。）
 
