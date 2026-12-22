@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.2.0] - 2026-12-22
+
 ### 新增
 
 - **群投票**（ADR-0085）：群管理员发 `/vote new 题目 | 选项一 | 选项二`，机器人在群里发投票卡，成员点按钮投票。
@@ -38,7 +42,6 @@
   反向代理的上传上限小于 8 MB 时要调大，见 `docs/OPERATIONS.md`。
 - **机器人失去权限时提醒**：机器人被取消管理员、被关掉某项权限、收不到所有消息或不能主动发消息时，
   立即私信超管，写明现在做不了什么、怎么恢复；恢复时也会说一声。可在 `/notify` 里退订「机器人权限变化」。
-
 - **批量处理入群申请**：管理后台「入群审批」可以勾选多条，一起通过或拒绝。先确认，再逐条提交，
   每条显示成功还是失败及原因；没成功的留在列表里可以再试。
 - **@全体成员**（ADR-0092，默认关，还没在真实群里试过）：活动开放报名、定时发言到点时可以 @ 全群，每群每天 1 次。
@@ -1916,7 +1919,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.2...v1.0.0
 [0.30.2]: https://github.com/muyangplus/qq-group-ops/compare/v0.30.1...v0.30.2
