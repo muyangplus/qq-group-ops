@@ -295,7 +295,15 @@ server {
 它把库内容写成一个**新的单文件**，是一致快照（含还在 WAL 里、尚未 checkpoint 的提交）——
 热库也能直接做，**不用停服务**，也不用带上 `-wal` / `-shm`。
 
-**自动备份**：`/migrate` 执行前会自动做一次（同目录、命名 `{原名}_YYYYMMDD_HHMMSS{扩展名}`）。
+**定时备份**（ADR-0083）：默认每 24 小时一份、留最近 7 份，在库旁边的 `backups/` 目录，
+文件名形如 `qq-group-ops-auto_YYYYMMDD_HHMMSS.db`。启动约 10 分钟后第一次检查，之后每 10 分钟看一次是否到期。
+
+- 改间隔和份数：`/config set dbBackupIntervalHours <小时>`（`0` 关闭）、`/config set dbBackupKeep <份数>`；
+- 看有没有在备：`/status proc` 的「定时备份」一行；失败时看日志里的 `db-backup`，旧备份会保留；
+- **它和数据库在同一块盘上**，服务器重装或磁盘损坏时会一起丢。重要数据请另外拷一份到别的机器；
+- 已用 `/data` 删除或匿名化的内容，在旧备份被清掉之前仍在备份里。
+
+**迁移前备份**：`/migrate` 执行前会自动做一次（同目录、命名 `{原名}_YYYYMMDD_HHMMSS{扩展名}`）。
 日志与结果卡里会写明这次是 `VACUUM INTO 一致快照`，还是兜底的 `文件拷贝（不是原子快照）`。
 
 **手工备份**（想自己来一份时；同样不必停服务）：
@@ -325,10 +333,10 @@ systemctl start qqops
 ```
 
 - `integrity_check` 要回 `ok`；再抽查关键表（`SELECT COUNT(*) FROM join_requests` 之类）与备份时刻对得上；
+- **恢复演练**（不停服务、不碰线上库）：把一份备份复制到临时目录，对副本跑上面的 `integrity_check` 和条数抽查，查完删掉副本；
 - 这套「备份 → 破坏 → 恢复 → 校验」的流程有**本机演练用例**照着跑：
-  `node node_modules/vitest/vitest.mjs run --configLoader runner test/dbBackup.test.ts`
+  `node node_modules/vitest/vitest.mjs run --configLoader runner test/dbBackup.test.ts test/scheduledBackup.test.ts`
   （覆盖：真库的 `VACUUM INTO` 单文件快照、热库 + WAL 未落盘提交的恢复、兜底拷贝路径、非 SQLite 文件）。
-  真机演练（D8-b）就是把同一条流程在被托管的库上再走一遍 —— **备份这一步现在不必先停服务**。
 
 ## 备份与恢复（PostgreSQL）
 
@@ -495,9 +503,9 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 部署监测都注册到这个节拍上；活动提醒与申诉轮转每轮都检查（精度即扫描周期），保留清理按 24 小时节拍。
 一轮内**串行**执行，单个任务抛错不影响其它任务；上一轮没跑完时这一轮跳过（不叠加）。
 
-**部署监测（默认开；热改项 `autoRestartOnDeploy` 关）**：下面说的是逐文件上传（`mode=files`）时怎么判断「新版本已传完」；
-默认的产物包部署见「[手工救急：包化部署](#手工救急包化部署)」。两条一起用：**CD 侧把 `package.json`（版本标记）拆成最后单独一段上传**（ADR-0057），
-所以「服务器上的版本号变了」严格等于「代码已经全部就位」；服务器侧再加一道
+**部署监测（默认开；热改项 `autoRestartOnDeploy` 关）**：下面说的是手工逐文件替换产物时怎么判断「新版本已传完」；
+默认的产物包部署见「[手工救急：包化部署](#手工救急包化部署)」。手工替换时**最后再放 `package.json`（版本标记）**，
+这样「服务器上的版本号变了」严格等于「代码已经全部就位」；服务器侧再加一道
 **构建指纹**判据（`distFingerprint()`，只哈希相对路径 + 文件内容，不看 mtime）——
 版本号变了但指纹与启动时一致 → 说明这份进程已经跑着最新代码（它是在「代码已落地、
 `package.json` 还没落地」的窗口里启动的），**不再排重启**（真机报过「一次部署跳两次」）。

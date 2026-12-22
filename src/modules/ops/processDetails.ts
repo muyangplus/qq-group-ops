@@ -12,6 +12,7 @@ import type { OpsContext } from "./context.js";
 import type { DiagnosticsDeps } from "./diagnostics.js";
 import { readRollbackNotice } from "./distSnapshot.js";
 import { moduleStatusLines } from "./healthCommands.js";
+import { listScheduledBackups } from "./scheduledBackup.js";
 import { readRestartFailure } from "./restartNotice.js";
 import { describeStopUntil } from "./stop.js";
 
@@ -208,6 +209,7 @@ function configLines(ctx: OpsContext, diagnostics: DiagnosticsDeps): string[] {
   return [
     `**运行模式**：${runtimeModeLabel(settings)}`,
     `**数据库**：${databaseLabel(settings)}`,
+    `**定时备份**：${backupLabel(ctx, settings)}`,
     `**待写数据库**：${queue.pending} 条待写 · ${queue.failures} 条失败${queueError}`,
     `**通知订阅**：${
       notify
@@ -235,6 +237,30 @@ function databaseLabel({ databaseTarget: target }: DiagnosticsSettings): string 
   } catch {
     return "postgres（URL 解析失败，已隐藏）";
   }
+}
+
+/** 最近一份定时备份；该备没备（超过两个间隔）时标出来，免得备份悄悄停了没人知道。 */
+function backupLabel(ctx: OpsContext, settings: DiagnosticsSettings): string {
+  const target = settings.databaseTarget;
+  if (target.driver !== "sqlite") {
+    return target.driver === "postgres"
+      ? "不由机器人备份，请用 pg_dump"
+      : "内存模式，没有可备份的文件";
+  }
+  const hours =
+    ctx.platform?.get("dbBackupIntervalHours") ?? settings.dbBackupIntervalHours;
+  const files = listScheduledBackups(target.path);
+  const latest = files[0];
+  const summary = latest
+    ? `最近一份 ${formatDisplayTime(latest.createdAt)}（${formatBytes(latest.sizeBytes)}）· 共 ${files.length} 份`
+    : "还没有备份";
+  if (hours <= 0) {
+    return `已关闭 · ${summary}`;
+  }
+  const overdue =
+    latest !== undefined &&
+    Date.now() - latest.createdAt.getTime() > hours * 2 * 3_600_000;
+  return `每 ${hours} 小时 · ${summary}${overdue ? " · ⚠️ 已超期，请查日志里的 `db-backup`" : ""}`;
 }
 
 /** 运行模式：与 `runtime.mode` 同一判据（有凭据 = official）。 */
