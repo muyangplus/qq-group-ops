@@ -1,4 +1,5 @@
 import { rawMessageDaysResolver } from "../../modules/privacy/excerptRetention.js";
+import type { DatabaseTarget } from "../../kernel/config.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { Runtime } from "../runtimeTypes.js";
 import { ActivityReminderService } from "../../modules/activity/activityReminder.js";
@@ -7,6 +8,10 @@ import {
   RetentionService,
   DEFAULT_RETENTION_INTERVAL_MS,
 } from "../../modules/privacy/retention.js";
+import {
+  BACKUP_CHECK_INTERVAL_MS,
+  ScheduledBackupService,
+} from "../../modules/ops/scheduledBackup.js";
 import { TickScheduler } from "../../kernel/tickScheduler.js";
 import type { Deployment } from "./deployment.js";
 
@@ -16,6 +21,7 @@ const log = getLogger("main");
 export function createPeriodicTasks(
   runtime: Runtime,
   deployment: Deployment,
+  databaseTarget: DatabaseTarget,
 ): TickScheduler {
   const retention = new RetentionService(
     runtime.auditLog,
@@ -118,6 +124,22 @@ export function createPeriodicTasks(
     minIntervalMs: () => runtime.platform.get("deployCheckIntervalMs"),
     run: async () => {
       await deployment.installer.runOnce();
+    },
+  });
+  // 数据库定时备份（ADR-0083，仅 SQLite）：是否到期由服务按磁盘上最新一份判断
+  const backup = new ScheduledBackupService({
+    target: databaseTarget,
+    intervalHours: () => runtime.platform.get("dbBackupIntervalHours"),
+    keep: () => runtime.platform.get("dbBackupKeep"),
+  });
+  scheduler.register({
+    name: "db-backup",
+    minIntervalMs: BACKUP_CHECK_INTERVAL_MS,
+    // 启动时不备：别和首次启动的其它工作抢，反复崩溃重启时也不会每次都写盘
+    runOnStart: false,
+    enabled: () => backup.enabled(),
+    run: async () => {
+      await backup.runOnce();
     },
   });
   // 入群申请**对账**：按群拉一次官方待审批列表，把「官方已不再返回」的本地待审批

@@ -24,6 +24,8 @@ export const HOT_SETTING_KEYS = [
   "joinSyncIntervalMs",
   "scheduledAnnounceEnabled",
   "scheduledAnnounceHourlyLimit",
+  "dbBackupIntervalHours",
+  "dbBackupKeep",
   "activityStatsFontUrl",
   "displayTimezone",
   "adminApiSessionTtlMinutes",
@@ -206,6 +208,10 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     },
     describe: (value: unknown) => String(value),
   },
+  intSetting("dbBackupIntervalHours", "DB_BACKUP_INTERVAL_HOURS", "数据库定时备份间隔", "备份间隔", "小时", 0, 720, (value) =>
+    value === 0 ? "关闭" : `每 ${value} 小时一份`,
+  ),
+  intSetting("dbBackupKeep", "DB_BACKUP_KEEP", "数据库备份保留份数", "备份份数", "份", 1, 365),
   intSetting(
     "adminApiSessionTtlMinutes",
     "ADMIN_API_SESSION_TTL_MINUTES",
