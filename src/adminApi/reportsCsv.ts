@@ -46,6 +46,9 @@ export function buildReportsCsv(
     ["waitlist", view.totals.waitlist],
     ["deliveries", view.totals.deliveries],
     ["delivery_failed", view.totals.deliveryFailed],
+    ["joined", view.totals.joined],
+    ["left", view.totals.left],
+    ["removed_by_bot", view.totals.removed],
     ["new_activities", view.totals.newActivities],
     ["open_activities", view.totals.openActivities],
   ] as const) {
@@ -60,6 +63,8 @@ export function buildReportsCsv(
       ["punishments", point.punishments],
       ["registrations", point.registrations],
       ["deliveries", point.deliveries],
+      ["joined", point.joined],
+      ["left", point.left],
     ] as const) {
       push("daily", metric, point.date, scopeLabel, scopeId, value);
     }
@@ -72,6 +77,8 @@ export function buildReportsCsv(
       ["punishments", row.punishments],
       ["registrations", row.registrations],
       ["deliveries", row.deliveries],
+      ["joined", row.joined],
+      ["left", row.left],
     ] as const) {
       push("group", metric, "", row.group.label, row.groupId, value);
     }

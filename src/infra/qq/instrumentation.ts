@@ -29,9 +29,21 @@ type QQOfficialMethod =
   | "uploadGroupImage"
   | "sendGroupImage";
 
+export interface QQOfficialHooks {
+  /** 包住每一次「移出群成员」；必须调用 `remove` 并原样返回或抛出它的结果。 */
+  aroundRemoveMember?:
+    | ((
+        groupId: string,
+        userId: string,
+        remove: () => Promise<void>,
+      ) => Promise<void>)
+    | undefined;
+}
+
 export function instrumentQQOfficialAPI(
   api: QQOfficialAPI,
   logger: Logger,
+  hooks: QQOfficialHooks = {},
 ): QQOfficialAPI {
   const log = logger.child("qq-official-api");
   const overrides: Record<QQOfficialMethod, (...args: never[]) => Promise<unknown>> = {
@@ -114,7 +126,10 @@ export function instrumentQQOfficialAPI(
         userId,
         addToMemberBlacklist: options.addToMemberBlacklist ?? false,
       });
-      await api.removeGroupMember(groupId, userId, options);
+      const remove = async (): Promise<void> => {
+        await api.removeGroupMember(groupId, userId, options);
+      };
+      await (hooks.aroundRemoveMember?.(groupId, userId, remove) ?? remove());
       log.debug("removeGroupMember ok", { groupId, userId });
     },
     updateMemberBlacklist: async (

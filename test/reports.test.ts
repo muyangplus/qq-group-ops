@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { AuditStatus } from "../src/kernel/enums.js";
 import type { AuditRecord } from "../src/kernel/models.js";
+import type { MemberChange } from "../src/modules/join/memberChangeRepository.js";
 import type { NotificationDelivery } from "../src/modules/notifications/notificationRepository.js";
 import type { PunishmentRecord } from "../src/modules/sanctions/punishmentRepository.js";
 import type {
@@ -151,6 +152,7 @@ function baseInput(overrides: Partial<AdminApiReportsInput> = {}): AdminApiRepor
     now: NOW,
     days: 3,
     audit: [],
+    memberChanges: [],
     punishments: [],
     activities: [],
     registrations: [],
@@ -221,6 +223,41 @@ describe("buildAdminApiReports：分桶与口径", () => {
       deliveries: 2,
       deliveryFailed: 1,
     });
+  });
+
+  it("成员进出：按天和按群计次，不算进群活跃", () => {
+    const today = new Date(2026, 9, 2, 9, 0, 0);
+    const change = (groupId: string, kind: MemberChange["kind"], at: Date) => ({
+      groupId,
+      userId: "u1",
+      kind,
+      at,
+    });
+    const view = buildAdminApiReports(
+      baseInput({
+        memberChanges: [
+          change("g1", "join", today),
+          change("g1", "removed", today),
+          change("g1", "leave", new Date(2026, 9, 1, 9, 0, 0)),
+          change("g2", "join", today),
+          change("g1", "join", new Date(2026, 8, 1)),
+        ],
+      }),
+    );
+
+    expect(view.totals).toMatchObject({ joined: 2, left: 2, removed: 1, events: 0 });
+    expect(view.daily.map(({ joined, left }) => [joined, left])).toEqual([
+      [0, 0],
+      [0, 1],
+      [2, 1],
+    ]);
+    expect(view.groups.map(({ groupId, joined, left }) => [groupId, joined, left])).toEqual([
+      ["g1", 1, 2],
+      ["g2", 1, 0],
+    ]);
+    const csv = buildReportsCsv(view, { full: false });
+    expect(csv).toContain("removed_by_bot");
+    expect(csv).toMatch(/daily,left,2026-10-01,.*,1/u);
   });
 
   it("指定群 = 本群报表：只算这个群，且 groups 只有一行", () => {

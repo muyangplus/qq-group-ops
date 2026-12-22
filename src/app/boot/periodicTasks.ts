@@ -47,6 +47,7 @@ export function createPeriodicTasks(
     runtime.appeals,
     runtime.publicProfiles,
     runtime.polls,
+    runtime.memberChanges,
   );
 
   // C3 活动定时提醒：每轮扫描 `activity_settings.remindAt`，到点在所有绑定群广播一次

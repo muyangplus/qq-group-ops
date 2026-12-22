@@ -27,6 +27,7 @@ import BlacklistRemoval from "@/views/blacklist/BlacklistRemoval.vue";
 import BlacklistTable from "@/views/blacklist/BlacklistTable.vue";
 import JoinActions from "@/views/pending/JoinActions.vue";
 import JoinDecision from "@/views/pending/JoinDecision.vue";
+import LeftBefore from "@/views/pending/LeftBefore.vue";
 import PunishmentList from "@/views/punishments/PunishmentList.vue";
 
 /**
@@ -142,6 +143,7 @@ function joinText(item: AdminApiPendingItem): string {
           label="入群申请"
         >
           <RecordRow :link="false" :user-id="item.userId" :person="item.applicant">
+            <LeftBefore :left="item.left" />
             <template #text>{{ joinText(item) }}</template>
             <template #meta>
               <span>群 <EntityLabel :entity="item.group" :fallback="item.groupId" :details="false" /></span>

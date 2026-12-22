@@ -12,6 +12,7 @@ import {
   evaluateConfiguredJoinRules,
   type JoinRuleEvaluator,
 } from "../join/joinRules.js";
+import type { MemberChangeService } from "../join/memberChanges.js";
 import type { PermissionService } from "../permissions/permissions.js";
 import type { GroupConfigStore } from "../rules/groupConfig.js";
 import type { NotificationAudience } from "./notificationAudience.js";
@@ -56,6 +57,8 @@ export interface JoinRequestNotifierOptions {
   /** 与 `joinRules` 一起用于在卡片里附带审核意见。 */
   configStore: GroupConfigStore | undefined;
   joinRules: JoinRuleEvaluator | undefined;
+  /** 用于提示「曾离开本群」。 */
+  memberChanges: MemberChangeService | undefined;
 }
 
 /** 入群申请的私信推送，以及同一条通道的自检卡。 */
@@ -80,6 +83,7 @@ export class JoinRequestNotifier {
       groupLabel: this.groupLabel(groupId),
       requestId: display?.request(requestId) ?? requestId,
       applicantLabel: this.applicantLabel(push.userId),
+      left: this.options.memberChanges?.lastDeparture(groupId, push.userId),
       opinion: this.opinionFor(groupId, push.reason),
     };
     const summary = emptySummary(recipients.length);

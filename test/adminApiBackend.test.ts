@@ -16,6 +16,7 @@ import { ActivityExportService } from "../src/modules/activity/activityExport.js
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import { GroupConfigStore, DEFAULT_GROUP_ID } from "../src/modules/rules/groupConfig.js";
 import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
+import { MemberChangeService } from "../src/modules/join/memberChanges.js";
 import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 import { PermissionService } from "../src/modules/permissions/permissions.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
@@ -66,10 +67,12 @@ function harness(options: {
   const activityExport = new ActivityExportService({
     profiles: { get: (userId: string) => profiles.get(userId) },
   });
+  const memberChanges = new MemberChangeService();
   const backend = createAdminApiBackend({
     permissions,
     auditLog,
     joinAudit,
+    memberChanges,
     joinApproval,
     configStore,
     activity,
@@ -77,7 +80,7 @@ function harness(options: {
     database: "memory",
     ...(options.entities !== undefined ? { entities: options.entities } : {}),
   });
-  return { api, auditLog, joinAudit, configStore, activity, permissions, backend };
+  return { api, auditLog, joinAudit, memberChanges, configStore, activity, permissions, backend };
 }
 
 describe("createAdminApiBackend：入群审批", () => {
@@ -184,6 +187,20 @@ describe("createAdminApiBackend：入群审批", () => {
 
     expect(pending.map((item) => item.requestId)).toEqual(["r1", "r2"]);
     expect(pending[0]?.groupId).toBe("g1");
+  });
+
+  it("离开过本群的申请人带上时间；只离开过别的群的不带", async () => {
+    const { joinAudit, memberChanges, backend } = harness();
+    const at = new Date("2026-12-20T04:00:00.000Z");
+    memberChanges.recordLeave("g1", "u1", at);
+    memberChanges.recordLeave("g1", "u2", at);
+    joinAudit.submit("g1", "u1", "想加入", "r1");
+    joinAudit.submit("g2", "u2", "也想加入", "r2");
+
+    const pending = await backend.pending();
+
+    expect(pending[0]?.left).toEqual({ at: at.toISOString(), byBot: false });
+    expect(pending[1]).not.toHaveProperty("left");
   });
 });
 

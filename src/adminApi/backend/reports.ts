@@ -40,6 +40,7 @@ export function createReportsBackend(
       days: options.days,
       groupId: options.group,
       audit: deps.auditLog.all(),
+      memberChanges: deps.memberChanges?.listAll() ?? [],
       punishments: deps.punishments?.listAll() ?? [],
       activities,
       registrations: activities.flatMap((activity) =>
