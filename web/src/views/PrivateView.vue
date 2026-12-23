@@ -2,6 +2,7 @@
 import { computed, useTemplateRef } from "vue";
 
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useSessionStore } from "@/stores/session";
 import MenuPanel from "@/views/private/MenuPanel.vue";
 import FaqPanel from "@/views/private/FaqPanel.vue";
@@ -21,7 +22,7 @@ function reload(): void {
 <template>
   <section>
     <PageHead title="私信" sub="成员私聊机器人时看到的菜单，和自动回答的常见问题。所有群共用一份。">
-      <button v-if="allowed" type="button" class="link" @click="reload">刷新</button>
+      <RefreshButton v-if="allowed" @click="reload" />
       <template v-if="allowed" #help>
         <p>
           菜单显示在私信输入框上方。点了只是把指令填进输入框，要自己按发送；这是 QQ 的规定。

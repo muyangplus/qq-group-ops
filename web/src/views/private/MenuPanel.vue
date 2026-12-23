@@ -1,14 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 
-import {
-  adminApi,
-  type AdminApiPrivateMenu,
-  type AdminApiPrivateMenuItem,
-} from "@/api/admin";
+import { adminApi, type AdminApiPrivateMenu } from "@/api/admin";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import { useTask } from "@/composables/useTask";
+import MenuPreview from "@/views/private/MenuPreview.vue";
 
 /**
  * 私信菜单的开关。
@@ -84,20 +81,13 @@ async function apply(): Promise<void> {
     confirming.value = null;
   });
 }
-
-/** 点了会填进输入框的指令；有子菜单时一行一项。 */
-function describe(item: AdminApiPrivateMenuItem): string {
-  return item.items
-    ? item.items.map((child) => `${child.name}：${(child.action ?? "").trim()}`).join("\n")
-    : (item.action ?? "");
-}
 </script>
 
 <template>
   <section class="panel pad">
     <h2 class="panel-title">
       私信菜单
-      <span v-if="view" id="menu-state" class="badge">{{ view.badge }}</span>
+      <span v-if="view" id="menu-state" class="badge ml-1" :class="{ ok: menu?.state === 'on', warning: menu?.state === 'outdated' }">{{ view.badge }}</span>
     </h2>
     <PageFeedback :error="error" :loading="loading" :empty="menu === null" />
     <p v-if="notice" id="menu-notice" class="ok" role="status">{{ notice }}</p>
@@ -106,20 +96,10 @@ function describe(item: AdminApiPrivateMenuItem): string {
       <p class="muted-text">{{ view.hint }}</p>
       <template v-if="menu.state === 'other'">
         <h3>现在的菜单</h3>
-        <dl id="menu-current" class="menu">
-          <div v-for="(item, index) in menu.current" :key="index">
-            <dt>{{ item.name }}</dt>
-            <dd>{{ describe(item) }}</dd>
-          </div>
-        </dl>
+        <MenuPreview id="menu-current" :items="menu.current" />
         <h3>机器人的菜单</h3>
       </template>
-      <dl id="menu-ours" class="menu">
-        <div v-for="item in menu.ours" :key="item.name">
-          <dt>{{ item.name }}</dt>
-          <dd>{{ describe(item) }}</dd>
-        </div>
-      </dl>
+      <MenuPreview id="menu-ours" :items="menu.ours" />
       <div class="actions">
         <button v-if="view.action" id="menu-enable" type="button" :disabled="busy" @click="ask('enable')">
           {{ view.action }}
@@ -155,27 +135,5 @@ function describe(item: AdminApiPrivateMenuItem): string {
 h3 {
   margin: 14px 0 0;
   font-size: 0.875rem;
-}
-
-.menu {
-  display: grid;
-  gap: 6px;
-  margin: 10px 0 14px;
-}
-
-.menu > div {
-  display: grid;
-  grid-template-columns: 5.5em minmax(0, 1fr);
-  gap: 12px;
-}
-
-.menu dt {
-  font-weight: 600;
-}
-
-.menu dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
 }
 </style>

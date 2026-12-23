@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import DetailFold from "@/components/DetailFold.vue";
 import { useWideScreen } from "@/lib/media";
+import { pinLeaving } from "@/lib/motion";
 import { look } from "@/lib/theme";
 
 /**
@@ -95,7 +96,8 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
       </li>
     </ul>
     <section v-if="current !== undefined" class="detail" aria-live="polite">
-      <div class="p-8">
+      <!-- 换一条时重新淡入，看得出右边已经换人了 -->
+      <div :key="keyOf(current)" class="current p-8">
         <slot name="who" :item="current" :large="true" />
         <p class="say"><slot name="text" :item="current" /></p>
         <slot name="extra" :item="current" />
@@ -112,7 +114,14 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
     </section>
   </div>
 
-  <ul v-else class="queue-board cards-grid" :aria-label="label">
+  <TransitionGroup
+    v-else
+    tag="ul"
+    name="list"
+    class="queue-board cards-grid"
+    :aria-label="label"
+    @before-leave="pinLeaving"
+  >
     <li v-for="item in items" :key="keyOf(item)" class="panel request">
       <div v-if="$slots['pick']" class="flex items-center gap-3">
         <slot name="pick" :item="item" />
@@ -126,11 +135,12 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
         <DetailFold :title="label"><slot name="facts" :item="item" /></DetailFold>
       </div>
     </li>
-  </ul>
+  </TransitionGroup>
 </template>
 
 <style scoped>
 .cards-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 18px;
@@ -143,6 +153,15 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
   min-width: 0;
   margin: 0;
   padding: 20px;
+}
+
+/* 增删移动时让给 `.list-*` 的过渡，两边都写会互相盖掉 */
+.request:not(.list-move, .list-enter-active, .list-leave-active) {
+  transition: box-shadow 0.2s;
+}
+
+.request:hover {
+  box-shadow: var(--shadow-lift);
 }
 
 .request .say {
@@ -197,6 +216,10 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
   border-bottom: 1px solid var(--line);
 }
 
+.entry {
+  transition: background-color 0.15s;
+}
+
 .entry:hover {
   background: var(--row-hover);
 }
@@ -211,6 +234,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
   inset: 0 auto 0 0;
   width: 3px;
   background: var(--brand);
+  animation: grow-y 0.2s ease-out;
 }
 
 .excerpt {
@@ -232,6 +256,10 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
 .detail > :first-child {
   position: sticky;
   top: 60px; /* 让开吸顶的标题行 */
+}
+
+.current {
+  animation: appear 0.2s ease-out;
 }
 
 .detail .say {

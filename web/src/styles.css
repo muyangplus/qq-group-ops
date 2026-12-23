@@ -69,8 +69,12 @@
     --radius-button: 999px;
     --control-height: 40px;
     --shadow-card: 0 0 0 1px #17305712, 0 1px 2px #1730570a, 0 8px 24px #1f4a8a0d;
+    --shadow-lift: 0 0 0 1px #1730571c, 0 2px 4px #1730570d, 0 14px 32px #1f4a8a1c;
     --shadow-pop: 0 16px 48px #17305733;
+    /* 动画：进来快停得稳；位移和缩放都用这条曲线 */
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     --shadow-primary: 0 5px 14px #0869e83d;
+    --icon-empty: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z'/%3E%3C/svg%3E");
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
 
@@ -106,6 +110,7 @@
     --ok: #74d9b1;
     --ok-soft: #123f36;
     --shadow-card: 0 0 0 1px #a9c4ff17, 0 8px 24px #00000033;
+    --shadow-lift: 0 0 0 1px #a9c4ff33, 0 14px 32px #0000004d;
     --shadow-pop: 0 16px 48px #000000a6;
     --shadow-primary: none;
   }
@@ -143,6 +148,7 @@
     --radius-button: 8px;
     --control-height: 36px;
     --shadow-card: none;
+    --shadow-lift: 0 6px 20px #11121414;
     --shadow-pop: 0 12px 36px #11121426;
     --shadow-primary: none;
   }
@@ -175,6 +181,7 @@
     --ok: #74d3a3;
     --ok-soft: #14352a;
     --shadow-card: none;
+    --shadow-lift: 0 6px 20px #00000080;
     --shadow-pop: 0 12px 36px #000000b3;
   }
 
@@ -252,6 +259,24 @@
     background-color: var(--surface);
     color: var(--ink);
     font: inherit;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+
+  input:not(:disabled, [type="checkbox"], [type="radio"]):hover,
+  select:not(:disabled):hover,
+  textarea:not(:disabled):hover {
+    border-color: var(--muted);
+  }
+
+  /* 正在填的那一格：边框换成主色，外面一圈淡淡的光 */
+  input:not([type="checkbox"], [type="radio"]):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: var(--brand);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--brand-soft);
   }
 
   input::placeholder,
@@ -320,6 +345,8 @@
       background-color 0.15s,
       border-color 0.15s,
       color 0.15s,
+      box-shadow 0.15s,
+      opacity 0.15s,
       transform 0.15s;
   }
 
@@ -396,6 +423,25 @@
     white-space: normal;
   }
 
+  /* 只有一个图标的按钮 */
+  button.square {
+    flex: none;
+    width: var(--control-height);
+    padding: 0;
+  }
+
+  button.refresh {
+    padding-left: 14px;
+  }
+
+  .refresh .icon {
+    color: var(--muted);
+  }
+
+  .spinning {
+    animation: spin 0.8s linear infinite;
+  }
+
   .actions {
     @apply flex flex-wrap items-center gap-2;
   }
@@ -463,7 +509,11 @@
   .nav {
     flex: 1;
     overflow-y: auto;
-    padding: 0 12px 12px;
+    position: relative;
+    padding: 0 12px 44px;
+    /* 下面还有菜单时，底边渐隐，看得出能往下滚 */
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), #0000);
+    mask-image: linear-gradient(#000 calc(100% - 44px), #0000);
     scrollbar-width: thin;
     scrollbar-color: var(--line-strong) transparent;
   }
@@ -484,10 +534,14 @@
     color: var(--ink);
     font-weight: 600;
     text-decoration: none;
+    transition:
+      background-color 0.15s,
+      color 0.2s;
   }
 
   .nav a .icon {
     color: var(--muted);
+    transition: color 0.2s;
   }
 
   .nav a:hover {
@@ -507,6 +561,36 @@
   .nav a.router-link-exact-active .count {
     background: #ffffff38;
     color: inherit;
+  }
+
+  /* 选中项的底色：量到位置后由容器画一块，换选中项时滑过去（见 `useSlider`） */
+  [data-slide]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--slide-w);
+    height: var(--slide-h);
+    transform: translate(var(--slide-x), var(--slide-y));
+    transition:
+      transform 0.22s var(--ease),
+      width 0.22s var(--ease),
+      height 0.22s var(--ease);
+  }
+
+  [data-slide] > * {
+    position: relative;
+  }
+
+  .nav[data-slide]::before {
+    border-radius: 12px;
+    background: var(--primary);
+    box-shadow: var(--shadow-primary);
+  }
+
+  .nav[data-slide] a.router-link-exact-active {
+    background: none;
+    box-shadow: none;
   }
 
   .count {
@@ -671,6 +755,7 @@
   }
 
   .segments {
+    position: relative;
     display: inline-flex;
     max-width: 100%;
     overflow-x: auto;
@@ -714,6 +799,21 @@
     color: var(--brand);
   }
 
+  .segments[data-slide]::before {
+    border-radius: var(--radius-button);
+    background: var(--brand-soft);
+  }
+
+  .segments[data-slide] button[aria-pressed="true"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  /* 放在白色面板里时要有自己的底色，不然看不出是一组 */
+  .panel .segments {
+    background: var(--sunken);
+  }
+
   .segments .count {
     margin: 0;
     padding: 0;
@@ -738,6 +838,7 @@
     appearance: none;
     background: var(--line-strong);
     cursor: pointer;
+    transition: background-color 0.2s;
   }
 
   input[type="checkbox"].switch::after {
@@ -750,7 +851,7 @@
     border-radius: 50%;
     background: #fff;
     box-shadow: 0 1px 3px #0000003d;
-    transition: transform 0.12s;
+    transition: transform 0.2s var(--ease);
   }
 
   input[type="checkbox"].switch:checked {
@@ -796,6 +897,18 @@
 
   .placeholder {
     @apply px-4 py-10 text-center text-muted;
+  }
+
+  .placeholder::before {
+    content: "";
+    display: block;
+    width: 34px;
+    height: 34px;
+    margin: 0 auto 10px;
+    background: currentColor;
+    opacity: 0.45;
+    -webkit-mask: var(--icon-empty) center / contain no-repeat;
+    mask: var(--icon-empty) center / contain no-repeat;
   }
 
   .badge {
@@ -854,6 +967,9 @@
     height: 100%;
     border-radius: 999px;
     background: var(--bar);
+    transform-origin: left;
+    transition: width 0.4s var(--ease);
+    animation: grow-x 0.6s var(--ease);
   }
 
   .loading-rows {
@@ -863,8 +979,11 @@
   .loading-rows i {
     height: 52px;
     border-radius: var(--radius-control);
-    background: var(--soft);
-    animation: breathe 1.4s ease-in-out infinite;
+    background:
+      linear-gradient(100deg, #0000 35%, var(--card) 50%, #0000 65%) 0 0 / 300% 100% no-repeat,
+      var(--soft);
+    opacity: 0.8;
+    animation: shimmer 1.6s ease-in-out infinite;
   }
 
   .loading-rows i:nth-of-type(2) {
@@ -1435,6 +1554,26 @@
     box-shadow: 0 1px 2px #11121426;
   }
 
+  [data-look="mono"] .segments[data-slide]::before {
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: 0 1px 2px #11121426;
+  }
+
+  [data-look="mono"] .segments[data-slide] button[aria-pressed="true"] {
+    background: none;
+    box-shadow: none;
+  }
+
+  [data-look="mono"] .nav[data-slide]::before {
+    border-radius: 8px;
+    background: var(--soft);
+  }
+
+  [data-look="mono"] .nav[data-slide] a.router-link-exact-active {
+    background: none;
+  }
+
   [data-look="mono"] .table th,
   [data-look="mono"] .table td {
     padding-top: 11px;
@@ -1519,42 +1658,240 @@
   }
 }
 
-/* —— 动效：短、轻；系统设了「减少动态效果」就全关 —— */
+/* —— 动效：短、轻，只动位移和透明度；系统设了「减少动态效果」就全关 —— */
 
-@keyframes breathe {
-  50% {
-    opacity: 0.45;
+@keyframes shimmer {
+  from {
+    background-position: 100% 0, 0 0;
+  }
+
+  to {
+    background-position: 0 0, 0 0;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
 }
 
-@keyframes slide-in {
+@keyframes pop {
   from {
-    transform: translateX(40px);
+    opacity: 0;
+    transform: scale(0.94) translateY(-4px);
+  }
+}
+
+@keyframes bump {
+  40% {
+    transform: scale(1.25);
+  }
+}
+
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes page-progress {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(0.9);
+  }
+}
+
+/* 换页时内容依次浮上来；数据后到的那几块也一样，不是突然蹦出来。只到第五块，长页面不拖 */
+.page > section > :not(.page-head) {
+  animation: rise 0.28s var(--ease) backwards;
+}
+
+.page > section > :nth-child(3) {
+  animation-delay: 0.03s;
+}
+
+.page > section > :nth-child(4) {
+  animation-delay: 0.06s;
+}
+
+.page > section > :nth-child(n + 5) {
+  animation-delay: 0.09s;
+}
+
+.page-head h1,
+.page-sub {
+  animation: appear 0.25s ease-out;
+}
+
+/* 列表增删：离开的原地淡出（`pinLeaving` 钉住位置），剩下的滑过去补位 */
+.list-move,
+.list-enter-active {
+  transition:
+    transform 0.3s var(--ease),
+    opacity 0.2s;
+}
+
+.list-leave-active {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  transition:
+    transform 0.18s ease-in,
+    opacity 0.18s;
+}
+
+.list-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.list-leave-to {
+  opacity: 0;
+  transform: scale(0.96);
+}
+
+.count {
+  animation: bump 0.3s ease-out;
+}
+
+.pop-panel {
+  transform-origin: top;
+  animation: pop 0.14s var(--ease);
+}
+
+.page-help-body,
+details[open]:not(.pop-menu, .entity-details) > :not(summary) {
+  animation: rise 0.2s var(--ease);
+}
+
+/* 页面还在下载时顶上的细线：快的话根本不出现 */
+.page-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background: var(--bar);
+  transform-origin: left;
+  animation:
+    appear 0.1s 0.15s backwards,
+    page-progress 4s 0.15s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+}
+
+.modal[open] {
+  animation: rise 0.2s var(--ease);
+}
+
+.modal[open]::backdrop {
+  animation: appear 0.2s ease-out;
+}
+
+/* 弹窗关闭后淡出的那份画面（`fadeOutCopy`） */
+.modal-leaving {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: #0c152680;
+  pointer-events: none;
+}
+
+.modal-leaving .modal {
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+
+/* 抽屉进出都滑。旧浏览器不认 `allow-discrete`，那一条整条作废，直接开关 */
+.drawer {
+  opacity: 0;
+  transform: translateX(48px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s var(--ease),
+    overlay 0.18s allow-discrete,
+    display 0.18s allow-discrete;
+}
+
+.drawer[open] {
+  opacity: 1;
+  transform: none;
+}
+
+.drawer::backdrop {
+  opacity: 0;
+  transition:
+    opacity 0.18s,
+    overlay 0.18s allow-discrete,
+    display 0.18s allow-discrete;
+}
+
+.drawer[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .drawer[open] {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+
+  .drawer[open]::backdrop {
     opacity: 0;
   }
 }
 
-.modal[open] {
-  animation: rise 0.18s ease-out;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
 }
 
-.drawer[open] {
-  animation: slide-in 0.2s ease-out;
+/* —— 操作的结果：往下翻着时也贴在顶上，不用滚回去才知道成没成 —— */
+
+.page > section > p:is(.ok, .error):is([role="status"], [role="alert"]) {
+  position: sticky;
+  top: 72px;
+  z-index: 19;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+.page.scrolled > section > p:is(.ok, .error):is([role="status"], [role="alert"]) {
+  box-shadow: var(--shadow-pop);
+}
+
+.panel {
+  scroll-margin-top: 76px;
+}
+
+/* 屏幕不高时菜单排紧一点，尽量不用滚 */
+@media (min-width: 861px) and (max-height: 960px) {
+  .nav a {
+    min-height: 31px;
+  }
+
+  .nav-group p {
+    padding-top: 8px;
+    padding-bottom: 2px;
   }
 }
 
@@ -1646,10 +1983,18 @@
     border-radius: 0;
     background: var(--bg);
     visibility: hidden;
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      transform 0.24s var(--ease),
+      opacity 0.18s,
+      visibility 0.24s;
   }
 
   .sidebar.open {
     visibility: visible;
+    opacity: 1;
+    transform: none;
   }
 
   .sidebar-close {
@@ -1719,8 +2064,26 @@
     text-decoration: none;
   }
 
+  .tabbar a .icon,
+  .tabbar button .icon {
+    width: 46px;
+    height: 26px;
+    padding: 2px 12px;
+    border-radius: 999px;
+    transition: background-color 0.2s;
+  }
+
   .tabbar a.router-link-exact-active {
     color: var(--brand);
+  }
+
+  .tabbar a.router-link-exact-active .icon {
+    background: var(--brand-soft);
+  }
+
+  .tabbar a:active .icon,
+  .tabbar button:active .icon {
+    transform: scale(0.9);
   }
 
   [data-look="mono"] .tabbar a.router-link-exact-active {
@@ -1892,6 +2255,24 @@
     margin-left: 0;
   }
 
+  /* 只留图标，标题和选群能排在一行 */
+  button.refresh {
+    width: 42px;
+    padding: 0;
+  }
+
+  .refresh > span {
+    @apply sr-only;
+  }
+
+  .page > section > p:is(.ok, .error):is([role="status"], [role="alert"]) {
+    top: 10px;
+  }
+
+  [data-look="mono"] .page > section > p:is(.ok, .error):is([role="status"], [role="alert"]) {
+    top: 10px;
+  }
+
   .modal {
     padding: 20px;
   }
@@ -1913,14 +2294,28 @@
   }
 }
 
+/* 手机上抽屉从底下出来 */
 @media (max-width: 860px) {
-  .drawer[open] {
-    animation-name: rise;
+  .drawer {
+    transform: translateY(48px);
+  }
+
+  @starting-style {
+    .drawer[open] {
+      transform: translateY(48px);
+    }
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after,
+  ::backdrop,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
     transition: none !important;
   }
 }

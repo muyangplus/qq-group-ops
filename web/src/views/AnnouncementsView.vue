@@ -11,6 +11,7 @@ import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
 import { errorText } from "@/lib/errors";
@@ -197,7 +198,7 @@ async function confirmSend(): Promise<void> {
         :group-ids="manageableGroups"
         @change="switchGroup"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
           时间表是 5 段 cron：<code>分 时 日 月 周</code>，按服务器所在时区算。支持

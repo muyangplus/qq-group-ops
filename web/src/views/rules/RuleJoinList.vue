@@ -5,7 +5,7 @@ import { adminApi, type AdminApiJoinListResult, type AdminApiJoinListView } from
 import EntityLabel from "@/components/EntityLabel.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import { useTask } from "@/composables/useTask";
-import { formatDateTime } from "@/lib/format";
+import { formatWhen } from "@/lib/format";
 import JoinListImport from "@/views/rules/JoinListImport.vue";
 import KeepDays from "@/views/rules/KeepDays.vue";
 import type { RulesPage } from "@/views/rules/useRulesPage";
@@ -78,11 +78,11 @@ watch(() => [props.page.groupId, props.page.canEdit], load, { immediate: true })
 
     <template v-if="view?.list">
       <p>
-        共 <b>{{ view.list.total }}</b> 人，<b>{{ formatDateTime(view.list.deleteAt).slice(0, 16) }}</b>
+        共 <b>{{ view.list.total }}</b> 人，<b>{{ formatWhen(view.list.deleteAt) }}</b>
         自动删除
         <span class="muted-text">
           · <EntityLabel :entity="view.list.uploadedBy" fallback="—" :details="false" />
-          {{ formatDateTime(view.list.uploadedAt).slice(0, 16) }} 导入
+          {{ formatWhen(view.list.uploadedAt) }} 导入
         </span>
       </p>
       <ul class="chips" aria-label="各班人数">

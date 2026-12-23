@@ -9,6 +9,7 @@ import {
 } from "@/api/admin";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
@@ -117,9 +118,7 @@ function envDisplay(item: AdminApiEnvItem): string {
 <template>
   <section>
     <PageHead title="配置" sub="整个机器人的开关和数值，改完立即生效。">
-      <button v-if="allowed" type="button" class="link" :disabled="loading" @click="load">
-        刷新
-      </button>
+      <RefreshButton v-if="allowed" :busy="loading" @click="load" />
       <template v-if="allowed" #help>
         <p>
           和机器人里 <code>/config</code> 改的是同一份，每次修改都会记入审计。这些值存在数据库里，

@@ -7,6 +7,8 @@
  */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { fadeOutCopy } from "@/lib/motion";
+
 const props = defineProps<{
   open: boolean;
   title: string;
@@ -46,6 +48,8 @@ watch(
       element.showModal();
     }
     if (!open && element.open) {
+      // 页面往往一关就把数据清空：淡出的是关之前的样子，真正的弹窗立刻关掉
+      fadeOutCopy(element);
       element.close();
     }
   },

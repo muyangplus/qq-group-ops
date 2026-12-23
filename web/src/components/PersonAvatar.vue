@@ -56,6 +56,7 @@ const background = computed(() => {
       :src="photo"
       alt=""
       loading="lazy"
+      decoding="async"
       referrerpolicy="no-referrer"
       class="col-start-1 row-start-1 h-full w-full rounded-full object-cover"
       @error="failed = true"

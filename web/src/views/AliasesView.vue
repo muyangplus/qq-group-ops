@@ -9,6 +9,7 @@ import {
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 
@@ -152,9 +153,7 @@ async function confirmRemove(): Promise<void> {
 <template>
   <section>
     <PageHead title="别名" sub="把同学常用的简称对应到正式的班级、学院、专业名，所有群通用。">
-      <button v-if="allowed" type="button" class="link" :disabled="loading" @click="load">
-        刷新
-      </button>
+      <RefreshButton v-if="allowed" :busy="loading" @click="load" />
       <template v-if="allowed" #help>
         <p>
           群规则里的班级、学院限制和 <code>/profile</code> 填资料时都会用到：先按别名换成正式名，再去班级库里找。

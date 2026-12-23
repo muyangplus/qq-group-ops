@@ -2,6 +2,7 @@
 import { ref } from "vue";
 
 import SegmentTabs from "@/components/SegmentTabs.vue";
+import { crossfade } from "@/lib/motion";
 import { look, saveLook, saveTheme, themeChoice, type Look, type ThemeChoice } from "@/lib/theme";
 
 /** 界面外观设置：两种外观随时换，明暗单独选；只记在这台设备上。 */
@@ -26,7 +27,7 @@ const theme = ref(themeChoice());
         type="button"
         class="bare look"
         :aria-pressed="look === option.value"
-        @click="saveLook(option.value)"
+        @click="crossfade(() => saveLook(option.value))"
       >
         <span class="sample" :class="option.value" aria-hidden="true">
           <i /><span><i /><i /><i /><i /></span>
@@ -35,7 +36,7 @@ const theme = ref(themeChoice());
         <span class="block text-[12px] text-muted">{{ option.hint }}</span>
       </button>
     </div>
-    <SegmentTabs v-model="theme" label="明暗" :options="THEMES" @change="saveTheme(theme)" />
+    <SegmentTabs v-model="theme" label="明暗" :options="THEMES" @change="crossfade(() => saveTheme(theme))" />
   </div>
 </template>
 
@@ -44,6 +45,7 @@ const theme = ref(themeChoice());
   padding: 8px;
   border: 2px solid var(--line);
   border-radius: 14px;
+  transition: border-color 0.15s;
 }
 
 .look[aria-pressed="true"] {

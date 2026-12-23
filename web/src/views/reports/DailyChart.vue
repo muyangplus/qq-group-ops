@@ -102,6 +102,11 @@ function height(point: AdminApiReportDailyPoint): string {
   max-width: 44px;
   border-radius: 6px 6px 0 0;
   background: var(--bar-soft);
+  transform-origin: bottom;
+  transition:
+    height 0.4s var(--ease),
+    background-color 0.15s;
+  animation: grow-y 0.5s var(--ease);
 }
 
 .slot.active .column {

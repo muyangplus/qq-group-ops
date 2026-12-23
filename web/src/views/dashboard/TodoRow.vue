@@ -26,7 +26,7 @@ defineProps<{
           <EntityLabel v-else :entity="person" :fallback="userId" :details="false" />
         </span>
         <span class="min-w-0 truncate text-[13px] text-muted">{{ note }}</span>
-        <span class="ml-auto whitespace-nowrap text-[13px]"><slot name="aside" /></span>
+        <span class="aside ml-auto flex flex-wrap justify-end gap-1.5 whitespace-nowrap text-[13px]"><slot name="aside" /></span>
       </p>
       <p class="truncate" :class="{ hint: !reason }" :title="reason">
         {{ reason || "没有填写理由" }}
@@ -39,6 +39,7 @@ defineProps<{
 <style scoped>
 .todo {
   display: grid;
+  width: 100%;
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
   gap: 4px 14px;
@@ -70,6 +71,12 @@ defineProps<{
 }
 
 @media (max-width: 860px) {
+  /* 放不下时换到下一行，靠左跟着名字 */
+  .aside {
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+
   .todo {
     grid-template-columns: max-content minmax(0, 1fr);
     padding: 14px 0;

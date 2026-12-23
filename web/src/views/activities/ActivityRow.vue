@@ -12,8 +12,9 @@ import PopMenu from "@/components/PopMenu.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { entityLabel } from "@/lib/entity";
 import { durationText } from "@/lib/duration";
-import { formatDateTime } from "@/lib/format";
+import { formatWhen } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
+import QuestionChips from "@/views/activities/QuestionChips.vue";
 import QuestionEditor from "@/views/activities/QuestionEditor.vue";
 import type { ActivityRowDraft } from "@/views/activities/rowDraft";
 
@@ -77,7 +78,7 @@ function exportUrl(code: string, full: boolean): string {
       <p class="hint">
         <!-- `EntityLabel` 的实体属性名叫 `entity`：Vue 3 把 `ref` 当保留属性，`:ref` 传不进去 -->
         群 <EntityLabel :entity="item.group" :fallback="item.groupId" :details="false" />，创建于
-        {{ formatDateTime(item.createdAt) }}
+        {{ formatWhen(item.createdAt) }}
       </p>
     </div>
     <div class="activity-count">
@@ -87,14 +88,14 @@ function exportUrl(code: string, full: boolean): string {
       </p>
       <div v-if="item.capacity" class="meter my-1.5"><span :style="{ width: fill }" /></div>
       <p v-if="item.startAt" class="muted-text">
-        {{ formatDateTime(item.startAt) }} 开始<template v-if="item.remindBeforeMinutes"
+        {{ formatWhen(item.startAt) }} 开始<template v-if="item.remindBeforeMinutes"
           >，提前 {{ durationText(item.remindBeforeMinutes * 60) }}私信报名的人</template
         >
       </p>
       <p class="muted-text">
-        {{ item.closeAt ? `${formatDateTime(item.closeAt)} 截止` : "没设截止时间" }}
+        {{ item.closeAt ? `${formatWhen(item.closeAt)} 截止` : "没设截止时间" }}
       </p>
-      <p v-if="item.questions" class="muted-text">报名时要填：{{ item.questions }}</p>
+      <p v-if="item.questions" class="muted-text">报名时要填：<QuestionChips :questions="item.questions" /></p>
     </div>
     <div class="actions">
       <button

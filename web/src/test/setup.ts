@@ -1,7 +1,16 @@
 import { config, RouterLinkStub } from "@vue/test-utils";
+import { defineComponent, h } from "vue";
 
 /** 单独挂一个页面时没有路由，链接用替身；测路由本身的用例自己传 `stubs: { RouterLink: false }`。 */
-config.global.stubs = { RouterLink: RouterLinkStub };
+config.global.stubs = {
+  RouterLink: RouterLinkStub,
+  // jsdom 没有动画：列表直接增删，外层标签照常渲染（自带的替身会把 `ul` 换成别的标签）
+  TransitionGroup: defineComponent({
+    props: { tag: { type: String, default: "div" }, name: { type: String, default: "" } },
+    emits: ["beforeLeave"],
+    setup: (props, { slots }) => () => h(props.tag, slots["default"]?.()),
+  }),
+};
 
 /**
  * 组件测试的全局 setup（P2「前端组件测试底座」）。

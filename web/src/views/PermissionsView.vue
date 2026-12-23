@@ -12,6 +12,7 @@ import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
 import { expiryTermText, expiryText } from "@/lib/expiry";
@@ -170,7 +171,7 @@ async function confirm(): Promise<void> {
           empty-label="只看全局超管"
           @change="load"
         />
-        <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+        <RefreshButton :busy="loading" @click="load" />
       </template>
       <template v-if="allowed" #help>
         <p>和机器人里 <code>/perm</code> 改的是同一份，只有平台超管（240）能改。</p>

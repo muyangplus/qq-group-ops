@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { AdminApiFormDetail } from "@/api/admin";
 import EntityLabel from "@/components/EntityLabel.vue";
-import { formatDateTime, orDash } from "@/lib/format";
+import { formatDateTime, formatWhen, orDash } from "@/lib/format";
 
 /** 一张表收到的内容：一人一行。 */
 defineProps<{ detail: AdminApiFormDetail }>();
@@ -21,10 +21,10 @@ defineProps<{ detail: AdminApiFormDetail }>();
       <tbody>
         <tr v-for="submission in detail.submissions" :key="submission.userId">
           <td class="nowrap">
-            <EntityLabel :entity="submission.user" :fallback="submission.userId" :details="false" />
+            <EntityLabel :entity="submission.user" :fallback="submission.userId" :details="false" avatar />
           </td>
           <td v-for="(answer, index) in submission.answers" :key="index">{{ orDash(answer) }}</td>
-          <td class="nowrap">{{ formatDateTime(submission.updatedAt).slice(0, 16) }}</td>
+          <td class="nowrap" :title="formatDateTime(submission.updatedAt)">{{ formatWhen(submission.updatedAt) }}</td>
         </tr>
       </tbody>
     </table>
@@ -35,6 +35,14 @@ defineProps<{ detail: AdminApiFormDetail }>();
 .submissions {
   margin-top: 12px;
   overflow-x: auto;
+  border-radius: min(var(--radius), 16px);
+  background: var(--sunken);
+  animation: rise 0.2s var(--ease);
+}
+
+.submissions :deep(.entity) {
+  flex-wrap: nowrap;
+  align-items: center;
 }
 
 /* 手机上宁可横向滑动，也不要一行一个字。 */

@@ -3,6 +3,7 @@ import { ref, useTemplateRef, watch } from "vue";
 
 import type { AdminApiFormInput, AdminApiFormItem } from "@/api/admin";
 import { formatDateTime } from "@/lib/format";
+import { scrollToTop } from "@/lib/motion";
 import QuestionEditor from "@/views/activities/QuestionEditor.vue";
 
 /** 新建 / 修改收集表；题目写法和校验都在服务端，错误原因由页面显示。 */
@@ -38,7 +39,7 @@ watch(() => props.editing, reset);
 
 defineExpose({
   reset,
-  focus: () => panel.value?.scrollIntoView?.({ block: "start" }),
+  focus: () => scrollToTop(panel.value),
 });
 
 function submit(): void {
@@ -59,9 +60,13 @@ function submit(): void {
       已经收到 {{ editing.count }} 份。改题目不影响已收到的内容，也不会让他们重新填。
     </p>
     <form id="form-editor" class="form" @submit.prevent="submit">
-      <span class="field">
+      <span class="field short">
         <label for="form-title">标题</label>
         <input id="form-title" v-model="title" maxlength="40" required placeholder="班服尺码登记" />
+      </span>
+      <span class="field short">
+        <label for="form-ends">截止时间</label>
+        <input id="form-ends" v-model="endsAt" type="datetime-local" required />
       </span>
       <span class="field">
         <label for="form-intro">说明（可不填）</label>
@@ -85,10 +90,6 @@ function submit(): void {
           <template #hint>填写选项就是选择题。</template>
         </QuestionEditor>
       </div>
-      <span class="field">
-        <label for="form-ends">截止时间</label>
-        <input id="form-ends" v-model="endsAt" type="datetime-local" required />
-      </span>
       <div class="actions">
         <button type="submit" :disabled="busy">{{ editing ? "保存修改" : "新建" }}</button>
         <button v-if="editing" type="button" class="link" @click="emit('cancel')">取消修改</button>
@@ -100,7 +101,22 @@ function submit(): void {
 <style scoped>
 .form {
   display: grid;
-  gap: 14px;
+  gap: 14px 18px;
   margin-top: 12px;
+}
+
+/* 宽屏上标题和截止时间排一行，不用一格占满整屏 */
+@media (min-width: 861px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr) 260px;
+  }
+
+  .form > :not(.short) {
+    grid-column: 1 / -1;
+  }
+
+  .form > .short:first-child {
+    grid-column: 1;
+  }
 }
 </style>

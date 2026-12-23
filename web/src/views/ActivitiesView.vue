@@ -13,6 +13,7 @@ import ListPager from "@/components/ListPager.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
@@ -254,7 +255,7 @@ async function createActivity(): Promise<void> {
         empty-label="全部群"
         @change="search"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>查看需要本群审核员（120），新建和修改需要本群群管理员（130）。</p>
         <p>

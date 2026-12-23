@@ -65,6 +65,29 @@ describe("IdentitiesView", () => {
     fetch.restore();
   });
 
+  it("绑定的人很多时先列 100 条，点「再看」接着列；查找仍然查全部", async () => {
+    signIn(240);
+    const users = Array.from({ length: 150 }, (_, index) => ({
+      officialId: `u-openid-${index}`,
+      entity: { kind: "user", officialId: `u-openid-${index}`, label: `u${index}` },
+      externalId: `u${index}`,
+    }));
+    const fetch = stubFetch(() => ({ body: { users, groups: [] } }));
+
+    const wrapper = mount(IdentitiesView);
+    await flushPromises();
+    expect(wrapper.findAll("tbody tr")).toHaveLength(100);
+
+    await wrapper.get("#identity-filter").setValue("u149");
+    expect(wrapper.findAll("tbody tr")).toHaveLength(1);
+
+    await wrapper.get("#identity-filter").setValue("");
+    const more = wrapper.findAll("button").find((button) => button.text() === "再看 50 条");
+    await more!.trigger("click");
+    expect(wrapper.findAll("tbody tr")).toHaveLength(150);
+    fetch.restore();
+  });
+
   it("过滤框按群号 / QQ号 / openid 过滤（纯前端，不再发请求）", async () => {
     signIn(240);
     const fetch = stubFetch(() => ({ body: IDENTITIES }));

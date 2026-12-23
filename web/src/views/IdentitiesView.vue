@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import {
   adminApi,
@@ -8,6 +8,7 @@ import {
 } from "@/api/admin";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useTask } from "@/composables/useTask";
 import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
@@ -46,6 +47,12 @@ function matches(row: AdminApiIdentityItem): boolean {
 
 const users = computed(() => (view.value?.users ?? []).filter(matches));
 const groups = computed(() => (view.value?.groups ?? []).filter(matches));
+/** 绑定的人可能有几千个，全画出来会卡：先画这么多，要看再加；查找仍然查全部。 */
+const PAGE_SIZE = 100;
+const shown = ref(PAGE_SIZE);
+watch(filter, () => {
+  shown.value = PAGE_SIZE;
+});
 /** 两张表列结构一样，只有标题与列名不同。 */
 const sections = computed(() => [
   { title: "QQ号 ↔ openid", external: "QQ号", official: "openid", rows: users.value },
@@ -68,9 +75,7 @@ onMounted(load);
 <template>
   <section>
     <PageHead title="身份" sub="查某个 QQ 号或群号在机器人里对应哪个内部 ID。只能看，不能改。">
-      <button v-if="allowed" type="button" class="link" :disabled="loading" @click="load">
-        刷新
-      </button>
+      <RefreshButton v-if="allowed" :busy="loading" @click="load" />
       <template v-if="allowed" #help>
         <p>
           代绑（<code>/bind user</code>、<code>/bind groupid</code>）权限太高，只能在机器人里做。
@@ -118,7 +123,7 @@ onMounted(load);
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="row in section.rows" :key="row.officialId">
+                <tr v-for="row in section.rows.slice(0, shown)" :key="row.officialId">
                   <td :data-label="section.external" class="strong">{{ row.externalId }}</td>
                   <td :data-label="section.official"><span class="mono">{{ row.officialId }}</span></td>
                   <td data-label="首次绑定" class="nowrap">{{ formatDateTime(row.createdAt) }}</td>
@@ -127,6 +132,11 @@ onMounted(load);
               </tbody>
             </table>
           </div>
+          <p v-if="section.rows.length > shown" class="mt-3 text-center">
+            <button type="button" class="link" @click="shown += PAGE_SIZE">
+              再看 {{ Math.min(PAGE_SIZE, section.rows.length - shown) }} 条
+            </button>
+          </p>
         </template>
       </template>
     </template>

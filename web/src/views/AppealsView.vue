@@ -9,6 +9,7 @@ import PageHead from "@/components/PageHead.vue";
 import PersonLink from "@/components/PersonLink.vue";
 import PersonLine from "@/components/PersonLine.vue";
 import QueueBoard from "@/components/QueueBoard.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
@@ -118,7 +119,7 @@ async function onDone(message: string): Promise<void> {
         :empty-label="session.isSuperAdmin ? '全部群' : undefined"
         @change="load"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
           和在机器人里发 <code>/appeal</code> 复核效果一样。通过 = <b>撤销该处罚</b>，逐项解除禁言、拉黑等；

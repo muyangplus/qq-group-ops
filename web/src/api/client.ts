@@ -118,13 +118,35 @@ async function request<T>(
   return data as T;
 }
 
+/**
+ * 还没回来的读请求，按地址记着：同一时刻两处要同一份数据（侧栏的数字和当前页面）只发一次。
+ * 一有写操作就清空，写完再读的一定是新发的请求，不会拿到写之前的结果。
+ */
+const inFlight = new Map<string, Promise<unknown>>();
+
+function read<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const running = inFlight.get(path);
+  if (running) {
+    return running as Promise<T>;
+  }
+  const started = request<T>("GET", path, undefined, options).finally(() => {
+    if (inFlight.get(path) === started) {
+      inFlight.delete(path);
+    }
+  });
+  inFlight.set(path, started);
+  return started;
+}
+
+function write<T>(method: "POST" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
+  inFlight.clear();
+  return request<T>(method, path, body).finally(() => inFlight.clear());
+}
+
 export const api = {
-  get: <T>(path: string, options?: RequestOptions): Promise<T> =>
-    request<T>("GET", path, undefined, options ?? {}),
-  post: <T>(path: string, body?: unknown): Promise<T> =>
-    request<T>("POST", path, body),
-  put: <T>(path: string, body?: unknown): Promise<T> =>
-    request<T>("PUT", path, body),
+  get: read,
+  post: <T>(path: string, body?: unknown): Promise<T> => write<T>("POST", path, body),
+  put: <T>(path: string, body?: unknown): Promise<T> => write<T>("PUT", path, body),
   /** 删除（例如把一项配置恢复成 `.env` 默认值）；同样要带 CSRF 头。 */
-  del: <T>(path: string): Promise<T> => request<T>("DELETE", path),
+  del: <T>(path: string): Promise<T> => write<T>("DELETE", path),
 };

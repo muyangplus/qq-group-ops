@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
 import AppIcon, { type IconName } from "@/components/AppIcon.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import LookSettings from "@/components/LookSettings.vue";
 import PopMenu from "@/components/PopMenu.vue";
+import { useSlider } from "@/composables/useSlider";
 import { applyTheme } from "@/lib/theme";
+import { preloadPage } from "@/router";
 import { useQueueStore } from "@/stores/queue";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 
@@ -38,6 +40,8 @@ const managesGroup = computed(
       (group) => group.level >= GROUP_ADMIN_LEVEL,
     ),
 );
+
+const pageOf = (entry: NavEntry): string => entry.route ?? entry.name;
 
 /** 所有登录者都看得到的入口。 */
 const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
@@ -84,6 +88,45 @@ const PLATFORM_NAV: NavEntry[] = [
 
 /** 手机底部标签栏：最常在手机上处理的几页。 */
 const tabs = computed(() => groups.value[0]!.items.slice(0, 4));
+
+/** 「个人记录」是从「查人」点进去的，侧栏上算同一处。 */
+const isCurrent = (entry: NavEntry): boolean => entry.name === "people" && route.name === "person";
+
+/** 侧栏选中项的底色跟着滑；菜单比屏幕长时，把当前页滚到看得见的地方。 */
+const nav = useTemplateRef<HTMLElement>("nav");
+useSlider(nav, ".router-link-exact-active", [() => route.fullPath, groups], (top, item) => {
+  const box = nav.value;
+  if (box && (top < box.scrollTop || top + item.offsetHeight > box.scrollTop + box.clientHeight - 44)) {
+    box.scrollTop = top - box.clientHeight / 2;
+  }
+});
+
+/** 正在换页：页面代码还没下载完时，顶上有一条细线在走。 */
+const navigating = ref(false);
+const stopWatching = [
+  router.beforeEach(() => {
+    navigating.value = true;
+  }),
+  router.afterEach(() => {
+    navigating.value = false;
+  }),
+  router.onError(() => {
+    navigating.value = false;
+  }),
+];
+onUnmounted(() => stopWatching.forEach((stop) => stop()));
+
+/** 第一屏忙完后，趁空闲把手机标签栏那几页先下载好；开了省流量就不下。 */
+onMounted(() => {
+  const saving = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (!session.signedIn || saving) {
+    return;
+  }
+  const fetchTabs = (): void => tabs.value.forEach((entry) => preloadPage({ name: pageOf(entry) }));
+  if (typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(fetchTabs, { timeout: 5_000 });
+  }
+});
 
 const menuOpen = ref(false);
 watch(
@@ -142,6 +185,7 @@ async function signOut(): Promise<void> {
 </script>
 
 <template>
+  <div v-if="navigating" class="page-progress" role="progressbar" aria-label="正在打开页面" />
   <div class="app" :class="{ 'signed-in': session.signedIn }">
     <aside v-if="session.signedIn" id="sidebar" class="sidebar" :class="{ open: menuOpen }">
       <div class="brand">
@@ -153,22 +197,29 @@ async function signOut(): Promise<void> {
           <AppIcon name="close" />
         </button>
       </div>
-      <nav class="nav" aria-label="页面">
+      <nav ref="nav" class="nav" aria-label="页面">
         <div v-for="group in groups" :key="group.title" class="nav-group">
           <p>{{ group.title }}</p>
           <RouterLink
             v-for="entry in group.items"
             :key="entry.name"
-            :to="{ name: entry.route ?? entry.name }"
+            :to="{ name: pageOf(entry) }"
+            :class="{ 'router-link-exact-active': isCurrent(entry) }"
+            @pointerenter="preloadPage({ name: pageOf(entry) })"
           >
             <AppIcon :name="entry.name" />
             <span>{{ entry.label }}</span>
-            <span v-if="entry.count" class="count">{{ entry.count }}</span>
+            <span v-if="entry.count" :key="entry.count" class="count">{{ entry.count }}</span>
           </RouterLink>
         </div>
         <div v-if="session.isSuperAdmin" class="nav-group">
           <p>平台</p>
-          <RouterLink v-for="entry in PLATFORM_NAV" :key="entry.name" :to="{ name: entry.name }">
+          <RouterLink
+            v-for="entry in PLATFORM_NAV"
+            :key="entry.name"
+            :to="{ name: entry.name }"
+            @pointerenter="preloadPage({ name: entry.name })"
+          >
             <AppIcon :name="entry.name" />
             <span>{{ entry.label }}</span>
           </RouterLink>
@@ -194,16 +245,14 @@ async function signOut(): Promise<void> {
     </aside>
 
     <main class="page" :class="{ scrolled }">
-      <!-- 首次进来先问会话、再下载页面代码：这段时间别留一片空白 -->
-      <p v-if="!session.loaded" class="placeholder">加载中…</p>
       <RouterView />
     </main>
 
     <nav v-if="session.signedIn" class="tabbar" aria-label="常用页面">
-      <RouterLink v-for="entry in tabs" :key="entry.name" :to="{ name: entry.route ?? entry.name }">
+      <RouterLink v-for="entry in tabs" :key="entry.name" :to="{ name: pageOf(entry) }">
         <AppIcon :name="entry.name" :size="22" />
         <span>{{ entry.label }}</span>
-        <span v-if="entry.count" class="count">{{ entry.count > 99 ? "99+" : entry.count }}</span>
+        <span v-if="entry.count" :key="entry.count" class="count">{{ entry.count > 99 ? "99+" : entry.count }}</span>
       </RouterLink>
       <button
         type="button"
@@ -213,6 +262,8 @@ async function signOut(): Promise<void> {
       >
         <AppIcon name="menu" :size="22" />
         <span>更多</span>
+        <!-- 举报意见不在标签栏上，有要处理的就在这里提醒 -->
+        <span v-if="queue.feedback" class="count" aria-label="有举报意见等处理">{{ queue.feedback }}</span>
       </button>
     </nav>
   </div>
