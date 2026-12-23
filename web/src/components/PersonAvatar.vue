@@ -24,21 +24,21 @@ watch(
 );
 const photo = computed(() => (failed.value ? undefined : props.entity?.avatarUrl));
 
-/** 只差色相；深浅和饱和度在 `styles.css` 的 `.avatar`，明暗两套各一份。 */
-const HUES = [212, 18, 262, 165, 38, 338, 232] as const;
+/** 色调的个数，颜色在 `styles.css` 的 `.tone-*`。 */
+const TONES = 7;
 
 const initial = computed(() => [...(props.name?.trim() || props.entity?.nickname || "")][0]);
-const hue = computed(() => {
+const tone = computed(() => {
   let hash = 0;
   for (const char of props.id) {
     hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   }
-  return HUES[hash % HUES.length]!;
+  return `tone-${hash % TONES}`;
 });
 </script>
 
 <template>
-  <span class="avatar" :style="{ '--hue': hue }" aria-hidden="true">
+  <span class="avatar" :class="tone" aria-hidden="true">
     <span v-if="initial" class="col-start-1 row-start-1">{{ initial }}</span>
     <AppIcon v-else name="person" :size="20" class="col-start-1 row-start-1" />
     <!-- 盖在首字上面：图片没加载出来之前先看到首字。不带来源页地址给头像服务。 -->

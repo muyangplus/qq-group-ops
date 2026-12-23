@@ -146,30 +146,35 @@ const kpis = computed((): Kpi[] => [
     label: "待审批申请",
     to: "pending",
     value: joins.value === null ? null : queue.joins,
+    tone: "tone-0",
   },
   {
     icon: "appeal",
     label: "待复核申诉",
     to: "appeals",
     value: appeals.value === null ? null : queue.appeals,
+    tone: "tone-1",
   },
   {
     icon: "feedback",
     label: "举报意见",
     to: "feedback",
     value: queue.feedback,
+    tone: "tone-5",
   },
   {
     icon: "enrolling",
     label: "报名中的活动",
     to: "activities",
     value: openActivities.value,
+    tone: "tone-2",
   },
   {
     icon: "done",
     label: "近 7 天处理",
     to: "reports",
     value: week.value?.reduce((sum, day) => sum + day.events, 0) ?? null,
+    tone: "tone-3",
   },
 ]);
 
