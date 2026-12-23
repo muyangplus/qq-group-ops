@@ -107,6 +107,14 @@ describe("PunishmentsView", () => {
     await wrapper.get("#punish-reason").setValue(" 广告 ");
     await click(wrapper, "确认全局拉黑");
     expect(fetch.call(1)?.body).toEqual({ scope: "global", reason: "广告" });
+
+    await click(wrapper, "拉黑（全局）");
+    await wrapper.get("#punish-days").setValue("30");
+    await click(wrapper, "确认全局拉黑");
+    expect(fetch.calls.filter((call) => call.method === "POST").at(-1)?.body).toEqual({
+      scope: "global",
+      days: 30,
+    });
     fetch.restore();
   });
 

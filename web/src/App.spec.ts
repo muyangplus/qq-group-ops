@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createRouter, createWebHistory } from "vue-router";
 
 import App from "@/App.vue";
-import { useSessionStore } from "@/stores/session";
+import { type AdminPermissions, useSessionStore } from "@/stores/session";
 
 /**
  * 应用外壳（E2-a / E2-f）：顶栏的**登录账号也要走展示口径** ——
@@ -44,13 +44,14 @@ const NAV_ROUTES = [
 function mountApp(identity: {
   user?: typeof USER_REF;
   userId: string;
+  permissions?: AdminPermissions;
 }): ReturnType<typeof mount> {
   setActivePinia(createPinia());
   const session = useSessionStore();
   session.identity = {
     userId: identity.userId,
     expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-    permissions: { platformLevel: 240, groups: [] },
+    permissions: identity.permissions ?? { platformLevel: 240, groups: [] },
     ...(identity.user !== undefined ? { user: identity.user } : {}),
   };
   session.loaded = true;
@@ -80,5 +81,18 @@ describe("App 顶栏", () => {
   it("老响应没有展示信息时退回 userId（不显示空白）", () => {
     const wrapper = mountApp({ userId: "u_9876543210" });
     expect(wrapper.get(".who").text()).toContain("u_9876543210");
+  });
+
+  it("菜单按权限给：审核员没有定时发言和报表，群管理员有，都没有平台设置", () => {
+    const menu = (level: number): string =>
+      mountApp({
+        userId: "u1",
+        permissions: { platformLevel: 0, groups: [{ groupId: "g1", level }] },
+      }).text();
+
+    expect(menu(120)).toContain("入群审批");
+    expect(menu(120)).not.toMatch(/定时发言|报表|身份|权限管理/u);
+    expect(menu(130)).toMatch(/定时发言[\s\S]*报表/u);
+    expect(menu(130)).not.toContain("权限管理");
   });
 });

@@ -10,6 +10,7 @@ import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
+import { durationText } from "@/lib/duration";
 import { formatDateTime } from "@/lib/format";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
@@ -24,7 +25,8 @@ import DailyChart from "@/views/reports/DailyChart.vue";
  * - **审核量** = 入群审批结果（通过 / 拒绝 / 超时）；
  * - **活动报名** = 本期新增报名（与「当前报名数」分开），外加候补与满员；
  * - **通知投递** = 入群申请推送记录（成功 / 失败）；
- * - **成员进出** = QQ 通知的进群与离群次数，不算进群活跃。
+ * - **成员进出** = QQ 通知的进群与离群次数，不算进群活跃；
+ * - **审核员处理** = 每个人处理了多少、平均多久（ADR-0104），按名字排，不是排名。
  *
  * 门槛：平台超管 240 看全量（可不选群），其余人要选自己 ≥130 的群；
  * CSV 默认脱敏（群只出展示标签），带内部群 ID 的那份要 240。
@@ -58,6 +60,14 @@ const { pending: loading, run } = useTask((text) => {
 /** 日期列只出 `MM-DD`（年份在上面的时间范围里）。 */
 function dayLabel(date: string): string {
   return date.slice(5);
+}
+
+/** 平均用时说到分钟就够了；没处理过给「—」。 */
+function averageText(seconds: number | undefined): string {
+  if (seconds === undefined) {
+    return "—";
+  }
+  return seconds < 60 ? "不到 1 分钟" : durationText(Math.round(seconds / 60) * 60);
 }
 
 function signed(value: number): string {
@@ -111,7 +121,11 @@ function exportUrl(full: boolean): string {
         <p>
           成员进出从装上带这个功能的版本开始记，机器人离线时的进出不会补上。QQ 不说明离开的人是自己退的还是被移出的，只有机器人自己移出的能分出来。
         </p>
-        <p>各项的详细定义见 <code>docs/DECISIONS.md</code> 的 ADR-0059 和 ADR-0088。</p>
+        <p>
+          <b>审核员处理</b>的平均用时，从机器人收到算到处理完，包括夜里和没人在线的时间。离线期间补收的申请从补收那一刻算起，会偏短。直接在 QQ 里处理的不知道是谁，不算进来。
+        </p>
+        <p>通过申诉会同时解除处罚，「申诉」和「处罚处置」各记一次。</p>
+        <p>各项的详细定义见 <code>docs/DECISIONS.md</code> 的 ADR-0059、ADR-0088 和 ADR-0104。</p>
       </template>
     </PageHead>
 
@@ -266,6 +280,45 @@ function exportUrl(full: boolean): string {
         </section>
       </div>
 
+      <h2 class="section-title">审核员处理</h2>
+      <p v-if="view.handlers.robot.joinApproved + view.handlers.robot.joinRejected > 0" class="hint">
+        机器人按规则自动通过 {{ view.handlers.robot.joinApproved }} 个申请，拒绝
+        {{ view.handlers.robot.joinRejected }} 个，不算在下面。
+      </p>
+      <p v-if="view.handlers.people.length === 0" class="hint handlers">
+        这段时间没有人处理过申请、申诉或处罚。
+      </p>
+      <div v-else class="table-wrap fold handlers">
+        <table class="table cards">
+          <thead>
+            <tr>
+              <th>谁</th>
+              <th class="num">通过申请</th>
+              <th class="num">拒绝申请</th>
+              <th class="num">申请平均用时</th>
+              <th class="num">申诉</th>
+              <th class="num">申诉平均用时</th>
+              <th class="num" title="解除处罚、改禁言时长、移出群、拉黑">处罚处置</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in view.handlers.people" :key="row.userId">
+              <td data-label="谁">
+                <EntityLabel avatar class="strong" :entity="row.user" :fallback="row.userId" />
+              </td>
+              <td data-label="通过申请" class="num">{{ row.joinApproved }}</td>
+              <td data-label="拒绝申请" class="num">{{ row.joinRejected }}</td>
+              <td data-label="申请平均用时" class="num">{{ averageText(row.joinAverageSeconds) }}</td>
+              <td data-label="申诉" class="num">{{ row.appeals }}</td>
+              <td data-label="申诉平均用时" class="num">
+                {{ averageText(row.appealAverageSeconds) }}
+              </td>
+              <td data-label="处罚处置" class="num">{{ row.sanctions }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
       <section class="panel pad">
         <h2 class="panel-title">活动报名</h2>
         <dl class="stats summary">
@@ -382,5 +435,9 @@ function exportUrl(full: boolean): string {
 
 .activities {
   margin-top: 12px;
+}
+
+.handlers {
+  margin: 8px 0 14px;
 }
 </style>

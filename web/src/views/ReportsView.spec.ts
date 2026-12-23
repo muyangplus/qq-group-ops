@@ -101,6 +101,20 @@ const REPORT = {
       createdAt: "2026-10-01T00:00:00.000Z",
     },
   ],
+  handlers: {
+    people: [
+      {
+        userId: "openid-mod",
+        user: { kind: "user", officialId: "openid-mod", label: "10001" },
+        joinApproved: 4,
+        joinRejected: 2,
+        joinAverageSeconds: 5_430,
+        appeals: 0,
+        sanctions: 3,
+      },
+    ],
+    robot: { joinApproved: 7, joinRejected: 1 },
+  },
 };
 
 describe("ReportsView", () => {
@@ -119,6 +133,17 @@ describe("ReportsView", () => {
     expect(wrapper.get(".members .stats").text()).toMatch(/进群\s*3\s*离群\s*1\s*其中机器人移出\s*1/u);
     expect(wrapper.get(".members").text()).toContain("+2");
     expect(wrapper.text()).toContain("已满");
+    // 审核员处理：平均用时说到分钟，没处理过的给「—」；机器人的单独一行
+    expect(wrapper.findAll("div.handlers td").map((cell) => cell.text())).toEqual([
+      expect.stringContaining("10001"),
+      "4",
+      "2",
+      expect.stringMatching(/^1 小时 3[01] 分钟$/u),
+      "0",
+      "—",
+      "3",
+    ]);
+    expect(wrapper.text()).toMatch(/机器人按规则自动通过\s*7\s*个申请，拒绝\s*1\s*个/u);
     // 两份导出链接：脱敏 + 含内部群 ID
     const links = wrapper.findAll("a.button").map((link) => link.attributes("href"));
     expect(links).toContain("/api/reports/export.csv?days=7");

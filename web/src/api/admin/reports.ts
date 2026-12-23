@@ -4,6 +4,24 @@ import { query } from "@/api/query";
 
 /** 统计报表与 CSV 导出（口径见 ADR-0059）。 */
 
+/** 一个审核员在这段时间处理了多少（口径见 ADR-0104）。 */
+export interface AdminApiReportHandlerRow {
+  userId: string;
+  user: AdminApiEntityRef;
+  joinApproved: number;
+  joinRejected: number;
+  joinAverageSeconds?: number;
+  appeals: number;
+  appealAverageSeconds?: number;
+  sanctions: number;
+}
+
+export interface AdminApiReportHandlers {
+  people: AdminApiReportHandlerRow[];
+  /** 机器人按规则和黑名单自动处理的申请。 */
+  robot: { joinApproved: number; joinRejected: number };
+}
+
 /** 报表：每天一行（含 0 行，时序连续）。 */
 export interface AdminApiReportDailyPoint {
   /** 本地日期 `YYYY-MM-DD`。 */
@@ -72,6 +90,7 @@ export interface AdminApiReportsView {
   daily: AdminApiReportDailyPoint[];
   totals: AdminApiReportTotals;
   activities: AdminApiReportActivityRow[];
+  handlers: AdminApiReportHandlers;
 }
 
 export const reportsApi = {

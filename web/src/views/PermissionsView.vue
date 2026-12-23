@@ -7,12 +7,14 @@ import {
   type AdminApiPermissionRoleList,
 } from "@/api/admin";
 import EntityLabel from "@/components/EntityLabel.vue";
+import ExpirySelect from "@/components/ExpirySelect.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
+import { expiryTermText, expiryText } from "@/lib/expiry";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -40,6 +42,8 @@ const notice = ref("");
 const groupFilter = ref("");
 const role = ref("group_admin");
 const target = ref("");
+/** 授予多久；`undefined` = 永久。全局超管只能是永久。 */
+const days = ref<number | null | undefined>(undefined);
 /** 待确认的动作（弹窗期间保持，确认后才发请求）。 */
 const pending = ref<{ action: "grant" | "revoke" } | null>(null);
 
@@ -105,7 +109,9 @@ const confirmText = computed(() => {
     return "";
   }
   return action === "grant"
-    ? `授予后，${targetLabel.value} 会获得「${selectedRoleLabel.value}」（${scopeLabel.value}）。`
+    ? `授予后，${targetLabel.value} 会获得「${selectedRoleLabel.value}」（${scopeLabel.value}）${
+        needsGroup.value ? `，${expiryTermText(days.value)}` : ""
+      }。`
     : `撤销后，${targetLabel.value} 会失去「${selectedRoleLabel.value}」（${scopeLabel.value}）。${
         role.value === "super"
           ? "注意：撤销全局超管会立刻失去管理后台的全部权限。"
@@ -124,6 +130,10 @@ function ask(action: "grant" | "revoke"): void {
     error.value = "填上目标用户的 openid 或 QQ号。";
     return;
   }
+  if (action === "grant" && needsGroup.value && days.value === null) {
+    error.value = "期限要填 1 到 3650 之间的整数天。";
+    return;
+  }
   pending.value = { action };
 }
 
@@ -139,6 +149,7 @@ async function confirm(): Promise<void> {
       role: role.value,
       ...(needsGroup.value ? { group: groupFilter.value } : {}),
       userId: target.value.trim(),
+      ...(action === "grant" && needsGroup.value ? { days: days.value ?? undefined } : {}),
     });
     notice.value = result.message;
     target.value = "";
@@ -192,6 +203,7 @@ async function confirm(): Promise<void> {
               </option>
             </select>
           </span>
+          <ExpirySelect v-if="needsGroup" id="perm-days" v-model="days" label="多久" />
           <button type="button" :disabled="saving" @click="ask('grant')">授予</button>
           <button type="button" class="link danger" :disabled="saving" @click="ask('revoke')">
             撤销
@@ -199,7 +211,9 @@ async function confirm(): Promise<void> {
         </div>
         <p class="muted-text">
           <template v-if="!needsGroup">对所有群生效。</template>
-          <template v-else-if="groupFilter">只对群 {{ scopeLabel }} 生效。</template>
+          <template v-else-if="groupFilter">
+            只对群 {{ scopeLabel }} 生效。已经有这个角色的人再授予一次，会改成新的期限。
+          </template>
           <template v-else>群里的角色要先在右上角选一个群。</template>
         </p>
       </section>
@@ -225,6 +239,9 @@ async function confirm(): Promise<void> {
                 <ul v-else class="chips members">
                   <li v-for="member in list.members" :key="member.userId">
                     <EntityLabel avatar :entity="member.user" :fallback="member.userId" />
+                    <span v-if="member.expiresAt" class="muted-text">
+                      {{ expiryText(member.expiresAt) }}
+                    </span>
                   </li>
                 </ul>
               </dd>

@@ -16,6 +16,7 @@ export interface PunishBody {
   seconds?: number;
   scope?: "group" | "global";
   reason?: string;
+  days?: number;
 }
 
 export interface PunishDialogTexts {
@@ -56,7 +57,7 @@ export function punishDialogTexts(target: PunishTarget | null): PunishDialogText
 /** 按动作组请求体；输入不合法时返回要显示的原因（不等服务端回 400）。 */
 export function buildPunishBody(
   target: PunishTarget,
-  input: { note: string; seconds: string },
+  input: { note: string; seconds: string; days?: number | null | undefined },
 ): PunishBody | string {
   const note = input.note.trim();
   switch (target.action) {
@@ -75,7 +76,14 @@ export function buildPunishBody(
     case "kick":
       return {};
     case "blacklist":
-      return { scope: target.scope, ...(note.length > 0 ? { reason: note } : {}) };
+      if (input.days === null) {
+        return "先填拉黑几天。";
+      }
+      return {
+        scope: target.scope,
+        ...(note.length > 0 ? { reason: note } : {}),
+        ...(input.days !== undefined ? { days: input.days } : {}),
+      };
   }
 }
 
