@@ -72,7 +72,7 @@ const theme = ref(themeChoice());
 }
 
 .sample.sky {
-  background: linear-gradient(120deg, #bfe6ff, #dcdcff);
+  background: #dfe4ec;
 }
 
 .sample.sky i {

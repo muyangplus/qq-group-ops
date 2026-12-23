@@ -50,7 +50,7 @@ export const look = ref<Look>(savedLook());
 
 /** 手机浏览器顶栏的颜色，跟页面底色一致。 */
 const BAR_COLORS: Record<Look, Record<"light" | "dark", string>> = {
-  sky: { light: "#dcedff", dark: "#0d1526" },
+  sky: { light: "#f4f5f8", dark: "#14171d" },
   mono: { light: "#ffffff", dark: "#0e0f11" },
 };
 
