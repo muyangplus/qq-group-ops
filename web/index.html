@@ -7,11 +7,50 @@
     <meta name="robots" content="noindex, nofollow" />
     <!-- 明暗两套都有；首屏样式到之前按系统来，深色系统不闪白 -->
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#dcedff" />
+    <meta name="theme-color" content="#f4f5f8" />
+    <!-- 「我是谁」不等脚本下载完就去问，脚本里再问时直接用这一份（地址和请求方式要与 `stores/session.ts` 一致） -->
+    <link rel="preload" href="/auth/me" as="fetch" crossorigin="anonymous" />
     <title>QQ 群管后台</title>
+    <!-- 启动画面：脚本和样式还在下载时先有东西看，应用挂上后整块换掉 -->
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+
+      #boot svg {
+        width: 28px;
+        padding: 12px;
+        border-radius: 16px;
+        background: #416a9b;
+        animation: boot 1.2s ease-in-out infinite alternate;
+      }
+
+      @keyframes boot {
+        to {
+          opacity: 0.45;
+          transform: scale(0.9);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #boot svg {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="boot" role="status" aria-label="加载中">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 10a2 2 0 0 1-2 2H6.8a2 2 0 0 0-1.4.6l-2.2 2.2A.7.7 0 0 1 2 14.3V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+          <path d="M20 9a2 2 0 0 1 2 2v10.3a.7.7 0 0 1-1.2.5l-2.2-2.2a2 2 0 0 0-1.4-.6H10a2 2 0 0 1-2-2v-1" />
+        </svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

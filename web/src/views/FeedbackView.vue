@@ -13,6 +13,7 @@ import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import PersonLink from "@/components/PersonLink.vue";
 import QueueBoard from "@/components/QueueBoard.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
@@ -126,7 +127,7 @@ const headline = (item: AdminApiFeedbackItem): string =>
         :empty-label="session.isSuperAdmin ? '全部群' : undefined"
         @change="load"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
           成员私信机器人发 <code>/举报 QQ号 经过</code> 或 <code>/意见 内容</code>。QQ 号是提交人自己填的，机器人没有核实。
@@ -197,20 +198,20 @@ const headline = (item: AdminApiFeedbackItem): string =>
         <span :class="{ hint: !item.content }">{{ item.content || "内容已按本人要求删除" }}</span>
       </template>
       <template #extra="{ item }">
-        <p class="muted-text">
-          <template v-if="item.target">
+        <div class="muted-text lines">
+          <p v-if="item.target">
             被举报的人：<EntityLabel :entity="item.target" :fallback="item.target.officialId" :details="false" />，<PersonLink
               :user-id="item.target.officialId"
-            >全部记录</PersonLink>。
-          </template>
-          <template v-else-if="item.targetQq">这个 QQ 号没绑定过，查不到他的记录。</template>
-          <template v-if="item.submitter">
-            提交人：<EntityLabel :entity="item.submitter" :fallback="item.submitter.officialId" :details="false" />。
-          </template>
-          <template v-if="item.handler">
-            由 <EntityLabel :entity="item.handler" :fallback="item.handler.officialId" :details="false" /> 处理。
-          </template>
-        </p>
+            >全部记录</PersonLink>
+          </p>
+          <p v-else-if="item.targetQq">这个 QQ 号没绑定过，查不到他的记录。</p>
+          <p v-if="item.submitter">
+            提交人：<EntityLabel :entity="item.submitter" :fallback="item.submitter.officialId" :details="false" />
+          </p>
+          <p v-if="item.handler">
+            由 <EntityLabel :entity="item.handler" :fallback="item.handler.officialId" :details="false" /> 处理
+          </p>
+        </div>
       </template>
       <template #actions="{ item, keys }">
         <template v-if="item.status === 'pending'">
@@ -260,5 +261,10 @@ const headline = (item: AdminApiFeedbackItem): string =>
   justify-content: space-between;
   gap: 12px 24px;
   margin-bottom: 16px;
+}
+
+.lines {
+  display: grid;
+  gap: 2px;
 }
 </style>

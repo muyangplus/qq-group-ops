@@ -13,6 +13,7 @@ import GroupSelect from "@/components/GroupSelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
 import { useScopeStore } from "@/stores/scope";
@@ -161,7 +162,7 @@ async function confirmAction(): Promise<void> {
         :group-ids="manageableGroups"
         @change="switchGroup"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
           新建后点「发到群里」，群里会出现一张带「填写」按钮的卡片，成员点了以后在私信里一题一题回答。

@@ -9,6 +9,7 @@ import {
 import GroupSelect from "@/components/GroupSelect.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
 import { useScopeStore } from "@/stores/scope";
@@ -104,7 +105,7 @@ function openRemove(entry: AdminApiBlacklistEntry): void {
         :group-ids="groupIds"
         @change="load"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>本群名单只管所选的群；全局名单管<b>所有已绑定群</b>。</p>
         <p>

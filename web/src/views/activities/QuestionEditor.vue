@@ -52,7 +52,7 @@ watch(rows, (drafts) => (value.value = toText(drafts)), { deep: true, immediate:
       </label>
       <button
         type="button"
-        class="link"
+        class="link square"
         :aria-label="`删除第 ${index + 1} 题`"
         :disabled="disabled"
         @click="rows.splice(index, 1)"

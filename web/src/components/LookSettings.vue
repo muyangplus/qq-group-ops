@@ -2,12 +2,27 @@
 import { ref } from "vue";
 
 import SegmentTabs from "@/components/SegmentTabs.vue";
-import { look, saveLook, saveTheme, themeChoice, type Look, type ThemeChoice } from "@/lib/theme";
+import { crossfade } from "@/lib/motion";
+import {
+  look,
+  palette,
+  saveLook,
+  savePalette,
+  saveTheme,
+  themeChoice,
+  type Look,
+  type Palette,
+  type ThemeChoice,
+} from "@/lib/theme";
 
-/** 界面外观设置：两种外观随时换，明暗单独选；只记在这台设备上。 */
+/** 界面外观设置：外观、配色、明暗三项各选各的；只记在这台设备上。 */
 const LOOKS: Array<{ value: Look; label: string; hint: string }> = [
   { value: "sky", label: "浅蓝卡片", hint: "一张张卡片排开" },
   { value: "mono", label: "黑白双栏", hint: "左边列表，右边详情" },
+];
+const PALETTES: Array<{ value: Palette; label: string }> = [
+  { value: "calm", label: "素色" },
+  { value: "vivid", label: "鲜艳" },
 ];
 const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: "auto", label: "跟随系统" },
@@ -15,6 +30,7 @@ const THEMES: Array<{ value: ThemeChoice; label: string }> = [
   { value: "dark", label: "深色" },
 ];
 const theme = ref(themeChoice());
+const color = ref(palette.value);
 </script>
 
 <template>
@@ -26,7 +42,7 @@ const theme = ref(themeChoice());
         type="button"
         class="bare look"
         :aria-pressed="look === option.value"
-        @click="saveLook(option.value)"
+        @click="crossfade(() => saveLook(option.value))"
       >
         <span class="sample" :class="option.value" aria-hidden="true">
           <i /><span><i /><i /><i /><i /></span>
@@ -35,7 +51,8 @@ const theme = ref(themeChoice());
         <span class="block text-[12px] text-muted">{{ option.hint }}</span>
       </button>
     </div>
-    <SegmentTabs v-model="theme" label="明暗" :options="THEMES" @change="saveTheme(theme)" />
+    <SegmentTabs v-model="color" label="配色" :options="PALETTES" @change="crossfade(() => savePalette(color))" />
+    <SegmentTabs v-model="theme" label="明暗" :options="THEMES" @change="crossfade(() => saveTheme(theme))" />
   </div>
 </template>
 
@@ -44,6 +61,7 @@ const theme = ref(themeChoice());
   padding: 8px;
   border: 2px solid var(--line);
   border-radius: 14px;
+  transition: border-color 0.15s;
 }
 
 .look[aria-pressed="true"] {
@@ -70,7 +88,7 @@ const theme = ref(themeChoice());
 }
 
 .sample.sky {
-  background: linear-gradient(120deg, #bfe6ff, #dcdcff);
+  background: #dfe4ec;
 }
 
 .sample.sky i {

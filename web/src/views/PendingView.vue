@@ -9,6 +9,7 @@ import PageHead from "@/components/PageHead.vue";
 import PersonLink from "@/components/PersonLink.vue";
 import PersonLine from "@/components/PersonLine.vue";
 import QueueBoard from "@/components/QueueBoard.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
 import { useTask } from "@/composables/useTask";
@@ -193,7 +194,7 @@ async function sync(): Promise<void> {
               : "同步中…"
         }}
       </button>
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>查看需要本群审核员（120），通过或拒绝需要本群群管理员（130）。</p>
         <p>

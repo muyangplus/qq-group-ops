@@ -183,6 +183,7 @@ const result = computed(() => message.value ?? join.value);
   padding: 14px 18px;
   border-radius: min(var(--radius), 16px);
   background: var(--ok-soft);
+  animation: rise 0.2s var(--ease);
 }
 
 .try-result.warn {

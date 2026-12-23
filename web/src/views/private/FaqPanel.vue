@@ -7,7 +7,8 @@ import PageFeedback from "@/components/PageFeedback.vue";
 import PopMenu from "@/components/PopMenu.vue";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
-import { formatDateTime } from "@/lib/format";
+import { formatWhen } from "@/lib/format";
+import { scrollToTop } from "@/lib/motion";
 
 /** 私信常见问答：列表 + 新增 / 修改表单。校验在服务端，错误原因直接显示。 */
 const faqs = ref<AdminApiFaqItem[] | null>(null);
@@ -59,7 +60,7 @@ function startEdit(item: AdminApiFaqItem): void {
   keywords.value = item.keywords.join("、");
   answer.value = item.answer;
   notice.value = "";
-  form.value?.scrollIntoView?.({ block: "start" });
+  scrollToTop(form.value);
 }
 
 async function submit(): Promise<void> {
@@ -107,7 +108,7 @@ async function confirmRemove(): Promise<void> {
 
 <template>
   <section>
-    <h2 class="heading">常见问答</h2>
+    <h2 class="section-title">常见问答</h2>
     <PageFeedback :error="error" :loading="loading" :empty="faqs === null" />
     <p v-if="notice" id="faq-notice" :class="noticeOk ? 'ok' : 'error'" role="status">
       {{ notice }}
@@ -132,7 +133,7 @@ async function confirmRemove(): Promise<void> {
                 </template>
                 <template v-else>没有关键词，要问得一字不差才会回答。</template>
                 {{ entityLabel(item.updatedBy, item.updatedBy.officialId) }}
-                {{ formatDateTime(item.updatedAt) }} 改
+                {{ formatWhen(item.updatedAt) }} 改
               </p>
             </div>
             <div class="actions">
@@ -206,12 +207,6 @@ async function confirmRemove(): Promise<void> {
 </template>
 
 <style scoped>
-.heading {
-  margin: 24px 0 10px;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
 .faq {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;

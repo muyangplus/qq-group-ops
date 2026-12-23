@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHistory, type RouteLocationRaw } from "vue-router";
 
 import { onUnauthorized } from "@/api/client";
 import { useSessionStore } from "@/stores/session";
@@ -14,6 +14,8 @@ import LoginView from "@/views/LoginView.vue";
  */
 export const router = createRouter({
   history: createWebHistory(),
+  // 换页从顶上看起，后退回到原来的位置；同一页只换参数（例如再查一次）不动
+  scrollBehavior: (to, from, saved) => saved ?? (to.path === from.path ? false : { top: 0 }),
   routes: [
     { path: "/", name: "dashboard", meta: { title: "工作台" }, component: () => import("@/views/DashboardView.vue") },
     { path: "/pending", name: "pending", meta: { title: "入群审批" }, component: () => import("@/views/PendingView.vue") },
@@ -49,9 +51,24 @@ export const router = createRouter({
   ],
 });
 
+/**
+ * 提前下载一页的代码：第一次打开时和「我是谁」同时去取，手指按下或鼠标移到导航上时先取好。
+ * 重复调用不会重复下载；失败了不管，真正打开那页时会再试并走下面的 `onError`。
+ */
+export function preloadPage(to: RouteLocationRaw): void {
+  for (const record of router.resolve(to).matched) {
+    const page = record.components?.["default"];
+    // 还没下载的是个返回 Promise 的函数；下载过的已经换成组件本身
+    if (typeof page === "function" && !("setup" in page)) {
+      void Promise.resolve((page as () => unknown)()).catch(() => undefined);
+    }
+  }
+}
+
 router.beforeEach(async (to) => {
   const session = useSessionStore();
   if (!session.loaded) {
+    preloadPage(to);
     await session.load();
   }
   if (session.signedIn || to.name === "login") {

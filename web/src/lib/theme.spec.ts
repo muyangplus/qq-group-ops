@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { applyTheme, look, saveLook, saveTheme, themeChoice } from "@/lib/theme";
+import { applyTheme, look, palette, saveLook, savePalette, saveTheme, themeChoice } from "@/lib/theme";
 
 const current = (): string | undefined => document.documentElement.dataset["theme"];
 
@@ -44,5 +44,30 @@ describe("界面外观", () => {
     expect(document.documentElement.dataset["look"]).toBe("mono");
     expect(current()).toBe("dark");
     expect(localStorage.getItem("look")).toBe("mono");
+  });
+});
+
+describe("界面配色", () => {
+  afterEach(() => {
+    savePalette("calm");
+    saveLook("sky");
+    localStorage.clear();
+  });
+
+  it("默认素色；换成鲜艳后立即生效并记在本机，不影响外观和明暗；换回素色就清掉", () => {
+    saveTheme("dark");
+    saveLook("mono");
+    expect(document.documentElement.dataset["color"]).toBe("calm");
+
+    savePalette("vivid");
+    expect(palette.value).toBe("vivid");
+    expect(document.documentElement.dataset["color"]).toBe("vivid");
+    expect(document.documentElement.dataset["look"]).toBe("mono");
+    expect(current()).toBe("dark");
+    expect(localStorage.getItem("color")).toBe("vivid");
+
+    savePalette("calm");
+    expect(document.documentElement.dataset["color"]).toBe("calm");
+    expect(localStorage.getItem("color")).toBeNull();
   });
 });

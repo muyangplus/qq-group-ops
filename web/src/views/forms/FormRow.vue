@@ -2,7 +2,8 @@
 import { adminApi, type AdminApiFormItem } from "@/api/admin";
 import PopMenu from "@/components/PopMenu.vue";
 import { entityLabel } from "@/lib/entity";
-import { formatDateTime } from "@/lib/format";
+import { formatWhen } from "@/lib/format";
+import QuestionChips from "@/views/activities/QuestionChips.vue";
 
 /** 收集表列表的一行：基本信息、份数和操作；请求由页面发。 */
 defineProps<{ item: AdminApiFormItem; busy: boolean; opened: boolean }>();
@@ -24,9 +25,9 @@ const emit = defineEmits<{
         <span class="badge" :class="{ ok: item.open }">{{ item.open ? "收集中" : "已停止" }}</span>
         <code>{{ item.code }}</code>
       </p>
-      <p class="questions">{{ item.questions }}</p>
+      <QuestionChips class="questions" :questions="item.questions" />
       <p class="muted-text">
-        收到 {{ item.count }} 份，{{ formatDateTime(item.closedAt ?? item.endsAt).slice(0, 16) }}
+        收到 <b class="count-text">{{ item.count }}</b> 份，{{ formatWhen(item.closedAt ?? item.endsAt) }}
         {{ item.closedAt ? "停止" : "截止" }}，{{ entityLabel(item.createdBy, item.createdBy.officialId) }} 新建
       </p>
     </div>
@@ -66,8 +67,12 @@ const emit = defineEmits<{
 }
 
 .questions {
-  margin: 2px 0;
-  overflow-wrap: anywhere;
+  margin: 7px 0;
+}
+
+.count-text {
+  color: var(--ink);
+  font-size: 15px;
 }
 
 @media (max-width: 640px) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 
 import {
   adminApi,
@@ -11,6 +11,7 @@ import {
 } from "@/api/admin";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useTask } from "@/composables/useTask";
 import { look } from "@/lib/theme";
 import { appealScopes, useQueueStore } from "@/stores/queue";
@@ -118,49 +119,62 @@ function load(): void {
   }
 }
 
-onMounted(() => {
-  if (canReview.value) {
-    load();
-  }
-});
+// 不等整页画完再去取：请求和第一次渲染同时进行
+if (canReview.value) {
+  load();
+}
 
 /** 标题就是结论：有几件事等着；还没数出来时先不下结论。 */
 const headline = computed((): string => {
   if (!canReview.value || joins.value === null || appeals.value === null) {
     return "";
   }
-  const total = queue.joins + queue.appeals;
+  const total = queue.joins + queue.appeals + queue.feedback;
   return total > 0 ? `${total} 件事等你处理` : "现在没有等你处理的事";
 });
 const overdue = computed(() => (appeals.value ?? []).filter((item) => item.overdue).length);
 const summary = computed(() =>
-  overdue.value > 0 ? `先看申诉：有 ${overdue.value} 条已经超时，会转给别的审核员。` : "",
+  [
+    overdue.value > 0 ? `先看申诉：有 ${overdue.value} 条已经超时，会转给别的审核员。` : "",
+    queue.feedback > 0 ? `另有 ${queue.feedback} 条举报和意见。` : "",
+  ].join(""),
 );
 
 const kpis = computed((): Kpi[] => [
   {
     icon: "newcomer",
     label: "待审批申请",
+    to: "pending",
     value: joins.value === null ? null : queue.joins,
-    colors: ["#3f9cf5", "#0f62d6"],
+    tone: "tone-0",
   },
   {
     icon: "appeal",
     label: "待复核申诉",
+    to: "appeals",
     value: appeals.value === null ? null : queue.appeals,
-    colors: ["#ef7f57", "#c94a22"],
+    tone: "tone-1",
+  },
+  {
+    icon: "feedback",
+    label: "举报意见",
+    to: "feedback",
+    value: queue.feedback,
+    tone: "tone-5",
   },
   {
     icon: "enrolling",
     label: "报名中的活动",
+    to: "activities",
     value: openActivities.value,
-    colors: ["#9676f0", "#6a42d8"],
+    tone: "tone-2",
   },
   {
     icon: "done",
     label: "近 7 天处理",
+    to: "reports",
     value: week.value?.reduce((sum, day) => sum + day.events, 0) ?? null,
-    colors: ["#22a78c", "#0b7a64"],
+    tone: "tone-3",
   },
 ]);
 
@@ -191,9 +205,7 @@ const platform = computed(() => ({
 <template>
   <section>
     <PageHead :title="look === 'sky' && headline ? headline : '工作台'" :sub="look === 'sky' ? summary : ''">
-      <button v-if="canReview" type="button" class="link" :disabled="joinsTask.pending.value" @click="load">
-        刷新
-      </button>
+      <RefreshButton v-if="canReview" :busy="joinsTask.pending.value" @click="load" />
     </PageHead>
     <header v-if="look === 'mono' && headline" class="mb-6">
       <h2 class="text-[28px] font-bold leading-tight tracking-tight">{{ headline }}</h2>

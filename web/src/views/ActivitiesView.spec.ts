@@ -328,7 +328,7 @@ describe("ActivitiesView", () => {
     });
     const wrapper = await mountView();
     await wrapper.get("#activity-field-ACT001").setValue("questions");
-    expect(wrapper.text()).toContain("报名时要填：组别=A组/B组");
+    expect(wrapper.text()).toContain("报名时要填：组别A组 / B组");
     await wrapper.findAll("button").find((button) => button.text() === "加一道题")!.trigger("click");
     await wrapper.get('[aria-label="第 2 题"]').setValue("备注");
     await wrapper.findAll('input[type="checkbox"]').at(-1)!.setValue(true);
