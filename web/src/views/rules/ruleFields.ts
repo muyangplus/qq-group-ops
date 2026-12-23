@@ -252,13 +252,19 @@ export function ruleField(field: string): RuleFieldDef | undefined {
   return FIELDS.get(field);
 }
 
+/** 不在表单里、各有各的界面的字段。 */
+const LABELS_ELSEWHERE: Readonly<Record<string, string>> = {
+  keywords: "关键词",
+  schedules: "时段规则",
+};
+
 export function ruleLabel(field: string): string {
-  return field === "keywords" ? "关键词" : (FIELDS.get(field)?.label ?? field);
+  return LABELS_ELSEWHERE[field] ?? FIELDS.get(field)?.label ?? field;
 }
 
 /** 页面没有对应控件的字段（后端新加的）：只读列出来。 */
 export function isKnownRule(field: string): boolean {
-  return field === "groupId" || field === "keywords" || FIELDS.has(field);
+  return field === "groupId" || field in LABELS_ELSEWHERE || FIELDS.has(field);
 }
 
 /** 字段值 → 控件里的文本；各控件都用字符串存草稿，比较「改没改」才简单。 */

@@ -19,6 +19,10 @@ export interface AdminApiActivityItem {
   boundGroups: AdminApiEntityRef[];
   /** 报名截止时间（ISO）；没设就不带。 */
   closeAt?: string | undefined;
+  /** 活动开始时间（ISO）；没填就不带。 */
+  startAt?: string | undefined;
+  /** 开始前多少分钟私信已报名的人；不提醒就不带。 */
+  remindBeforeMinutes?: number | undefined;
   /** 报名附加问题（写法同 `/activity set questions`）；没有就不带。 */
   questions?: string | undefined;
   /** 开放报名并发卡片时，是否还要在群里 @全体成员（受总开关和每天 1 次限制）。 */
@@ -55,6 +59,15 @@ export interface AdminApiActivityBindResult {
   /** 变更之后仍然绑定的群（界面直接替换）。 */
   boundGroups: AdminApiEntityRef[];
   message: string;
+}
+
+/** 活动分享链接：对方打开后加机器人为好友，随后收到活动卡。 */
+export interface AdminApiActivityShareResult {
+  code: string;
+  title: string;
+  /** 活动现在的状态；没开放报名时，扫码的人收到的是说明而不是活动卡。 */
+  status: string;
+  url: string;
 }
 
 /** 活动字段修改的结果（P2 写）：带回「改哪个字段、旧值 → 新值」的人话摘要。 */
@@ -99,6 +112,17 @@ export interface AdminApiActivitiesWriters {
     title: string;
     actorId: string;
   }): Promise<AdminApiActivityBindResult>;
+  /** 复制成新草稿（归属群 130）：不带报名、候补和时间；`title` 不传就沿用。 */
+  copyActivity(input: {
+    code: string;
+    title?: string | undefined;
+    actorId: string;
+  }): Promise<AdminApiActivityBindResult>;
+  /** 向 QQ 要一条分享链接（归属群 130）；二维码由网页画。 */
+  shareActivity(input: {
+    code: string;
+    actorId: string;
+  }): Promise<AdminApiActivityShareResult>;
   /**
    * 改活动字段（本群 130）：`field` / `value` 的写法与 `/activity set <短码> <字段> <值>`
    * **完全一致**（同一套解析），所以「名额调小到满员要广播」「改完私信已报名 / 候补者」

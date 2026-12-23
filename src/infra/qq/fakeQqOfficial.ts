@@ -161,6 +161,10 @@ export class FakeQQOfficialAPI implements QQOfficialAPI {
     this.interactionResponses.push([interactionId, code]);
   }
 
+  public async createShareLink(callbackData: string): Promise<string> {
+    return `https://qun.qq.com/fake-share?data=${encodeURIComponent(callbackData)}`;
+  }
+
   public async getPrivateMenu(): Promise<PrivateMenuItem[]> {
     return structuredClone(this.privateMenu);
   }

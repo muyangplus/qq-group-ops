@@ -109,6 +109,29 @@ export function registerActivityRoutes(
     return { ok: true, ...result };
   });
 
+  /** 复制成新草稿：`{ title? }`。 */
+  app.post("/api/activities/:code/copy", async (request) => {
+    const writers = ctx.writers();
+    const { code } = paramsOf<"code">(request);
+    const result = await writers.copyActivity({
+      code: code.trim(),
+      title: textOf(bodyOf(request).title),
+      actorId: ctx.actorOf(request),
+    });
+    return { ok: true, ...result };
+  });
+
+  /** 生成分享链接（会请求 QQ）。 */
+  app.post("/api/activities/:code/share", async (request) => {
+    const writers = ctx.writers();
+    const { code } = paramsOf<"code">(request);
+    const result = await writers.shareActivity({
+      code: code.trim(),
+      actorId: ctx.actorOf(request),
+    });
+    return { ok: true, ...result };
+  });
+
   /** 状态：`open | close | cancel`；`open` 可带 `{ sendCards: true }`，同时往发布群发卡片；`cancel` 可带 `{ notify: true }`，私信报名的人。 */
   app.post("/api/activities/:code/:action", async (request) => {
     const writers = ctx.writers();

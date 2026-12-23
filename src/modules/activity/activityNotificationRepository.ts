@@ -17,7 +17,9 @@ export type ActivityNotificationKind =
   /** 满员广播（群消息）：`user_id` 写 `group:<群ID>` 伪接收者，每个群只发一次。 */
   | "full"
   /** 定时提醒广播（群消息）：同样的伪接收者与去重语义。 */
-  | "remind";
+  | "remind"
+  /** 活动开始前私信已报名的人。 */
+  | "starting";
 
 export interface ActivityNotification {
   activityId: string;
@@ -110,7 +112,8 @@ function toKind(value: string): ActivityNotificationKind {
     value === "cancelled" ||
     value === "promoted" ||
     value === "full" ||
-    value === "remind"
+    value === "remind" ||
+    value === "starting"
     ? value
     : "changed";
 }

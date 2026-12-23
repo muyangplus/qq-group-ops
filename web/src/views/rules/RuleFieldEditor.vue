@@ -257,8 +257,8 @@ async function confirmReset(): Promise<void> {
     <p v-if="resetTarget">
       {{ page.groupName }}的「{{ resetTarget.label }}」会改回{{
         page.isGlobal ? "内置默认值" : "全局默认"
-      }}。现在的值 <b>{{ describeRuleText(resetTarget, baseText(resetTarget)) }}</b>
-      不会留底，要用回来只能重新填。
+      }}。现在的值是
+      <b>{{ describeRuleText(resetTarget, baseText(resetTarget)) }}</b>，想用回来可以在「改动记录」里改回。
     </p>
   </ModalDialog>
 </template>

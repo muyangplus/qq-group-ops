@@ -157,6 +157,48 @@ export class ActivityService {
     return this.store.get(activityId);
   }
 
+  /**
+   * 复制成一个新草稿：带走内容、限制、附加问题、绑定群和各项开关。
+   *
+   * 时间（开始、截止、群提醒）属于上一次，不带；报名、候补和答案也不带。
+   */
+  public copyActivity(
+    sourceId: string,
+    input: { createdBy: string; title?: string | undefined },
+  ): Activity {
+    const source = this.store.get(sourceId);
+    const groups = this.listBoundGroups(sourceId);
+    const { activityId } = this.createActivity({
+      groupId: source.groupId,
+      groupNumber: source.groupNumber,
+      title: input.title ?? source.title,
+      createdBy: input.createdBy,
+      description: source.description,
+      links: source.links.map((link) => ({ ...link })),
+      ...(source.capacity !== undefined ? { capacity: source.capacity } : {}),
+      allowColleges: source.allowColleges,
+      denyColleges: source.denyColleges,
+      allowYears: source.allowYears,
+      denyYears: source.denyYears,
+      mentionAll: source.mentionAll,
+      notifyCreator: source.notifyCreator,
+      waitlistPromotion: source.waitlistPromotion,
+    });
+    for (const groupId of groups) {
+      this.bindGroup(activityId, groupId);
+    }
+    // 新建时会自动绑定归属群；原活动解绑过它的，副本也不发到那里
+    if (!groups.includes(source.groupId)) {
+      this.unbindGroup(activityId, source.groupId);
+    }
+    return this.updateActivity(activityId, {
+      ...(source.questions ? { questions: source.questions } : {}),
+      ...(source.remindBeforeMinutes !== undefined
+        ? { remindBeforeMinutes: source.remindBeforeMinutes }
+        : {}),
+    });
+  }
+
   private nextCode(): string {
     for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
       const code = this.generateCode();
@@ -204,6 +246,14 @@ export class ActivityService {
   /** 设了定时提醒（`remindAt`）的活动；供 `ActivityReminderService` 轮询（C3）。 */
   public listActivitiesWithReminder(): Activity[] {
     return this.store.filter((activity) => activity.remindAt !== undefined);
+  }
+
+  /** 填了开始时间、又开了「开始前提醒」的活动；供 `ActivityStartReminderService` 轮询。 */
+  public listActivitiesWithStartReminder(): Activity[] {
+    return this.store.filter(
+      (activity) =>
+        activity.startAt !== undefined && activity.remindBeforeMinutes !== undefined,
+    );
   }
 
   // ------------------------------------------------- 修改与状态

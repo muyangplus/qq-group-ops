@@ -21,9 +21,19 @@ import {
 } from "./groupConfigCore.js";
 import { normalizeAllowedHost } from "./linkHosts.js";
 import {
+  describeScheduleTime,
+  isClockTime,
+  isScheduleField,
+  type RuleSchedule,
+  SCHEDULE_MAX_COUNT,
+  type ScheduledRules,
+  schedulesOverlap,
+} from "./ruleSchedules.js";
+import {
   GROUP_RULES_MAX_LENGTH,
   RULE_LIST_MAX_COUNT,
   RULE_REGEX_MAX_LENGTH,
+  ruleFieldLabel,
 } from "./ruleFields.js";
 
 /** `/rules set <字段> <值>` 的取值解析（指令层与管理 API 共用）。 */
@@ -232,6 +242,10 @@ const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
         ["userwhitelist", "whitelist", "白名单", "用户白名单"],
         list("userWhitelist"),
       ],
+      [
+        ["schedules", "时段规则"],
+        (input) => ({ schedules: input.cleared ? [] : parseSchedules(input) }),
+      ],
     ] satisfies Array<[string[], SettingParser]>
   ).flatMap(([aliases, parser]) =>
     aliases.map((alias): [string, SettingParser] => [alias, parser]),
@@ -251,6 +265,65 @@ export function parseRuleSetting(
   }
   const cleared = CLEAR_WORDS.has(value.toLowerCase());
   return { groupId, ...parser({ groupId, field, value, cleared, configStore }) };
+}
+
+/**
+ * 时段规则：后台提交的 JSON，`[{ start, end, days, set: { 字段: 值 } }]`。
+ *
+ * `set` 里每一项的写法和单独设置这个字段时一样，走同一套校验。
+ */
+function parseSchedules({ groupId, value, configStore }: SettingInput): RuleSchedule[] {
+  let items: unknown;
+  try {
+    items = JSON.parse(value);
+  } catch {
+    throw new Error("时段规则请在管理后台的「群规则 → 分时段」里设置；这里只能用 clear 清空");
+  }
+  if (!Array.isArray(items) || items.length > SCHEDULE_MAX_COUNT) {
+    throw new Error(`时段最多 ${SCHEDULE_MAX_COUNT} 个`);
+  }
+  const schedules = items.map((item: unknown, index): RuleSchedule => {
+    const { start, end, days, set } = (item ?? {}) as Record<string, unknown>;
+    const name = `第 ${index + 1} 个时段`;
+    if (!isClockTime(start) || !isClockTime(end)) {
+      throw new Error(`${name}的时间要写成 23:00 这样`);
+    }
+    if (
+      !Array.isArray(days) ||
+      !days.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)
+    ) {
+      throw new Error(`${name}的星期不对`);
+    }
+    const entries = typeof set === "object" && set !== null ? Object.entries(set) : [];
+    if (entries.length === 0) {
+      throw new Error(`${name}还没有选要换的规则`);
+    }
+    const rules: ScheduledRules = {};
+    for (const [field, text] of entries) {
+      if (!isScheduleField(field) || typeof text !== "string") {
+        throw new Error(`${name}里的「${ruleFieldLabel(field)}」不能按时段换`);
+      }
+      const { groupId: _, ...patch } = parseRuleSetting(groupId, field, text, configStore);
+      Object.assign(rules, patch);
+    }
+    return {
+      start,
+      end,
+      days: [...new Set(days as number[])].sort(),
+      set: rules,
+    };
+  });
+  for (const [index, schedule] of schedules.entries()) {
+    const clash = schedules
+      .slice(index + 1)
+      .find((other) => schedulesOverlap(schedule, other));
+    if (clash) {
+      throw new Error(
+        `「${describeScheduleTime(schedule)}」和「${describeScheduleTime(clash)}」有重叠，同一时间只能用一套`,
+      );
+    }
+  }
+  return schedules;
 }
 
 /** 原始消息保留天数：`-1` = 永久保留，`0` = 不保存，其余必须是非负整数。 */

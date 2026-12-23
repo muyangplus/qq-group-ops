@@ -14,6 +14,7 @@ import {
   runningVersionOf,
 } from "../kernel/buildInfo.js";
 import { HealthRegistry } from "../kernel/health.js";
+import { createActivityShareLink } from "../modules/activity/activityShare.js";
 import { applyActivitySetting } from "../modules/activity/activityCommands.js";
 import {
   announceActivityFromAdmin,
@@ -51,6 +52,8 @@ export function createAdminApi(
     joinRules,
     memberChanges,
     configStore,
+    ruleHistory,
+    messageGuard,
     identityMap,
     publicProfiles,
     shortCodes,
@@ -98,6 +101,8 @@ export function createAdminApi(
         memberChanges,
         joinApproval,
         configStore,
+        ruleHistory,
+        messageGuard,
         activity,
         activityExport,
         // P2 写：改活动字段复用指令层 `/activity set` 的解析与连带效果（满员广播 / 变更私信）。
@@ -118,6 +123,7 @@ export function createAdminApi(
           announceActivityFromAdmin(late.commandContext(), activityId, operatorId),
         notifyActivityCancelled: (activityId) =>
           notifyCancelledFromAdmin(late.commandContext(), activityId),
+        createActivityShareLink: (target) => createActivityShareLink(api, target),
         adminTokens: repositories.adminTokens,
         notificationSubscriptions: repositories.notificationSubscriptions,
         groupSettings: repositories.groupSettings,

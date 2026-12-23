@@ -162,6 +162,7 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   welcomeMessage: "欢迎语",
   welcomeButtons: "欢迎卡按钮",
   groupRulesText: "群规内容",
+  schedules: "时段规则",
 };
 
 /** 覆盖率总览里的短名（一行要塞多个字段）。 */

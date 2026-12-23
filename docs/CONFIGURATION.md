@@ -166,6 +166,7 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `short_codes` | 随机短码 → 内部 id |
 | `permission_grants` | 全局超管 / 本群超管 / 群管理员 / 审核员授权 |
 | `group_configs`、`group_keywords`、`group_settings` | 群规则与全局规则，见下；`group_settings` 还存各群的定时发言任务 |
+| `rule_changes` | 规则改动记录：谁、什么时候、每个字段改动前后的值 |
 | `group_message_modes` | 各群的「全量消息模式」 |
 | `join_requests` | 入群申请与审批结果 |
 | `punishment_records`、`appeal_records` | 处罚记录、申诉 |
@@ -194,6 +195,7 @@ pnpm db:up     # docker compose --profile postgres up -d db
 - 关键词、警告文案、开关、禁言时长在 `group_configs` + `group_keywords`；其余字段在 `group_settings` 键值表，新增字段不用改表结构；
 - 全局规则用 `group_id = __default__` 存在同样的表里，**只存显式设置过的字段**（ADR-0072）；
 - 生效值按字段合并：群里设过的 > 全局规则 > 内置默认。「恢复继承」就是删掉对应字段的覆盖；
+- 时段规则（字段 `schedules`）只在判断时临时换掉生效值，不改写上面这些；群里单独设置过的项不受全局时段影响；
 - 开发时新增规则字段，必须登记到 `src/modules/rules/groupConfig.ts` 的可持久化字段里，漏了 `test/groupConfig.test.ts` 会失败。
 
 ### 两种数据库的取舍

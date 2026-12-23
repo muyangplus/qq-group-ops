@@ -411,10 +411,9 @@ export function evaluateConfiguredJoinRules(
   config: EffectiveGroupConfig,
   answer: string,
   opinionEnabled = true,
-  mode: JoinDecisionMode = config.joinDecision,
 ): JoinEvaluation {
   return evaluator.evaluate(answer, {
-    mode,
+    mode: config.joinDecision,
     requireClass: config.joinRequireClass,
     requireName: config.joinRequireName,
     requireListed: config.joinRequireListed,

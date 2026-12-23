@@ -1,5 +1,6 @@
 import { ActivityStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
+import { utcNow } from "../../kernel/models.js";
 import {
   parseStoredQuestions,
   type ActivityAnswer,
@@ -67,6 +68,12 @@ export interface Activity {
   closeAt?: Date;
   /** 定时提醒时间：到点后由 `ActivityReminderService` 在所有绑定群广播一次报名提醒。 */
   remindAt?: Date;
+  /** 活动开始时间；缺省 = 没填。 */
+  startAt?: Date;
+  /** `startAt` 最近一次改动的时间：改过时间后，之前发过的开始提醒不算数，要按新时间再发。 */
+  startAtSetAt?: Date;
+  /** 开始前多少分钟私信已报名的人；缺省 = 不提醒。 */
+  remindBeforeMinutes?: number;
   /** 报名时要填的附加问题；缺省 = 没有。 */
   questions?: readonly ActivityQuestion[];
   createdAt: Date;
@@ -125,6 +132,8 @@ export interface UpdateActivityInput {
   waitlistPromotion?: WaitlistPromotionMode;
   closeAt?: Date | undefined;
   remindAt?: Date | undefined;
+  startAt?: Date | undefined;
+  remindBeforeMinutes?: number | undefined;
   questions?: readonly ActivityQuestion[] | undefined;
 }
 
@@ -190,6 +199,7 @@ export function cloneActivity(activity: Activity): Activity {
     denyYears: [...activity.denyYears],
     ...(activity.closeAt !== undefined ? { closeAt: new Date(activity.closeAt) } : {}),
     ...(activity.remindAt !== undefined ? { remindAt: new Date(activity.remindAt) } : {}),
+    ...(activity.startAt !== undefined ? { startAt: new Date(activity.startAt) } : {}),
   };
 }
 
@@ -206,6 +216,9 @@ export const ACTIVITY_SETTING_KEYS = {
   waitlistPromotion: "waitlistPromotion",
   heldSlots: "heldSlots",
   remindAt: "remindAt",
+  startAt: "startAt",
+  startAtSetAt: "startAtSetAt",
+  remindBeforeMinutes: "remindBeforeMinutes",
   questions: "questions",
 } as const;
 
@@ -219,6 +232,12 @@ export function applySettings(activity: Activity, bucket: ReadonlyMap<string, st
   const remindAt = bucket.get(ACTIVITY_SETTING_KEYS.remindAt);
   const questions = parseStoredQuestions(bucket.get(ACTIVITY_SETTING_KEYS.questions) ?? "");
   const parsedCloseAt = closeAt ? new Date(closeAt) : undefined;
+  const startAt = storedDate(bucket.get(ACTIVITY_SETTING_KEYS.startAt));
+  const startAtSetAt = storedDate(bucket.get(ACTIVITY_SETTING_KEYS.startAtSetAt));
+  const remindBefore = Number.parseInt(
+    bucket.get(ACTIVITY_SETTING_KEYS.remindBeforeMinutes) ?? "",
+    10,
+  );
   const parsedRemindAt = remindAt ? new Date(remindAt) : undefined;
   return {
     ...activity,
@@ -240,8 +259,16 @@ export function applySettings(activity: Activity, bucket: ReadonlyMap<string, st
       : activity.remindAt !== undefined
         ? { remindAt: activity.remindAt }
         : {}),
+    ...(startAt !== undefined ? { startAt } : {}),
+    ...(startAtSetAt !== undefined ? { startAtSetAt } : {}),
+    ...(remindBefore > 0 ? { remindBeforeMinutes: remindBefore } : {}),
     ...(questions.length > 0 ? { questions } : {}),
   };
+}
+
+function storedDate(raw: string | undefined): Date | undefined {
+  const date = raw ? new Date(raw) : undefined;
+  return date && !Number.isNaN(date.getTime()) ? date : undefined;
 }
 
 /**
@@ -260,6 +287,12 @@ export function settingEntries(
       activity.heldSlots > 0 ? String(activity.heldSlots) : undefined,
     ],
     [ACTIVITY_SETTING_KEYS.remindAt, activity.remindAt?.toISOString()],
+    [ACTIVITY_SETTING_KEYS.startAt, activity.startAt?.toISOString()],
+    [ACTIVITY_SETTING_KEYS.startAtSetAt, activity.startAtSetAt?.toISOString()],
+    [
+      ACTIVITY_SETTING_KEYS.remindBeforeMinutes,
+      activity.remindBeforeMinutes?.toString(),
+    ],
     [
       ACTIVITY_SETTING_KEYS.questions,
       activity.questions?.length ? JSON.stringify(activity.questions) : undefined,
@@ -335,13 +368,30 @@ export function applyPatch(activity: Activity, patch: UpdateActivityInput): Acti
   if ("remindAt" in patch) {
     assignOrClear(next, "remindAt", patch.remindAt);
   }
+  if ("startAt" in patch) {
+    if (patch.startAt?.getTime() !== next.startAt?.getTime()) {
+      next.startAtSetAt = utcNow();
+    }
+    assignOrClear(next, "startAt", patch.startAt);
+  }
+  if ("remindBeforeMinutes" in patch) {
+    assignOrClear(next, "remindBeforeMinutes", patch.remindBeforeMinutes);
+  }
   if ("questions" in patch) {
     assignOrClear(next, "questions", patch.questions);
   }
   return next;
 }
 
-function assignOrClear<K extends "capacity" | "closeAt" | "remindAt" | "questions">(
+type ClearableField =
+  | "capacity"
+  | "closeAt"
+  | "remindAt"
+  | "startAt"
+  | "remindBeforeMinutes"
+  | "questions";
+
+function assignOrClear<K extends ClearableField>(
   activity: Activity,
   key: K,
   value: Activity[K] | undefined,

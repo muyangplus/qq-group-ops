@@ -6,6 +6,7 @@ import { buildAdminApiServer } from "../src/adminApi/server.js";
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { ActivityService } from "../src/modules/activity/activity.js";
 import { ActivityExportService } from "../src/modules/activity/activityExport.js";
+import { JoinDecisionMode } from "../src/kernel/enums.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import { JoinApprovalService } from "../src/modules/join/joinApproval.js";
 import { JoinAuditService } from "../src/modules/join/joinAudit.js";
@@ -50,7 +51,7 @@ function harness() {
     }),
     mode: "fake",
   });
-  return { backend, auditLog, joinAudit };
+  return { backend, auditLog, joinAudit, configStore };
 }
 
 const imported = { groupId: "g1", entries: ENTRIES, keepDays: 30, actorId: "admin" };
@@ -179,5 +180,19 @@ describe("入群名单：HTTP", () => {
     ]) {
       expect((await admin("PUT", "/api/join/list", body)).statusCode).toBe(400);
     }
+  });
+
+  it("试一试按名单判断，并写明核对结果", async () => {
+    const { backend, configStore } = harness();
+    configStore.setOverride("g1", {
+      joinDecision: JoinDecisionMode.ApproveOnMatch,
+      joinRequireListed: true,
+    });
+    await backend.replaceJoinList({ ...imported, entries: [{ name: "张三" }] });
+    const tryJoin = (text: string) => backend.tryRuleJoin!({ groupId: "g1", text });
+    expect((await tryJoin("姓名：张三 班级：材化2211")).action).toBe("approve");
+    const other = await tryJoin("姓名：王五 班级：材化2211");
+    expect(other.action).toBe("manual");
+    expect(other.reasons.join("")).toContain("本群名单里没有这个姓名");
   });
 });

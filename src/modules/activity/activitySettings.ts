@@ -17,9 +17,12 @@ import {
 import { formatQuestions, parseQuestions } from "./activitySignupForm.js";
 import {
   ACTIVITY_SET_USAGE,
+  formatLead,
   parseCloseAt,
+  parseLeadMinutes,
   parseLink,
   parseLinks,
+  parseStartAt,
   parseYearList,
 } from "./activityFormat.js";
 
@@ -43,6 +46,7 @@ export type ActivitySettingFieldKind =
   | "list"
   | "years"
   | "mode"
+  | "lead"
   | "questions";
 
 export interface ActivitySettingField {
@@ -111,6 +115,24 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     clearable: true,
     hint: "MM-DD HH:mm 或 YYYY-MM-DD HH:mm；clear = 取消截止",
     notifiesParticipants: true,
+  },
+  {
+    field: "startAt",
+    label: "开始时间",
+    kind: "datetime",
+    aliases: ["startat", "开始", "开始时间"],
+    clearable: true,
+    hint: "活动什么时候开始，MM-DD HH:mm 或 YYYY-MM-DD HH:mm；clear = 不写",
+    notifiesParticipants: true,
+  },
+  {
+    field: "remindBefore",
+    label: "开始前私信提醒",
+    kind: "lead",
+    aliases: ["remindbefore", "提前提醒", "开始前提醒"],
+    clearable: true,
+    hint: "提前多久私信已报名的人，例如 30分钟、2小时、1天；clear = 不提醒",
+    notifiesParticipants: false,
   },
   {
     field: "link",
@@ -343,6 +365,24 @@ export function resolveActivitySetting(
         return finish({
           remindAt: cleared ? undefined : parseCloseAt(value, target.label),
         });
+      case "startAt":
+        return finish({ startAt: cleared ? undefined : parseStartAt(value) });
+      case "remindBefore": {
+        const minutes = cleared ? undefined : parseLeadMinutes(value);
+        return finish(
+          { remindBeforeMinutes: minutes },
+          {
+            successText:
+              minutes === undefined
+                ? "**结果**：开始前不私信提醒。"
+                : `**结果**：开始前 ${formatLead(minutes)}私信已报名的人。${
+                    activity.startAt === undefined
+                      ? "还没填开始时间，填了才会提醒。"
+                      : ""
+                  }`,
+          },
+        );
+      }
       case "questions":
         return finish({ questions: cleared ? undefined : parseQuestions(value) });
       case "waitlistPromotion":
@@ -496,6 +536,14 @@ export function describeActivitySetting(
       return activity.remindAt === undefined
         ? "（未设置）"
         : formatDateTime(activity.remindAt);
+    case "startAt":
+      return activity.startAt === undefined
+        ? "（未设置）"
+        : formatDateTime(activity.startAt);
+    case "remindBefore":
+      return activity.remindBeforeMinutes === undefined
+        ? "不提醒"
+        : `提前 ${formatLead(activity.remindBeforeMinutes)}`;
     case "questions":
       return formatQuestions(activity.questions ?? []) || "（无）";
     case "link":

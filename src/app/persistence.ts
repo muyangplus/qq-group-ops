@@ -74,6 +74,10 @@ import {
   type MemberChangeRepository,
 } from "../modules/join/memberChangeRepository.js";
 import {
+  type RuleChangeRepository,
+  SqlRuleChangeRepository,
+} from "../modules/rules/ruleChangeRepository.js";
+import {
   SqlPrivacyRepository,
   type PrivacyRepository,
 } from "../modules/privacy/privacyRepository.js";
@@ -285,6 +289,7 @@ export interface RepositorySet {
   joinLists: JoinListRepository;
   /** 群成员进出记录。 */
   memberChanges: MemberChangeRepository;
+  ruleChanges: RuleChangeRepository;
   /** 群投票与选票。 */
   polls: PollRepository;
   /** 个人数据匿名化 / 导出（D7）：按表改写，不是普通仓储。 */
@@ -325,6 +330,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     menuDeliveries: new SqlMenuDeliveryRepository(db),
     joinLists: new SqlJoinListRepository(db),
     memberChanges: new SqlMemberChangeRepository(db),
+    ruleChanges: new SqlRuleChangeRepository(db),
     polls: new SqlPollRepository(db),
     privacy: new SqlPrivacyRepository(db),
     adminTokens: new SqlAdminTokenRepository(db),

@@ -13,6 +13,7 @@ export function createHealthRegistry(
     joinAudit,
     joinLists,
     memberChanges,
+    ruleHistory,
     configStore,
     groupMessageMode,
     identityMap,
@@ -52,7 +53,13 @@ export function createHealthRegistry(
         await joinLists.load();
       },
     },
-    { key: "config", load: () => configStore.load() },
+    {
+      key: "config",
+      load: async () => {
+        await configStore.load();
+        await ruleHistory.load();
+      },
+    },
     {
       key: "notify",
       load: async () => {

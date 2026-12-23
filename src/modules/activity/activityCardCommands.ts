@@ -16,7 +16,7 @@ import {
   code as codeOf,
   type ActivityCardInput,
 } from "./activityCards.js";
-import { paginate, pagingButtons } from "./activityCardsCore.js";
+import { formatMonthDayTime, paginate, pagingButtons } from "./activityCardsCore.js";
 import {
   activityDeniedCard,
   cardResult,
@@ -230,6 +230,7 @@ export function activityInfoCard(
         `**报名**：${registered}${capacity ? ` / ${capacity}` : ""}${
           heldSlots > 0 ? `（待释放 ${heldSlots}）` : ""
         }`,
+        ...(activity.startAt ? [`**开始**：${formatMonthDayTime(activity.startAt)}`] : []),
         `**候补**：${ctx.activity.listWaitlist(activityId).length}`,
         `**你的状态**：${viewerStatus(ctx, activityId, userId)}`,
         ...(activity.description ? ["", escapeCardText(activity.description)] : []),
