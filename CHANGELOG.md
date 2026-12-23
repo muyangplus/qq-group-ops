@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.3.0] - 2026-12-23
+
 ### 新增
 
 - **活动开始前提醒**（ADR-0098，默认不提醒）：活动可以填开始时间和提前多久提醒，到时私信已报名的人，发完把结果私信给发起人。
@@ -1974,7 +1978,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.0.0...v1.1.0
