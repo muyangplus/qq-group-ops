@@ -82,6 +82,7 @@ export function createAdminApi(
     config: adminApiConfig,
     permissions,
     tokenTtlMs: () => adminApiHotConfig().tokenTtlMs,
+    groupLogin: () => adminApiHotConfig().groupLogin,
   });
   /**
    * 管理 API 的读 + 写后端（E1-d）：接的是**本进程**的服务图，不是另一套仓储连接。

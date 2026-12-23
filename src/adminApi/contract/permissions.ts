@@ -4,6 +4,8 @@ import type { AdminApiEntityRef } from "../entityRef.js";
 export interface AdminApiPermissionMember {
   userId: string;
   user: AdminApiEntityRef;
+  /** 到期自动撤销的时间；永久时不带。 */
+  expiresAt?: string | undefined;
 }
 
 /** 一个角色在某个范围内的成员（全局超管没有群）。 */
@@ -66,5 +68,7 @@ export interface AdminApiPermissionsWriters {
     group?: string | undefined;
     userId: string;
     actorId: string;
+    /** 授予几天；不传 = 永久。只用于群内角色。 */
+    days?: number | undefined;
   }): Promise<AdminApiPermissionChangeResult>;
 }

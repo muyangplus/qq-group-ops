@@ -1,4 +1,4 @@
-import { PlatformLevel } from "../kernel/enums.js";
+import { PermissionLevel, PlatformLevel } from "../kernel/enums.js";
 import type { AdminTokenRepository } from "./adminTokenRepository.js";
 import type { PermissionService } from "../modules/permissions/permissions.js";
 import { adminLoginUrl, type AdminApiConfig } from "./config.js";
@@ -15,7 +15,12 @@ export interface AdminApiLinkServiceOptions {
    * 不传时退回 `config.tokenTtlMs`（内置默认）—— 单测 / 没有热配置来源的场景。
    */
   tokenTtlMs?: (() => number) | undefined;
+  /** 群管理员、审核员能不能登录的**当前值**（热改项 `adminApiGroupLogin`）；不传时只给全局超管。 */
+  groupLogin?: (() => boolean) | undefined;
 }
+
+/** 不给签发的原因；`undefined` = 可以签发。 */
+export type AdminApiLoginDenial = "not_listed" | "group_login_off" | "no_role";
 
 export interface AdminApiLoginIssue {
   token: string;
@@ -36,12 +41,14 @@ export class AdminApiLinkService {
   private readonly config: AdminApiConfig;
   private readonly permissions: PermissionService | undefined;
   private readonly tokenTtlMs: (() => number) | undefined;
+  private readonly groupLogin: () => boolean;
 
   public constructor(options: AdminApiLinkServiceOptions) {
     this.tokens = options.tokens;
     this.config = options.config;
     this.permissions = options.permissions;
     this.tokenTtlMs = options.tokenTtlMs;
+    this.groupLogin = options.groupLogin ?? (() => false);
   }
 
   /** 功能是否可用：要开启管理 API，且本进程有令牌仓储（内存模式没有）。 */
@@ -50,19 +57,26 @@ export class AdminApiLinkService {
   }
 
   /**
-   * 能不能签发：默认要**平台超管**（240）；配了 `ADMIN_API_ALLOWED_OPENIDS` 时还要在白名单里。
+   * 能不能签发：全局超管（240），或者在任意群里是审核员（120）及以上且开关开着（ADR-0093）；
+   * 配了 `ADMIN_API_ALLOWED_OPENIDS` 时还要在白名单里。
    *
    * 没有 `permissions`（CLI 场景）时**不做权限判定**——能登服务器跑命令的人本来就能改库。
    */
-  public canIssue(userId: string): boolean {
+  public denialFor(userId: string): AdminApiLoginDenial | undefined {
     const allowed = this.config.allowedOpenIds;
     if (allowed.length > 0 && !allowed.includes(userId)) {
-      return false;
+      return "not_listed";
     }
-    if (!this.permissions) {
-      return true;
+    if (
+      !this.permissions ||
+      this.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)
+    ) {
+      return undefined;
     }
-    return this.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin);
+    if (!this.permissions.meetsAnywhere(userId, PermissionLevel.Moderator)) {
+      return "no_role";
+    }
+    return this.groupLogin() ? undefined : "group_login_off";
   }
 
   /**

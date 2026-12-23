@@ -8,7 +8,7 @@ import LookSettings from "@/components/LookSettings.vue";
 import PopMenu from "@/components/PopMenu.vue";
 import { applyTheme } from "@/lib/theme";
 import { useQueueStore } from "@/stores/queue";
-import { useSessionStore } from "@/stores/session";
+import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 
 /**
  * 应用外壳：左侧分组导航 + 正文；手机上导航收进「更多」，常用几页放在底部标签栏。
@@ -30,10 +30,16 @@ interface NavEntry {
   route?: string;
 }
 
-/**
- * 所有登录者都看得到的入口：够不够权限在页面里说明
- * （列表类 120 起，定时发言 / 报表要 130）。
- */
+/** 定时发言和报表要群管理员（130）：只当审核员的人进去什么都做不了，不给入口。 */
+const managesGroup = computed(
+  () =>
+    session.isSuperAdmin ||
+    (session.identity?.permissions?.groups ?? []).some(
+      (group) => group.level >= GROUP_ADMIN_LEVEL,
+    ),
+);
+
+/** 所有登录者都看得到的入口。 */
 const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
   {
     title: "处理",
@@ -50,9 +56,11 @@ const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
     title: "群运营",
     items: [
       { name: "activity", route: "activities", label: "活动" },
-      { name: "announce", route: "announcements", label: "定时发言" },
+      ...(managesGroup.value
+        ? [{ name: "announce", route: "announcements", label: "定时发言" } as const]
+        : []),
       { name: "rules", label: "群规则" },
-      { name: "reports", label: "报表" },
+      ...(managesGroup.value ? [{ name: "reports", label: "报表" } as const] : []),
       { name: "audit", label: "审计" },
     ],
   },

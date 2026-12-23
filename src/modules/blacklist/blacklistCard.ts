@@ -6,6 +6,7 @@ import {
   viewButton,
 } from "../../bot/commandKit.js";
 import { PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
+import { expiryText } from "../../kernel/expiry.js";
 import type { BlacklistEntry, BlacklistScope } from "./blacklistRepository.js";
 import type { BlacklistContext } from "./context.js";
 
@@ -19,8 +20,8 @@ export const BLACKLIST_USAGE = [
   "用法：",
   "  /blacklist                            查看黑名单（群内=本群；私信=全局）",
   "  /blacklist list 全局 [+页码]           查看全局黑名单",
-  "  /blacklist add <QQ号|#短码> [原因]      加入本群黑名单（群内使用）",
-  "  /blacklist add 全局 <QQ号|#短码> [原因] 加入全局黑名单（仅全局超管）",
+  "  /blacklist add <QQ号|#短码> [30天] [原因]      加入本群黑名单（群内使用）；不写天数就是永久",
+  "  /blacklist add 全局 <QQ号|#短码> [30天] [原因] 加入全局黑名单（仅全局超管）",
   "  /blacklist del <QQ号|#短码> [全局]      解除黑名单",
 ].join("\n");
 
@@ -162,10 +163,12 @@ function entryLine(
   entry: BlacklistEntry,
   serial: number,
 ): string {
+  const expiry = expiryText(entry.expiresAt);
   return (
     `${serial}. ${ctx.helpers.displayUser(entry.userId)}` +
     `（${entry.reason || "未填原因"}）` +
-    ` — ${ctx.helpers.displayUser(entry.actorId)} @ ${formatTime(entry.createdAt)}`
+    ` — ${ctx.helpers.displayUser(entry.actorId)} @ ${formatTime(entry.createdAt)}` +
+    (expiry ? ` · ${expiry}` : "")
   );
 }
 

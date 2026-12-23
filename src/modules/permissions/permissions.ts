@@ -5,9 +5,11 @@ import {
   PlatformLevel,
   type GroupLevel,
 } from "../../kernel/enums.js";
+import { isExpired } from "../../kernel/expiry.js";
 import { getLogger } from "../../kernel/logger.js";
 import type {
   PermissionGrant,
+  PermissionGrantScope,
   PermissionRepository,
 } from "./permissionRepository.js";
 import { WriteQueue } from "../../infra/db/writeQueue.js";
@@ -20,6 +22,9 @@ export interface PermissionPolicy {
   groupAdminIds?: ReadonlyMap<string, ReadonlySet<string>>;
   moderatorIds?: ReadonlyMap<string, ReadonlySet<string>>;
 }
+
+/** 群 → 人 → 到期时间（`undefined` = 永久）。 */
+type GroupGrants = Map<string, Map<string, Date | undefined>>;
 
 export class PermissionDeniedError extends Error {
   public constructor(message = "permission denied") {
@@ -41,13 +46,15 @@ export class PermissionDeniedError extends Error {
  * - `load()` 从数据库载入全部授权；仅当数据库里没有任何**全局**超级管理员时，才用
  *   `ADMIN_USER_IDS` 作为初始种子并写回数据库；
  * - 授权 / 撤销同步更新内存，并写穿透到数据库；
+ * - 群内角色可以带到期时间（ADR-0103）：**一到点就不再有权限**，不等清理任务。
+ *   全局超级管理员不能设到期，免得最后一个超管过期后谁都进不来；
  * - 本群超级管理员复用 `scope = super_admin` + 非空 `group_id` 存储，无需改表结构。
  */
 export class PermissionService {
   private readonly superAdminIds = new Set<string>();
-  private readonly groupSuperAdminIds = new Map<string, Set<string>>();
-  private readonly groupAdminIds = new Map<string, Set<string>>();
-  private readonly moderatorIds = new Map<string, Set<string>>();
+  private readonly groupSuperAdminIds: GroupGrants = new Map();
+  private readonly groupAdminIds: GroupGrants = new Map();
+  private readonly moderatorIds: GroupGrants = new Map();
   private readonly seedSuperAdminIds: ReadonlySet<string>;
   private readonly repository: PermissionRepository | undefined;
   private readonly queue: WriteQueue | undefined;
@@ -56,18 +63,19 @@ export class PermissionService {
     policy: PermissionPolicy = {},
     repository?: PermissionRepository,
     queue?: WriteQueue,
+    private readonly now: () => Date = () => new Date(),
   ) {
     for (const userId of policy.superAdminIds ?? []) {
       this.superAdminIds.add(userId);
     }
     for (const [groupId, userIds] of policy.groupSuperAdminIds ?? []) {
-      this.groupSuperAdminIds.set(groupId, new Set(userIds));
+      this.groupSuperAdminIds.set(groupId, new Map([...userIds].map((userId) => [userId, undefined])));
     }
     for (const [groupId, userIds] of policy.groupAdminIds ?? []) {
-      this.groupAdminIds.set(groupId, new Set(userIds));
+      this.groupAdminIds.set(groupId, new Map([...userIds].map((userId) => [userId, undefined])));
     }
     for (const [groupId, userIds] of policy.moderatorIds ?? []) {
-      this.moderatorIds.set(groupId, new Set(userIds));
+      this.moderatorIds.set(groupId, new Map([...userIds].map((userId) => [userId, undefined])));
     }
     this.seedSuperAdminIds = new Set(policy.superAdminIds ?? []);
     this.repository = repository;
@@ -126,13 +134,13 @@ export class PermissionService {
     if (!groupId) {
       return PermissionLevel.Guest;
     }
-    if (this.groupSuperAdminIds.get(groupId)?.has(userId)) {
+    if (this.holds(this.groupSuperAdminIds, groupId, userId)) {
       return PermissionLevel.SuperAdmin;
     }
-    if (this.groupAdminIds.get(groupId)?.has(userId)) {
+    if (this.holds(this.groupAdminIds, groupId, userId)) {
       return PermissionLevel.GroupAdmin;
     }
-    if (this.moderatorIds.get(groupId)?.has(userId)) {
+    if (this.holds(this.moderatorIds, groupId, userId)) {
       return PermissionLevel.Moderator;
     }
     return PermissionLevel.Member;
@@ -232,7 +240,7 @@ export class PermissionService {
     if (!groupId) {
       return false;
     }
-    return this.groupSuperAdminIds.get(groupId)?.has(userId) ?? false;
+    return this.holds(this.groupSuperAdminIds, groupId, userId);
   }
 
   public grantSuperAdmin(userId: string): void {
@@ -251,9 +259,10 @@ export class PermissionService {
     return removed;
   }
 
-  public grantGroupSuperAdmin(groupId: string, userId: string): void {
-    this.ensureGroupSet(groupId, this.groupSuperAdminIds).add(userId);
-    this.enqueueSave({ scope: "super_admin", groupId, userId });
+  /** 重复授予会改成新的到期时间（不传 = 永久）。 */
+  public grantGroupSuperAdmin(groupId: string, userId: string, expiresAt?: Date): void {
+    this.grantsOf(groupId, this.groupSuperAdminIds).set(userId, expiresAt);
+    this.enqueueSave({ scope: "super_admin", groupId, userId, expiresAt });
   }
 
   public revokeGroupSuperAdmin(groupId: string, userId: string): boolean {
@@ -265,9 +274,10 @@ export class PermissionService {
     return removed;
   }
 
-  public grantGroupAdmin(groupId: string, userId: string): void {
-    this.ensureGroupSet(groupId, this.groupAdminIds).add(userId);
-    this.enqueueSave({ scope: "group_admin", groupId, userId });
+  /** 重复授予会改成新的到期时间（不传 = 永久）。 */
+  public grantGroupAdmin(groupId: string, userId: string, expiresAt?: Date): void {
+    this.grantsOf(groupId, this.groupAdminIds).set(userId, expiresAt);
+    this.enqueueSave({ scope: "group_admin", groupId, userId, expiresAt });
   }
 
   public revokeGroupAdmin(groupId: string, userId: string): boolean {
@@ -278,9 +288,10 @@ export class PermissionService {
     return removed;
   }
 
-  public grantModerator(groupId: string, userId: string): void {
-    this.ensureGroupSet(groupId, this.moderatorIds).add(userId);
-    this.enqueueSave({ scope: "moderator", groupId, userId });
+  /** 重复授予会改成新的到期时间（不传 = 永久）。 */
+  public grantModerator(groupId: string, userId: string, expiresAt?: Date): void {
+    this.grantsOf(groupId, this.moderatorIds).set(userId, expiresAt);
+    this.enqueueSave({ scope: "moderator", groupId, userId, expiresAt });
   }
 
   public revokeModerator(groupId: string, userId: string): boolean {
@@ -296,15 +307,15 @@ export class PermissionService {
   }
 
   public listGroupSuperAdmins(groupId: string): string[] {
-    return [...(this.groupSuperAdminIds.get(groupId) ?? [])].sort();
+    return this.members(this.groupSuperAdminIds, groupId);
   }
 
   public listGroupAdmins(groupId: string): string[] {
-    return [...(this.groupAdminIds.get(groupId) ?? [])].sort();
+    return this.members(this.groupAdminIds, groupId);
   }
 
   public listModerators(groupId: string): string[] {
-    return [...(this.moderatorIds.get(groupId) ?? [])].sort();
+    return this.members(this.moderatorIds, groupId);
   }
 
   /**
@@ -320,13 +331,69 @@ export class PermissionService {
       this.groupAdminIds,
       this.moderatorIds,
     ]) {
-      for (const [groupId, members] of bucket) {
-        if (members.size > 0) {
+      for (const groupId of bucket.keys()) {
+        if (this.members(bucket, groupId).length > 0) {
           groups.add(groupId);
         }
       }
     }
     return [...groups].sort();
+  }
+
+  /** 群内授权的到期时间；没有这条授权或永久时返回 `undefined`。 */
+  public expiryOf(
+    scope: PermissionGrantScope,
+    groupId: string,
+    userId: string,
+  ): Date | undefined {
+    return this.bucketOf(scope).get(groupId)?.get(userId);
+  }
+
+  /** 删掉已经到期的群内授权，返回删了哪些（调用方写审计）。 */
+  public removeExpired(): PermissionGrant[] {
+    const now = this.now();
+    const removed: PermissionGrant[] = [];
+    for (const scope of ["super_admin", "group_admin", "moderator"] as const) {
+      for (const [groupId, members] of this.bucketOf(scope)) {
+        for (const [userId, expiresAt] of members) {
+          if (isExpired(expiresAt, now)) {
+            members.delete(userId);
+            removed.push({ scope, groupId, userId, expiresAt });
+            this.enqueueRemove({ scope, groupId, userId });
+          }
+        }
+      }
+    }
+    return removed;
+  }
+
+  /** 群内角色存在哪张表里（`super_admin` 在这里指本群超管）。 */
+  private bucketOf(scope: PermissionGrantScope): GroupGrants {
+    switch (scope) {
+      case "super_admin":
+        return this.groupSuperAdminIds;
+      case "group_admin":
+        return this.groupAdminIds;
+      case "moderator":
+        return this.moderatorIds;
+    }
+  }
+
+  private holds(bucket: GroupGrants, groupId: string, userId: string): boolean {
+    const members = bucket.get(groupId);
+    return (
+      members !== undefined &&
+      members.has(userId) &&
+      !isExpired(members.get(userId), this.now())
+    );
+  }
+
+  private members(bucket: GroupGrants, groupId: string): string[] {
+    const now = this.now();
+    return [...(bucket.get(groupId) ?? [])]
+      .filter(([, expiresAt]) => !isExpired(expiresAt, now))
+      .map(([userId]) => userId)
+      .sort();
   }
 
   public ensure(allowed: boolean, message = "permission denied"): void {
@@ -335,25 +402,13 @@ export class PermissionService {
     }
   }
 
-  private applyGrant(grant: PermissionGrant): void {
-    switch (grant.scope) {
-      case "super_admin":
-        // groupId 为空 = 全局超级管理员；非空 = 本群超级管理员
-        if (grant.groupId) {
-          this.ensureGroupSet(grant.groupId, this.groupSuperAdminIds).add(
-            grant.userId,
-          );
-        } else {
-          this.superAdminIds.add(grant.userId);
-        }
-        return;
-      case "group_admin":
-        this.ensureGroupSet(grant.groupId, this.groupAdminIds).add(grant.userId);
-        return;
-      case "moderator":
-        this.ensureGroupSet(grant.groupId, this.moderatorIds).add(grant.userId);
-        return;
+  private applyGrant({ scope, groupId, userId, expiresAt }: PermissionGrant): void {
+    // groupId 为空 = 全局超级管理员；非空 = 本群超级管理员
+    if (scope === "super_admin" && !groupId) {
+      this.superAdminIds.add(userId);
+      return;
     }
+    this.grantsOf(groupId, this.bucketOf(scope)).set(userId, expiresAt);
   }
 
   private enqueueSave(grant: PermissionGrant): void {
@@ -370,15 +425,15 @@ export class PermissionService {
     }
   }
 
-  private ensureGroupSet(
+  private grantsOf(
     groupId: string,
-    target: Map<string, Set<string>>,
-  ): Set<string> {
-    let set = target.get(groupId);
-    if (!set) {
-      set = new Set();
-      target.set(groupId, set);
+    target: GroupGrants,
+  ): Map<string, Date | undefined> {
+    let grants = target.get(groupId);
+    if (!grants) {
+      grants = new Map();
+      target.set(groupId, grants);
     }
-    return set;
+    return grants;
   }
 }

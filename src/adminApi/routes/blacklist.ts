@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 
 import {
   bodyOf,
+  optionalDays,
   paramsOf,
   queryOf,
   requireText,
@@ -35,7 +36,7 @@ export function registerBlacklistRoutes(
     return blacklist(group, { includeGlobal: scope.platform });
   });
 
-  /** 加入：`{ scope, group, userId, reason }`。 */
+  /** 加入：`{ scope, group, userId, reason, days }`；不带 `days` = 永久。 */
   app.post("/api/blacklist", async (request) => {
     const writers = ctx.writers();
     const body = bodyOf(request);
@@ -53,6 +54,7 @@ export function registerBlacklistRoutes(
       userId,
       actorId: ctx.actorOf(request),
       reason: stringOf(body.reason),
+      days: optionalDays(body.days),
     });
     return { ok: result.ok, result };
   });

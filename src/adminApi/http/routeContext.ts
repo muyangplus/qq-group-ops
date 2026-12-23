@@ -38,19 +38,14 @@ export function createRouteContext(input: {
     actorOf,
     writers: () =>
       requireSource(options.writers, "写端点未装配（只读巡检模式）。"),
-    readScope: async (request) => {
-      const userId = request.adminSession?.userId;
-      const access =
-        request.adminMachineScopes === undefined && userId
-          ? await options.readAccessOf?.(userId)
-          : undefined;
-      return new ReadScope(access, ({ reason, groupId }) => {
+    // 权限范围在鉴权时就取好了；机器令牌和未装配 `readAccessOf` 时为 undefined = 不限制
+    readScope: async (request) =>
+      new ReadScope(request.adminAccess, ({ reason, groupId }) => {
         const actorId = actorOf(request);
         const route = `GET ${request.routeOptions.url ?? request.url}`;
         log.warn("admin api read denied", { actorId, route, reason, groupId });
         options.auditDenied?.({ actorId, route, reason, groupId });
-      });
-    },
+      }),
   };
 }
 

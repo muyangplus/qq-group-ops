@@ -2,9 +2,18 @@ import { resolveGroupScope } from "../../bot/groupScope.js";
 import { type CommandResult, normalize } from "../../bot/commandKit.js";
 import type { PermissionsContext } from "./context.js";
 import { describeLevel, PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
+import {
+  EXPIRY_DAYS_ERROR,
+  expiryAfterDays,
+  expiryText,
+  isExpiryDays,
+  parseDaysToken,
+} from "../../kernel/expiry.js";
 import { getLogger } from "../../kernel/logger.js";
 import {
   grantPermissionRole,
+  listPermissionRole,
+  permissionExpiry,
   type PermissionRole,
   revokePermissionRole,
 } from "./permissionRoles.js";
@@ -111,9 +120,21 @@ export function handlePermissionConfig(
     return { ok: false, text: PERM_USAGE };
   }
 
+  const isGrant = action === "grant" || action === "授予";
+  // 用户后面那一格：群里和全局超管是第 5 个词，私信里多一格群号
+  const rawDays = parts[isSuperRole || groupId ? 4 : 5];
+  const days = parseDaysToken(rawDays);
+  // 写了又认不出来就不执行：按永久授予会比操作者想的多给权限
+  if (isGrant && rawDays !== undefined && !isExpiryDays(days)) {
+    return {
+      ok: false,
+      text: `没看懂「${rawDays}」：到期时间写成「30天」。${EXPIRY_DAYS_ERROR}`,
+    };
+  }
+
   try {
-    if (action === "grant" || action === "授予") {
-      grantRole(ctx, targetGroupId, role, targetUserId);
+    if (isGrant) {
+      grantRole(ctx, targetGroupId, role, targetUserId, expiryAfterDays(days));
     } else if (action === "revoke" || action === "撤销") {
       revokeRole(ctx, targetGroupId, role, targetUserId);
     } else {
@@ -145,17 +166,32 @@ export function handlePermissionConfig(
 }
 
 export function formatPermissionList(ctx: PermissionsContext, groupId?: string): string {
+  /** 成员列表；有到期时间的在名字后面写明。 */
+  const membersOf = (role: PermissionRole): string => {
+    const userIds = listPermissionRole(ctx.permissions, role, groupId);
+    const expiries = userIds.map((userId) =>
+      expiryText(permissionExpiry(ctx.permissions, role, groupId, userId)),
+    );
+    return expiries.some((text) => text !== undefined)
+      ? userIds
+          .map((userId, index) => {
+            const expiry = expiries[index];
+            return ctx.helpers.displayUser(userId) + (expiry ? `（${expiry}）` : "");
+          })
+          .join("、")
+      : ctx.helpers.displayUsers(userIds);
+  };
   const lines = [`全局超级管理员：${ctx.helpers.displayUsers(ctx.permissions.listSuperAdmins())}`];
   if (groupId) {
     const label = ctx.helpers.displayGroup(groupId);
     lines.push(
-      `本群超级管理员（${label}）：${ctx.helpers.displayUsers(ctx.permissions.listGroupSuperAdmins(groupId))}`,
+      `本群超级管理员（${label}）：${membersOf("group_super")}`,
     );
     lines.push(
-      `群管理员（${label}）：${ctx.helpers.displayUsers(ctx.permissions.listGroupAdmins(groupId))}`,
+      `群管理员（${label}）：${membersOf("group_admin")}`,
     );
     lines.push(
-      `审核员（${label}）：${ctx.helpers.displayUsers(ctx.permissions.listModerators(groupId))}`,
+      `审核员（${label}）：${membersOf("moderator")}`,
     );
   } else {
     lines.push("本群超级管理员：私信中请指定 group_openid");
@@ -170,12 +206,14 @@ export function grantRole(
   groupId: string | undefined,
   role: string,
   targetUserId: string,
+  expiresAt?: Date,
 ): void {
   grantPermissionRole(
     ctx.permissions,
     resolveRole(role),
     groupId,
     targetUserId,
+    expiresAt,
   );
 }
 

@@ -1,4 +1,5 @@
 import type { Queryable } from "../../infra/db/queryable.js";
+import { dateOrUndefined } from "../../kernel/expiry.js";
 
 /**
  * 黑名单（`blacklist_entries`，§A5）。
@@ -20,6 +21,8 @@ export interface BlacklistEntry {
   /** 来源：`manual` / `keyword`（关键词命中自动拉黑）/ `card`（卡片动作）。 */
   source: string;
   createdAt: Date;
+  /** 到期自动解除；不填 = 永久。 */
+  expiresAt?: Date | undefined;
 }
 
 export interface BlacklistRepository {
@@ -40,23 +43,25 @@ interface BlacklistRow {
   actor_id: string;
   source: string;
   created_at: string | Date;
+  expires_at: string | Date | null;
 }
 
 const SELECT_ALL_SQL = `
-SELECT scope, group_id, user_id, reason, actor_id, source, created_at
+SELECT scope, group_id, user_id, reason, actor_id, source, created_at, expires_at
 FROM blacklist_entries
 ORDER BY created_at DESC
 `.trim();
 
 const UPSERT_SQL = `
 INSERT INTO blacklist_entries (
-  scope, group_id, user_id, reason, actor_id, source, created_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7)
+  scope, group_id, user_id, reason, actor_id, source, created_at, expires_at
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (scope, group_id, user_id) DO UPDATE SET
   reason = $4,
   actor_id = $5,
   source = $6,
-  created_at = $7
+  created_at = $7,
+  expires_at = $8
 `.trim();
 
 const DELETE_SQL = `
@@ -81,6 +86,7 @@ export class SqlBlacklistRepository implements BlacklistRepository {
       entry.actorId,
       entry.source,
       entry.createdAt.toISOString(),
+      entry.expiresAt?.toISOString() ?? null,
     ]);
   }
 
@@ -109,5 +115,6 @@ function rowToEntry(row: BlacklistRow): BlacklistEntry {
       row.created_at instanceof Date
         ? row.created_at
         : new Date(row.created_at),
+    expiresAt: dateOrUndefined(row.expires_at),
   };
 }

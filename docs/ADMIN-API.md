@@ -22,14 +22,15 @@
 登录用「机器人私信一次性令牌 + 会话 cookie」，没有账号密码：
 
 ```text
-① 全局超级管理员私信机器人 /admin login
+① 审核员及以上私信机器人 /admin login
 ② 机器人签发一次性令牌，私信给出链接和可粘贴的令牌
 ③ 浏览器打开 <ADMIN_API_PUBLIC_BASE_URL>/login?token=…（链接点不动就手工粘贴令牌）
 ④ POST /auth/token 兑换，令牌立即作废，种下会话 cookie
 ```
 
 - 令牌是随机串，只能用一次，默认 10 分钟过期。数据库的 `admin_api_tokens` 表只存 `sha256`，拿到库也得不到可用令牌。
-- 能签发的只有全局超级管理员；可用 `ADMIN_API_ALLOWED_OPENIDS` 再收窄。
+- 全局超级管理员，以及至少在一个群里是审核员、群管理员或本群超管的人，可以签发和登录（ADR-0093）。热改项 `adminApiGroupLogin` 关掉后只剩全局超级管理员；`ADMIN_API_ALLOWED_OPENIDS` 可再收窄能签发的人。
+- 权限每次请求现查。登录后被撤销权限、权限到期，或上面的开关被关掉，下一次请求就返回 401 `access_revoked`，会话作废。
 - 会话是签名 cookie（`HttpOnly`、`SameSite=Strict`，配了 TLS 再加 `Secure`），默认 12 小时滑动过期。会话记录只在内存里，机器人重启后要重新登录。
 - 机器人不可用时，在服务器上执行 `pnpm admin:token --user=<openid|#短码> [--ttl=10]` 直接签发。
 
@@ -96,6 +97,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 ### 逐端点门槛（E1-g）
 
 `240` 是全局超级管理员，`130` 是本群群管理员，`120` 是本群审核员。权限不足返回 403 并写一条 `admin_api:denied` 审计。
+新增端点时，`test/adminApiGroupAdminScope.test.ts` 要补一条「拿别的群去碰」的用例，否则测试不通过。
 
 | 端点 | 门槛 |
 |---|---|
@@ -152,7 +154,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | 端点 | 说明 |
 |---|---|
 | `GET /healthz` | 不需要登录。返回版本、运行时长、构建指纹、已应用版本和可回滚版本；读不到时写 `unknown` / `unavailable` |
-| `POST /auth/token { token }` | 兑换一次性令牌 |
+| `POST /auth/token { token }` | 兑换一次性令牌；没有任何群的权限时返回 403 `no_access` |
 | `POST /auth/logout` | 退出 |
 | `GET /auth/me` | 当前账号、到期时间、权限画像 |
 
@@ -187,9 +189,9 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `POST /api/punishments/:code/release` | 解除，可带 `note` |
 | `POST /api/punishments/:code/mute` | 改禁言时长，`seconds` 为 0 表示解除禁言 |
 | `POST /api/punishments/:code/kick` | 移出群 |
-| `POST /api/punishments/:code/blacklist` | 拉黑，可带 `scope`、`reason` |
-| `GET /api/blacklist` | 本群一组、全局一组 |
-| `POST /api/blacklist { scope, group?, userId, reason? }` | 加入黑名单，默认同时移出群 |
+| `POST /api/punishments/:code/blacklist` | 拉黑，可带 `scope`、`reason`、`days` |
+| `GET /api/blacklist` | 本群一组、全局一组；会到期的条目带 `expiresAt` |
+| `POST /api/blacklist { scope, group?, userId, reason?, days? }` | 加入黑名单，默认同时移出群。`userId` 可以写 QQ号、`#短码` 或官方 ID；`days` 是 1–3650 的整数，不带就是永久 |
 | `DELETE /api/blacklist/:userId?scope=&group=` | 移除 |
 | `GET /api/appeals` | 申诉队列，附剩余时限和当时的处罚（`punishment`：动作、原因、原文、状态；记录已清理时没有） |
 | `POST /api/appeals/:code/accept` | 通过申诉，同时解除对应处罚；撤回消息和移出群不可逆 |
@@ -290,13 +292,14 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 `GET /api/reports/export.csv` 导出同一份数据。
 「群活跃」统计的是审批、处罚、报名、投递这类管理事件，**不是发言量**（见 ADR-0059）。
 成员进出是 `joined`、`left`（含机器人移出的）和 `totals.removed`（只算机器人移出的），不计入「群活跃」（见 ADR-0088）。
+`handlers.people` 是每个审核员处理了多少申请、申诉、处罚，以及申请和申诉的平均用时（秒，没处理过时缺省）；`handlers.robot` 是机器人按规则和黑名单自动处理的申请数。口径见 ADR-0104。
 
 ### 权限与身份（E1-m、E1-n）
 
 | 端点 | 说明 |
 |---|---|
-| `GET /api/permissions?group=` | 全局超级管理员与选定群的三种角色 |
-| `POST /api/permissions { action, role, group?, userId }` | `action` 为 `grant` / `revoke`；`role` 为 `super` / `group_super` / `group_admin` / `moderator` |
+| `GET /api/permissions?group=` | 全局超级管理员与选定群的三种角色；会到期的成员带 `expiresAt` |
+| `POST /api/permissions { action, role, group?, userId, days? }` | `action` 为 `grant` / `revoke`；`role` 为 `super` / `group_super` / `group_admin` / `moderator`。`days` 是 1–3650 的整数，不带就是永久；`super` 不能带 |
 | `GET /api/identities` | QQ号、群号与官方 ID 的对应关系，只读 |
 
 不能撤销自己的全局超级管理员，也不能撤掉最后一个。撤销本来就没有的授权时返回 `changed: false`。

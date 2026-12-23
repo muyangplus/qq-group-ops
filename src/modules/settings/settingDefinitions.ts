@@ -33,6 +33,7 @@ export const HOT_SETTING_KEYS = [
   "adminApiSessionTtlMinutes",
   "adminApiTokenTtlMinutes",
   "adminApiRateLimitPerMinute",
+  "adminApiGroupLogin",
 ] as const;
 
 export type HotSettingKey = (typeof HOT_SETTING_KEYS)[number];
@@ -248,6 +249,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     100_000,
     (value) => (value === 0 ? "不限" : `每分钟 ${value} 次`),
   ),
+  boolSetting("adminApiGroupLogin", "ADMIN_API_GROUP_LOGIN", "群管理员登录后台", "群管登录"),
 ];
 
 /**

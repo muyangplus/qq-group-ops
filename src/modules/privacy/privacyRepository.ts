@@ -325,12 +325,12 @@ export class SqlPrivacyRepository implements PrivacyRepository {
   /** `blacklist_entries` 与 `permission_grants` 属于「保留生效」的管理数据，导出时照实列出。 */
   private async collectKept(userId: string): Promise<PrivacyExportSection[]> {
     const blacklist = await this.db.query<Record<string, unknown>>(
-      `SELECT scope, group_id, reason, actor_id, source, created_at
+      `SELECT scope, group_id, reason, actor_id, source, created_at, expires_at
        FROM blacklist_entries WHERE user_id = $1 ORDER BY created_at ASC`,
       [userId],
     );
     const grants = await this.db.query<Record<string, unknown>>(
-      `SELECT scope, group_id, granted_at
+      `SELECT scope, group_id, granted_at, expires_at
        FROM permission_grants WHERE user_id = $1 ORDER BY granted_at ASC`,
       [userId],
     );

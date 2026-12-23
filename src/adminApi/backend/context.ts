@@ -111,6 +111,10 @@ export function createBackendContext(
       if (value.length === 0) {
         throw badRequest("需要 userId（openid / 已绑定的 QQ号 / #短码）。");
       }
+      const code = deps.shortCodes?.resolve(value);
+      if (code?.kind === "user") {
+        return code.targetId;
+      }
       return deps.identityMap?.resolveUserId(value) ?? value;
     },
   };

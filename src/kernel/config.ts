@@ -45,6 +45,7 @@ export const DEFAULT_DIGEST_HOUR = 9;
 export const DEFAULT_ADMIN_API_SESSION_TTL_MINUTES = 720;
 export const DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES = 10;
 export const DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE = 60;
+export const DEFAULT_ADMIN_API_GROUP_LOGIN = true;
 
 export type DatabaseTarget =
   | { driver: "sqlite"; path: string }
@@ -170,6 +171,8 @@ export interface Settings {
   adminApiTokenTtlMinutes: number;
   /** 管理后台每个会话每分钟的请求上限（默认 60；`0` = 不限；热改项）。 */
   adminApiRateLimitPerMinute: number;
+  /** 群管理员、审核员能不能登录管理后台（ADR-0093）。 */
+  adminApiGroupLogin: boolean;
 }
 
 export type MenuFirstPushMode = "memory" | "persistent";
@@ -352,6 +355,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     adminApiSessionTtlMinutes: DEFAULT_ADMIN_API_SESSION_TTL_MINUTES,
     adminApiTokenTtlMinutes: DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES,
     adminApiRateLimitPerMinute: DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE,
+    adminApiGroupLogin: DEFAULT_ADMIN_API_GROUP_LOGIN,
   };
 }
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
 import { AuditStatus } from "../../kernel/enums.js";
+import { expiryText, isExpired } from "../../kernel/expiry.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { AuditRecord } from "../../kernel/models.js";
 import { utcNow } from "../../kernel/models.js";
@@ -44,6 +45,8 @@ export interface BlacklistAddInput {
    * （官方要求目标不在群中，人在群里会失败，只记日志）。
    */
   kick?: boolean | undefined;
+  /** 到期自动解除（ADR-0103）；不填 = 永久。 */
+  expiresAt?: Date | undefined;
 }
 
 export interface BlacklistAddResult {
@@ -59,6 +62,12 @@ export interface BlacklistAddResult {
   detail: string;
 }
 
+/** 到期自动解除时写审计用的操作者。 */
+export const BLACKLIST_EXPIRY_ACTOR_ID = "system:expired";
+
+/** QQ 官方的拉黑解除失败时，一共试几次。 */
+const OFFICIAL_LIFT_ATTEMPTS = 3;
+
 /**
  * 黑名单（§A5）。
  *
@@ -69,10 +78,15 @@ export interface BlacklistAddResult {
  * - **全局**：影响机器人**所有已绑定群**。官方接口是群级的，所以全局只落本地表：
  *   入群审批最高优先级拒绝 + 已在群内则从所有绑定群踢出。
  *
+ * 可以带到期时间（ADR-0103）：**一到点就不再算命中**，不等清理任务；
+ * 清理任务（`liftExpired`）负责删记录和解除 QQ 官方的拉黑。
+ *
  * 未注入仓储时退化为纯内存实现（单测用）。
  */
 export class BlacklistService {
   private readonly entries = new Map<string, BlacklistEntry>();
+  /** 到期条目已经试过几次官方解除。 */
+  private readonly liftAttempts = new Map<BlacklistEntry, number>();
   private readonly repository: BlacklistRepository | undefined;
   private readonly queue: WriteQueue | undefined;
   private readonly auditLog: AuditLog | undefined;
@@ -109,17 +123,20 @@ export class BlacklistService {
     await this.queue?.flush();
   }
 
+  /** 生效中的条目（到期的不算）。 */
   public all(): BlacklistEntry[] {
-    return newestFirst(this.entries.values(), (entry) =>
-      entry.createdAt.getTime(),
+    const now = this.now();
+    return newestFirst(
+      [...this.entries.values()].filter((entry) => !isExpired(entry.expiresAt, now)),
+      (entry) => entry.createdAt.getTime(),
     );
   }
 
   /** 命中判定：全局黑名单先于本群黑名单（返回命中的那条，便于卡片展示原因）。 */
   public hitFor(groupId: string, userId: string): BlacklistEntry | undefined {
     return (
-      this.entries.get(keyOf({ scope: "global", groupId: "", userId })) ??
-      this.entries.get(keyOf({ scope: "group", groupId, userId }))
+      this.active({ scope: "global", groupId: "", userId }) ??
+      this.active({ scope: "group", groupId, userId })
     );
   }
 
@@ -128,11 +145,16 @@ export class BlacklistService {
   }
 
   public hasGlobal(userId: string): boolean {
-    return this.entries.has(keyOf({ scope: "global", groupId: "", userId }));
+    return this.active({ scope: "global", groupId: "", userId }) !== undefined;
   }
 
   public hasGroup(groupId: string, userId: string): boolean {
-    return this.entries.has(keyOf({ scope: "group", groupId, userId }));
+    return this.active({ scope: "group", groupId, userId }) !== undefined;
+  }
+
+  private active(key: Parameters<typeof keyOf>[0]): BlacklistEntry | undefined {
+    const entry = this.entries.get(keyOf(key));
+    return entry && !isExpired(entry.expiresAt, this.now()) ? entry : undefined;
   }
 
   public entriesForGroup(groupId: string): BlacklistEntry[] {
@@ -160,6 +182,7 @@ export class BlacklistService {
       actorId: input.actorId,
       source: input.source ?? "manual",
       createdAt: this.now(),
+      expiresAt: input.expiresAt,
     };
     this.entries.set(keyOf(entry), entry);
     this.persistSave(entry);
@@ -189,7 +212,7 @@ export class BlacklistService {
       actorId: entry.actorId,
       targetUserId: entry.userId,
       action: `blacklist:add:${scope}`,
-      detail: entry.reason,
+      detail: [entry.reason, expiryText(entry.expiresAt)].filter(Boolean).join("，"),
     });
 
     log.info("blacklist entry added", {
@@ -208,6 +231,7 @@ export class BlacklistService {
       officialOk,
       detail:
         `已加入${scope === "global" ? "全局" : "本群"}黑名单` +
+        (entry.expiresAt ? `（${expiryText(entry.expiresAt)}）` : "") +
         (input.kick === false
           ? ""
           : kicked.length > 0
@@ -234,11 +258,7 @@ export class BlacklistService {
     if (!removed) {
       return false;
     }
-    if (this.repository) {
-      this.queue?.enqueue("blacklist.remove", () =>
-        this.repository!.remove({ scope, groupId: targetGroupId, userId }),
-      );
-    }
+    this.persistRemove({ scope, groupId: targetGroupId, userId });
     if (scope === "group" && targetGroupId.length > 0) {
       await this.updateOfficial(targetGroupId, userId, false);
     }
@@ -253,6 +273,54 @@ export class BlacklistService {
     return true;
   }
 
+  /**
+   * 收尾到期的条目：解除 QQ 官方的拉黑 → 删记录 → 写审计。返回删掉的条数。
+   *
+   * 官方解除失败时下一轮再试，最多 `OFFICIAL_LIFT_ATTEMPTS` 次；还不行也删掉本地记录，
+   * 在审计里写明 QQ 那边可能还拦着，要人去处理。
+   */
+  public async liftExpired(): Promise<number> {
+    const now = this.now();
+    const expired = [...this.entries.values()].filter((entry) =>
+      isExpired(entry.expiresAt, now),
+    );
+    let lifted = 0;
+    for (const entry of expired) {
+      const isOfficial = entry.scope === "group" && entry.groupId.length > 0;
+      const officialOk =
+        !isOfficial ||
+        (await this.updateOfficial(entry.groupId, entry.userId, false));
+      if (this.entries.get(keyOf(entry)) !== entry) {
+        // 等 QQ 回应时有人重新拉黑了：刚才的解除可能盖掉了新的拉黑，补一次
+        this.liftAttempts.delete(entry);
+        if (this.hasGroup(entry.groupId, entry.userId)) {
+          await this.updateOfficial(entry.groupId, entry.userId, true);
+        }
+        continue;
+      }
+      const attempts = (this.liftAttempts.get(entry) ?? 0) + 1;
+      if (!officialOk && attempts < OFFICIAL_LIFT_ATTEMPTS) {
+        this.liftAttempts.set(entry, attempts);
+        continue;
+      }
+      this.liftAttempts.delete(entry);
+      this.entries.delete(keyOf(entry));
+      this.persistRemove(entry);
+      this.audit({
+        groupId: entry.groupId,
+        actorId: BLACKLIST_EXPIRY_ACTOR_ID,
+        targetUserId: entry.userId,
+        action: `blacklist:expire:${entry.scope}`,
+        ok: officialOk,
+        detail: officialOk
+          ? "到期自动解除"
+          : "已到期，机器人不再拦；QQ 官方的拉黑没有解除成功，这个人可能还进不来，请到 QQ 群管理里处理",
+      });
+      lifted += 1;
+    }
+    return lifted;
+  }
+
   public async pruneOlderThan(cutoff: Date): Promise<number> {
     const stale = this.all().filter((entry) => entry.createdAt < cutoff);
     for (const entry of stale) {
@@ -264,6 +332,14 @@ export class BlacklistService {
   private persistSave(entry: BlacklistEntry): void {
     if (this.repository) {
       this.queue?.enqueue("blacklist.save", () => this.repository!.save(entry));
+    }
+  }
+
+  private persistRemove({ scope, groupId, userId }: Parameters<typeof keyOf>[0]): void {
+    if (this.repository) {
+      this.queue?.enqueue("blacklist.remove", () =>
+        this.repository!.remove({ scope, groupId, userId }),
+      );
     }
   }
 
@@ -307,6 +383,7 @@ export class BlacklistService {
     targetUserId: string;
     action: string;
     detail: string;
+    ok?: boolean | undefined;
   }): void {
     if (!this.auditLog) {
       return;
@@ -317,7 +394,7 @@ export class BlacklistService {
       actorId: input.actorId,
       targetUserId: input.targetUserId,
       action: input.action,
-      status: AuditStatus.Executed,
+      status: input.ok === false ? AuditStatus.Rejected : AuditStatus.Executed,
       reason: input.detail,
       createdAt: this.now(),
     };

@@ -1594,7 +1594,7 @@ describe("管理 API HTTP 层", () => {
       version: "test",
       readAccessOf: async (userId) => ({
         platformLevel: userId === "boss" ? 240 : 0,
-        groups: [],
+        groups: [{ groupId: "g1", level: 120 }],
       }),
       readers: {
         pending: async () => [],

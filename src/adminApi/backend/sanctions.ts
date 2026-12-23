@@ -1,4 +1,5 @@
 import { runInBackground } from "../../kernel/backgroundTasks.js";
+import { expiryAfterDays } from "../../kernel/expiry.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { AppealRecord } from "../../modules/sanctions/appealRepository.js";
 import type { AppealService } from "../../modules/sanctions/appeals.js";
@@ -336,6 +337,7 @@ function applyPunishment(
         actorId,
         scope: input.scope ?? "group",
         ...(reason ? { reason } : {}),
+        expiresAt: expiryAfterDays(input.days),
       });
   }
 }
@@ -346,7 +348,7 @@ function punishmentDetail(input: PunishInput): string {
     case "mute":
       return ` 禁言=${input.seconds ?? 0} 秒`;
     case "blacklist":
-      return ` 范围=${input.scope ?? "group"}`;
+      return ` 范围=${input.scope ?? "group"} 期限=${input.days === undefined ? "永久" : `${input.days} 天`}`;
     default:
       return "";
   }
