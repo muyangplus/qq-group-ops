@@ -13,6 +13,7 @@ import { JoinAuditService } from "../src/modules/join/joinAudit.js";
 import { JoinListService } from "../src/modules/join/joinList.js";
 import { JoinRuleEvaluator } from "../src/modules/join/joinRules.js";
 import { PermissionService } from "../src/modules/permissions/permissions.js";
+import { MemberRoster } from "../src/modules/profile/memberRoster.js";
 import { DEFAULT_GROUP_ID, GroupConfigStore } from "../src/modules/rules/groupConfig.js";
 
 /** 都是编的名字。 */
@@ -28,6 +29,9 @@ function harness() {
   const joinLists = new JoinListService();
   const joinRules = new JoinRuleEvaluator();
   joinRules.setLists(joinLists);
+  joinRules.setRoster(
+    MemberRoster.fromIndex({ classes: ["材化2211", "材化2212"], majors: ["材料化学"] }),
+  );
   const backend = createAdminApiBackend({
     permissions: new PermissionService({
       superAdminIds: new Set(["boss"]),
@@ -189,7 +193,7 @@ describe("入群名单：HTTP", () => {
       joinDecision: JoinDecisionMode.ApproveOnMatch,
       joinRequireListed: true,
     });
-    await backend.replaceJoinList({ ...imported, entries: [{ name: "张三", className: "" }] });
+    await backend.replaceJoinList(imported);
     const tryJoin = (text: string) => backend.tryRuleJoin!({ groupId: "g1", text });
     expect((await tryJoin("姓名：张三 班级：材化2211")).action).toBe("approve");
     const other = await tryJoin("姓名：王五 班级：材化2211");
