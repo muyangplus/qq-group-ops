@@ -62,6 +62,8 @@ export function createAdminApi(
     userProfiles,
     classAliases,
     privateFaq,
+    forms,
+    feedback,
     exportService,
     joinSync,
     notifyTopics,
@@ -170,6 +172,8 @@ export function createAdminApi(
         }),
         // 私信问答：与 `/faq`、私信自动回复同一份数据
         privateFaq,
+        forms,
+        feedback,
         // P3 写：权限授予 / 撤销与 `/perm` 同一份数据（QQ号 / #短码 → openid 也要解析）
         identityMap,
         // 定时发言（本群群管 130）：与群里 `/announce` 同一个领域服务

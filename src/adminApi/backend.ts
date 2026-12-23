@@ -4,6 +4,8 @@ import { createAnnouncementsBackend } from "./backend/announcements.js";
 import { createAuditBackend } from "./backend/audit.js";
 import { createBlacklistBackend } from "./backend/blacklist.js";
 import { createBackendContext } from "./backend/context.js";
+import { createFeedbackBackend } from "./backend/feedback.js";
+import { createFormsBackend } from "./backend/forms.js";
 import { createIdentitiesBackend } from "./backend/identities.js";
 import { createJoinBackend } from "./backend/join.js";
 import { createNotifyBackend } from "./backend/notify.js";
@@ -43,6 +45,8 @@ export function createAdminApiBackend(deps: AdminApiBackendDeps): AdminApiBacken
     ...createAnnouncementsBackend(ctx),
     ...createAuditBackend(ctx),
     ...createBlacklistBackend(ctx),
+    ...createFeedbackBackend(ctx),
+    ...createFormsBackend(ctx),
     ...createIdentitiesBackend(ctx),
     ...join,
     ...createNotifyBackend(ctx),

@@ -30,6 +30,8 @@ export type AdminApiScopeDomain =
   | "token"
   | "announce"
   | "private"
+  | "form"
+  | "feedback"
   | "deploy";
 
 export interface AdminApiScopeDomainMeta {
@@ -60,6 +62,8 @@ export const ADMIN_API_SCOPE_DOMAINS: readonly AdminApiScopeDomainMeta[] = [
   { domain: "token", label: "登录令牌（查看 / 吊销）", writable: true, platformOnly: true },
   { domain: "announce", label: "定时发言（查看 / 增删改 / 试发）", writable: true, platformOnly: false },
   { domain: "private", label: "私信（常见问答、菜单）", writable: true, platformOnly: true },
+  { domain: "form", label: "收集表（含填写内容、导出）", writable: true, platformOnly: false },
+  { domain: "feedback", label: "举报和意见（查看 / 处理 / 开关）", writable: true, platformOnly: false },
   { domain: "deploy", label: "部署（回滚到上一个包）", writable: true, platformOnly: true },
 ];
 
@@ -137,6 +141,10 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "GET", url: "/api/activities", scope: "read:activity" },
   { method: "GET", url: "/api/activities/fields", scope: "read:activity" },
   { method: "GET", url: "/api/activities/:code/export.csv", scope: "read:activity" },
+  { method: "GET", url: "/api/forms", scope: "read:form" },
+  { method: "GET", url: "/api/forms/:code", scope: "read:form" },
+  { method: "GET", url: "/api/forms/:code/export.csv", scope: "read:form" },
+  { method: "GET", url: "/api/feedback", scope: "read:feedback" },
 
   // 写
   { method: "POST", url: "/api/health/modules/:key/retry", scope: "write:status" },
@@ -182,6 +190,13 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "DELETE", url: "/api/private/faqs/:id", scope: "write:private" },
   { method: "POST", url: "/api/private/menu/enable", scope: "write:private" },
   { method: "POST", url: "/api/private/menu/disable", scope: "write:private" },
+  { method: "POST", url: "/api/forms", scope: "write:form" },
+  { method: "PUT", url: "/api/forms/:code", scope: "write:form" },
+  { method: "DELETE", url: "/api/forms/:code", scope: "write:form" },
+  { method: "POST", url: "/api/forms/:code/send", scope: "write:form" },
+  { method: "POST", url: "/api/forms/:code/close", scope: "write:form" },
+  { method: "POST", url: "/api/feedback/:code/:decision", scope: "write:feedback" },
+  { method: "PUT", url: "/api/feedback/box", scope: "write:feedback" },
   // 部署回滚（ADR-0065）：与卡片上的「回滚上一版」同一套安装器
   { method: "POST", url: "/api/deploy/rollback", scope: "write:deploy" },
 ];

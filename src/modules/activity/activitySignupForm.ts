@@ -34,7 +34,10 @@ const OPTIONAL_SUFFIX = /\s*[（(]选填[）)]\s*$/u;
  *
  * 题与题用分号分开；带 `=` 的是选择题，选项用 `/` 分开；不带的是填空题。
  */
-export function parseQuestions(value: string): ActivityQuestion[] {
+export function parseQuestions(
+  value: string,
+  max: number = MAX_QUESTIONS,
+): ActivityQuestion[] {
   const questions = value
     .split(/[；;\n]/u)
     .map((part) => part.trim())
@@ -43,8 +46,8 @@ export function parseQuestions(value: string): ActivityQuestion[] {
   if (questions.length === 0) {
     throw new Error("至少写一道题，例如：组别=A组/B组；尺码=S/M/L；备注（选填）");
   }
-  if (questions.length > MAX_QUESTIONS) {
-    throw new Error(`最多 ${MAX_QUESTIONS} 道题（收到 ${questions.length} 道）`);
+  if (questions.length > max) {
+    throw new Error(`最多 ${max} 道题（收到 ${questions.length} 道）`);
   }
   if (new Set(questions.map((question) => question.label)).size < questions.length) {
     throw new Error("题目不能重复");
@@ -189,6 +192,58 @@ function parseJsonArray(raw: string): Record<string, unknown>[] {
   } catch {
     return [];
   }
+}
+
+/** 收集到的答案；`missing` 是下一道还没答的题（下标），有它就还不能提交。 */
+export interface CollectedAnswers {
+  answers: ActivityAnswer[];
+  missing: number | undefined;
+}
+
+/**
+ * 合并「这次写在指令里的答案」与之前答过的草稿。
+ *
+ * `inline` 是按题目顺序写的答案，用 `|` 隔开，可以只写前几题；
+ * 有一个不合格就抛错，前面合格的已经记下。
+ */
+export function collectDraftAnswers(
+  drafts: SignupDrafts,
+  formId: string,
+  userId: string,
+  questions: readonly ActivityQuestion[],
+  inline = "",
+): CollectedAnswers {
+  if (inline.trim().length > 0) {
+    const parts = inline.split(/[|｜]/u);
+    if (parts.length > questions.length) {
+      throw new Error(`只有 ${questions.length} 道题，收到 ${parts.length} 个答案`);
+    }
+    for (const [index, part] of parts.entries()) {
+      const question = questions[index]!;
+      drafts.set(formId, userId, question.label, checkAnswer(question, part));
+    }
+  }
+  const draft = drafts.get(formId, userId);
+  // 答题期间题目可能改过：草稿里的旧答案要能通过现在这道题的校验才算数
+  const accepted = questions.map((question) => {
+    const answer = draft.get(question.label);
+    if (answer === undefined) {
+      return undefined;
+    }
+    try {
+      return checkAnswer(question, answer);
+    } catch {
+      return undefined;
+    }
+  });
+  const missing = accepted.indexOf(undefined);
+  return {
+    answers: questions.flatMap(({ label }, index) => {
+      const answer = accepted[index];
+      return answer === undefined ? [] : [{ question: label, answer }];
+    }),
+    missing: missing < 0 ? undefined : missing,
+  };
 }
 
 const DRAFT_TTL_MS = 30 * 60 * 1_000;

@@ -54,6 +54,8 @@ export function createPeriodicTasks(
     runtime.publicProfiles,
     runtime.polls,
     runtime.memberChanges,
+    runtime.forms,
+    runtime.feedback,
     runtime.ruleHistory,
   );
 

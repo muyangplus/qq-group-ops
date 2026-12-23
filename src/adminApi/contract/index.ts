@@ -12,6 +12,8 @@ import type {
   AdminApiBlacklistReaders,
   AdminApiBlacklistWriters,
 } from "./blacklist.js";
+import type { AdminApiFeedbackReaders, AdminApiFeedbackWriters } from "./feedback.js";
+import type { AdminApiFormsReaders, AdminApiFormsWriters } from "./forms.js";
 import type { AdminApiIdentitiesReaders } from "./identities.js";
 import type { AdminApiJoinReaders, AdminApiJoinWriters } from "./join.js";
 import type { AdminApiJoinListReaders, AdminApiJoinListWriters } from "./joinList.js";
@@ -38,6 +40,8 @@ export type * from "./announcements.js";
 export type * from "./audit.js";
 export type * from "./blacklist.js";
 export type * from "./common.js";
+export type * from "./feedback.js";
+export type * from "./forms.js";
 export type * from "./identities.js";
 export type * from "./join.js";
 export type * from "./joinList.js";
@@ -70,6 +74,8 @@ export interface AdminApiReaders
     AdminApiAliasesReaders,
     AdminApiAnnouncementsReaders,
     AdminApiBlacklistReaders,
+    AdminApiFeedbackReaders,
+    AdminApiFormsReaders,
     AdminApiIdentitiesReaders,
     AdminApiJoinReaders,
     AdminApiJoinListReaders,
@@ -96,6 +102,8 @@ export interface AdminApiWriters
     AdminApiAnnouncementsWriters,
     AdminApiAuditWriters,
     AdminApiBlacklistWriters,
+    AdminApiFeedbackWriters,
+    AdminApiFormsWriters,
     AdminApiJoinWriters,
     AdminApiJoinListWriters,
     AdminApiNotifyWriters,

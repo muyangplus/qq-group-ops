@@ -178,6 +178,8 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `group_member_changes` | 成员进群、离群记录 |
 | `join_lists` | 入群名单：每群一份，只有姓名和班级，到期自动删除 |
 | `polls`、`poll_votes` | 群投票、选票 |
+| `collect_forms`、`collect_form_submissions` | 信息收集表、填写内容 |
+| `feedback_tickets` | 举报和意见 |
 | `activity_notifications`、`activity_subscriptions` | 活动通知去重与每日计数、旧版活动订阅 |
 | `notification_subscriptions`、`notification_deliveries` | 通知订阅、投递记录 |
 | `private_faqs` | 私信常见问答（全平台一份） |

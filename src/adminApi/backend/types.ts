@@ -9,6 +9,8 @@ import type { ScheduledAnnouncementService } from "../../modules/announcements/s
 import type { AuditLogStore } from "../../modules/audit/audit.js";
 import type { ExportService } from "../../modules/audit/export.js";
 import type { BlacklistService } from "../../modules/blacklist/blacklist.js";
+import type { FeedbackService } from "../../modules/feedback/feedbackService.js";
+import type { FormService } from "../../modules/forms/formService.js";
 import type { IdentityBindingRepository } from "../../modules/identity/identityBindingRepository.js";
 import type { IdentityMapService } from "../../modules/identity/identityMap.js";
 import type { ShortCodeService } from "../../modules/identity/shortCodes.js";
@@ -191,6 +193,10 @@ export interface AdminApiBackendDeps {
   privateMenu?: PrivateMenuService | undefined;
   /** 私信常见问答（平台超管 240）；没装配时读写都回 503。 */
   privateFaq?: PrivateFaqService | undefined;
+  /** 信息收集表（本群群管 130）；没装配时读写都回 503。 */
+  forms?: FormService | undefined;
+  /** 举报和意见箱（本群审核员 120）；没装配时读写都回 503。 */
+  feedback?: FeedbackService | undefined;
   /** 身份映射（`/api/permissions` 把 QQ号 / #短码 解析成 openid）。 */
   identityMap?: IdentityMapService | undefined;
   /** 身份绑定表（`GET /api/identities` 的只读来源；不装配时退回内存映射）。 */

@@ -5,6 +5,8 @@ import type { JoinAuditService } from "../join/joinAudit.js";
 import type { MemberChangeService } from "../join/memberChanges.js";
 import type { ActivityNotificationService } from "../activity/activityNotifications.js";
 import type { PublicProfileService } from "../identity/publicProfiles.js";
+import type { FeedbackService } from "../feedback/feedbackService.js";
+import type { FormService } from "../forms/formService.js";
 import type { PollService } from "../polls/pollService.js";
 import type { NotificationService } from "../notifications/notifications.js";
 import type { RuleHistoryService } from "../rules/ruleHistory.js";
@@ -49,6 +51,10 @@ export interface RetentionRunResult {
   pollsRemoved: number;
   /** 本次被清理的群成员进出记录数。 */
   memberChangesRemoved: number;
+  /** 本次被清理的收集表数（连同填写内容）；还在收的不清。 */
+  formsRemoved: number;
+  /** 本次被清理的举报和意见数；待处理的不清。 */
+  feedbackRemoved: number;
   /** 本次被清理的规则改动记录数。 */
   ruleChangesRemoved: number;
 }
@@ -83,6 +89,8 @@ export class RetentionService {
     private readonly publicProfiles?: PublicProfileService,
     private readonly polls?: PollService,
     private readonly memberChanges?: MemberChangeService,
+    private readonly forms?: FormService,
+    private readonly feedback?: FeedbackService,
     private readonly ruleHistory?: RuleHistoryService,
   ) {
     // 时钟只在测试里注入，构造时定下来就行（不随热配置变化）
@@ -107,6 +115,8 @@ export class RetentionService {
       publicProfilesRemoved: 0,
       pollsRemoved: 0,
       memberChangesRemoved: 0,
+      formsRemoved: 0,
+      feedbackRemoved: 0,
       ruleChangesRemoved: 0,
     };
 
@@ -125,6 +135,9 @@ export class RetentionService {
       result.pollsRemoved = (await this.polls?.pruneOlderThan(cutoff)) ?? 0;
       result.memberChangesRemoved =
         (await this.memberChanges?.pruneOlderThan(cutoff)) ?? 0;
+      result.formsRemoved = (await this.forms?.pruneOlderThan(cutoff)) ?? 0;
+      result.feedbackRemoved =
+        (await this.feedback?.pruneOlderThan(cutoff)) ?? 0;
       result.ruleChangesRemoved =
         (await this.ruleHistory?.pruneOlderThan(cutoff)) ?? 0;
     }
@@ -164,6 +177,8 @@ export class RetentionService {
       result.publicProfilesRemoved > 0 ||
       result.pollsRemoved > 0 ||
       result.memberChangesRemoved > 0 ||
+      result.formsRemoved > 0 ||
+      result.feedbackRemoved > 0 ||
       result.ruleChangesRemoved > 0
     ) {
       log.info("retention cleanup finished", { ...result });

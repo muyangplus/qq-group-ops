@@ -1,0 +1,45 @@
+<script setup lang="ts">
+import type { AdminApiFormDetail } from "@/api/admin";
+import EntityLabel from "@/components/EntityLabel.vue";
+import { formatDateTime, orDash } from "@/lib/format";
+
+/** 一张表收到的内容：一人一行。 */
+defineProps<{ detail: AdminApiFormDetail }>();
+</script>
+
+<template>
+  <p v-if="detail.submissions.length === 0" class="placeholder">还没有人填。</p>
+  <div v-else class="table-wrap submissions">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>填写人</th>
+          <th v-for="column in detail.columns" :key="column">{{ column }}</th>
+          <th>时间</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="submission in detail.submissions" :key="submission.userId">
+          <td class="nowrap">
+            <EntityLabel :entity="submission.user" :fallback="submission.userId" :details="false" />
+          </td>
+          <td v-for="(answer, index) in submission.answers" :key="index">{{ orDash(answer) }}</td>
+          <td class="nowrap">{{ formatDateTime(submission.updatedAt).slice(0, 16) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<style scoped>
+.submissions {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+
+/* 手机上宁可横向滑动，也不要一行一个字。 */
+.submissions th,
+.submissions td {
+  min-width: 6em;
+}
+</style>

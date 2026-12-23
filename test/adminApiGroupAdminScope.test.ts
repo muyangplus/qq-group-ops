@@ -36,6 +36,8 @@ let otherAppeal = "";
 let otherActivity = "";
 let ownActivity = "";
 let otherAnnouncement = "";
+let otherForm = "";
+let otherTicket = "";
 
 beforeAll(async () => {
   vi.stubEnv("ADMIN_API_ENABLED", "true");
@@ -87,7 +89,20 @@ beforeAll(async () => {
     if (!created.ok) {
       throw new Error(created.error);
     }
+    const form = runtime.forms.createFromText(groupId, `${who}-form | ${who}-question`, `${who}-admin`);
+    runtime.forms.submit(form, `${who}-member`, [
+      { question: `${who}-question`, answer: `${who}-answer` },
+    ]);
+    runtime.feedback.setEnabled(groupId, true, `${who}-admin`);
+    const ticket = runtime.feedback.submit({
+      groupId,
+      userId: `${who}-member`,
+      kind: "suggestion",
+      content: `${who}-suggestion`,
+    });
     if (who === "other") {
+      otherForm = form.code;
+      otherTicket = ticket.code;
       otherPunishment = punishment.recordId;
       otherAppeal = appeal.appealId;
       otherActivity = activity.code;
@@ -163,6 +178,8 @@ function call(
 /** `方法 路由` → 拿别的群去碰它的请求。 */
 function cases(): Record<string, Case> {
   const announcement = `/api/scheduled-announcements/${otherAnnouncement}`;
+  const form = `/api/forms/${otherForm}`;
+  const later = new Date(Date.now() + 86_400_000).toISOString();
   return {
     // 平台级：群管理员一律进不去
     "GET /api/status": { path: "/api/status", status: 403 },
@@ -232,6 +249,10 @@ function cases(): Record<string, Case> {
     "GET /api/reports/export.csv": { path: `/api/reports/export.csv?group=${OTHER}`, status: 403 },
     "GET /api/scheduled-announcements": { path: `/api/scheduled-announcements?group=${OTHER}`, status: 403 },
     "GET /api/scheduled-announcements/:id/image": { path: `${announcement}/image`, status: 403 },
+    "GET /api/forms": { path: `/api/forms?group=${OTHER}`, status: 403 },
+    "GET /api/forms/:code": { path: form, status: 403 },
+    "GET /api/forms/:code/export.csv": { path: `${form}/export.csv?full=1`, status: 403 },
+    "GET /api/feedback": { path: `/api/feedback?group=${OTHER}`, status: 403 },
     "GET /api/activities/:code/export.csv": { path: `/api/activities/${otherActivity}/export.csv`, status: 403 },
 
     // 群级写：动不了别的群的任何东西
@@ -310,6 +331,26 @@ function cases(): Record<string, Case> {
       status: 403,
     },
     "POST /api/activities/:code/:action": { path: `/api/activities/${otherActivity}/open`, body: {}, status: 403 },
+    "POST /api/forms": {
+      path: "/api/forms",
+      body: { group: OTHER, title: "x", questions: "q", endsAt: later },
+      status: 403,
+    },
+    "PUT /api/forms/:code": {
+      path: form,
+      body: { title: "x", questions: "q", endsAt: later },
+      status: 403,
+    },
+    "DELETE /api/forms/:code": { path: form, status: 403 },
+    "POST /api/forms/:code/send": { path: `${form}/send`, body: {}, status: 403 },
+    "POST /api/forms/:code/close": { path: `${form}/close`, body: {}, status: 403 },
+    "PUT /api/feedback/box": {
+      path: "/api/feedback/box",
+      body: { group: OTHER, enabled: false },
+      status: 403,
+    },
+    // 看不到的和不存在的一样回 404
+    "POST /api/feedback/:code/:decision": { path: `/api/feedback/${otherTicket}/done`, body: {}, status: 404 },
     "POST /api/scheduled-announcements": {
       path: "/api/scheduled-announcements",
       body: { group: OTHER, cron: "0 9 * * *", text: "x" },
@@ -353,6 +394,9 @@ describe("群管理员登录后台：每个接口都按群限制", () => {
     expect(runtime.appeals.get(otherAppeal)?.status).toBe("pending");
     expect(runtime.blacklist.hasGroup(OTHER, "other-banned")).toBe(true);
     expect(runtime.scheduledAnnouncements.list(OTHER)).toHaveLength(1);
+    expect(runtime.forms.find(otherForm)).toMatchObject({ title: "other-form" });
+    expect(runtime.feedback.isEnabled(OTHER)).toBe(true);
+    expect(runtime.feedback.submittedBy("other-member")[0]?.status).toBe("pending");
   });
 
   it("不带群的列表：要么要求带群，要么只有自己的群", async () => {
@@ -367,6 +411,8 @@ describe("群管理员登录后台：每个接口都按群限制", () => {
       "/api/reports/export.csv",
       "/api/activities",
       "/api/pending",
+      "/api/forms",
+      "/api/feedback",
       `/api/blacklist?group=${OWN}`,
       "/auth/me",
     ]) {
@@ -401,6 +447,21 @@ describe("群管理员登录后台：每个接口都按群限制", () => {
     const tryGlobal = { group: "__default__", kind: "message", text: "x" };
     expect((await call(admin, "POST", "/api/rules/try", tryGlobal)).status).toBe(403);
     expect((await call(mod, "GET", `/api/reports?group=${OWN}`)).status).toBe(403);
+  });
+
+  it("审核员看不到收集表内容；举报意见里看不到提交人", async () => {
+    const mod = await login("own-mod");
+    expect((await call(mod, "GET", `/api/forms?group=${OWN}`)).status).toBe(403);
+    const forMod = await call(mod, "GET", `/api/feedback?group=${OWN}`);
+    expect(forMod.status).toBe(200);
+    const text = await forMod.text();
+    expect(text).toContain("own-suggestion");
+    expect(text).not.toContain("own-member");
+
+    const admin = await login("own-admin");
+    expect((await call(admin, "GET", `/api/forms?group=${OWN}`)).status).toBe(200);
+    const forAdmin = await (await call(admin, "GET", `/api/feedback?group=${OWN}`)).text();
+    expect(forAdmin).toContain("own-member");
   });
 
   it("黑名单按 #短码 加人，落的是那个人的真实 ID", async () => {

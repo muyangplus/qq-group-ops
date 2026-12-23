@@ -91,8 +91,8 @@ describe("App 顶栏", () => {
       }).text();
 
     expect(menu(120)).toContain("入群审批");
-    expect(menu(120)).not.toMatch(/定时发言|报表|身份|权限管理/u);
-    expect(menu(130)).toMatch(/定时发言[\s\S]*报表/u);
+    expect(menu(120)).not.toMatch(/定时发言|收集表|报表|身份|权限管理/u);
+    expect(menu(130)).toMatch(/收集表[\s\S]*定时发言[\s\S]*报表/u);
     expect(menu(130)).not.toContain("权限管理");
   });
 });

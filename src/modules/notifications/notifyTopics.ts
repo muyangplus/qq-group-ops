@@ -93,7 +93,7 @@ export const NOTIFY_TOPIC_META: Readonly<Record<NotifyChannel, NotifyTopicMeta>>
   punish: {
     label: "处罚与申诉",
     short: "处罚",
-    hint: "关键词处罚、申诉派发与申诉结果私信你",
+    hint: "关键词处罚、申诉派发与申诉结果、新的举报和意见私信你",
     defaultLevel: PermissionLevel.Moderator,
   },
   activity: {

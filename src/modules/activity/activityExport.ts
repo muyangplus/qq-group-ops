@@ -220,7 +220,7 @@ function answerColumns({ activity, answers }: ActivityExportInput): string[] {
 }
 
 /** 报名人自己填的内容以 `=` 等开头时，表格软件会当成公式执行；前面加单引号按文字显示。 */
-function safeCell(value: string): string {
+export function safeCell(value: string): string {
   return /^[=+\-@\t]/u.test(value) ? `'${value}` : value;
 }
 

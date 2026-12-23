@@ -99,7 +99,8 @@ const UNIT_MS: Readonly<Record<string, number>> = {
   d: DAY_MS,
 };
 
-function parseDurationMs(text: string): number | undefined {
+/** 「30分钟」「2小时」「3天」；看不懂返回 `undefined`。 */
+export function parseDurationMs(text: string): number | undefined {
   const match = /^(\d{1,5})\s*(分钟|分|小时|天|[mhd])后?$/iu.exec(text.trim());
   const unit = UNIT_MS[match?.[2]?.toLowerCase() ?? ""];
   return unit === undefined ? undefined : Number(match![1]) * unit;

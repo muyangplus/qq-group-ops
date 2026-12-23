@@ -6,6 +6,8 @@ import { registerAliasRoutes } from "./aliases.js";
 import { registerAnnouncementRoutes } from "./announcements.js";
 import { registerAuditRoutes } from "./audit.js";
 import { registerBlacklistRoutes } from "./blacklist.js";
+import { registerFeedbackRoutes } from "./feedback.js";
+import { registerFormRoutes } from "./forms.js";
 import { registerJoinRoutes } from "./join.js";
 import { registerJoinListRoutes } from "./joinList.js";
 import { registerNotifyRoutes } from "./notify.js";
@@ -47,4 +49,6 @@ export function registerApiRoutes(
   registerAnnouncementRoutes(app, ctx);
   registerAliasRoutes(app, ctx);
   registerPrivateRoutes(app, ctx);
+  registerFormRoutes(app, ctx);
+  registerFeedbackRoutes(app, ctx);
 }

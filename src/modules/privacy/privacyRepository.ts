@@ -30,6 +30,9 @@ export interface PrivacyCounts {
   menuDeliveries: number;
   memberChanges: number;
   pollVotes: number;
+  formSubmissions: number;
+  feedback: number;
+  feedbackTargets: number;
   adminTokens: number;
 }
 
@@ -46,6 +49,15 @@ interface PrivacyStep {
 }
 
 const STEPS: readonly PrivacyStep[] = [
+  {
+    // 要按绑定的 QQ 号找，必须排在清掉绑定之前
+    key: "feedbackTargets",
+    label: "被人举报的记录（只清 QQ 号）",
+    where:
+      "target_user_id = {{user}} OR (target_qq <> '' AND target_qq IN (" +
+      "SELECT external_id FROM identity_bindings WHERE kind = 'user' AND official_id = {{user}}))",
+    assignments: "target_user_id = $1, target_qq = ''",
+  },
   {
     key: "bindings",
     label: "身份绑定（openid ↔ QQ号）",
@@ -151,6 +163,18 @@ const STEPS: readonly PrivacyStep[] = [
     assignments: "user_id = $1",
   },
   {
+    key: "formSubmissions",
+    label: "收集表填写内容",
+    where: "user_id = {{user}}",
+    assignments: "user_id = $1, answers = '[]'",
+  },
+  {
+    key: "feedback",
+    label: "提交的举报和意见",
+    where: "user_id = {{user}}",
+    assignments: "user_id = $1, content = '', note = ''",
+  },
+  {
     key: "adminTokens",
     label: "管理 API 登录令牌",
     where: "user_id = {{user}}",
@@ -234,6 +258,21 @@ const TABLES: Record<PrivacyTargetKey, { table: string; select: string }> = {
   pollVotes: {
     table: "poll_votes",
     select: "SELECT poll_code, user_id, option_index, voted_at FROM poll_votes",
+  },
+  formSubmissions: {
+    table: "collect_form_submissions",
+    select:
+      "SELECT form_code, user_id, answers, submitted_at, updated_at FROM collect_form_submissions",
+  },
+  feedback: {
+    table: "feedback_tickets",
+    select:
+      "SELECT code, group_id, user_id, kind, target_qq, content, status, created_at, handled_at FROM feedback_tickets",
+  },
+  feedbackTargets: {
+    table: "feedback_tickets",
+    // 导出会交给被举报的人：不带内容、编号和提交人
+    select: "SELECT created_at, group_id, target_qq, status FROM feedback_tickets",
   },
   adminTokens: {
     table: "admin_api_tokens",
@@ -380,6 +419,9 @@ export function emptyCounts(): PrivacyCounts {
     menuDeliveries: 0,
     memberChanges: 0,
     pollVotes: 0,
+    formSubmissions: 0,
+    feedback: 0,
+    feedbackTargets: 0,
     adminTokens: 0,
   };
 }

@@ -115,6 +115,8 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `GET /api/activities/:code/export.csv` | 本群 130，`full=1` 也是 130 |
 | `GET /api/activities/fields` | 登录即可 |
 | `GET /api/scheduled-announcements?group=` | 必须带 `group`，本群 130 |
+| `GET /api/forms`、`/api/forms/:code`、`/api/forms/:code/export.csv` | 本群 130，`full=1` 也是 130 |
+| `GET /api/feedback` | 240 可看全部；其余必须带 `?group=` 且本群 120。提交人只有 130 能看到，针对自己的举报不返回 |
 | `POST /api/join/sync` | 本群 120 |
 | `POST /api/pending/:requestId/approve`、`/reject` | 本群 130 |
 | `POST /api/punishments/:code/:action`、`POST /api/appeals/:code/:decision` | 本群 120；拉黑带 `scope=global` 时 240 |
@@ -122,6 +124,9 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `PUT /api/rules`、`POST /api/rules/keywords`、`/reset-fields`、`/reset`、`/revert` | 本群 130；`group=__default__` 时 240 |
 | 活动的写端点 | 活动所属群 130 |
 | 定时发言的写端点 | 任务所属群 130（不接受客户端另传 `group`） |
+| 收集表的写端点 | 表所属群 130 |
+| `POST /api/feedback/:code/done`、`/dismiss` | 本群 120 |
+| `PUT /api/feedback/box` | 本群 130 |
 | `POST /api/notify/test` | 登录即可，只发给自己 |
 | `PUT /api/notify/levels`、`POST /api/notify/levels/reset` | 240 |
 | 别名、配置、权限、令牌、模块重试、部署回滚的写端点 | 240 |
@@ -277,6 +282,27 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `DELETE /api/scheduled-announcements/:id/image` | 去掉图片 |
 | `DELETE /api/scheduled-announcements/:id` | 删除，图片一起删 |
 | `POST /api/scheduled-announcements/:id/send` | 立即发一条。**群里真的会收到**，也计入每小时上限 |
+
+### 收集表
+
+| 端点 | 说明 |
+|---|---|
+| `GET /api/forms?group=` | 列表，带已收份数 |
+| `GET /api/forms/:code` | 一张表和收到的全部内容 |
+| `POST /api/forms` | 新建，不会自动发群 |
+| `PUT /api/forms/:code` | 改标题、说明、题目、截止时间 |
+| `POST /api/forms/:code/send` | 把填写入口发到群里。**群里真的会收到** |
+| `POST /api/forms/:code/close` | 停止收集 |
+| `DELETE /api/forms/:code` | 删除，填写内容一起删，不能恢复 |
+| `GET /api/forms/:code/export.csv` | 默认不带填写人，填空题只写「已填」；`full=1` 导出完整内容 |
+
+### 举报和意见
+
+| 端点 | 说明 |
+|---|---|
+| `GET /api/feedback?group=&status=` | 列表，附这个群是否打开 |
+| `POST /api/feedback/:code/done`、`/dismiss` | 标成已处理或不处理，并私信告诉提交人处理完了。不处罚任何人 |
+| `PUT /api/feedback/box` | 打开或关闭某个群的举报和意见箱 |
 
 ### 通知（E1-i、E1-j、E1-p）
 

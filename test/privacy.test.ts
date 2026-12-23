@@ -36,10 +36,13 @@ const EMPTY: PrivacyCounts = {
   menuDeliveries: 0,
   memberChanges: 0,
   pollVotes: 0,
+  formSubmissions: 0,
+  feedback: 0,
+  feedbackTargets: 0,
   adminTokens: 0,
 };
 
-/** 18 张目标表各回一行统计（顺序与仓储里的 STEPS 一致）。 */
+/** 21 组目标各回一行统计（顺序与仓储里的 STEPS 一致）。 */
 function countResponses(values: readonly number[]): unknown[][] {
   return values.map((n) => [{ n }]);
 }
@@ -82,20 +85,23 @@ function spySender(): {
 
 describe("SqlPrivacyRepository", () => {
   it("按表统计待匿名化条数", async () => {
-    const db = new FakeQueryable(countResponses([...Array(18).keys()]));
+    const db = new FakeQueryable(countResponses([...Array(21).keys()]));
     const repository = new SqlPrivacyRepository(db);
 
     const counts = await repository.scan("u1");
 
-    expect(counts.bindings).toBe(0);
-    expect(counts.profiles).toBe(1);
-    expect(counts.menuDeliveries).toBe(14);
-    expect(counts.memberChanges).toBe(15);
-    expect(counts.pollVotes).toBe(16);
-    expect(counts.adminTokens).toBe(17);
-    expect(totalPrivacyCounts(counts)).toBe(153);
-    expect(db.calls).toHaveLength(18);
-    expect(db.calls[0]?.text).toContain("FROM identity_bindings");
+    expect(counts.feedbackTargets).toBe(0);
+    expect(counts.bindings).toBe(1);
+    expect(counts.profiles).toBe(2);
+    expect(counts.menuDeliveries).toBe(15);
+    expect(counts.memberChanges).toBe(16);
+    expect(counts.pollVotes).toBe(17);
+    expect(counts.formSubmissions).toBe(18);
+    expect(counts.feedback).toBe(19);
+    expect(counts.adminTokens).toBe(20);
+    expect(totalPrivacyCounts(counts)).toBe(210);
+    expect(db.calls).toHaveLength(21);
+    expect(db.calls[1]?.text).toContain("FROM identity_bindings");
     expect(db.calls[0]?.values).toEqual(["u1"]);
     // 短码只统计 user 类，不牵连群 / 申请短码
     const codes = db.calls.find((call) => call.text.includes("short_codes"));
@@ -108,12 +114,12 @@ describe("SqlPrivacyRepository", () => {
 
     await repository.anonymize("u1", "anon:x");
 
-    expect(db.calls).toHaveLength(18);
+    expect(db.calls).toHaveLength(21);
     for (const call of db.calls) {
       expect(call.values).toEqual(["anon:x", "u1"]);
     }
     const sql = (table: string): string =>
-      db.calls.find((call) => call.text.includes(table))?.text ?? "";
+      db.calls.find((call) => call.text.startsWith(`UPDATE ${table} `))?.text ?? "";
 
     // 绑定行两边都换成占位值（否则「openid ↔ QQ号」的对应关系还在）
     expect(sql("identity_bindings")).toContain(

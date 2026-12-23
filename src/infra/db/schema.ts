@@ -242,6 +242,45 @@ CREATE TABLE IF NOT EXISTS poll_votes (
   PRIMARY KEY (poll_code, user_id)
 );
 
+-- 信息收集表：题目存 JSON 数组；每人每张表一份填写内容（JSON：[{question, answer}]），重填时覆盖。
+CREATE TABLE IF NOT EXISTS collect_forms (
+  code TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  intro TEXT NOT NULL DEFAULT '',
+  questions TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  ends_at TIMESTAMPTZ NOT NULL,
+  closed_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS collect_form_submissions (
+  form_code TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  answers TEXT NOT NULL DEFAULT '[]',
+  submitted_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (form_code, user_id)
+);
+
+-- 举报和意见：kind 为 report / suggestion，status 为 pending / done / dismissed；
+-- target_qq 由提交人自己填，target_user_id 是提交时它绑定的人。
+CREATE TABLE IF NOT EXISTS feedback_tickets (
+  code TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  target_qq TEXT NOT NULL DEFAULT '',
+  target_user_id TEXT,
+  content TEXT NOT NULL,
+  status TEXT NOT NULL,
+  handler_id TEXT,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL,
+  handled_at TIMESTAMPTZ
+);
+
 -- 群成员进出：kind 为 join / leave / removed（removed = 机器人移出的）。
 CREATE TABLE IF NOT EXISTS group_member_changes (
   group_id TEXT NOT NULL,
