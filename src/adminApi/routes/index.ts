@@ -9,6 +9,7 @@ import { registerBlacklistRoutes } from "./blacklist.js";
 import { registerFeedbackRoutes } from "./feedback.js";
 import { registerFormRoutes } from "./forms.js";
 import { registerJoinRoutes } from "./join.js";
+import { registerJoinListRoutes } from "./joinList.js";
 import { registerNotifyRoutes } from "./notify.js";
 import { registerOpsRoutes } from "./ops.js";
 import { registerPeopleRoutes } from "./people.js";
@@ -38,6 +39,7 @@ export function registerApiRoutes(
   registerAuditRoutes(app, ctx);
   registerReportRoutes(app, ctx);
   registerJoinRoutes(app, ctx);
+  registerJoinListRoutes(app, ctx);
   registerRuleRoutes(app, ctx);
   registerSanctionRoutes(app, ctx);
   registerBlacklistRoutes(app, ctx);

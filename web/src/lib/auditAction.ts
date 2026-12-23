@@ -17,6 +17,10 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       "admin_api:approve_join": "通过入群申请",
       "admin_api:reject_join": "拒绝入群申请",
       "admin_api:join_sync": "从 QQ 同步申请",
+      "admin_api:join_list_import": "导入入群名单",
+      "admin_api:join_list_expiry": "改名单的删除时间",
+      "admin_api:join_list_remove": "删除入群名单",
+      expire_join_list: "入群名单到期删除",
     },
   },
   {

@@ -1,3 +1,4 @@
+import type { AdminApiJoinListCheck } from "@/api/admin/joinList";
 import type { AdminApiEntityRef, AdminApiPage } from "@/api/admin/shared";
 import { api } from "@/api/client";
 import { query } from "@/api/query";
@@ -28,6 +29,8 @@ export interface AdminApiPendingItem {
   profile?: AdminApiProfileSummary;
   /** 申请人最近一次离开这个群；没有记录时缺省。 */
   left?: AdminApiDeparture;
+  /** 和本群名单核对的结果；没有名单时缺省。 */
+  listCheck?: AdminApiJoinListCheck;
 }
 
 export interface AdminApiDeparture {

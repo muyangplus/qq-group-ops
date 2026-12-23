@@ -233,6 +233,7 @@ function cases(): Record<string, Case> {
     // 群级读：指名别的群就拒绝
     "GET /api/audit": { path: `/api/audit?group=${OTHER}`, status: 403 },
     "GET /api/audit/export.csv": { path: `/api/audit/export.csv?group=${OTHER}`, status: 403 },
+    "GET /api/join/list": { path: `/api/join/list?group=${OTHER}`, status: 403 },
     "GET /api/rules": { path: `/api/rules?group=${OTHER}`, status: 403 },
     "GET /api/rules/history": { path: `/api/rules/history?group=${OTHER}`, status: 403 },
     "POST /api/rules/try": {
@@ -256,6 +257,17 @@ function cases(): Record<string, Case> {
 
     // 群级写：动不了别的群的任何东西
     "POST /api/join/sync": { path: "/api/join/sync", body: { group: OTHER }, status: 403 },
+    "PUT /api/join/list": {
+      path: "/api/join/list",
+      body: { group: OTHER, entries: [{ name: "张三" }], keepDays: 30 },
+      status: 403,
+    },
+    "PUT /api/join/list/expiry": {
+      path: "/api/join/list/expiry",
+      body: { group: OTHER, keepDays: 7 },
+      status: 403,
+    },
+    "DELETE /api/join/list": { path: `/api/join/list?group=${OTHER}`, status: 403 },
     "POST /api/pending/:requestId/approve": { path: "/api/pending/other-request/approve", status: 403 },
     "POST /api/pending/:requestId/reject": { path: "/api/pending/other-request/reject", body: {}, status: 403 },
     "PUT /api/rules": {

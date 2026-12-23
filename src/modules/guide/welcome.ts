@@ -3,6 +3,7 @@ import { renderCard } from "../../bot/cardTemplate.js";
 import type { GroupConfigStore } from "../rules/groupConfig.js";
 import { withGroupMention } from "../../bot/groupMention.js";
 import type { RichMessageSender } from "../../bot/richMessages.js";
+import { welcomeButtonRows } from "./welcomeButtons.js";
 
 const log = getLogger("welcome");
 
@@ -24,6 +25,8 @@ export interface WelcomeDeps {
   configStore: GroupConfigStore;
   /** 群消息发送器（需要纯文本通道 + 富消息通道）。 */
   sender: Pick<RichMessageSender, "sendPlainToGroup" | "sendToGroup">;
+  /** 这个群有没有正在报名的活动（决定要不要放「看活动」）。 */
+  hasOpenActivity?: ((groupId: string) => boolean) | undefined;
 }
 
 /** `disabled` = 没开迎新（或欢迎语为空）；`sent`/`failed` = 两条通道的结果。 */
@@ -53,12 +56,21 @@ export async function sendWelcome(
   const body = hasPlaceholder
     ? template.replaceAll(WELCOME_MEMBER_PLACEHOLDER, mention)
     : template;
+  const plainCard = renderCard({
+    title: "欢迎新成员",
+    lines: body.split("\n"),
+    ...(config.welcomeButtons
+      ? {
+          rows: welcomeButtonRows({
+            hasRules: config.groupRulesText.trim() !== "",
+            hasActivity: deps.hasOpenActivity?.(groupId) ?? false,
+          }),
+        }
+      : {}),
+  });
   const card = hasPlaceholder
-    ? renderCard({ title: "欢迎新成员", lines: body.split("\n") })
-    : withGroupMention(
-        renderCard({ title: "欢迎新成员", lines: body.split("\n") }),
-        memberId,
-      );
+    ? plainCard
+    : withGroupMention(plainCard, memberId);
 
   const plain = await deps.sender.sendPlainToGroup(
     groupId,

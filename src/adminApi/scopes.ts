@@ -111,6 +111,7 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "GET", url: "/api/health", scope: "read:status" },
   { method: "GET", url: "/api/settings", scope: "read:settings" },
   { method: "GET", url: "/api/pending", scope: "read:join" },
+  { method: "GET", url: "/api/join/list", scope: "read:join" },
   { method: "GET", url: "/api/audit", scope: "read:audit" },
   { method: "GET", url: "/api/audit/export.csv", scope: "read:audit" },
   { method: "GET", url: "/api/rules", scope: "read:rule" },
@@ -148,6 +149,9 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   // 写
   { method: "POST", url: "/api/health/modules/:key/retry", scope: "write:status" },
   { method: "POST", url: "/api/join/sync", scope: "write:join" },
+  { method: "PUT", url: "/api/join/list", scope: "write:join" },
+  { method: "PUT", url: "/api/join/list/expiry", scope: "write:join" },
+  { method: "DELETE", url: "/api/join/list", scope: "write:join" },
   { method: "POST", url: "/api/pending/:requestId/approve", scope: "write:join" },
   { method: "POST", url: "/api/pending/:requestId/reject", scope: "write:join" },
   { method: "PUT", url: "/api/rules", scope: "write:rule" },

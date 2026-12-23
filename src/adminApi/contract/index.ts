@@ -16,6 +16,7 @@ import type { AdminApiFeedbackReaders, AdminApiFeedbackWriters } from "./feedbac
 import type { AdminApiFormsReaders, AdminApiFormsWriters } from "./forms.js";
 import type { AdminApiIdentitiesReaders } from "./identities.js";
 import type { AdminApiJoinReaders, AdminApiJoinWriters } from "./join.js";
+import type { AdminApiJoinListReaders, AdminApiJoinListWriters } from "./joinList.js";
 import type { AdminApiNotifyReaders, AdminApiNotifyWriters } from "./notify.js";
 import type { AdminApiOpsReaders, AdminApiOpsWriters } from "./ops.js";
 import type { AdminApiPeopleReaders } from "./people.js";
@@ -43,6 +44,7 @@ export type * from "./feedback.js";
 export type * from "./forms.js";
 export type * from "./identities.js";
 export type * from "./join.js";
+export type * from "./joinList.js";
 export type * from "./notify.js";
 export type * from "./ops.js";
 export type * from "./people.js";
@@ -76,6 +78,7 @@ export interface AdminApiReaders
     AdminApiFormsReaders,
     AdminApiIdentitiesReaders,
     AdminApiJoinReaders,
+    AdminApiJoinListReaders,
     AdminApiNotifyReaders,
     AdminApiOpsReaders,
     AdminApiPeopleReaders,
@@ -102,6 +105,7 @@ export interface AdminApiWriters
     AdminApiFeedbackWriters,
     AdminApiFormsWriters,
     AdminApiJoinWriters,
+    AdminApiJoinListWriters,
     AdminApiNotifyWriters,
     AdminApiOpsWriters,
     AdminApiPermissionsWriters,

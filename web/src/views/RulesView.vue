@@ -10,6 +10,7 @@ import { GLOBAL_GROUP_ID } from "@/lib/entity";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import RuleFieldEditor from "@/views/rules/RuleFieldEditor.vue";
+import RuleJoinList from "@/views/rules/RuleJoinList.vue";
 import RuleHistory from "@/views/rules/RuleHistory.vue";
 import RuleKeywords from "@/views/rules/RuleKeywords.vue";
 import RuleOverridesPanel from "@/views/rules/RuleOverridesPanel.vue";
@@ -122,6 +123,7 @@ watch(
     <!-- 用 v-show：切走再切回来，没保存的改动还在 -->
     <div v-show="tab === 'fields'" class="stack">
       <RuleFieldEditor :page="page">
+        <template #join-list><RuleJoinList :page="page" /></template>
         <template #keywords><RuleKeywords :page="page" /></template>
       </RuleFieldEditor>
       <RuleReset :page="page" />

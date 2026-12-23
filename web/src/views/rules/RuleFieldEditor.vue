@@ -195,6 +195,8 @@ async function confirmReset(): Promise<void> {
             <span v-else class="hint">{{ page.isGlobal ? "内置默认" : "全局默认" }}</span>
           </div>
         </div>
+        <!-- 名单的导入、删除立即生效，不走下面的「检查并保存」 -->
+        <slot v-if="section.title === '入群审批'" name="join-list" />
         <!-- 关键词逐条增删，放在消息审核里面 -->
         <slot v-if="section.title === '消息审核'" name="keywords" />
       </section>

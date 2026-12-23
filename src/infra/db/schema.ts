@@ -290,6 +290,15 @@ CREATE TABLE IF NOT EXISTS group_member_changes (
   PRIMARY KEY (group_id, user_id, at, kind)
 );
 
+-- 入群名单：一个群一行，entries 是 [姓名, 班级] 的 JSON 数组；过了 delete_at 就删。
+CREATE TABLE IF NOT EXISTS join_lists (
+  group_id TEXT PRIMARY KEY,
+  entries TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL,
+  uploaded_at TIMESTAMPTZ NOT NULL,
+  delete_at TIMESTAMPTZ NOT NULL
+);
+
 -- 群规则的改动记录：fields 是 JSON，每个字段改动前后的值（含关键词原文，只给后台看）。
 CREATE TABLE IF NOT EXISTS rule_changes (
   change_id TEXT PRIMARY KEY,

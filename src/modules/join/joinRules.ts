@@ -7,6 +7,8 @@ import type { ClassAliasService } from "../profile/classAliases.js";
 import type { EffectiveGroupConfig } from "../rules/groupConfig.js";
 import type { MemberRoster } from "../profile/memberRoster.js";
 import { renderJoinOpinion } from "./joinOpinion.js";
+import type { JoinListCheck } from "./joinListMatch.js";
+import type { JoinListService } from "./joinList.js";
 import { applicantRejectReason } from "./joinRejectReason.js";
 
 export { JoinDecisionMode };
@@ -17,6 +19,10 @@ export interface JoinRuleSettings {
   mode: JoinDecisionMode;
   requireClass: boolean;
   requireName: boolean;
+  /** 要求在本群名单里；对不上时一律人工，不据此自动拒绝。 */
+  requireListed?: boolean | undefined;
+  /** 用哪个群的名单；不给就不核对。 */
+  groupId?: string | undefined;
   /** 可选的额外正则要求（对原始答案求值）。 */
   answerPattern?: string | undefined;
   /** 学院白名单（命中班级库里的学院才能通过）。 */
@@ -52,6 +58,8 @@ export interface JoinEvaluation {
    * 只说缺什么、怎么改；不带审核意见，也不带自定义正则（否则等于把答案告诉对方）。
    */
   rejectReason: string;
+  /** 和本群名单核对的结果；没有名单时为空。 */
+  listCheck?: JoinListCheck | undefined;
 }
 
 /**
@@ -63,6 +71,7 @@ export interface JoinEvaluation {
 export class JoinRuleEvaluator {
   private roster: MemberRoster | undefined;
   private aliases: ClassAliasService | undefined;
+  private lists: JoinListService | undefined;
 
   public constructor(roster?: MemberRoster) {
     this.roster = roster;
@@ -78,18 +87,45 @@ export class JoinRuleEvaluator {
     this.aliases = aliases;
   }
 
+  /** 各群的入群名单，同样后置注入。 */
+  public setLists(lists: JoinListService | undefined): void {
+    this.lists = lists;
+  }
+
   public get rosterAvailable(): boolean {
     return this.roster !== undefined;
   }
 
+  /** 只核对名单（后台待审批列表用）；没有名单时返回 `undefined`。 */
+  public checkList(groupId: string, answer: string): JoinListCheck | undefined {
+    if (!this.lists?.has(groupId)) {
+      return undefined;
+    }
+    const { recognized, detail } = this.recognize(answer);
+    return this.lists.check(groupId, {
+      answer,
+      name: recognized.name,
+      className: recognized.className,
+      classUncertain: detail?.certainty === "uncertain",
+      canonicalClass: (written) => this.recognize(written).recognized.className,
+    });
+  }
+
   public evaluate(answer: string, settings: JoinRuleSettings): JoinEvaluation {
     const { recognized, detail } = this.recognize(answer);
+    const listCheck =
+      settings.groupId === undefined
+        ? undefined
+        : this.checkList(settings.groupId, answer);
+    const listFailed =
+      settings.requireListed === true && listCheck?.outcome !== "matched";
     const pattern = settings.answerPattern?.trim() ?? "";
     const lists = rosterLists(settings);
     const hasLists = Object.values(lists).some((list) => list.length > 0);
     const hasRequirements =
       settings.requireClass ||
       settings.requireName ||
+      settings.requireListed === true ||
       pattern.length > 0 ||
       hasLists;
 
@@ -122,6 +158,13 @@ export class JoinRuleEvaluator {
         missing.push("学院 / 年级（班级库未加载）");
       }
     }
+    const otherMissing = missing.length;
+    if (listFailed) {
+      missing.push("在本群名单里");
+      if (!listCheck) {
+        configIssue ??= "没有入群名单（还没导入，或已到期删除）";
+      }
+    }
     if (
       configIssue === undefined &&
       !hasRequirements &&
@@ -139,9 +182,12 @@ export class JoinRuleEvaluator {
         : hasLists && !this.roster
           ? "manual" // 没有班级库就查不了名单，自动通过也不能放行
           : decide(settings.mode, matched, configIssue);
-    // 拒绝不能靠猜：识别结果拿不准时交给人工
+    // 拒绝不能靠猜：识别结果拿不准、或只是名单对不上时交给人工；名单对不上也不能自动通过
     const action =
-      decided === "reject" && isDoubtful(settings, detail, hasLists)
+      (decided === "reject" &&
+        (isDoubtful(settings, detail, hasLists) ||
+          (listFailed && otherMissing === 0))) ||
+      (decided === "approve" && listFailed)
         ? "manual"
         : decided;
     const result = {
@@ -149,6 +195,7 @@ export class JoinRuleEvaluator {
       ...recognized,
       missing,
       ...(configIssue !== undefined ? { configIssue } : {}),
+      ...(listCheck ? { listCheck } : {}),
       action,
     };
     return {
@@ -170,6 +217,7 @@ export class JoinRuleEvaluator {
               detail,
               violated: violatedFields(lists, recognized),
               patternFailed: patternMissed,
+              listFailed,
             })
           : "",
     };
@@ -368,6 +416,8 @@ export function evaluateConfiguredJoinRules(
     mode: config.joinDecision,
     requireClass: config.joinRequireClass,
     requireName: config.joinRequireName,
+    requireListed: config.joinRequireListed,
+    groupId: config.groupId,
     answerPattern: config.joinAnswerPattern,
     allowColleges: config.allowColleges,
     denyColleges: config.denyColleges,

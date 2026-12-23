@@ -12,6 +12,7 @@ import { createNotifyBackend } from "./backend/notify.js";
 import { createOpsBackend } from "./backend/ops.js";
 import { createPeopleBackend } from "./backend/people.js";
 import { createPermissionsBackend } from "./backend/permissions.js";
+import { createJoinListBackend } from "./backend/joinList.js";
 import { createPrivateBackend } from "./backend/private.js";
 import { createReportsBackend } from "./backend/reports.js";
 import { createRulesBackend } from "./backend/rules.js";
@@ -52,6 +53,7 @@ export function createAdminApiBackend(deps: AdminApiBackendDeps): AdminApiBacken
     ...createOpsBackend(ctx),
     ...createPeopleBackend(ctx, { ...join, ...sanctions }),
     ...createPermissionsBackend(ctx),
+    ...createJoinListBackend(ctx),
     ...createPrivateBackend(ctx),
     ...createReportsBackend(ctx),
     ...createRulesBackend(ctx),
