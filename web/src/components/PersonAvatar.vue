@@ -24,8 +24,8 @@ watch(
 );
 const photo = computed(() => (failed.value ? undefined : props.entity?.avatarUrl));
 
-/** 色调的个数，颜色在 `styles.css` 的 `.tone-*`。 */
-const TONES = 7;
+/** 色调，颜色在 `styles.css`。类名要写全：拼出来的 Tailwind 认不到，打包时会把样式删掉。 */
+const TONES = ["tone-0", "tone-1", "tone-2", "tone-3", "tone-4", "tone-5", "tone-6"];
 
 const initial = computed(() => [...(props.name?.trim() || props.entity?.nickname || "")][0]);
 const tone = computed(() => {
@@ -33,7 +33,7 @@ const tone = computed(() => {
   for (const char of props.id) {
     hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   }
-  return `tone-${hash % TONES}`;
+  return TONES[hash % TONES.length];
 });
 </script>
 
