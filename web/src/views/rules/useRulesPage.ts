@@ -2,12 +2,14 @@ import { computed, reactive, ref } from "vue";
 
 import {
   adminApi,
+  type AdminApiRuleFieldState,
   type AdminApiRuleOverridesView,
   type AdminApiRulesView,
 } from "@/api/admin";
 import { useTask } from "@/composables/useTask";
 import { GLOBAL_GROUP_ID } from "@/lib/entity";
 import { errorText } from "@/lib/errors";
+import { describeRuleText, ruleField, ruleValueToText } from "@/views/rules/ruleFields";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 
 /**
@@ -74,6 +76,16 @@ export function useRulesPage() {
     return own !== undefined ? own : view.value?.effective?.[name];
   }
 
+  /** 某字段平时的值，写成给人看的话。 */
+  function textOf(name: string): string {
+    const def = ruleField(name);
+    return def ? describeRuleText(def, ruleValueToText(def, valueOf(name))) : "";
+  }
+
+  function fieldState(name: string): AdminApiRuleFieldState {
+    return { own: overriddenFields.value.includes(name), value: valueOf(name) };
+  }
+
   const { pending: loading, run: runLoad } = useTask((text) => {
     view.value = null;
     fail(text);
@@ -126,6 +138,14 @@ export function useRulesPage() {
     await load();
   }
 
+  /** 保存成功：显示回执并重新拉取，改动记录也会跟着刷新。 */
+  async function saved(message: string): Promise<void> {
+    notice.value = message;
+    error.value = "";
+    await load();
+    await loadOverrides();
+  }
+
   /** 换群：上一个群的回执与本地标记都不该跟着搬过去。 */
   function clearReceipts(): void {
     notice.value = "";
@@ -147,10 +167,13 @@ export function useRulesPage() {
     overrides,
     overridesError,
     valueOf,
+    textOf,
+    fieldState,
     fail,
     load,
     loadOverrides,
     applyReset,
+    saved,
     clearReceipts,
     /** 写操作的成功回执。 */
     succeed: (message: string): void => {

@@ -250,6 +250,16 @@ CREATE TABLE IF NOT EXISTS group_member_changes (
   PRIMARY KEY (group_id, user_id, at, kind)
 );
 
+-- 群规则的改动记录：fields 是 JSON，每个字段改动前后的值（含关键词原文，只给后台看）。
+CREATE TABLE IF NOT EXISTS rule_changes (
+  change_id TEXT PRIMARY KEY,
+  group_id TEXT NOT NULL,
+  actor_id TEXT NOT NULL,
+  fields TEXT NOT NULL,
+  revert_of TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL
+);
+
 -- 活动扩展设置（键值）：@全体、私信通知发起人、报名截止时间等；
 -- 用独立键值表承载新增项，避免对老表做 ALTER（与 group_settings 同一套经验）。
 CREATE TABLE IF NOT EXISTS activity_settings (

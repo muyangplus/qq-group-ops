@@ -64,6 +64,7 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
     actions: {
       "admin_api:rule_update": "修改群规则",
       "admin_api:rule_keywords": "增删关键词",
+      "admin_api:rule_revert": "改回规则改动",
       "admin_api:rule_reset": "恢复默认规则",
       "admin_api:setting_update": "修改配置",
       "admin_api:setting_clear": "恢复默认配置",

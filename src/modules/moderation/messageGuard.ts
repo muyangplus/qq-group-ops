@@ -48,10 +48,22 @@ export interface MessageGuardResult {
   detail: string;
 }
 
+export interface MessagePreviewInput {
+  groupId: string;
+  content: string;
+  /** 当作什么时候发的：决定用哪个时段的规则。 */
+  at: Date;
+  /** 当作刚进群的人。 */
+  newcomer: boolean;
+  /** 当作统计期内已经违规过几次。 */
+  offenses: number;
+}
+
 type Hit = Extract<MessageVerdict, { hit: true }>;
 
 export class MessageGuardService {
   private readonly judge: MessageJudge;
+  private readonly createPreviewJudge: (person: VerdictLookups) => MessageJudge;
   private readonly executor: PlanExecutor;
 
   public constructor(
@@ -80,7 +92,33 @@ export class MessageGuardService {
           }
         : {}),
     });
+    // 不带权限：按普通成员算
+    this.createPreviewJudge = (person) =>
+      new MessageJudge(rules, configStore, undefined, { ...lookups, ...person });
     this.executor = new PlanExecutor(api, blacklist);
+  }
+
+  /**
+   * 试一试：这句话发到群里会怎么处理。不处罚、不发消息、不写任何记录。
+   *
+   * 每次都用新的判定器：线上那个会把消息计进刷屏次数。
+   */
+  public preview({
+    groupId,
+    content,
+    at,
+    newcomer,
+    offenses,
+  }: MessagePreviewInput): MessageVerdict {
+    return this.createPreviewJudge({
+      joinedAt: () => (newcomer ? at : undefined),
+      // 一分钟内的几次只算一次，所以隔开一小时
+      offensesSince: () =>
+        Array.from(
+          { length: offenses },
+          (_, index) => new Date(at.getTime() - (index + 1) * 3_600_000),
+        ),
+    }).judge({ groupId, userId: "", messageId: "", content, receivedAt: at });
   }
 
   public async handleMessage(message: IncomingMessage): Promise<MessageGuardResult> {
@@ -259,7 +297,7 @@ function hasPenalty(plan: ModerationPlan): boolean {
 }
 
 /** 把计划里的动作写成一行中文。 */
-function describePlan(plan: ModerationPlan): string {
+export function describePlan(plan: ModerationPlan): string {
   const parts = [
     ...(plan.recall ? ["撤回消息"] : []),
     ...(plan.mute ? [`禁言 ${formatDuration(plan.muteDurationSeconds)}`] : []),

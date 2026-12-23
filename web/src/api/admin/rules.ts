@@ -12,6 +12,58 @@ export interface AdminApiRulesView {
   settings: Array<{ key: string; value: string }>;
   /** 合并全局默认后的生效配置（只读巡检模式不提供）。 */
   effective?: Record<string, unknown>;
+  /** 现在正在用的时段；不在任何时段里时缺省。 */
+  activeSchedule?: { time: string; rules: Record<string, unknown> };
+}
+
+/** 一个字段的状态：`own` = 单独设置的，否则是继承来的；`value` 是当时生效的值。 */
+export interface AdminApiRuleFieldState {
+  own: boolean;
+  value: unknown;
+}
+
+export interface AdminApiRuleHistoryItem {
+  changeId: string;
+  at: string;
+  actorId: string;
+  actor?: AdminApiEntityRef;
+  /** 这一条是把哪条改动改回去。 */
+  revertOf?: string;
+  fields: Array<{
+    field: string;
+    label: string;
+    before: AdminApiRuleFieldState;
+    after: AdminApiRuleFieldState;
+  }>;
+  /** 现在改回去会怎样：会改的字段，和后来又改过、不会动的字段。 */
+  revert: {
+    targets: Array<{ field: string; to: AdminApiRuleFieldState }>;
+    conflicts: string[];
+  };
+}
+
+/** 试一试的公共输入；`day`（0 = 周日）和 `time` 要一起给，都不给就是现在。 */
+export interface AdminApiRuleTryInput {
+  text: string;
+  day?: number;
+  time?: string;
+}
+
+export interface AdminApiRuleTryMessageResult {
+  outcome: "pass" | "review" | "punish";
+  handling: string;
+  reasons: string[];
+  notes: string[];
+  schedule?: string;
+}
+
+export interface AdminApiRuleTryJoinResult {
+  action: "approve" | "reject" | "manual";
+  recognized: Array<{ label: string; value: string }>;
+  missing: string[];
+  reasons: string[];
+  rejectReason: string;
+  schedule?: string;
 }
 
 /** 一次改多项里单条字段的 diff（生效值的 旧值 → 新值）。 */
@@ -70,6 +122,36 @@ export interface AdminApiRuleResetResult {
 }
 
 export const rulesApi = {
+  /** 改动记录（本群群管理员 130），从新到旧。 */
+  ruleHistory: (groupId: string): Promise<{ items: AdminApiRuleHistoryItem[] }> =>
+    api.get<{ items: AdminApiRuleHistoryItem[] }>(
+      `/api/rules/history${query({ group: groupId })}`,
+    ),
+
+  /** 把一条改动改回去；后来又改过的字段不动。 */
+  revertRuleChange: (group: string, changeId: string): Promise<{ message: string }> =>
+    api.post<{ message: string }>("/api/rules/revert", { group, changeId }),
+
+  /** 试一试：只判断、不处理，输入不保存。 */
+  tryRuleMessage: (
+    group: string,
+    input: AdminApiRuleTryInput & { newcomer: boolean; offenses: number },
+  ): Promise<AdminApiRuleTryMessageResult> =>
+    api.post<AdminApiRuleTryMessageResult>("/api/rules/try", {
+      group,
+      kind: "message",
+      ...input,
+    }),
+  tryRuleJoin: (
+    group: string,
+    input: AdminApiRuleTryInput,
+  ): Promise<AdminApiRuleTryJoinResult> =>
+    api.post<AdminApiRuleTryJoinResult>("/api/rules/try", {
+      group,
+      kind: "join",
+      ...input,
+    }),
+
   rules: (groupId: string): Promise<AdminApiRulesView> =>
     api.get<AdminApiRulesView>(`/api/rules${query({ group: groupId })}`),
 
@@ -107,7 +189,7 @@ export const rulesApi = {
       { group, action, words },
     ),
 
-  /** 恢复继承：字段级（`fields`）或整群（`resetRuleGroup`）—— 不可逆，界面要二次确认。 */
+  /** 恢复继承：字段级（`fields`）或整群（`resetRuleGroup`）—— 界面要二次确认。 */
   resetRuleFields: (
     group: string,
     fields: string[],

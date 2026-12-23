@@ -30,6 +30,7 @@ import { JoinApprovalService } from "../modules/join/joinApproval.js";
 import { JoinAuditService } from "../modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../modules/join/joinAuditSync.js";
 import { JoinRuleEvaluator } from "../modules/join/joinRules.js";
+import { RuleHistoryService } from "../modules/rules/ruleHistory.js";
 import { MemberChangeService } from "../modules/join/memberChanges.js";
 import { MessageGuardService } from "../modules/moderation/messageGuard.js";
 import { RuleEngine } from "../modules/moderation/ruleEngine.js";
@@ -132,6 +133,11 @@ export function createServices(
     repositories.groupConfigs,
     writeQueue,
     repositories.groupSettings,
+  );
+  const ruleHistory = new RuleHistoryService(
+    configStore,
+    repositories.ruleChanges,
+    writeQueue,
   );
   const groupMessageMode = new GroupMessageModeRegistry(
     repositories.groupMessageModes,
@@ -388,6 +394,7 @@ export function createServices(
     joinAudit,
     memberChanges,
     configStore,
+    ruleHistory,
     groupMessageMode,
     identityMap,
     publicProfiles,
