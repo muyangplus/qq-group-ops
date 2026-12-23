@@ -3,8 +3,9 @@
  *
  * - `<html data-look>`：`sky` = 浅灰底、白色圆角卡片，蓝色只用在能点的和选中的地方；`mono` = 黑白、细线分栏。
  * - `<html data-theme>`：`light` / `dark`。
+ * - `<html data-color>`：`calm` = 素色（默认）；`vivid` = 鲜艳，带彩色渐变。
  *
- * 两者都只换下面这些变量和少量外壳布局（`lib/theme.ts` 负责写上去）；页面用类名，不写死颜色。
+ * 三者都只换下面这些变量和少量外壳布局（`lib/theme.ts` 负责写上去）；页面用类名，不写死颜色。
  * 各页共用的元素（按钮、表格、筛选条……）在 components 层，只在一处出现的布局直接写在模板里。
  */
 
@@ -67,6 +68,14 @@
     --shadow-card: 0 0 0 1px #1f2a3d12, 0 1px 2px #1f2a3d0a;
     --shadow-lift: 0 0 0 1px #1f2a3d1c, 0 10px 26px #1f2a3d14;
     --shadow-pop: 0 16px 48px #1f2a3d2e;
+    --shadow-primary: none;
+    --bg-image: none;
+    /* 图标底、菜单选中项：「鲜艳」配色换成渐变和实心 */
+    --mark: var(--primary);
+    --mark-shadow: none;
+    --pick: var(--brand-soft);
+    --on-pick: var(--brand);
+    --pick-count: var(--brand-soft);
     /* 动画：进来快停得稳；位移和缩放都用这条曲线 */
     --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
     --icon-empty: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-6l-2 3h-4l-2-3H2'/%3E%3Cpath d='M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1Z'/%3E%3C/svg%3E");
@@ -172,6 +181,151 @@
     --shadow-pop: 0 12px 36px #000000b3;
   }
 
+  /*
+   * 「鲜艳」配色：只覆盖上面四段里的颜色，顺序与上面一致（后写的盖过先写的）。
+   * 改「素色」时不用动这里；新增颜色变量时两边都要看一眼。
+   */
+  :root[data-color="vivid"] {
+    --bg: #f1f6fd;
+    --bg-image:
+      radial-gradient(50% 46% at 92% 0%, #d5e0ff 0, #d5e0ff00 70%),
+      radial-gradient(46% 46% at 4% 0%, #cdeafc 0, #cdeafc00 70%),
+      linear-gradient(#f1f6fd, #f5f8fd);
+    --head: #f1f6fdd9;
+    --card: #ffffff;
+    --surface: #ffffff;
+    --row: #ffffff;
+    --sunken: #eef4fdb3;
+    --row-hover: #f2f7ff;
+    --soft: #1f4a8a14;
+    --line: #17305717;
+    --line-strong: #17305730;
+    --ink: #152033;
+    --muted: #5b6880;
+    --brand: #0860d8;
+    --brand-soft: #0a7cff1a;
+    --primary: #0869e8;
+    --primary-hover: #0757c4;
+    --bar: #0869e8;
+    --bar-soft: #0a7cff33;
+    --danger: #c9303a;
+    --danger-fill: #d2363f;
+    --danger-soft: #ffe7e8;
+    --warning: #8d5200;
+    --warning-soft: #fff0d1;
+    --ok: #0b7050;
+    --ok-soft: #d8f5e9;
+    --shadow-card: 0 0 0 1px #17305712, 0 1px 2px #1730570a, 0 8px 24px #1f4a8a0d;
+    --shadow-lift: 0 0 0 1px #1730571c, 0 2px 4px #1730570d, 0 14px 32px #1f4a8a1c;
+    --shadow-pop: 0 16px 48px #17305733;
+    --shadow-primary: 0 5px 14px #0869e83d;
+    --mark: linear-gradient(160deg, #4db1ff, #0a6bff);
+    --mark-shadow: 0 5px 12px #0a7cff52;
+    --pick: var(--primary);
+    --on-pick: var(--on-primary);
+    --pick-count: #ffffff38;
+  }
+
+  :root[data-color="vivid"][data-theme="dark"] {
+    --bg: #0d1526;
+    --bg-image:
+      radial-gradient(50% 46% at 92% 0%, #22357080 0, #22357000 70%),
+      radial-gradient(46% 46% at 4% 0%, #0f406680 0, #0f406600 70%),
+      linear-gradient(#0d1526, #0f1424);
+    --head: #0f182bd9;
+    --card: #182238;
+    --surface: #1d2840;
+    --row: #182238;
+    --sunken: #121a2cb3;
+    --row-hover: #212d47;
+    --soft: #a9c4ff1f;
+    --line: #a9c4ff1f;
+    --line-strong: #a9c4ff40;
+    --ink: #e8eefb;
+    --muted: #9dabc6;
+    --brand: #7db8ff;
+    --brand-soft: #4b9bff2b;
+    --primary: #1f74ea;
+    --primary-hover: #3a88f3;
+    --bar: #4b9bff;
+    --bar-soft: #4b9bff47;
+    --danger: #ff9a9d;
+    --danger-fill: #cf3d46;
+    --danger-soft: #4a1f2a;
+    --warning: #f5c56b;
+    --warning-soft: #43331a;
+    --ok: #74d9b1;
+    --ok-soft: #123f36;
+    --shadow-card: 0 0 0 1px #a9c4ff17, 0 8px 24px #00000033;
+    --shadow-lift: 0 0 0 1px #a9c4ff33, 0 14px 32px #0000004d;
+    --shadow-pop: 0 16px 48px #000000a6;
+    --shadow-primary: none;
+  }
+
+  :root[data-color="vivid"][data-look="mono"] {
+    --bg: #ffffff;
+    --bg-image: none;
+    --head: #ffffffe0;
+    --card: #ffffff;
+    --surface: #ffffff;
+    --row: #ffffff;
+    --sunken: #f7f7f8;
+    --row-hover: #f7f7f8;
+    --soft: #ededf0;
+    --line: #e6e7ea;
+    --line-strong: #d3d5da;
+    --ink: #111214;
+    --muted: #62666f;
+    --brand: #2457ff;
+    --brand-soft: #edf1ff;
+    --primary: #111214;
+    --primary-hover: #34373d;
+    --bar: #2457ff;
+    --bar-soft: #dcdee4;
+    --danger: #c8271b;
+    --danger-fill: #c8271b;
+    --danger-soft: #fdeceb;
+    --warning: #8a5000;
+    --warning-soft: #fdf3dc;
+    --ok: #17704a;
+    --ok-soft: #e4f5ec;
+    --shadow-card: none;
+    --shadow-lift: 0 6px 20px #11121414;
+    --shadow-pop: 0 12px 36px #11121426;
+    --shadow-primary: none;
+  }
+
+  :root[data-color="vivid"][data-look="mono"][data-theme="dark"] {
+    --bg: #0e0f11;
+    --bg-image: none;
+    --head: #0e0f11e0;
+    --card: #0e0f11;
+    --surface: #1a1b1f;
+    --row: #0e0f11;
+    --sunken: #17181b;
+    --row-hover: #17181b;
+    --soft: #26282d;
+    --line: #26282d;
+    --line-strong: #3b3e45;
+    --ink: #f1f2f4;
+    --muted: #9ea2ab;
+    --brand: #8fa9ff;
+    --brand-soft: #1c2444;
+    --primary: #f1f2f4;
+    --primary-hover: #d2d5da;
+    --bar: #7c9aff;
+    --bar-soft: #34373e;
+    --danger: #ff8f86;
+    --danger-soft: #3b1a18;
+    --warning: #efc067;
+    --warning-soft: #37290f;
+    --ok: #74d3a3;
+    --ok-soft: #14352a;
+    --shadow-card: none;
+    --shadow-lift: 0 6px 20px #00000080;
+    --shadow-pop: 0 12px 36px #000000b3;
+  }
+
   /* 脚本把明暗写上去之前，深色系统别先闪一下白 */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme]) {
@@ -191,6 +345,15 @@
       system-ui,
       sans-serif;
     -webkit-text-size-adjust: 100%;
+  }
+
+  /* 固定的底图单独一层：写在 body 上滚动时会重画，手机上会卡 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--bg-image);
   }
 
   a {
@@ -312,6 +475,7 @@
     border-radius: var(--radius-button);
     background: var(--primary);
     color: var(--on-primary);
+    box-shadow: var(--shadow-primary);
     font: inherit;
     font-weight: 600;
     text-decoration: none;
@@ -450,6 +614,8 @@
   .sidebar {
     position: sticky;
     top: 16px;
+    /* 「外观」「账号」的弹层会伸到正文上面，要高过正文和吸顶的标题行 */
+    z-index: 21;
     display: flex;
     flex-direction: column;
     height: calc(100vh - 32px);
@@ -473,7 +639,8 @@
     width: 36px;
     height: 36px;
     border-radius: 11px;
-    background: var(--primary);
+    background: var(--mark);
+    box-shadow: var(--mark-shadow);
     color: var(--on-primary);
   }
 
@@ -524,11 +691,17 @@
   }
 
   .nav a.router-link-exact-active {
-    background: var(--brand-soft);
-    color: var(--brand);
+    background: var(--pick);
+    color: var(--on-pick);
+    box-shadow: var(--shadow-primary);
   }
 
   .nav a.router-link-exact-active .icon {
+    color: inherit;
+  }
+
+  .nav a.router-link-exact-active .count {
+    background: var(--pick-count);
     color: inherit;
   }
 
@@ -553,7 +726,8 @@
 
   .nav[data-slide]::before {
     border-radius: 12px;
-    background: var(--brand-soft);
+    background: var(--pick);
+    box-shadow: var(--shadow-primary);
   }
 
   .nav[data-slide] a.router-link-exact-active {
@@ -1379,6 +1553,49 @@
 
   /* —— 头像：颜色按人固定 —— */
 
+  /* 七个色调，头像和工作台的图标用：素色只取色相，鲜艳用两端都够深的渐变（白字读得清） */
+  .tone-0 {
+    --hue: 212;
+    --from: #3f9cf5;
+    --to: #0f62d6;
+  }
+
+  .tone-1 {
+    --hue: 18;
+    --from: #ef7f57;
+    --to: #c94a22;
+  }
+
+  .tone-2 {
+    --hue: 262;
+    --from: #9676f0;
+    --to: #6a42d8;
+  }
+
+  .tone-3 {
+    --hue: 165;
+    --from: #22a78c;
+    --to: #0b7a64;
+  }
+
+  .tone-4 {
+    --hue: 38;
+    --from: #d9891f;
+    --to: #a96205;
+  }
+
+  .tone-5 {
+    --hue: 338;
+    --from: #ea6490;
+    --to: #c4356a;
+  }
+
+  .tone-6 {
+    --hue: 232;
+    --from: #6487f2;
+    --to: #3a58d8;
+  }
+
   .avatar {
     display: grid;
     flex: none;
@@ -1396,6 +1613,11 @@
   [data-theme="dark"] .avatar {
     background: hsl(var(--hue) 14% 27%);
     color: hsl(var(--hue) 24% 80%);
+  }
+
+  [data-color="vivid"] .avatar {
+    background: linear-gradient(160deg, var(--from), var(--to));
+    color: #fff;
   }
 
   /* —— 登录页 —— */
