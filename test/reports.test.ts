@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { AuditStatus } from "../src/kernel/enums.js";
 import type { AuditRecord } from "../src/kernel/models.js";
+import type { JoinRequest } from "../src/modules/join/joinAudit.js";
+import type { AppealRecord } from "../src/modules/sanctions/appealRepository.js";
 import type { MemberChange } from "../src/modules/join/memberChangeRepository.js";
 import type { NotificationDelivery } from "../src/modules/notifications/notificationRepository.js";
 import type { PunishmentRecord } from "../src/modules/sanctions/punishmentRepository.js";
@@ -141,8 +143,9 @@ function delivery(
   };
 }
 
-function entities(): { group(groupId: string): { kind: "group"; officialId: string; label: string } } {
+function entities(): AdminApiReportsInput["entities"] {
   return {
+    user: (userId) => ({ kind: "user", officialId: userId, label: `QQ-${userId}`, shortCode: `#${userId}` }),
     group: (groupId) => ({ kind: "group", officialId: groupId, label: `群${groupId}` }),
   };
 }
@@ -152,6 +155,8 @@ function baseInput(overrides: Partial<AdminApiReportsInput> = {}): AdminApiRepor
     now: NOW,
     days: 3,
     audit: [],
+    joinRequests: [],
+    appeals: [],
     memberChanges: [],
     punishments: [],
     activities: [],
@@ -408,5 +413,102 @@ describe("buildReportsCsv", () => {
   it("本地日期键：用运行机器的本地时区（不受 ISO/UTC 影响）", () => {
     expect(localDateKey(new Date(2026, 0, 5, 23, 59, 59))).toBe("2026-01-05");
     expect(localDateKey(new Date(2026, 11, 31, 0, 0, 0))).toBe("2026-12-31");
+  });
+});
+
+describe("审核员处理统计", () => {
+  const at = (hour: number, day = 2) => new Date(2026, 9, day, hour, 0, 0);
+
+  function joinRequest(
+    reviewerId: string,
+    status: JoinRequest["status"],
+    createdAt: Date,
+    reviewedAt: Date,
+    groupId = "g1",
+  ): JoinRequest {
+    return {
+      requestId: `${reviewerId}-${groupId}-${reviewedAt.getTime()}`,
+      groupId,
+      userId: "u1",
+      reason: "",
+      status,
+      createdAt,
+      reviewedAt,
+      reviewerId,
+    };
+  }
+
+  function appeal(reviewerId: string, createdAt: Date, reviewedAt?: Date): AppealRecord {
+    return {
+      appealId: "A1",
+      punishmentId: "P1",
+      groupId: "g1",
+      userId: "u1",
+      reason: "",
+      status: reviewedAt ? "accepted" : "pending",
+      reviewerId,
+      reviewNote: "",
+      createdAt,
+      ...(reviewedAt ? { reviewedAt } : {}),
+    };
+  }
+
+  const input = {
+    joinRequests: [
+      joinRequest("mod-b", "approved", at(8), at(9)),
+      joinRequest("mod-b", "rejected", at(6), at(9)),
+      joinRequest("mod-a", "approved", at(9), at(9)),
+      joinRequest("bot:auto", "approved", at(9), at(9)),
+      joinRequest("bot:blacklist", "rejected", at(9), at(9)),
+      joinRequest("system:expired", "expired", at(9), at(10)),
+      // 范围按处理时间算：很早提交、今天处理的算；很早就处理完的不算
+      joinRequest("mod-c", "approved", at(8, -20), at(9, -20)),
+      joinRequest("mod-d", "approved", at(8), at(9), "g2"),
+    ],
+    appeals: [appeal("mod-a", at(8), at(10)), appeal("", at(8))],
+    audit: [
+      { ...audit("moderation:release", "g1", at(9)), actorId: "mod-a" },
+      { ...audit("blacklist:add:group", "g1", at(9)), actorId: "mod-a" },
+      { ...audit("blacklist:add:group", "g1", at(9)), actorId: "bot:auto" },
+      { ...audit("moderation:mute", "g1", at(9)), actorId: "bot" },
+      { ...audit("moderation:warn", "g1", at(9)), actorId: "mod-a" },
+    ],
+  };
+
+  it("按人算次数和平均用时，机器人单独一行，过期的不算", () => {
+    const { handlers } = buildAdminApiReports(baseInput({ ...input, groupId: "g1" }));
+    expect(handlers.robot).toEqual({ joinApproved: 1, joinRejected: 1 });
+    // 按名字排，不按多少排
+    expect(handlers.people).toEqual([
+      {
+        userId: "mod-a",
+        user: expect.objectContaining({ label: "QQ-mod-a" }),
+        joinApproved: 1,
+        joinRejected: 0,
+        joinAverageSeconds: 0,
+        appeals: 1,
+        appealAverageSeconds: 7200,
+        sanctions: 2,
+      },
+      {
+        userId: "mod-b",
+        user: expect.objectContaining({ label: "QQ-mod-b" }),
+        joinApproved: 1,
+        joinRejected: 1,
+        joinAverageSeconds: 7200,
+        appeals: 0,
+        sanctions: 0,
+      },
+    ]);
+  });
+
+  it("全量报表含所有群；CSV 默认不带 QQ号", () => {
+    const view = buildAdminApiReports(baseInput(input));
+    expect(view.handlers.people.map((row) => row.userId)).toEqual(["mod-a", "mod-b", "mod-d"]);
+
+    const masked = buildReportsCsv(view, { full: false });
+    expect(masked).toContain("handler,join_average_seconds,#mod-b,");
+    expect(masked).not.toContain("QQ-mod");
+    expect(buildReportsCsv(view, { full: true })).toContain("QQ-mod-b");
   });
 });
