@@ -9,6 +9,7 @@ import type { FeedbackService } from "../feedback/feedbackService.js";
 import type { FormService } from "../forms/formService.js";
 import type { PollService } from "../polls/pollService.js";
 import type { NotificationService } from "../notifications/notifications.js";
+import type { RuleHistoryService } from "../rules/ruleHistory.js";
 import type { AppealService } from "../sanctions/appeals.js";
 import type { PunishmentService } from "../sanctions/punishments.js";
 
@@ -54,6 +55,8 @@ export interface RetentionRunResult {
   formsRemoved: number;
   /** 本次被清理的举报和意见数；待处理的不清。 */
   feedbackRemoved: number;
+  /** 本次被清理的规则改动记录数。 */
+  ruleChangesRemoved: number;
 }
 
 /**
@@ -88,6 +91,7 @@ export class RetentionService {
     private readonly memberChanges?: MemberChangeService,
     private readonly forms?: FormService,
     private readonly feedback?: FeedbackService,
+    private readonly ruleHistory?: RuleHistoryService,
   ) {
     // 时钟只在测试里注入，构造时定下来就行（不随热配置变化）
     this.clock =
@@ -113,6 +117,7 @@ export class RetentionService {
       memberChangesRemoved: 0,
       formsRemoved: 0,
       feedbackRemoved: 0,
+      ruleChangesRemoved: 0,
     };
 
     const auditDays = valueOf(options.auditLogRetentionDays);
@@ -133,6 +138,8 @@ export class RetentionService {
       result.formsRemoved = (await this.forms?.pruneOlderThan(cutoff)) ?? 0;
       result.feedbackRemoved =
         (await this.feedback?.pruneOlderThan(cutoff)) ?? 0;
+      result.ruleChangesRemoved =
+        (await this.ruleHistory?.pruneOlderThan(cutoff)) ?? 0;
     }
     // §B7：消息原文的保留期是**按群**算的（群没显式设过就用平台默认值，`/config` 里那一项），
     // 所以要先问「哪些群还有原文」，再按各群生效值分别清 —— 清空原文后处罚记录仍保留。
@@ -171,7 +178,8 @@ export class RetentionService {
       result.pollsRemoved > 0 ||
       result.memberChangesRemoved > 0 ||
       result.formsRemoved > 0 ||
-      result.feedbackRemoved > 0
+      result.feedbackRemoved > 0 ||
+      result.ruleChangesRemoved > 0
     ) {
       log.info("retention cleanup finished", { ...result });
     } else {

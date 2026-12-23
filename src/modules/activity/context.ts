@@ -33,5 +33,7 @@ export interface ActivityContext {
   readonly activity: ActivityService | undefined;
   readonly activityCards: ActivityCardService | undefined;
   readonly activityNotifications: ActivityNotificationService | undefined;
+  /** 生成「加机器人为好友」的链接；`tag` 会在对方加好友时原样带回，最多 32 字符。 */
+  readonly shareLinks: { createShareLink(tag: string): Promise<string> } | undefined;
   readonly everyoneMention: EveryoneMentionService | undefined;
 }

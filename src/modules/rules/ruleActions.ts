@@ -103,7 +103,10 @@ export function punishToggleCard(
   }
   const { punishActions } = ctx.configStore.get(targetGroupId);
   const next: PunishActions = { ...punishActions, [key]: !punishActions[key] };
-  ctx.configStore.setOverride({ groupId: targetGroupId, punishActions: next });
+  ctx.configStore.setOverride(
+    { groupId: targetGroupId, punishActions: next },
+    { actorId: userId },
+  );
   log.info("punish action toggled via callback", {
     targetGroupId,
     key,
@@ -153,6 +156,7 @@ export function rosterToggleCard(
         ? [...current, value].sort()
         : current.filter((item) => item !== value),
     ),
+    { actorId: userId },
   );
   log.info("rule roster toggled via callback", {
     targetGroupId,
@@ -197,7 +201,7 @@ export function delKeywordCard(
   }
   const removed = keywords[serial];
   keywords.splice(serial, 1);
-  ctx.configStore.setOverride({ groupId: targetGroupId, keywords });
+  ctx.configStore.setOverride({ groupId: targetGroupId, keywords }, { actorId: userId });
   log.info("rule keyword deleted via callback", {
     targetGroupId,
     removed,
@@ -224,7 +228,7 @@ export function clearKeywordsCard(
   if (denied) {
     return denied;
   }
-  ctx.configStore.setOverride({ groupId: targetGroupId, keywords: [] });
+  ctx.configStore.setOverride({ groupId: targetGroupId, keywords: [] }, { actorId: userId });
   log.info("rule keywords cleared via callback", { targetGroupId, userId });
   return rulesPanelCard(
     ctx,
@@ -253,7 +257,7 @@ export function clearRuleListCard(
   if (!field) {
     return cardFromText("群规则", "未知字段。");
   }
-  ctx.configStore.setOverride(listOverride(targetGroupId, field, []));
+  ctx.configStore.setOverride(listOverride(targetGroupId, field, []), { actorId: userId });
   log.info("rule list cleared via callback", { targetGroupId, field, userId });
   return rulesPanelCard(
     ctx,
@@ -293,7 +297,7 @@ export function resetRulePageCard(
   if (fields.length === 0) {
     return ruleDeniedCard(targetGroupId, "本页没有可恢复的字段。");
   }
-  ctx.configStore.clearFields(targetGroupId, fields);
+  ctx.configStore.clearFields(targetGroupId, fields, { actorId: userId });
   log.info("rule page reset", { targetGroupId, panel: panelId, fields, userId });
   return rulesPanelCard(
     ctx,
@@ -319,7 +323,7 @@ export function resetAllRulesCard(
   if (denied) {
     return denied;
   }
-  ctx.configStore.removeOverride(targetGroupId);
+  ctx.configStore.removeOverride(targetGroupId, { actorId: userId });
   log.info("rule overrides reset", { targetGroupId, userId });
   return rulesCard(
     ctx,

@@ -144,6 +144,7 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   denyYears: "禁止年级",
   welcomeEnabled: "迎新",
   welcomeMessage: "欢迎语",
+  schedules: "时段规则",
 };
 
 /** 覆盖率总览里的短名（一行要塞多个字段）。 */

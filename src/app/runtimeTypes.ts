@@ -54,6 +54,8 @@ import type { PermissionRepository } from "../modules/permissions/permissionRepo
 import { PermissionService } from "../modules/permissions/permissions.js";
 import { PrivacyService } from "../modules/privacy/privacy.js";
 import type { MemberChangeRepository } from "../modules/join/memberChangeRepository.js";
+import type { RuleChangeRepository } from "../modules/rules/ruleChangeRepository.js";
+import type { RuleHistoryService } from "../modules/rules/ruleHistory.js";
 import type { MemberChangeService } from "../modules/join/memberChanges.js";
 import type { FeedbackRepository } from "../modules/feedback/feedbackRepository.js";
 import type { FeedbackService } from "../modules/feedback/feedbackService.js";
@@ -116,6 +118,7 @@ export interface Runtime {
   scheduledAnnouncements: ScheduledAnnouncementService;
   /** 群成员进出记录。 */
   memberChanges: MemberChangeService;
+  ruleHistory: RuleHistoryService;
   /** 群投票。 */
   polls: PollService;
   /** 信息收集表。 */
@@ -237,6 +240,7 @@ export interface RuntimeRepositories {
   privateFaqs?: PrivateFaqRepository;
   menuDeliveries?: MenuDeliveryRepository;
   memberChanges?: MemberChangeRepository;
+  ruleChanges?: RuleChangeRepository;
   polls?: PollRepository;
   forms?: FormRepository;
   feedback?: FeedbackRepository;

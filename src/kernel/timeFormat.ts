@@ -63,10 +63,11 @@ function dateParts(date: Date): string {
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;
 }
 
-/** 展示时区里的日期（`YYYY-MM-DD`）、钟点和星期（0 = 周日）。 */
+/** 展示时区里的日期（`YYYY-MM-DD`）、几点几分和星期（0 = 周日）。 */
 export function displayClock(date: Date): {
   date: string;
   hour: number;
+  minute: number;
   weekday: number;
 } {
   const text = dateParts(date);
@@ -74,6 +75,7 @@ export function displayClock(date: Date): {
   return {
     date: day,
     hour: Number(text.slice(11, 13)),
+    minute: Number(text.slice(14, 16)),
     weekday: new Date(`${day}T00:00:00Z`).getUTCDay(),
   };
 }

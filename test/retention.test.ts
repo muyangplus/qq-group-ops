@@ -135,6 +135,7 @@ describe("RetentionService", () => {
       memberChangesRemoved: 0,
       formsRemoved: 0,
       feedbackRemoved: 0,
+      ruleChangesRemoved: 0,
     });
     expect(auditLog.all()).toHaveLength(1);
   });

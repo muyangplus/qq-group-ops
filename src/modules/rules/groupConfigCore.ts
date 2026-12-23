@@ -1,5 +1,11 @@
 import { formatDuration } from "../../kernel/duration.js";
 import { JoinDecisionMode } from "../../kernel/enums.js";
+import {
+  isClockTime,
+  isScheduleField,
+  type RuleSchedule,
+  type ScheduledRules,
+} from "./ruleSchedules.js";
 
 /**
  * groupConfig 的类型、常量与纯函数（`groupConfig.ts` 会再导出其中的公开名字）。
@@ -164,6 +170,8 @@ export interface GroupConfig {
   welcomeEnabled?: boolean;
   /** 欢迎语，支持 `{成员}` 占位（替换成 @ 该成员的 Markdown）。 */
   welcomeMessage?: string;
+  /** 按时段换规则（空 = 全天一样）；整份替换。 */
+  schedules?: readonly RuleSchedule[];
 }
 
 /** 合并默认值之后的生效配置：每个字段都有值。 */
@@ -220,6 +228,7 @@ export const SETTING_FIELDS = [
   "denyYears",
   "welcomeEnabled",
   "welcomeMessage",
+  "schedules",
 ] as const satisfies readonly (keyof GroupConfigOverride)[];
 
 export type GroupSettingKey = (typeof SETTING_FIELDS)[number];
@@ -279,10 +288,11 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
   denyYears: [],
   welcomeEnabled: false,
   welcomeMessage: "欢迎 {成员} 加入本群！请先看看群规则，有问题可以问管理员。",
+  schedules: [],
 };
 
 /** 列表类字段：写入时统一去空白、去重、排序。 */
-const LIST_FIELDS = [
+export const LIST_FIELDS = [
   "keywords",
   "keywordExceptions",
   "regexRules",
@@ -481,6 +491,14 @@ export function applySettingField(
       target.welcomeMessage = value;
       return true;
     }
+    case "schedules": {
+      const schedules = normalizeSchedules(value);
+      if (schedules === undefined) {
+        return false;
+      }
+      target.schedules = schedules;
+      return true;
+    }
     case "joinDecision": {
       if (!isJoinDecisionMode(value)) {
         return false;
@@ -512,6 +530,55 @@ export function applySettingField(
     default:
       return false;
   }
+}
+
+/** 读回保存的时段；有一段不合法就整份不认，免得只生效一半。 */
+function normalizeSchedules(value: unknown): RuleSchedule[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const schedules: RuleSchedule[] = [];
+  for (const item of value as unknown[]) {
+    const { start, end, days, set } = (item ?? {}) as Record<string, unknown>;
+    const rules = normalizeScheduledRules(set);
+    if (
+      !isClockTime(start) ||
+      !isClockTime(end) ||
+      !Array.isArray(days) ||
+      !days.every((day) => Number.isInteger(day) && day >= 0 && day <= 6) ||
+      rules === undefined
+    ) {
+      return undefined;
+    }
+    schedules.push({ start, end, days: days as number[], set: rules });
+  }
+  return schedules;
+}
+
+function normalizeScheduledRules(value: unknown): ScheduledRules | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const rules: GroupConfigOverride = { groupId: "" };
+  for (const [field, item] of Object.entries(value)) {
+    if (!isScheduleField(field)) {
+      return undefined;
+    }
+    // 这两项平时存在 `group_configs` 的列里，不归 `applySettingField` 管
+    if (field === "wordFilterEnabled" && typeof item === "boolean") {
+      rules.wordFilterEnabled = item;
+    } else if (
+      field === "muteDurationSeconds" &&
+      Number.isInteger(item) &&
+      (item as number) > 0
+    ) {
+      rules.muteDurationSeconds = item as number;
+    } else if (!applySettingField(rules, field, item)) {
+      return undefined;
+    }
+  }
+  const { groupId: _, ...scheduled } = rules;
+  return scheduled;
 }
 
 export function isStringArray(value: unknown): value is string[] {

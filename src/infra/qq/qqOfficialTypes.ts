@@ -152,6 +152,12 @@ export interface QQOfficialAPI {
   getPrivateMenu(): Promise<PrivateMenuItem[]>;
   /** 整份替换私信菜单（官方 `PUT /v2/menu`），立刻对所有人生效，每分钟最多 5 次。 */
   setPrivateMenu(items: readonly PrivateMenuItem[]): Promise<void>;
+  /**
+   * 生成机器人的分享链接（官方 `POST /v2/generate_url_link`），对方打开后加机器人为好友。
+   *
+   * `callbackData` 最多 32 字符，对方加好友时在 `FRIEND_ADD` 事件的 `scene_param` 里原样带回。
+   */
+  createShareLink(callbackData: string): Promise<string>;
   approveJoinRequest(
     groupId: string,
     memberOpenid: string,
@@ -244,6 +250,8 @@ export interface QQOfficialEndpoints {
   interaction: string;
   /** 私信菜单：`GET` / `PUT /v2/menu`。 */
   privateMenu: string;
+  /** 机器人分享链接：`POST /v2/generate_url_link`。 */
+  shareLink: string;
   /**
    * 群聊富媒体上传（官方文档「群聊富媒体上传」）。
    *
@@ -280,6 +288,7 @@ export const DEFAULT_ENDPOINTS: QQOfficialEndpoints = {
   memberBlacklist: "/v2/groups/{groupId}/member_blacklist",
   interaction: "/interactions/{interactionId}",
   privateMenu: "/v2/menu",
+  shareLink: "/v2/generate_url_link",
   groupFileUpload: "/v2/groups/{groupId}/files",
   groupFileUploadPrepare: "/v2/groups/{groupId}/upload_prepare",
   groupFileUploadPartFinish: "/v2/groups/{groupId}/upload_part_finish",

@@ -76,7 +76,7 @@ export function pendingCard(
   const command = groupId ? "/pending" : `/pending ${groupLabel}`;
   const current = Math.min(Math.max(page, 1), pageCount);
   const slice = pending.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const config = ctx.configStore.get(targetGroupId);
+  const config = ctx.configStore.getAt(targetGroupId, new Date());
   const lines = [
     `**群**：${groupLabel}`,
     `**待审批**：共 ${pending.length} 条 · 第 ${current} / ${pageCount} 页`,

@@ -259,5 +259,6 @@ const headline = (item: AdminApiFeedbackItem): string =>
   align-items: center;
   justify-content: space-between;
   gap: 12px 24px;
+  margin-bottom: 16px;
 }
 </style>

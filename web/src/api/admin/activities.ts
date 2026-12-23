@@ -28,6 +28,10 @@ export interface AdminApiActivityItem {
   createdAt: string;
   /** 报名截止时间（ISO）；未设置时缺省。 */
   closeAt?: string;
+  /** 活动开始时间（ISO）；没填时缺省。 */
+  startAt?: string;
+  /** 开始前多少分钟私信已报名的人；不提醒时缺省。 */
+  remindBeforeMinutes?: number;
   /** 报名附加问题，写法同 `/activity set questions`；没有时缺省。 */
   questions?: string;
   /** 开放报名并发卡片时，是否还会在群里 @全体成员。 */
@@ -54,6 +58,14 @@ export interface AdminApiActivityWriteResult {
   message: string;
 }
 
+/** 活动分享链接（`POST /api/activities/:code/share`）。 */
+export interface AdminApiActivityShareResult {
+  code: string;
+  title: string;
+  status: string;
+  url: string;
+}
+
 /** 活动字段目录（`GET /api/activities/fields`）：与指令层 `/activity set` 同一份字段表。 */
 export interface AdminApiActivitySettingField {
   /** 规范字段名（提交给后端的就是它）。 */
@@ -69,6 +81,7 @@ export interface AdminApiActivitySettingField {
     | "list"
     | "years"
     | "mode"
+    | "lead"
     | "questions";
   /** 指令层也接受的别名（含中文）。 */
   aliases: string[];
@@ -133,6 +146,19 @@ export const activitiesApi = {
   /** 新建活动：只建草稿（不广播），并自动绑定创建群。 */
   createActivity: (group: string, title: string): Promise<AdminApiActivityWriteResult> =>
     api.post<AdminApiActivityWriteResult>("/api/activities", { group, title }),
+
+  /** 复制成新草稿：不带报名和时间。 */
+  copyActivity: (code: string, title: string): Promise<AdminApiActivityWriteResult> =>
+    api.post<AdminApiActivityWriteResult>(
+      `/api/activities/${encodeURIComponent(code)}/copy`,
+      { title },
+    ),
+
+  /** 向 QQ 要一条分享链接。 */
+  shareActivity: (code: string): Promise<AdminApiActivityShareResult> =>
+    api.post<AdminApiActivityShareResult>(
+      `/api/activities/${encodeURIComponent(code)}/share`,
+    ),
 
   /** 绑定发布群；重复绑定是幂等空操作（消息会说明已绑过）。 */
   bindActivityGroup: (
