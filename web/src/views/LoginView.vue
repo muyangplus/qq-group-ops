@@ -64,7 +64,7 @@ async function submit(): Promise<void> {
       <span class="brand-mark"><AppIcon name="logo" :size="22" /></span>
       <div>
         <h1 class="text-[26px] font-bold leading-tight tracking-tight">登录群管后台</h1>
-        <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。全局超管、群管理员和审核员可以登录，只能看到自己管的群。</p>
+        <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。全局超管能看到所有群，群管理员和审核员只能看到自己的群。</p>
       </div>
       <p v-if="signedOutReason" class="error">{{ signedOutReason }}</p>
       <ol class="grid list-decimal gap-1 pl-5">

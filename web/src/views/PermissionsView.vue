@@ -204,10 +204,12 @@ async function confirm(): Promise<void> {
             </select>
           </span>
           <ExpirySelect v-if="needsGroup" id="perm-days" v-model="days" label="多久" />
-          <button type="button" :disabled="saving" @click="ask('grant')">授予</button>
-          <button type="button" class="link danger" :disabled="saving" @click="ask('revoke')">
-            撤销
-          </button>
+          <span class="inline-flex items-center gap-3">
+            <button type="button" :disabled="saving" @click="ask('grant')">授予</button>
+            <button type="button" class="link danger" :disabled="saving" @click="ask('revoke')">
+              撤销
+            </button>
+          </span>
         </div>
         <p class="muted-text">
           <template v-if="!needsGroup">对所有群生效。</template>
@@ -239,7 +241,7 @@ async function confirm(): Promise<void> {
                 <ul v-else class="chips members">
                   <li v-for="member in list.members" :key="member.userId">
                     <EntityLabel avatar :entity="member.user" :fallback="member.userId" />
-                    <span v-if="member.expiresAt" class="muted-text">
+                    <span v-if="member.expiresAt" class="muted-text ml-2">
                       {{ expiryText(member.expiresAt) }}
                     </span>
                   </li>

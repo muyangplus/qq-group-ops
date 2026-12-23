@@ -91,8 +91,13 @@ onUnauthorized((code) => {
   if (current.name === "login") {
     return;
   }
-  void router.replace({
-    name: "login",
-    query: { redirect: current.fullPath, expired: code === "access_revoked" ? "access" : "1" },
-  });
+  void router
+    .replace({
+      name: "login",
+      query: { redirect: current.fullPath, expired: code === "access_revoked" ? "access" : "1" },
+    })
+    .then(() => {
+      // 离开原页面后再清：菜单和账号名不该留在登录页旁边
+      useSessionStore().identity = null;
+    });
 });
