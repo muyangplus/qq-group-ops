@@ -1,4 +1,5 @@
 import { JoinDecisionMode } from "../../kernel/enums.js";
+import { describeJoinListCheck } from "../../modules/join/joinListMatch.js";
 import type { JoinEvaluation } from "../../modules/join/joinRules.js";
 import { describePlan } from "../../modules/moderation/messageGuard.js";
 import type { PassReason } from "../../modules/moderation/messageVerdict.js";
@@ -122,6 +123,9 @@ function joinReasons(
     `处理方式是「${ruleValueLabel("joinDecision", mode)}」。`,
     ...(evaluation?.configIssue && mode !== JoinDecisionMode.Manual
       ? [`${evaluation.configIssue}。`]
+      : []),
+    ...(evaluation?.listCheck
+      ? [`${describeJoinListCheck(evaluation.listCheck)}。`]
       : []),
   ];
 }

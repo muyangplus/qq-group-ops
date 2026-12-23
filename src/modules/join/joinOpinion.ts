@@ -1,3 +1,5 @@
+import { describeJoinListCheck, type JoinListCheck } from "./joinListMatch.js";
+
 /** 入群审核意见的文案（`/pending` 列表、推送卡片与自动拒绝理由共用）。 */
 
 export interface JoinOpinionInput {
@@ -13,6 +15,7 @@ export interface JoinOpinionInput {
   hasRequirements: boolean;
   /** 班级是按简称推断的：申请人的原写法。 */
   inferredFrom?: string | undefined;
+  listCheck?: JoinListCheck | undefined;
 }
 
 const SUGGESTIONS: Record<JoinOpinionInput["action"], string> = {
@@ -32,6 +35,9 @@ export function renderJoinOpinion(
     "审核意见（按当前入群规则自动生成）：",
     `  识别到：${recognizedText(input) || "（无）"}`,
     `  ${requirementText(input)}`,
+    ...(input.listCheck
+      ? [`  名单：${describeJoinListCheck(input.listCheck)}`]
+      : []),
     `  建议：${SUGGESTIONS[input.action]}`,
     `  原始回答：${truncate(answer, MAX_ANSWER_LENGTH)}`,
   ].join("\n");

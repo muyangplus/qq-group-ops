@@ -579,6 +579,7 @@
 /rules set joinRequireName on         # 答案必须包含姓名
 /rules set joinDecision approve_on_match
 /rules set joinReviewOpinion on       # 未命中时在 /pending 给出审核意见
+/rules set joinRequireListed on       # 姓名和班级要在本群名单里（名单只能在后台导入）
 ```
 
 `joinDecision` 五个取值：
@@ -590,6 +591,12 @@
 | `approve_on_match` | 命中规则 → 通过；未命中 → 人工 |
 | `reject_on_match` | 命中规则 → 拒绝；未命中 → 人工 |
 | `reject_on_mismatch` | 未命中规则 → 拒绝；命中 → 人工（“必须回答正确”） |
+
+**名单核对**（ADR-0095）：群管理员在后台「群规则 → 入群审批」最下面导入名单，再打开 `joinRequireListed`。
+对不上的一律转人工，不自动拒绝；没有名单或名单到期后，全部转人工。名单内容导入后不能查看，指令里也没有。
+
+**超时提醒**（ADR-0096）：`/rules set joinRemindHours 6` 表示申请 6 小时没处理就私信提醒，`0` 关闭（默认）。
+只发给在 `/notify` 里订阅了「入群申请」的人；每条申请只提醒一次，夜里 11 点到早上 8 点不发。
 
 自动处理是否通知审核员由 `notifyAutoApproved` 控制：
 
@@ -712,9 +719,13 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /rules set welcome on|off                         # 开关（默认关）
 /rules set welcomeMessage 欢迎 {成员} 加入本群     # 欢迎语，{成员} 会替换成 @ 该成员
 /rules set welcomeMessage 清空                     # 恢复默认欢迎语
+/rules set welcomeButtons on|off                  # 欢迎卡带「看群规 / 填资料 / 看活动」按钮（默认关）
+/rules set groupRulesText 一、不发广告……           # 「看群规」回复的内容，最多 1500 字；clear 清空
 ```
 
 - 面板入口：`/rules` →「更多设置」→「迎新」子卡（开关 / 欢迎语 / 恢复继承）；
+- 按钮的内容私信给点的人，私信发不出去才在群里回（ADR-0097）；没写群规就没有「看群规」，没有开放报名的活动就没有「看活动」；
+- 按钮要机器人有 QQ 的「自定义按钮」权限；
 - 只在**开了迎新的那个群**生效（按群存，可用 `/rules set all welcome …` 设全局默认）；
 - 能力边界：真机上纯文本 `content` 与 Markdown 卡片里的 `<@!openid>` 哪个生效与客户端版本有关，
   所以两条通道都发；降级到纯文本通道时 @ 不保证提醒到人（见「@ 效果」一节）。
@@ -827,11 +838,15 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 | `joinRequireName` | `要求姓名` | on / off | 答案必须包含姓名 |
 | `joinAnswerPattern` | `答案正则` | 正则；`clear` 清空 | 答案必须匹配的额外正则 |
 | `joinReviewOpinion` | `审核意见` | on / off | `/pending` 是否展示自动审核意见 |
+| `joinRequireListed` | `requireListed` | on / off | 姓名和班级要在本群名单里；对不上转人工 |
+| `joinRemindHours` | `joinRemind` | 0–168 | 申请多少小时没处理就私信提醒；0 = 不提醒 |
 | `notifyAutoApproved` | `通知自动通过`、`autoNotify` | on / off | 机器人自动通过/拒绝的申请是否也推送给审核员（默认 off，只推需要人工处理的） |
 | `export` | `导出` | on / off | 导出开关（当前仅存储展示） |
 | `rawMessageRetentionDays` | `消息保留天数`、`messageRetention` | `-1` = 永久保留；`0` = 不保存；正整数 = 天数；`clear` 归零 | 原始消息保留天数，供审计与申诉回看使用 |
 | `welcomeEnabled` | `迎新`、`welcome` | on / off | 新成员加入时是否在群内 @ 他并发出欢迎卡（默认 off，仅群内） |
 | `welcomeMessage` | `欢迎语`、`welcomeMessage` | 文案；`{成员}` = @ 该成员；`clear` 恢复默认 | 欢迎语（仅群内；清空 = 用内置默认） |
+| `welcomeButtons` | `欢迎卡按钮` | on / off | 欢迎卡带按钮 |
+| `groupRulesText` | `groupRules` | 文案，最多 1500 字；`clear` 清空 | 「看群规」回复的内容 |
 | `enabled` | `启用` | on / off | 本群机器人总开关 |
 
 作用域写法：

@@ -11,6 +11,7 @@ export function createHealthRegistry(
     platform,
     auditLog,
     joinAudit,
+    joinLists,
     memberChanges,
     ruleHistory,
     configStore,
@@ -26,6 +27,7 @@ export function createHealthRegistry(
     notifyTopics,
     announcementStore,
     everyoneMention,
+    joinReminder,
     polls,
     notifications,
     blacklist,
@@ -48,6 +50,7 @@ export function createHealthRegistry(
       load: async () => {
         await joinAudit.load();
         await memberChanges.load();
+        await joinLists.load();
       },
     },
     {
@@ -62,6 +65,7 @@ export function createHealthRegistry(
       load: async () => {
         await notifyTopics.load();
         await everyoneMention.load();
+        await joinReminder.load();
         await notifications.load();
       },
     },

@@ -35,6 +35,20 @@ describe("入群审批现在的效果", () => {
     expect(policy({ joinDecision: "approve_on_match" })).toContain("还没有设任何要求");
   });
 
+  it("名单对不上只转人工，不写成会自动拒绝", () => {
+    const listed = { joinRequireListed: "on" };
+    expect(policy({ joinDecision: "auto_approve", ...listed })).toBe(
+      "和本群名单对得上的自动通过；其余转人工。",
+    );
+    expect(policy({ joinDecision: "approve_on_match", joinRequireClass: "on", ...listed })).toBe(
+      "回答里写了班级，并且和本群名单对得上，就自动通过；其余转人工。",
+    );
+    expect(policy({ joinDecision: "reject_on_mismatch", ...listed })).toContain("都会转人工");
+    expect(policy({ joinDecision: "reject_on_mismatch", joinRequireClass: "on", ...listed })).toBe(
+      "没做到「写了班级」就自动拒绝；做到了的，以及拿不准的转人工。",
+    );
+  });
+
   it("学院年级名单是硬条件，自动通过也会先看它", () => {
     expect(policy({ joinDecision: "auto_approve", denyYears: "21" })).toContain("自动拒绝");
   });

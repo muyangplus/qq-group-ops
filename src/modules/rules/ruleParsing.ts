@@ -29,7 +29,12 @@ import {
   type ScheduledRules,
   schedulesOverlap,
 } from "./ruleSchedules.js";
-import { RULE_LIST_MAX_COUNT, RULE_REGEX_MAX_LENGTH, ruleFieldLabel } from "./ruleFields.js";
+import {
+  GROUP_RULES_MAX_LENGTH,
+  RULE_LIST_MAX_COUNT,
+  RULE_REGEX_MAX_LENGTH,
+  ruleFieldLabel,
+} from "./ruleFields.js";
 
 /** `/rules set <字段> <值>` 的取值解析（指令层与管理 API 共用）。 */
 
@@ -170,6 +175,18 @@ const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
       ],
       [["joinrequirename", "requirename", "要求姓名"], toggle("joinRequireName")],
       [
+        ["joinrequirelisted", "requirelisted", "要求在名单里"],
+        toggle("joinRequireListed"),
+      ],
+      [
+        ["joinremindhours", "joinremind", "申请超时提醒"],
+        integer("joinRemindHours", "申请超时提醒（小时）", {
+          min: 1,
+          max: 168,
+          zero: "不提醒",
+        }),
+      ],
+      [
         ["joinanswerpattern", "answerpattern", "入群正则"],
         ({ value, cleared }) => ({
           joinAnswerPattern: cleared
@@ -187,6 +204,16 @@ const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
       [
         ["welcomemessage", "welcomewords", "欢迎语"],
         message("welcomeMessage"),
+      ],
+      [["welcomebuttons", "欢迎卡按钮"], toggle("welcomeButtons")],
+      [
+        ["grouprulestext", "grouprules", "群规内容"],
+        ({ value, cleared }) => {
+          if (value.length > GROUP_RULES_MAX_LENGTH) {
+            throw new Error(`群规内容不能超过 ${GROUP_RULES_MAX_LENGTH} 个字符`);
+          }
+          return { groupRulesText: cleared ? "" : value };
+        },
       ],
       [["allowcolleges", "允许学院", "学院白名单"], list("allowColleges")],
       [

@@ -3,6 +3,7 @@ import type { GuideContext } from "./context.js";
 import { helpCard } from "./helpCommands.js";
 import { menuMessage } from "./menuCommands.js";
 import { testCard } from "./testCommands.js";
+import { welcomeCallbacks } from "./welcomeButtons.js";
 
 /**
  * 按钮回调（`cb:<namespace>:<action>[:args]`）。
@@ -10,6 +11,7 @@ import { testCard } from "./testCommands.js";
  * 每个被调用的卡片函数都会**重新做权限校验**，不能信按钮（见 docs/CARD-STANDARD.md §5）。
  */
 export const guideCallbacks = (ctx: GuideContext): CallbackDefinition[] => [
+  welcomeCallbacks(ctx),
   {
     namespace: "menu",
     render: async ({ args, userId, groupId }) => {

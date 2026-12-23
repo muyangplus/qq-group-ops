@@ -1,3 +1,4 @@
+import { ActivityStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import { formatDisplayTime } from "../../kernel/timeFormat.js";
 import type { Runtime } from "../runtimeTypes.js";
@@ -186,7 +187,18 @@ async function maybeWelcomeMember(
     return;
   }
   const outcome = await sendWelcome(
-    { configStore: runtime.configStore, sender: runtime.richMessages },
+    {
+      configStore: runtime.configStore,
+      sender: runtime.richMessages,
+      hasOpenActivity: (id) =>
+        runtime.activity
+          .listActivities(id)
+          .some(
+            (activity) =>
+              activity.status === ActivityStatus.Open &&
+              !runtime.activity.isRegistrationClosed(activity),
+          ),
+    },
     groupId,
     memberId,
   );

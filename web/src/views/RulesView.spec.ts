@@ -193,6 +193,7 @@ describe("RulesView", () => {
 
     expect(fetch.calls.map((call) => call.path)).toEqual([
       "/api/rules?group=g1",
+      "/api/join/list?group=g1",
     ]);
     expect(wrapper.find("#rule-overrides").exists()).toBe(false);
     fetch.restore();

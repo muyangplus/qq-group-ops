@@ -30,10 +30,12 @@ import { JoinApprovalService } from "../modules/join/joinApproval.js";
 import { JoinAuditService } from "../modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../modules/join/joinAuditSync.js";
 import { JoinRuleEvaluator } from "../modules/join/joinRules.js";
+import { JoinListService } from "../modules/join/joinList.js";
 import { RuleHistoryService } from "../modules/rules/ruleHistory.js";
 import { MemberChangeService } from "../modules/join/memberChanges.js";
 import { MessageGuardService } from "../modules/moderation/messageGuard.js";
 import { RuleEngine } from "../modules/moderation/ruleEngine.js";
+import { JoinReminderService } from "../modules/notifications/joinReminder.js";
 import { EveryoneMentionService } from "../modules/notifications/everyoneMention.js";
 import { NotificationService } from "../modules/notifications/notifications.js";
 import { NotifyTopicLevelStore } from "../modules/notifications/notifyTopics.js";
@@ -187,6 +189,11 @@ export function createServices(
   });
   const exportService = new ExportService(permissions, auditLog);
   const joinRules = new JoinRuleEvaluator();
+  const joinLists = new JoinListService({
+    repository: repositories.joinLists,
+    queue: writeQueue,
+  });
+  joinRules.setLists(joinLists);
   const notifyTopics = new NotifyTopicLevelStore(
     repositories.groupSettings,
     writeQueue,
@@ -312,6 +319,15 @@ export function createServices(
         { fromSync: true },
       ),
   });
+  const joinReminder = new JoinReminderService({
+    joinAudit,
+    joinSync,
+    configStore,
+    notifications,
+    display,
+    repository: repositories.groupSettings,
+    queue: writeQueue,
+  });
   const activityNotifications = new ActivityNotificationService(
     notifications,
     repositories.activityNotifications,
@@ -392,6 +408,7 @@ export function createServices(
     richMessages,
     auditLog,
     joinAudit,
+    joinLists,
     memberChanges,
     configStore,
     ruleHistory,
@@ -409,6 +426,7 @@ export function createServices(
     exportService,
     joinRules,
     joinSync,
+    joinReminder,
     notifyTopics,
     announcementStore,
     everyoneMention,

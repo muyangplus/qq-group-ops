@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+
+import { AuditStatus } from "../../kernel/enums.js";
+import { EXPIRY_ACTOR_ID } from "../../modules/join/joinAudit.js";
 import { rawMessageDaysResolver } from "../../modules/privacy/excerptRetention.js";
 import type { DatabaseTarget } from "../../kernel/config.js";
 import { getLogger } from "../../kernel/logger.js";
@@ -131,6 +135,24 @@ export function createPeriodicTasks(
       runtime.joinAudit.expireStalePending();
     },
   });
+  // 到期的入群名单：不发消息，静默期间也照删
+  scheduler.register({
+    name: "join-list-expiry",
+    enabled: () => runtime.health.isAvailable("join"),
+    run: async () => {
+      for (const { groupId, total } of runtime.joinLists.removeExpired()) {
+        runtime.auditLog.append({
+          recordId: randomUUID(),
+          groupId,
+          actorId: EXPIRY_ACTOR_ID,
+          action: "expire_join_list",
+          status: AuditStatus.Executed,
+          reason: `到期自动删除，共 ${total} 人`,
+          createdAt: new Date(),
+        });
+      }
+    },
+  });
   // 到期的黑名单和群内权限（ADR-0103）：到点就已经失效，这里只是删记录、解除 QQ 官方拉黑、写审计。
   // 不给任何人发消息，所以静默期间也跑
   scheduler.register({
@@ -207,6 +229,15 @@ export function createPeriodicTasks(
           });
         }
       }
+    },
+  });
+  // 入群申请超时提醒：各群自己开，默认关
+  scheduler.register({
+    name: "join-reminder",
+    enabled: () =>
+      notSilenced() && runtime.health.isAllAvailable(["join", "notify"]),
+    run: async () => {
+      await runtime.joinReminder.runOnce();
     },
   });
   // 每日 / 每周小结：没人订阅就什么都不发；是否到点由服务按展示时区判断

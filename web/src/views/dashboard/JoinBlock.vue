@@ -7,6 +7,7 @@ import DashBlock from "@/views/dashboard/DashBlock.vue";
 import TodoRow from "@/views/dashboard/TodoRow.vue";
 import JoinActions from "@/views/pending/JoinActions.vue";
 import LeftBefore from "@/views/pending/LeftBefore.vue";
+import ListCheck from "@/views/pending/ListCheck.vue";
 
 /** 工作台：最早的几条入群申请，直接在这里通过或拒绝。 */
 defineProps<{ items: AdminApiPendingItem[] | null; error: string }>();
@@ -44,7 +45,10 @@ function note(item: AdminApiPendingItem): string {
         :note="note(item)"
         :reason="item.reason"
       >
-        <template v-if="item.left" #aside><LeftBefore :left="item.left" /></template>
+        <template v-if="item.left || item.listCheck" #aside>
+          <ListCheck :check="item.listCheck" />
+          <LeftBefore :left="item.left" />
+        </template>
         <JoinActions :item="item" @approve="emit('approve', item)" @reject="emit('reject', item)" />
       </TodoRow>
     </ul>
