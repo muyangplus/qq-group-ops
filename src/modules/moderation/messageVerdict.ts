@@ -209,7 +209,7 @@ export class MessageJudge {
   ) {}
 
   public judge(message: IncomingMessage): MessageVerdict {
-    const config = this.configStore.get(message.groupId);
+    const config = this.configStore.getAt(message.groupId, message.receivedAt);
     const exemption = this.exemptionFor(message, config);
     if (exemption) {
       log.debug("moderation skipped", {

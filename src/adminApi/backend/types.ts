@@ -15,6 +15,8 @@ import type { ShortCodeService } from "../../modules/identity/shortCodes.js";
 import type { JoinApprovalService } from "../../modules/join/joinApproval.js";
 import type { JoinAuditService } from "../../modules/join/joinAudit.js";
 import type { JoinRequestSyncService } from "../../modules/join/joinAuditSync.js";
+import type { MessageGuardService } from "../../modules/moderation/messageGuard.js";
+import type { RuleHistoryService } from "../../modules/rules/ruleHistory.js";
 import type { MemberChangeService } from "../../modules/join/memberChanges.js";
 import type {
   NotificationDeliveryRepository,
@@ -60,6 +62,10 @@ export interface AdminApiBackendDeps {
   memberChanges?: MemberChangeService | undefined;
   joinApproval: JoinApprovalService;
   configStore: GroupConfigStore;
+  /** 规则改动记录；没装配时相关接口回 503。 */
+  ruleHistory?: RuleHistoryService | undefined;
+  /** 试一试消息规则用。 */
+  messageGuard?: Pick<MessageGuardService, "preview"> | undefined;
   activity: ActivityService;
   activityExport: ActivityExportService;
   /**

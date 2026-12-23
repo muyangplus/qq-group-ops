@@ -8,6 +8,8 @@ import type {
 } from "../rules/groupConfig.js";
 import {
   evaluateConfiguredJoinRules,
+  type JoinAction,
+  type JoinEvaluation,
   type JoinRuleEvaluator,
 } from "./joinRules.js";
 import {
@@ -56,6 +58,21 @@ export interface JoinRuleOutcome {
    * 只有群配置 `notifyAutoApproved` 开启才推送结果。
    */
   notify: boolean;
+}
+
+type RuleDecision = Pick<
+  JoinEvaluation,
+  "action" | "matched" | "opinion" | "rejectReason"
+>;
+
+export interface JoinPreview {
+  action: JoinAction;
+  /** 算上旧开关和「入群审核」开关之后，真正在用的处理方式。 */
+  mode: JoinDecisionMode;
+  /** 识别到什么、缺什么；没有装配评估器时为空。 */
+  evaluation: JoinEvaluation | undefined;
+  /** 会发给申请人的拒绝理由；不拒绝时为空串。 */
+  rejectReason: string;
 }
 
 /** 机器人已经做出、等待执行的自动决定。 */
@@ -112,7 +129,7 @@ export class JoinApprovalService {
       });
       return settledOutcome(request.status);
     }
-    const config = this.configStore.get(groupId);
+    const config = this.configStore.getAt(groupId, new Date());
 
     const blacklisted = this.blacklist?.hitFor(groupId, request.userId);
     if (blacklisted) {
@@ -133,29 +150,10 @@ export class JoinApprovalService {
     }
 
     const mode = effectiveMode(config);
-    if (mode === JoinDecisionMode.Manual) {
+    const evaluation = this.evaluateBy(mode, config, request.reason);
+    if (!evaluation) {
       return manualReview("");
     }
-    // 纯自动通过不需要规则评估器；按规则决策则需要
-    if (mode !== JoinDecisionMode.AutoApprove && !this.joinRules) {
-      return manualReview("");
-    }
-    const evaluation = this.joinRules?.evaluate(request.reason, {
-      mode,
-      requireClass: config.joinRequireClass,
-      requireName: config.joinRequireName,
-      answerPattern: config.joinAnswerPattern,
-      allowColleges: config.allowColleges,
-      denyColleges: config.denyColleges,
-      allowYears: config.allowYears,
-      denyYears: config.denyYears,
-      opinionEnabled: config.joinReviewOpinion,
-    }) ?? {
-      action: "approve" as const,
-      matched: true,
-      opinion: "",
-      rejectReason: "",
-    };
 
     if (
       evaluation.action === "manual" ||
@@ -181,6 +179,56 @@ export class JoinApprovalService {
       failureLog: "auto join decision failed, keeping manual review",
       logFields: { mode },
     });
+  }
+
+  /**
+   * 试一试：这样回答会怎么处理。不查黑名单（和人有关，和回答无关），不留任何记录。
+   *
+   * 与 `applyJoinRules` 用同一套判断；全部人工时仍给出识别结果，供核对规则。
+   */
+  public preview(groupId: string, answer: string, at: Date): JoinPreview {
+    const config = this.configStore.getAt(groupId, at);
+    const mode = effectiveMode(config);
+    const decided = this.evaluateBy(mode, config, answer);
+    const action = decided?.action ?? "manual";
+    const evaluation = this.joinRules
+      ? evaluateConfiguredJoinRules(
+          this.joinRules,
+          { ...config, joinDecision: mode },
+          answer,
+          true,
+        )
+      : undefined;
+    return {
+      action,
+      mode,
+      evaluation,
+      rejectReason:
+        action === "reject" ? buildRejectReason(decided?.rejectReason ?? "") : "",
+    };
+  }
+
+  /** 按规则判断一条回答；全部人工、或没有评估器可用时返回 `undefined`。 */
+  private evaluateBy(
+    mode: JoinDecisionMode,
+    config: EffectiveGroupConfig,
+    answer: string,
+  ): RuleDecision | undefined {
+    // 纯自动通过不需要规则评估器；按规则决策则需要
+    if (
+      mode === JoinDecisionMode.Manual ||
+      (mode !== JoinDecisionMode.AutoApprove && !this.joinRules)
+    ) {
+      return undefined;
+    }
+    return this.joinRules
+      ? evaluateConfiguredJoinRules(
+          this.joinRules,
+          { ...config, joinDecision: mode },
+          answer,
+          config.joinReviewOpinion,
+        )
+      : { action: "approve", matched: true, opinion: "", rejectReason: "" };
   }
 
   /** 审核员没写拒绝理由时，按入群规则说明缺什么；规则看不出问题时为空。 */

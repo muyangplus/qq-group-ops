@@ -8,7 +8,7 @@ import { ruleLabel } from "@/views/rules/ruleFields";
 import type { RulesPage } from "@/views/rules/useRulesPage";
 
 /**
- * 整群恢复继承：清空本群全部设置、回到全局默认，**不可逆**，要二次确认。
+ * 整群恢复继承：清空本群全部设置、回到全局默认，要二次确认。
  * 只恢复某一项用字段旁边的「恢复」（`RuleFieldEditor.vue`）。
  */
 const props = defineProps<{ page: RulesPage }>();
@@ -63,7 +63,7 @@ async function confirmReset(): Promise<void> {
     @confirm="confirmReset"
   >
     <p>
-      <b>不可逆</b>：{{ page.groupName }}的全部设置会清空，要用回来只能逐项重新填。
+      {{ page.groupName }}的全部设置会清空。想用回来，可以在「改动记录」里改回这一次。
     </p>
     <p v-if="page.isGlobal">所有没有单独设置的群会立刻跟着变。</p>
     <p v-else-if="page.overriddenFields.length > 0">

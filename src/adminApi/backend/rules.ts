@@ -1,5 +1,8 @@
 import { getLogger } from "../../kernel/logger.js";
+import { formatDisplayTime } from "../../kernel/timeFormat.js";
 import { DEFAULT_GROUP_ID } from "../../modules/rules/groupConfig.js";
+import { describeScheduleTime, type RuleSchedule } from "../../modules/rules/ruleSchedules.js";
+import { describeSchedules } from "../../modules/rules/ruleScheduleText.js";
 import type { GroupConfigOverride } from "../../modules/rules/groupConfigCore.js";
 import {
   RULE_FIELD_LABELS,
@@ -14,18 +17,21 @@ import type {
   AdminApiRulesView,
   AdminApiRulesWriters,
 } from "../contract/index.js";
-import { badRequest } from "../errors.js";
-import { truncate, type AdminApiBackendContext } from "./context.js";
+import { badRequest, notFound } from "../errors.js";
+import { requireService, truncate, type AdminApiBackendContext } from "./context.js";
 import {
   planKeywordAdditions,
   planKeywordRemovals,
   summarizeKeywordChange,
 } from "./ruleKeywords.js";
+import { createRuleTrial } from "./ruleTrial.js";
 
 const log = getLogger("admin-api");
 
 /** 一次最多改多少项规则。 */
 const RULE_UPDATES_MAX = 20;
+
+const NO_HISTORY = "这个进程没有规则改动记录（只读巡检模式）。";
 
 type RuleUpdate = { field: string; value: string };
 type RuleOverride = ReturnType<typeof parseRuleSetting>;
@@ -69,9 +75,18 @@ export function createRulesBackend(
           .filter((row) => row.groupId === groupId)
           .map((row) => ({ key: row.key, value: row.value }))
       : [];
+    const active = deps.configStore.activeSchedule(groupId, ctx.now());
     return {
       groupId,
       group: entities.group(groupId),
+      ...(active
+        ? {
+            activeSchedule: {
+              time: describeScheduleTime(active.schedule),
+              rules: { ...active.rules },
+            },
+          }
+        : {}),
       override:
         (override as unknown as Record<string, unknown> | undefined) ?? null,
       settings,
@@ -109,9 +124,10 @@ export function createRulesBackend(
     const overrides = updates.map((update) =>
       parseRuleUpdate(groupId, actorId, update),
     );
-    for (const override of overrides) {
-      deps.configStore.setOverride(override);
-    }
+    // 合成一次写入：改动记录里也是一条，改回去时一起改回
+    deps.configStore.setOverride(Object.assign({}, ...overrides) as RuleOverride, {
+      actorId,
+    });
     const after = await rulesViewOf(groupId);
 
     const fields = [...new Set(overrides.flatMap(Object.keys))].filter(
@@ -120,8 +136,8 @@ export function createRulesBackend(
     const changes = fields.map((field) => ({
       field,
       label: ruleFieldLabel(field),
-      before: describeRuleValue(ruleValueOf(before, field)),
-      after: describeRuleValue(ruleValueOf(after, field)),
+      before: describeRuleValue(field, ruleValueOf(before, field)),
+      after: describeRuleValue(field, ruleValueOf(after, field)),
     }));
     audit({
       groupId,
@@ -187,12 +203,15 @@ export function createRulesBackend(
       ? planKeywordAdditions(words, current)
       : planKeywordRemovals(words, current);
     if (changed.length > 0) {
-      deps.configStore.setOverride({
-        groupId,
-        keywords: adding
-          ? [...current, ...changed]
-          : current.filter((word) => !changed.includes(word)),
-      });
+      deps.configStore.setOverride(
+        {
+          groupId,
+          keywords: adding
+            ? [...current, ...changed]
+            : current.filter((word) => !changed.includes(word)),
+        },
+        { actorId },
+      );
     }
     const keywords = [...deps.configStore.get(groupId).keywords];
     audit({
@@ -254,6 +273,75 @@ export function createRulesBackend(
       };
     },
 
+    ...createRuleTrial(ctx),
+
+    ruleHistory: async (groupId) => {
+      const history = requireService(deps.ruleHistory, NO_HISTORY);
+      return {
+        items: history.list(groupId).map((change) => {
+          const { targets, conflicts } = history.planRevert(change);
+          return {
+            changeId: change.changeId,
+            at: change.at.toISOString(),
+            actorId: change.actorId,
+            ...(change.actorId ? { actor: entities.user(change.actorId) } : {}),
+            ...(change.revertOf ? { revertOf: change.revertOf } : {}),
+            fields: change.fields.map((item) => ({
+              ...item,
+              label: ruleFieldLabel(item.field),
+            })),
+            revert: {
+              targets: [...targets].map(([field, to]) => ({ field, to })),
+              conflicts: [...conflicts],
+            },
+          };
+        }),
+      };
+    },
+
+    revertRuleChange: async ({ groupId: rawGroupId, changeId, actorId }) => {
+      const history = requireService(deps.ruleHistory, NO_HISTORY);
+      const groupId = requireRuleTarget(actorId, rawGroupId);
+      const change = history.find(groupId, changeId);
+      if (!change) {
+        throw notFound("这条改动记录不存在，可能已经过了保留期。");
+      }
+      const { targets, conflicts } = history.revert(change, actorId);
+      const labels = (names: Iterable<string>): string =>
+        [...names].map(ruleFieldLabel).join("、");
+      if (targets.size === 0) {
+        throw badRequest(
+          conflicts.length > 0
+            ? `没有改回：${labels(conflicts)}后来又改过，请先改回后面的改动。`
+            : "现在已经和改动前一样，不用改回。",
+        );
+      }
+      audit({
+        groupId,
+        actorId,
+        action: "admin_api:rule_revert",
+        // 只写字段名：值可能是整份词表，改动记录里有
+        reason: `改回 ${formatDisplayTime(change.at)} 的改动：${labels(targets.keys())}`,
+      });
+      log.info("admin api reverted rule change", {
+        groupId,
+        actorId,
+        changeId,
+        fields: [...targets.keys()].join(","),
+        conflicts: conflicts.length,
+      });
+      return {
+        groupId,
+        fields: [...targets.keys()],
+        conflicts: [...conflicts],
+        message:
+          `已改回：${labels(targets.keys())}。` +
+          (conflicts.length > 0
+            ? `${labels(conflicts)}后来又改过，没有动。`
+            : ""),
+      };
+    },
+
     updateRule: (group, field, value, actorId) =>
       applyRuleUpdates({ group, updates: [{ field, value }], actorId }),
 
@@ -273,6 +361,7 @@ export function createRulesBackend(
       deps.configStore.clearFields(
         groupId,
         input.fields as Array<keyof GroupConfigOverride>,
+        { actorId: input.actorId },
       );
       const overriddenFields = [...deps.configStore.overriddenFields(groupId)].sort();
       audit({
@@ -297,7 +386,7 @@ export function createRulesBackend(
 
     resetRuleGroup: async (input) => {
       const groupId = requireRuleTarget(input.actorId, input.groupId);
-      deps.configStore.removeOverride(groupId);
+      deps.configStore.removeOverride(groupId, { actorId: input.actorId });
       audit({
         groupId,
         actorId: input.actorId,
@@ -329,7 +418,10 @@ function ruleValueOf(view: AdminApiRulesView, field: string): unknown {
 }
 
 /** 规则值的人话（数组按「、」连接；缺省「（未设置）」）。 */
-function describeRuleValue(value: unknown): string {
+function describeRuleValue(field: string, value: unknown): string {
+  if (field === "schedules") {
+    return describeSchedules((value ?? []) as RuleSchedule[]);
+  }
   if (value === undefined || value === null) {
     return "（未设置）";
   }

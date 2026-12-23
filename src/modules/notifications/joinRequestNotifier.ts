@@ -203,7 +203,7 @@ export class JoinRequestNotifier {
   /** 群里开了「附带审核意见」才有内容。 */
   private opinionFor(groupId: string, reason: string): string {
     const { configStore, joinRules } = this.options;
-    const config = configStore?.get(groupId);
+    const config = configStore?.getAt(groupId, new Date());
     if (!config?.joinReviewOpinion || !joinRules) {
       return "";
     }

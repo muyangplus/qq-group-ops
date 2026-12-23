@@ -50,6 +50,8 @@ export function createAdminApi(
     joinAudit,
     memberChanges,
     configStore,
+    ruleHistory,
+    messageGuard,
     identityMap,
     publicProfiles,
     shortCodes,
@@ -95,6 +97,8 @@ export function createAdminApi(
         memberChanges,
         joinApproval,
         configStore,
+        ruleHistory,
+        messageGuard,
         activity,
         activityExport,
         // P2 写：改活动字段复用指令层 `/activity set` 的解析与连带效果（满员广播 / 变更私信）。

@@ -6,11 +6,11 @@ import EscalationSteps from "@/views/rules/EscalationSteps.vue";
 import type { RuleFieldDef } from "@/views/rules/ruleFields";
 
 /** 一个规则字段的输入控件：草稿统一是字符串，换算在 `ruleFields.ts`。 */
-const props = defineProps<{ def: RuleFieldDef; disabled: boolean }>();
+const props = defineProps<{ def: RuleFieldDef; disabled: boolean; idPrefix?: string }>();
 
 const model = defineModel<string>({ required: true });
 
-const id = computed(() => `rule-${props.def.field}`);
+const id = computed(() => `${props.idPrefix ?? "rule"}-${props.def.field}`);
 const picked = computed(() => new Set(model.value.split(",").filter((key) => key !== "")));
 
 /** 勾选动作：按目录顺序写回，来回点不会被当成「改了」。 */
