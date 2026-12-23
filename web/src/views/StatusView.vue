@@ -11,6 +11,7 @@ import {
 import { ApiError } from "@/api/client";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useTask } from "@/composables/useTask";
 import { formatUptime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
@@ -86,15 +87,7 @@ async function refreshTokens(): Promise<void> {
 <template>
   <section>
     <PageHead title="运行状态" sub="机器人现在是否正常，哪里出了问题。">
-      <button
-        v-if="session.isSuperAdmin"
-        type="button"
-        class="link"
-        :disabled="loading"
-        @click="load"
-      >
-        刷新
-      </button>
+      <RefreshButton v-if="session.isSuperAdmin" :busy="loading" @click="load" />
     </PageHead>
 
     <p v-if="!session.isSuperAdmin" class="panel placeholder hint">

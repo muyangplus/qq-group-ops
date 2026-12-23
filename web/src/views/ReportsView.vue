@@ -6,12 +6,13 @@ import EntityLabel from "@/components/EntityLabel.vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { useTask } from "@/composables/useTask";
 import { durationText } from "@/lib/duration";
-import { formatDateTime } from "@/lib/format";
+import { formatWhen } from "@/lib/format";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import DailyChart from "@/views/reports/DailyChart.vue";
@@ -103,7 +104,7 @@ function exportUrl(full: boolean): string {
         :empty-label="session.isSuperAdmin ? '全部群' : undefined"
         @change="load"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <a class="button link" :href="exportUrl(false)" title="群只显示群号或短码">导出 CSV</a>
       <a
         v-if="session.isSuperAdmin"
@@ -132,7 +133,7 @@ function exportUrl(full: boolean): string {
     <div class="filters">
       <SegmentTabs v-model="days" label="时间范围" :options="DAY_OPTIONS" @change="load" />
       <span v-if="view" class="total">
-        {{ formatDateTime(view.range.from) }} 至 {{ formatDateTime(view.range.to) }}
+        {{ formatWhen(view.range.from) }} 至 {{ formatWhen(view.range.to) }}
       </span>
     </div>
 
@@ -274,7 +275,7 @@ function exportUrl(full: boolean): string {
               </dd>
             </div>
           </dl>
-          <p v-if="view.totals.deliveryFailed > 0">
+          <p v-if="view.totals.deliveryFailed > 0" class="mt-3">
             <RouterLink to="/deliveries">看哪些没送到</RouterLink>
           </p>
         </section>

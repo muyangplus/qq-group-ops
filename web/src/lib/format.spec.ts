@@ -5,7 +5,9 @@ import {
   formatBytes,
   formatCadence,
   formatDateTime,
+  formatDay,
   formatUptime,
+  formatWhen,
   orDash,
 } from "@/lib/format";
 
@@ -25,6 +27,21 @@ describe("展示层格式化", () => {
     expect(orDash("  ")).toBe("—");
     expect(orDash(undefined)).toBe("—");
     expect(orDash(" 刷屏 ")).toBe("刷屏");
+  });
+
+  it("正文里的时间：近的说今天、昨天、明天，远的给日期", () => {
+    const at = (days: number): string => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      date.setHours(15, 30, 0, 0);
+      return date.toISOString();
+    };
+    expect(formatWhen(at(0))).toBe("今天 15:30");
+    expect(formatWhen(at(-1))).toBe("昨天 15:30");
+    expect(formatWhen(at(1))).toBe("明天 15:30");
+    expect(formatWhen(at(5))).toBe(`${formatDay(at(5))} 15:30`);
+    expect(formatWhen(undefined)).toBe("—");
+    expect(formatWhen("不是时间")).toBe("不是时间");
   });
 
   it("时长 / 字节 / 任务节拍", () => {

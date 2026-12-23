@@ -14,6 +14,7 @@ import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordRow from "@/components/RecordRow.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
@@ -79,7 +80,7 @@ onMounted(load);
         :empty-label="session.isSuperAdmin ? '全部群' : undefined"
         @change="search"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
     </PageHead>
 
     <div class="filters">

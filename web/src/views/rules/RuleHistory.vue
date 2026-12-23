@@ -8,8 +8,9 @@ import {
 } from "@/api/admin";
 import EntityLabel from "@/components/EntityLabel.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
+import PersonAvatar from "@/components/PersonAvatar.vue";
 import { useTask } from "@/composables/useTask";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatWhen } from "@/lib/format";
 import {
   describeRuleText,
   displayRuleValue,
@@ -151,6 +152,7 @@ async function confirmRevert(): Promise<void> {
     <p v-else-if="items.length === 0" class="placeholder">还没有改动。</p>
     <ol v-else id="rule-history" class="history">
       <li v-for="item in items.slice(0, shown)" :key="item.changeId">
+        <PersonAvatar :id="item.actorId" :entity="item.actor" class="history-avatar" />
         <div class="history-main">
           <p>
             <b v-if="item.actorId">
@@ -158,11 +160,11 @@ async function confirmRevert(): Promise<void> {
             </b>
             <b v-else>未知的人</b>
             {{ item.revertOf ? "改回了" : "改了" }} {{ item.fields.length }} 项
-            <span class="hint">{{ formatDateTime(item.at) }}</span>
+            <time class="muted-text" :title="formatDateTime(item.at)">{{ formatWhen(item.at) }}</time>
           </p>
           <p v-if="item.revertOf" class="hint">
             改回的是
-            {{ byId.has(item.revertOf) ? formatDateTime(byId.get(item.revertOf)?.at) : "一条更早" }}
+            {{ byId.has(item.revertOf) ? formatWhen(byId.get(item.revertOf)?.at) : "一条更早" }}
             的改动
           </p>
           <ul>
@@ -230,23 +232,31 @@ async function confirmRevert(): Promise<void> {
 .history > li {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px 20px;
+  gap: 8px 14px;
   padding: 12px 0;
   border-top: 1px solid var(--line);
 }
 
+.history-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 14px;
+}
+
 .history-main {
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.history-main p,
-.history-main ul {
+.history-main p {
   margin: 0;
 }
 
 .history-main ul {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
   padding: 0;
   list-style: none;
 }
@@ -255,5 +265,22 @@ async function confirmRevert(): Promise<void> {
   flex: none;
   max-width: 40%;
   text-align: right;
+}
+
+/* 手机上操作另起一行，不和内容抢宽度 */
+@media (max-width: 640px) {
+  .history > li {
+    flex-wrap: wrap;
+  }
+
+  .history-main {
+    flex-basis: calc(100% - 48px);
+  }
+
+  .history-action {
+    max-width: none;
+    margin-left: 48px;
+    text-align: left;
+  }
 }
 </style>

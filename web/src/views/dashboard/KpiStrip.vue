@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import AppIcon, { type IconName } from "@/components/AppIcon.vue";
+import CountUp from "@/views/dashboard/CountUp.vue";
 
-/** 浅蓝外观工作台顶上的一排数字；还没拿到的显示「—」。 */
+/** 浅蓝外观工作台顶上的一排数字，点了去对应的页面；还没拿到的显示「—」。 */
 export interface Kpi {
   icon: IconName;
   label: string;
+  /** 对应页面的路由名。 */
+  to: string;
   value: number | null;
-  /** 图标底色（两端都够深，白图标看得清）。 */
-  colors: readonly [string, string];
 }
 
 defineProps<{ items: Kpi[] }>();
@@ -16,16 +17,15 @@ defineProps<{ items: Kpi[] }>();
 <template>
   <dl class="panel kpis">
     <div v-for="item in items" :key="item.label">
-      <span
-        class="mark"
-        :style="{ background: `linear-gradient(160deg, ${item.colors[0]}, ${item.colors[1]})` }"
-      >
+      <span class="mark">
         <AppIcon :name="item.icon" :size="23" />
       </span>
       <div class="flex flex-col-reverse">
-        <dt class="text-muted">{{ item.label }}</dt>
+        <dt class="text-muted">
+          <RouterLink :to="{ name: item.to }">{{ item.label }}</RouterLink>
+        </dt>
         <dd class="text-[30px] font-bold leading-tight tracking-tight tabular-nums">
-          {{ item.value ?? "—" }}
+          <CountUp :value="item.value" />
         </dd>
       </div>
     </div>
@@ -35,14 +35,33 @@ defineProps<{ items: Kpi[] }>();
 <style scoped>
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  overflow: hidden;
 }
 
 .kpis > div {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 18px 24px;
+  padding: 18px 20px;
+  transition: background-color 0.15s;
+}
+
+.kpis > div:hover {
+  background: var(--row-hover);
+}
+
+.kpis a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* 整格都能点 */
+.kpis a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .kpis > div + div {
@@ -56,7 +75,8 @@ defineProps<{ items: Kpi[] }>();
   width: 48px;
   height: 48px;
   border-radius: 16px;
-  color: #fff;
+  background: var(--soft);
+  color: var(--muted);
 }
 
 .kpis dt {
@@ -89,8 +109,12 @@ defineProps<{ items: Kpi[] }>();
     padding: 14px 16px;
   }
 
-  .kpis > div:nth-child(3) {
+  .kpis > div:nth-child(odd) {
     border-left: 0;
+  }
+
+  .kpis > div:last-child {
+    grid-column: 1 / -1;
   }
 
   .kpis > div:nth-child(n + 3) {

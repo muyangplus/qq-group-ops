@@ -2,6 +2,7 @@
 import type { AdminApiAppealItem } from "@/api/admin";
 import { holdText } from "@/views/appeals/holdText";
 import { entityLabel } from "@/lib/entity";
+import { pinLeaving } from "@/lib/motion";
 import { useQueueStore } from "@/stores/queue";
 import DashBlock from "@/views/dashboard/DashBlock.vue";
 import TodoRow from "@/views/dashboard/TodoRow.vue";
@@ -28,7 +29,7 @@ const queue = useQueueStore();
     :loading="items === null"
     :empty="items?.length === 0 ? '没有待处理的申诉。' : undefined"
   >
-    <ul>
+    <TransitionGroup tag="ul" name="list" class="relative" @before-leave="pinLeaving">
       <TodoRow
         v-for="item in items ?? []"
         :key="item.appealId"
@@ -43,6 +44,6 @@ const queue = useQueueStore();
         </template>
         <AppealActions :item="item" @approve="emit('approve', item)" @reject="emit('reject', item)" />
       </TodoRow>
-    </ul>
+    </TransitionGroup>
   </DashBlock>
 </template>

@@ -14,6 +14,7 @@ import PageHead from "@/components/PageHead.vue";
 import PersonAvatar from "@/components/PersonAvatar.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordRow from "@/components/RecordRow.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useTask } from "@/composables/useTask";
 import { auditActionText } from "@/lib/auditAction";
@@ -112,7 +113,7 @@ function joinText(item: AdminApiPendingItem): string {
   <section>
     <PageHead title="个人记录">
       <RouterLink class="link button" :to="{ name: 'people' }">查别人</RouterLink>
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
     </PageHead>
 
     <PageFeedback :error="error" :notice="notice" :loading="loading" :empty="view === null" />

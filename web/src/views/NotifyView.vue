@@ -6,6 +6,7 @@ import ModalDialog from "@/components/ModalDialog.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import PopMenu from "@/components/PopMenu.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import { useTask } from "@/composables/useTask";
 import { useSessionStore } from "@/stores/session";
 import SubscriptionTable from "@/views/notify/SubscriptionTable.vue";
@@ -142,7 +143,7 @@ async function sendTest(): Promise<void> {
       >
         {{ testing ? "发送中…" : "给我发一张测试卡" }}
       </button>
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <PopMenu v-if="allowed">
         <button type="button" :disabled="saving || loading" @click="confirmingReset = true">
           全部恢复默认门槛

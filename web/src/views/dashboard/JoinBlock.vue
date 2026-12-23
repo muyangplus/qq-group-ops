@@ -2,6 +2,7 @@
 import type { AdminApiPendingItem } from "@/api/admin";
 import { entityLabel } from "@/lib/entity";
 import { formatAgo } from "@/lib/format";
+import { pinLeaving } from "@/lib/motion";
 import { useQueueStore } from "@/stores/queue";
 import DashBlock from "@/views/dashboard/DashBlock.vue";
 import TodoRow from "@/views/dashboard/TodoRow.vue";
@@ -35,7 +36,7 @@ function note(item: AdminApiPendingItem): string {
     :loading="items === null"
     :empty="items?.length === 0 ? '没有待审批的申请。' : undefined"
   >
-    <ul>
+    <TransitionGroup tag="ul" name="list" class="relative" @before-leave="pinLeaving">
       <TodoRow
         v-for="item in items ?? []"
         :key="item.requestId"
@@ -51,6 +52,6 @@ function note(item: AdminApiPendingItem): string {
         </template>
         <JoinActions :item="item" @approve="emit('approve', item)" @reject="emit('reject', item)" />
       </TodoRow>
-    </ul>
+    </TransitionGroup>
   </DashBlock>
 </template>

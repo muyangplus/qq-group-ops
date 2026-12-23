@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import GroupSelect from "@/components/GroupSelect.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { GLOBAL_GROUP_ID } from "@/lib/entity";
@@ -91,7 +92,7 @@ watch(
         <!-- `__default__` = 全局默认规则 -->
         <option v-if="session.isSuperAdmin" :value="GLOBAL_GROUP_ID">全局默认</option>
       </GroupSelect>
-      <button type="button" class="link" :disabled="page.loading" @click="page.load">刷新</button>
+      <RefreshButton :busy="page.loading" @click="page.load" />
       <template #help>
         <p>
           和在机器人里发 <code>/rules</code> 改的是同一份规则，保存后立即生效，并记一条

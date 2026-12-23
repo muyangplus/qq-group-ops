@@ -41,5 +41,17 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          // 框架单独一个文件：发新版时它没变，浏览器接着用缓存里的
+          if (/node_modules\/(@vue|vue|vue-router|pinia)\//u.test(id)) {
+            return "vue";
+          }
+          // 各页共用的小件合成一个：默认会拆成十来个不到 1 KB 的文件，光排队就比下载久
+          return /\/src\/(styles\.css|(api|components|composables|lib|stores)\/)/u.test(id) ? "shared" : undefined;
+        },
+      },
+    },
   },
 });

@@ -6,6 +6,7 @@ import GroupSelect from "@/components/GroupSelect.vue";
 import ListPager from "@/components/ListPager.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
@@ -70,7 +71,7 @@ async function onDone(message: string): Promise<void> {
         :empty-label="session.isSuperAdmin ? '全部群' : undefined"
         @change="search"
       />
-      <button type="button" class="link" :disabled="loading" @click="load">刷新</button>
+      <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>处罚按群记录。解除后记录仍保留，状态变成「已解除」。</p>
         <p>

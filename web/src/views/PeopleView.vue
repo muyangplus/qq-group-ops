@@ -114,6 +114,8 @@ function summary(match: AdminApiPersonMatch): string {
       empty-text="没找到。换个写法试试，或者这个人在你管的群里还没有过记录。"
     />
 
+    <p v-if="matches === null && !loading && !error" class="placeholder">查到的人会列在这里。</p>
+
     <RecordList
       v-if="matches && matches.length > 0"
       v-slot="{ item: match }"

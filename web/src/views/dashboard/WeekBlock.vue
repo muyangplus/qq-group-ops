@@ -59,6 +59,8 @@ function weekday(date: string): string {
   display: block;
   border-radius: min(var(--radius-control), 8px);
   background: var(--bar-soft);
+  transform-origin: bottom;
+  animation: grow-y 0.5s var(--ease);
 }
 
 .week li:last-child {
