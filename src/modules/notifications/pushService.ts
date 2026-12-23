@@ -118,8 +118,12 @@ export class PushService<TRecord extends PushDeliveryRecord> {
     return rate > 0 ? Math.max(1, Math.ceil(rate)) : 0;
   }
 
-  /** 取一个令牌；桶空时睡到下一个令牌，返回累计等待毫秒数（0 = 没等）。 */
-  private async acquireToken(): Promise<number> {
+  /**
+   * 取一个令牌；桶空时睡到下一个令牌，返回累计等待毫秒数（0 = 没等）。
+   *
+   * 不走 `deliver` 的批量私信也要先取令牌，和其它通知共用同一个速率。
+   */
+  public async acquireToken(): Promise<number> {
     const rate = this.ratePerSecond();
     if (rate === 0) {
       return 0;

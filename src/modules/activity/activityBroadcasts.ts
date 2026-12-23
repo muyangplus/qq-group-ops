@@ -12,7 +12,7 @@ import {
   activityMemberCard,
 } from "./activityCardCommands.js";
 import { code as codeOf, formatCloseAt } from "./activityCards.js";
-import { activityButton, notifyCreatorButton } from "./activityCardsCore.js";
+import { activityButton, formatStart, notifyCreatorButton } from "./activityCardsCore.js";
 import type { ActivityNotificationService } from "./activityNotifications.js";
 import { isFull } from "./activityRegistration.js";
 
@@ -222,6 +222,7 @@ export async function notifyPromoted(
       `你已递补成功（活动 ${escapeCardText(activity.title)}，当前 ${total}${
         activity.capacity === undefined ? "" : ` / ${activity.capacity}`
       }）。`,
+      ...formatStart(activity),
       `活动群：${activityGroupLabel(ctx, activity)}`,
       "",
       `取消报名：/activity quit ${codeOf(activity)}`,
@@ -263,6 +264,7 @@ export async function notifyActivityChanged(
       `- 报名：${registered}${
         activity.capacity === undefined ? "" : ` / ${activity.capacity}`
       }`,
+      ...formatStart(activity).map((line) => `- ${line}`),
       `- 截止：${formatCloseAt(activity)}`,
       "",
       `查看详情：/activity info ${codeOf(activity)}`,

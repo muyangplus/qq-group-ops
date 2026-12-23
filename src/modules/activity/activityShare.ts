@@ -1,0 +1,138 @@
+import { ActivityStatus } from "../../kernel/enums.js";
+import { getLogger } from "../../kernel/logger.js";
+import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
+import { formatError, viewButton, type CardResult } from "../../bot/commandKit.js";
+import type { RichMessage } from "../../bot/richMessages.js";
+import type { Activity } from "./activity.js";
+import {
+  isEnabled,
+  withManagedActivity,
+  type ActivityRequest,
+  type EnabledContext,
+} from "./activityAccess.js";
+import { activityMemberCard } from "./activityCardCommands.js";
+import { code as codeOf } from "./activityCards.js";
+import { activityDeniedCard, renderResult } from "./activityReplies.js";
+import type { ActivityContext } from "./context.js";
+
+/**
+ * 活动分享链接（ADR-0106）：对方打开后加机器人为好友，机器人私信活动卡。
+ *
+ * 链接里只带活动短码。它会原样出现在网址里、谁都能改，所以只用来找活动，不代表任何权限。
+ */
+
+const log = getLogger("activity-share");
+
+const TAG_PREFIX = "activity-";
+const TAG_PATTERN = /^activity-([0-9A-Za-z]{4,16})$/u;
+
+/** 「加好友」事件：官方文档写 `FRIEND_ADD`，真机见过 `C2C_FRIEND_ADD`。 */
+const FRIEND_ADD_EVENTS = new Set(["FRIEND_ADD", "C2C_FRIEND_ADD"]);
+
+/** 向 QQ 要一条带活动短码的加好友链接；失败抛错。 */
+export function createActivityShareLink(
+  links: NonNullable<ActivityContext["shareLinks"]>,
+  activity: Activity,
+): Promise<string> {
+  return links.createShareLink(`${TAG_PREFIX}${activity.code}`);
+}
+
+/** 从加好友事件里取活动短码；不是从活动链接来的返回 `undefined`。 */
+export function sharedActivityCode(eventType: string, payload: unknown): string | undefined {
+  if (!FRIEND_ADD_EVENTS.has(eventType) || typeof payload !== "object" || payload === null) {
+    return undefined;
+  }
+  const { scene_param: param } = payload as Record<string, unknown>;
+  return typeof param === "string" ? TAG_PATTERN.exec(param.trim())?.[1] : undefined;
+}
+
+/** 从活动链接加了好友的人：私信活动卡。返回 `false` = 没有这个活动，按普通加好友处理。 */
+export async function sendSharedActivity(
+  ctx: ActivityContext,
+  code: string,
+  userId: string,
+): Promise<boolean> {
+  const activity = isEnabled(ctx) ? ctx.activity.findByCode(code) : undefined;
+  const sender = ctx.helpers.cardSender();
+  if (!isEnabled(ctx) || !activity || !sender) {
+    return false;
+  }
+  const { ok, detail } = await sender.sendToUser(userId, sharedCard(ctx, activity, userId));
+  log.info("shared activity card handled", {
+    activityId: activity.activityId,
+    ok,
+    ...(ok ? {} : { error: detail }),
+  });
+  return true;
+}
+
+function sharedCard(ctx: EnabledContext, activity: Activity, userId: string): RichMessage {
+  if (activity.status === ActivityStatus.Open) {
+    return activityMemberCard(ctx, activity, userId);
+  }
+  // 草稿的标题和内容还没公开，不写出来
+  if (activity.status === ActivityStatus.Draft) {
+    return renderCard({
+      title: "活动还没开放报名",
+      lines: [`开放后私信我发 /activity ${codeOf(activity)} 就能报名。`],
+    });
+  }
+  return renderCard({
+    title: activity.title,
+    lines: [
+      activity.status === ActivityStatus.Cancelled ? "这个活动已取消。" : "这个活动已经停止报名。",
+    ],
+  });
+}
+
+/** `/activity share <#短码>`：把分享链接回给管理者。 */
+export function shareActivity(
+  ctx: EnabledContext,
+  request: ActivityRequest,
+): Promise<CardResult> | CardResult {
+  return withManagedActivity(
+    ctx,
+    request,
+    "生成分享链接需要群管理员或活动发布者权限。",
+    async (activity): Promise<CardResult> => {
+      if (activity.status === ActivityStatus.Cancelled) {
+        return activityDeniedCard("活动已取消，不能再分享。");
+      }
+      const code = codeOf(activity);
+      if (!ctx.shareLinks) {
+        return shareNotice("分享链接功能没有启用。");
+      }
+      let url: string;
+      try {
+        url = await createActivityShareLink(ctx.shareLinks, activity);
+      } catch (error) {
+        log.warn("activity share link failed", {
+          activityId: activity.activityId,
+          error: formatError(error),
+        });
+        return shareNotice(`QQ 没有给出链接：${escapeCardText(formatError(error))}`);
+      }
+      return renderResult({
+        title: `活动分享 ${code}`,
+        lines: [
+          `**活动**：${escapeCardText(activity.title)}`,
+          `**链接**：[打开分享链接](${url})`,
+          "",
+          url,
+          "",
+          "对方打开后加机器人为好友，会收到活动卡，不在群里的人也能报名。",
+          `已经是机器人好友的人可能收不到，让他们私信机器人发 /activity ${code}。`,
+          ...(activity.status === ActivityStatus.Open
+            ? []
+            : ["活动现在没有开放报名，开放后再发出去。"]),
+        ],
+        rows: [[viewButton("manage", "管理活动", "activity", "manage", code)]],
+        footer: ["二维码在管理后台「活动」页，点这个活动的「分享」。"],
+      });
+    },
+  );
+}
+
+function shareNotice(line: string): CardResult {
+  return renderResult({ title: "活动分享", lines: [line] }, false);
+}

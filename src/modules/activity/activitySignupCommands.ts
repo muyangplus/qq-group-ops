@@ -11,6 +11,7 @@ import {
   notifyPromoted,
 } from "./activityBroadcasts.js";
 import { code as codeOf } from "./activityCards.js";
+import { formatMonthDayTime } from "./activityCardsCore.js";
 import { checkAnswer, questionsVersion } from "./activitySignupForm.js";
 import {
   collectAnswers,
@@ -282,6 +283,7 @@ function joinReceiptCard(
           ({ question, answer }) =>
             `**${escapeCardText(question)}**：${escapeCardText(answer)}`,
         ),
+      ...(activity.startAt ? [`**开始**：${formatMonthDayTime(activity.startAt)}`] : []),
       `**当前报名**：${ticket}`,
       "",
       `取消报名：/activity quit ${codeOf(activity)}`,

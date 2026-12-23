@@ -151,6 +151,8 @@ export const ADMIN_API_ROUTE_SCOPES: readonly AdminApiRouteScope[] = [
   { method: "DELETE", url: "/api/blacklist/:userId", scope: "write:blacklist" },
   { method: "POST", url: "/api/appeals/:code/:decision", scope: "write:appeal" },
   { method: "POST", url: "/api/activities", scope: "write:activity" },
+  { method: "POST", url: "/api/activities/:code/copy", scope: "write:activity" },
+  { method: "POST", url: "/api/activities/:code/share", scope: "write:activity" },
   { method: "PUT", url: "/api/activities/:code", scope: "write:activity" },
   { method: "POST", url: "/api/activities/:code/groups", scope: "write:activity" },
   { method: "DELETE", url: "/api/activities/:code/groups/:group", scope: "write:activity" },

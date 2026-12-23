@@ -14,6 +14,7 @@ import {
   runningVersionOf,
 } from "../kernel/buildInfo.js";
 import { HealthRegistry } from "../kernel/health.js";
+import { createActivityShareLink } from "../modules/activity/activityShare.js";
 import { applyActivitySetting } from "../modules/activity/activityCommands.js";
 import {
   announceActivityFromAdmin,
@@ -114,6 +115,7 @@ export function createAdminApi(
           announceActivityFromAdmin(late.commandContext(), activityId, operatorId),
         notifyActivityCancelled: (activityId) =>
           notifyCancelledFromAdmin(late.commandContext(), activityId),
+        createActivityShareLink: (target) => createActivityShareLink(api, target),
         adminTokens: repositories.adminTokens,
         notificationSubscriptions: repositories.notificationSubscriptions,
         groupSettings: repositories.groupSettings,

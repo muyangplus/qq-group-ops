@@ -264,6 +264,48 @@ export class ActivityNotificationService {
   }
 
   /**
+   * 活动开始前逐个私信已报名的人；`since` 之后已经处理过的人跳过。
+   *
+   * - **先记再发**：没等到响应或中途重启都不会让同一个人收到两次，代价是发送失败的不重试；
+   * - 不受每人每日上限限制：提醒是报名人用得上的，漏了就误事；仍按统一速率排队；
+   * - `wanted` 在每条发送前再问一次：排队期间可能有人取消报名、活动取消或机器人停机。
+   */
+  public async remindStart(input: {
+    activityId: string;
+    userIds: readonly string[];
+    since: Date;
+    card: RichMessage;
+    wanted: (userId: string) => boolean;
+  }): Promise<{ sent: number; failed: number }> {
+    const { activityId } = input;
+    const result = { sent: 0, failed: 0 };
+    for (const userId of input.userIds) {
+      if (this.isStartReminded(activityId, userId, input.since)) {
+        continue;
+      }
+      await this.push.acquireToken();
+      if (!input.wanted(userId)) {
+        continue;
+      }
+      this.record({ activityId, userId, kind: "starting", createdAt: this.now() });
+      const { ok } = await this.sender.sendPrivateCard(userId, input.card);
+      result[ok ? "sent" : "failed"] += 1;
+    }
+    return result;
+  }
+
+  /** `since` 之后是否已经给这个人发过开始提醒。 */
+  public isStartReminded(activityId: string, userId: string, since: Date): boolean {
+    const last = this.sent.get(notificationKey({ activityId, userId, kind: "starting" }));
+    return last !== undefined && last.createdAt >= since;
+  }
+
+  /** 开始提醒发完后告诉发起人结果；尽力而为，不计入每日上限。 */
+  public async reportToCreator(creatorId: string, card: RichMessage): Promise<void> {
+    await this.sender.sendPrivateCard(creatorId, card);
+  }
+
+  /**
    * 群卡片广播（§B4 满员卡）：给每个群发**同一条群消息**，每个群只发一次（定时提醒是每次提醒一次）。
    *
    * - 不占用户的每日私信额度（群消息不是私信），但**共用同一张去重表**：
@@ -407,7 +449,12 @@ export class ActivityNotificationService {
   private countSince(userId: string, since: Date): number {
     let count = 0;
     for (const entry of this.sent.values()) {
-      if (entry.userId === userId && entry.createdAt >= since) {
+      // 开始提醒不受上限限制，也不占别的通知的额度
+      if (
+        entry.userId === userId &&
+        entry.kind !== "starting" &&
+        entry.createdAt >= since
+      ) {
         count += 1;
       }
     }
@@ -432,6 +479,7 @@ const NOTIFY_TITLES: Record<ActivityNotificationKind, string> = {
   promoted: "候补递补成功",
   full: "活动已满",
   remind: "活动提醒",
+  starting: "活动快开始了",
 };
 
 function normalizeDailyLimit(value: number | undefined): number {

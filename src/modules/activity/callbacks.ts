@@ -18,6 +18,7 @@ import type { RuleKind } from "./activityCore.js";
 import {
   cancelActivity,
   closeActivity,
+  copyActivity,
   publishActivity,
   releaseSlot,
   resendActivityCard,
@@ -25,6 +26,7 @@ import {
 import { activityDeniedCard, activityHelpButton, renderResult } from "./activityReplies.js";
 import { exportSignups, sendStatsImage, signupsCard } from "./activityReportCommands.js";
 import { setFromCard, toggleRuleCard } from "./activitySettingCommands.js";
+import { shareActivity } from "./activityShare.js";
 import {
   answerQuestion,
   joinActivity,
@@ -146,6 +148,8 @@ const ACTIONS = new Map<string, CallbackAction>([
   ],
   ["cancel", (ctx, { request }) => cancelActivity(ctx, request)],
   ["release", (ctx, { request }) => releaseSlot(ctx, request)],
+  ["copy", (ctx, { request }) => copyActivity(ctx, request)],
+  ["share", (ctx, { request }) => shareActivity(ctx, request)],
   ["resend", (ctx, { request }) => resendActivityCard(ctx, request)],
 ]);
 

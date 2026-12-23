@@ -12,11 +12,13 @@ import { ACTIVITY_USAGE, parseSignupPage } from "./activityFormat.js";
 import {
   cancelActivity,
   closeActivity,
+  copyActivity,
   handleActivityCreate,
   publishActivity,
 } from "./activityLifecycleCommands.js";
 import { signupsCard } from "./activityReportCommands.js";
 import { handleActivitySet } from "./activitySettingCommands.js";
+import { shareActivity } from "./activityShare.js";
 import {
   answerQuestion,
   joinActivity,
@@ -61,6 +63,12 @@ export async function handleActivity(
     case "开始":
     case "发布":
       return publishActivity(ctx, request);
+    case "copy":
+    case "复制":
+      return copyActivity(ctx, request, parts.slice(3).join(" "));
+    case "share":
+    case "分享":
+      return shareActivity(ctx, request);
     case "close":
     case "关闭":
       return closeActivity(ctx, request);

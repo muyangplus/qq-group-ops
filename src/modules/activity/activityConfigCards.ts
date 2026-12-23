@@ -20,6 +20,7 @@ import {
   type ActivityCardInput,
   type CardView,
 } from "./activityCardsCore.js";
+import { formatLead } from "./activityFormat.js";
 import { formatQuestions } from "./activitySignupForm.js";
 import { ruleField, type Activity, type RuleKind, type RuleMode } from "./activityCore.js";
 
@@ -97,6 +98,13 @@ function configLines(view: CardView, input: ActivityCardInput): string[] {
       : `**名额**：${capacity}（已报名 ${registered} · 待释放 ${activity.heldSlots}）`,
     `**限制**：${restrictionLabel(activity)}`,
     `**截止**：${formatCloseAt(activity, view.now)}`,
+    `**开始**：${
+      activity.startAt === undefined ? "未设置" : formatMonthDayTime(activity.startAt)
+    }（${
+      activity.remindBeforeMinutes === undefined
+        ? "开始前不私信提醒"
+        : `提前 ${formatLead(activity.remindBeforeMinutes)}私信已报名的人`
+    }）`,
     `**定时提醒**：${
       activity.remindAt === undefined ? "未设置" : formatMonthDayTime(activity.remindAt)
     }`,

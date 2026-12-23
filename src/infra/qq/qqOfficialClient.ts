@@ -398,6 +398,18 @@ export class QQOfficialClient implements QQOfficialAPI {
     } as unknown as JsonValue);
   }
 
+  public async createShareLink(callbackData: string): Promise<string> {
+    const { statusCode, jsonData } = await this.request("POST", this.endpoints.shareLink, {
+      callback_data: callbackData,
+    });
+    const body = isRecord(jsonData) ? jsonData : {};
+    const url = isRecord(body.data) ? body.data.url : body.url;
+    if (typeof url !== "string" || !/^https?:\/\//u.test(url)) {
+      throw new QQOfficialAPIError(statusCode, "share link missing", body);
+    }
+    return url;
+  }
+
   /**
    * 审批入群申请（官方 `POST /v2/groups/{group_openid}/approval_join_request/{member_openid}`）。
    *
