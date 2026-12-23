@@ -26,6 +26,8 @@ export function createHealthRegistry(
     announcementStore,
     everyoneMention,
     polls,
+    forms,
+    feedback,
     notifications,
     blacklist,
     punishments,
@@ -81,6 +83,8 @@ export function createHealthRegistry(
     { key: "announce", load: () => announcementStore.load() },
     { key: "faq", load: () => privateFaq.load() },
     { key: "poll", load: () => polls.load() },
+    { key: "form", load: () => forms.load() },
+    { key: "feedback", load: () => feedback.load() },
     { key: "menu", load: () => menuState.load() },
   ]);
 }

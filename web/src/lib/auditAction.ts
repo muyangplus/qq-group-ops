@@ -34,6 +34,8 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       "admin_api:punish_blacklist": "拉黑",
       "admin_api:appeal_accept": "通过申诉",
       "admin_api:appeal_reject": "驳回申诉",
+      feedback_decide: "处理举报和意见",
+      feedback_box: "开关举报和意见箱",
       "blacklist:add:group": "加入本群黑名单",
       "blacklist:add:global": "加入全局黑名单",
       "blacklist:remove:group": "解除本群黑名单",
@@ -57,6 +59,17 @@ const GROUPS: ReadonlyArray<{ title: string; actions: Record<string, string> }> 
       export_activity_registrations: "导出活动名单",
       poll_create: "发起群投票",
       poll_end: "结束群投票",
+    },
+  },
+  {
+    title: "收集表",
+    actions: {
+      form_create: "新建收集表",
+      form_update: "修改收集表",
+      form_send: "收集表发到群里",
+      form_close: "停止收集",
+      form_remove: "删除收集表",
+      "admin_api:form_export": "导出收集表",
     },
   },
   {

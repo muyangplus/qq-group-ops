@@ -32,6 +32,8 @@ export const router = createRouter({
     // 私信问答是平台级数据，入口在超管那组导航里
     { path: "/private", name: "private", meta: { title: "私信" }, component: () => import("@/views/PrivateView.vue") },
     { path: "/activities", name: "activities", meta: { title: "活动" }, component: () => import("@/views/ActivitiesView.vue") },
+    { path: "/forms", name: "forms", meta: { title: "收集表" }, component: () => import("@/views/FormsView.vue") },
+    { path: "/feedback", name: "feedback", meta: { title: "举报意见" }, component: () => import("@/views/FeedbackView.vue") },
     // 定时发言（P0）：每群群管 130 各自配本群，入口对所有人可见（页面里选自己够 130 的群）
     { path: "/announcements", name: "announcements", meta: { title: "定时发言" }, component: () => import("@/views/AnnouncementsView.vue") },
     // 报表（E5）：平台超管看全量，其余人看本群（页面里选自己 ≥130 的群）

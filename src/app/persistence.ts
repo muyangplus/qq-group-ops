@@ -66,6 +66,14 @@ import {
   type PollRepository,
 } from "../modules/polls/pollRepository.js";
 import {
+  SqlFormRepository,
+  type FormRepository,
+} from "../modules/forms/formRepository.js";
+import {
+  SqlFeedbackRepository,
+  type FeedbackRepository,
+} from "../modules/feedback/feedbackRepository.js";
+import {
   SqlMemberChangeRepository,
   type MemberChangeRepository,
 } from "../modules/join/memberChangeRepository.js";
@@ -281,6 +289,10 @@ export interface RepositorySet {
   memberChanges: MemberChangeRepository;
   /** 群投票与选票。 */
   polls: PollRepository;
+  /** 信息收集表与填写内容。 */
+  forms: FormRepository;
+  /** 举报和意见。 */
+  feedback: FeedbackRepository;
   /** 个人数据匿名化 / 导出（D7）：按表改写，不是普通仓储。 */
   privacy: PrivacyRepository;
   /** 管理 API 的一次性登录令牌（E1）。 */
@@ -319,6 +331,8 @@ export function createRepositories(db: Queryable): RepositorySet {
     menuDeliveries: new SqlMenuDeliveryRepository(db),
     memberChanges: new SqlMemberChangeRepository(db),
     polls: new SqlPollRepository(db),
+    forms: new SqlFormRepository(db),
+    feedback: new SqlFeedbackRepository(db),
     privacy: new SqlPrivacyRepository(db),
     adminTokens: new SqlAdminTokenRepository(db),
   };

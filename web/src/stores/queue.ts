@@ -12,6 +12,7 @@ export const useQueueStore = defineStore("queue", {
   state: () => ({
     joins: 0,
     appeals: 0,
+    feedback: 0,
   }),
 
   actions: {
@@ -20,15 +21,19 @@ export const useQueueStore = defineStore("queue", {
       if (!session.signedIn) {
         return;
       }
-      const [joins, appeals] = await Promise.allSettled([
+      const [joins, appeals, feedback] = await Promise.allSettled([
         adminApi.pending({ page: 1, pageSize: 1 }).then((view) => view.total),
         pendingAppeals(),
+        pendingFeedback(),
       ]);
       if (joins.status === "fulfilled") {
         this.joins = joins.value ?? 0;
       }
       if (appeals.status === "fulfilled") {
         this.appeals = appeals.value;
+      }
+      if (feedback.status === "fulfilled") {
+        this.feedback = feedback.value;
       }
     },
   },
@@ -38,6 +43,14 @@ export const useQueueStore = defineStore("queue", {
 async function pendingAppeals(): Promise<number> {
   const counts = await Promise.all(
     appealScopes().map((group) => adminApi.appeals({ group, status: "pending" })),
+  );
+  return counts.reduce((sum, view) => sum + (view.pendingCount ?? 0), 0);
+}
+
+/** 举报和意见的取数口径与申诉相同。 */
+async function pendingFeedback(): Promise<number> {
+  const counts = await Promise.all(
+    appealScopes().map((group) => adminApi.feedback({ group, status: "pending" })),
   );
   return counts.reduce((sum, view) => sum + (view.pendingCount ?? 0), 0);
 }

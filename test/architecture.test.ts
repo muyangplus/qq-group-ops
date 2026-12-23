@@ -43,6 +43,8 @@ const MODULE_ORDER = [
   "announcements",
   "digest",
   "polls",
+  "forms",
+  "feedback",
   "privacy",
   "lookup",
   "faq",

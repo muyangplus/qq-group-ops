@@ -55,6 +55,10 @@ import { PermissionService } from "../modules/permissions/permissions.js";
 import { PrivacyService } from "../modules/privacy/privacy.js";
 import type { MemberChangeRepository } from "../modules/join/memberChangeRepository.js";
 import type { MemberChangeService } from "../modules/join/memberChanges.js";
+import type { FeedbackRepository } from "../modules/feedback/feedbackRepository.js";
+import type { FeedbackService } from "../modules/feedback/feedbackService.js";
+import type { FormRepository } from "../modules/forms/formRepository.js";
+import type { FormService } from "../modules/forms/formService.js";
 import { PollService } from "../modules/polls/pollService.js";
 import type { PollRepository } from "../modules/polls/pollRepository.js";
 import type { PrivacyRepository } from "../modules/privacy/privacyRepository.js";
@@ -114,6 +118,10 @@ export interface Runtime {
   memberChanges: MemberChangeService;
   /** 群投票。 */
   polls: PollService;
+  /** 信息收集表。 */
+  forms: FormService;
+  /** 举报和意见箱。 */
+  feedback: FeedbackService;
   /** `/restart` 的重启钩子（未装配时该指令拒绝执行）。 */
   restart: RestartHook;
   /** 停机 / 静默状态（`/stop`、`/stop <时长>`、`/start`，ADR-0070）。 */
@@ -230,6 +238,8 @@ export interface RuntimeRepositories {
   menuDeliveries?: MenuDeliveryRepository;
   memberChanges?: MemberChangeRepository;
   polls?: PollRepository;
+  forms?: FormRepository;
+  feedback?: FeedbackRepository;
   /** 平台级热配置（`/config`）。 */
   platformSettings?: PlatformSettingsRepository;
   /** 个人数据匿名化 / 导出（`/data`，D7）。 */

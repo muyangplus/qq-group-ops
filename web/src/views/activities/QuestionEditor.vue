@@ -9,8 +9,11 @@ import {
   type QuestionDraft,
 } from "@/views/activities/questionDraft";
 
-/** 报名附加问题：一行一道题，合成 `/activity set questions` 的写法交给上层保存。 */
-const props = defineProps<{ current: string; disabled: boolean }>();
+/** 题目编辑（报名附加问题、收集表共用）：一行一道题，合成 `/activity set questions` 的写法交给上层保存。 */
+const props = withDefaults(
+  defineProps<{ current: string; disabled: boolean; max?: number }>(),
+  { max: MAX_QUESTIONS },
+);
 const value = defineModel<string>({ required: true });
 
 const blank = (): QuestionDraft => ({ label: "", options: "", optional: false });
@@ -58,7 +61,7 @@ watch(rows, (drafts) => (value.value = toText(drafts)), { deep: true, immediate:
       </button>
     </div>
     <button
-      v-if="rows.length < MAX_QUESTIONS"
+      v-if="rows.length < max"
       type="button"
       class="link"
       :disabled="disabled"
@@ -66,7 +69,9 @@ watch(rows, (drafts) => (value.value = toText(drafts)), { deep: true, immediate:
     >
       加一道题
     </button>
-    <p class="muted-text">全部删掉再保存，就是不再问。不要收身份证号、银行卡号这类信息。</p>
+    <p class="muted-text">
+      <slot name="hint">全部删掉再保存，就是不再问。</slot>不要收身份证号、银行卡号这类信息。
+    </p>
   </div>
 </template>
 

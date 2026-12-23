@@ -12,6 +12,7 @@ export type StatusKind =
   | "appeal"
   | "audit"
   | "delivery"
+  | "feedback"
   | "module"
   | "punishment";
 
@@ -37,6 +38,11 @@ const STATUS: Record<StatusKind, Record<string, StatusText>> = {
   delivery: {
     sent: { label: "已发送", tone: "ok" },
     failed: { label: "失败", tone: "danger" },
+  },
+  feedback: {
+    pending: { label: "待处理", tone: "warning" },
+    done: { label: "已处理", tone: "ok" },
+    dismissed: { label: "不处理", tone: "muted" },
   },
   module: {
     ready: { label: "正常", tone: "ok" },

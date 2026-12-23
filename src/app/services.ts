@@ -45,6 +45,8 @@ import {
   type StopHook,
 } from "../modules/ops/stop.js";
 import { PermissionService } from "../modules/permissions/permissions.js";
+import { FeedbackService } from "../modules/feedback/feedbackService.js";
+import { FormService } from "../modules/forms/formService.js";
 import { PollService } from "../modules/polls/pollService.js";
 import { PrivacyService } from "../modules/privacy/privacy.js";
 import { ClassAliasService } from "../modules/profile/classAliases.js";
@@ -212,6 +214,13 @@ export function createServices(
     sender: richMessages,
     audit: auditLog,
   });
+  const forms = new FormService({
+    repository: repositories.forms,
+    queue: writeQueue,
+    sender: richMessages,
+    audit: auditLog,
+    retentionDays: () => platform.get("auditLogRetentionDays"),
+  });
   const restart = createRestartHook(dependencies.onRestartRequested);
   const stopProcess: StopHook = {
     available: dependencies.onStopRequested !== undefined,
@@ -228,6 +237,18 @@ export function createServices(
     memberChanges,
     notifyTopics,
     sender: richMessages,
+  });
+  const feedback = new FeedbackService({
+    repository: repositories.feedback,
+    settings: repositories.groupSettings,
+    queue: writeQueue,
+    permissions,
+    identityMap,
+    memberChanges,
+    joinAudit,
+    notifications,
+    groupLabel: (groupId) => display.group(groupId),
+    audit: auditLog,
   });
   // §A5 黑名单：本群踢人 + 官方群拉黑；全局黑名单踢出所有绑定群。
   const blacklist = new BlacklistService(api, {
@@ -372,6 +393,8 @@ export function createServices(
         activityNotifications.load(),
         memberChanges.load(),
         polls.load(),
+        forms.load(),
+        feedback.load(),
       ]);
     },
     sender: richMessages,
@@ -407,6 +430,8 @@ export function createServices(
     everyoneMention,
     scheduledAnnouncements,
     polls,
+    forms,
+    feedback,
     restart,
     stopProcess,
     notifications,

@@ -133,6 +133,8 @@ describe("RetentionService", () => {
       publicProfilesRemoved: 0,
       pollsRemoved: 0,
       memberChangesRemoved: 0,
+      formsRemoved: 0,
+      feedbackRemoved: 0,
     });
     expect(auditLog.all()).toHaveLength(1);
   });

@@ -42,6 +42,7 @@ const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
       { name: "join", route: "pending", label: "入群审批", count: queue.joins },
       { name: "appeal", route: "appeals", label: "申诉", count: queue.appeals },
       { name: "punish", route: "punishments", label: "处罚" },
+      { name: "feedback", label: "举报意见", count: queue.feedback },
       { name: "blacklist", label: "黑名单" },
       { name: "people", label: "查人" },
     ],
@@ -50,6 +51,7 @@ const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
     title: "群运营",
     items: [
       { name: "activity", route: "activities", label: "活动" },
+      { name: "forms", label: "收集表" },
       { name: "announce", route: "announcements", label: "定时发言" },
       { name: "rules", label: "群规则" },
       { name: "reports", label: "报表" },
