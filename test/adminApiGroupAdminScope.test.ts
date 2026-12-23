@@ -217,6 +217,12 @@ function cases(): Record<string, Case> {
     "GET /api/audit": { path: `/api/audit?group=${OTHER}`, status: 403 },
     "GET /api/audit/export.csv": { path: `/api/audit/export.csv?group=${OTHER}`, status: 403 },
     "GET /api/rules": { path: `/api/rules?group=${OTHER}`, status: 403 },
+    "GET /api/rules/history": { path: `/api/rules/history?group=${OTHER}`, status: 403 },
+    "POST /api/rules/try": {
+      path: "/api/rules/try",
+      body: { group: OTHER, kind: "message", text: "x" },
+      status: 403,
+    },
     "GET /api/notify/deliveries": { path: `/api/notify/deliveries?group=${OTHER}`, status: 403 },
     "GET /api/punishments": { path: `/api/punishments?group=${OTHER}`, status: 403 },
     "GET /api/blacklist": { path: `/api/blacklist?group=${OTHER}`, status: 403 },
@@ -247,6 +253,11 @@ function cases(): Record<string, Case> {
       status: 403,
     },
     "POST /api/rules/reset": { path: "/api/rules/reset", body: { group: OTHER }, status: 403 },
+    "POST /api/rules/revert": {
+      path: "/api/rules/revert",
+      body: { group: OTHER, changeId: "x" },
+      status: 403,
+    },
     "POST /api/notify/test": { path: "/api/notify/test", body: { group: OTHER }, status: 403 },
     "POST /api/punishments/:code/:action": {
       path: `/api/punishments/${otherPunishment}/release`,
@@ -261,6 +272,16 @@ function cases(): Record<string, Case> {
     "DELETE /api/blacklist/:userId": { path: `/api/blacklist/other-banned?group=${OTHER}`, status: 403 },
     "POST /api/appeals/:code/:decision": { path: `/api/appeals/${otherAppeal}/accept`, body: {}, status: 403 },
     "POST /api/activities": { path: "/api/activities", body: { group: OTHER, title: "x" }, status: 403 },
+    "POST /api/activities/:code/copy": {
+      path: `/api/activities/${otherActivity}/copy`,
+      body: {},
+      status: 403,
+    },
+    "POST /api/activities/:code/share": {
+      path: `/api/activities/${otherActivity}/share`,
+      body: {},
+      status: 403,
+    },
     "PUT /api/activities/:code": {
       path: `/api/activities/${otherActivity}`,
       body: { field: "title", value: "x" },
@@ -362,6 +383,11 @@ describe("群管理员登录后台：每个接口都按群限制", () => {
     const mod = await login("own-mod");
     expect((await call(mod, "GET", `/api/punishments?group=${OWN}`)).status).toBe(200);
     expect((await call(mod, "PUT", "/api/rules", rule)).status).toBe(403);
+    expect((await call(mod, "GET", `/api/rules/history?group=${OWN}`)).status).toBe(403);
+    // 全局规则的记录和试用，群管理员也碰不到
+    expect((await call(admin, "GET", "/api/rules/history?group=__default__")).status).toBe(403);
+    const tryGlobal = { group: "__default__", kind: "message", text: "x" };
+    expect((await call(admin, "POST", "/api/rules/try", tryGlobal)).status).toBe(403);
     expect((await call(mod, "GET", `/api/reports?group=${OWN}`)).status).toBe(403);
   });
 
