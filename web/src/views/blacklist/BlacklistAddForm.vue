@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 
 import { adminApi } from "@/api/admin";
+import ExpirySelect from "@/components/ExpirySelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import { useTask } from "@/composables/useTask";
+import { expiryTermText } from "@/lib/expiry";
 import { useSessionStore } from "@/stores/session";
 
 /** 「加入黑名单」表单 + 二次确认；目标给 QQ号 / #短码 / openid 原文，具体解析交给后端。 */
@@ -27,15 +29,24 @@ const session = useSessionStore();
 const target = ref(new URLSearchParams(window.location.search).get("user") ?? "");
 const reason = ref("");
 const scope = ref<"group" | "global">("group");
+const days = ref<number | null | undefined>(undefined);
 const confirming = ref(false);
 const { pending: busy, run } = useTask((text) => emit("failed", text));
 
-/** 打开二次确认；目标为空 / 本群没选群时按钮本来就禁用，这里再挡一次。 */
-function openAdd(): void {
+/** 还不能提交的原因；空串 = 可以。 */
+const blocked = computed((): string => {
   if (target.value.trim() === "") {
-    return;
+    return "先填要拉黑谁";
   }
   if (scope.value === "group" && props.groupId === "") {
+    return "先选一个群";
+  }
+  return days.value === null ? "先填拉黑几天" : "";
+});
+
+/** 打开二次确认；不能提交时按钮本来就禁用，这里再挡一次。 */
+function openAdd(): void {
+  if (blocked.value) {
     return;
   }
   emit("opened");
@@ -54,9 +65,10 @@ async function confirmAdd(): Promise<void> {
       group: scope.value === "group" ? props.groupId : undefined,
       userId,
       reason: reason.value.trim() === "" ? undefined : reason.value.trim(),
+      days: days.value ?? undefined,
     });
     confirming.value = false;
-    // 清空输入，方便接着加下一个人；范围保留（超管可能连加几个全局）
+    // 清空输入，方便接着加下一个人；范围和期限保留（常常连着加几个）
     target.value = "";
     reason.value = "";
     emit("added", response.result.message);
@@ -91,19 +103,12 @@ async function confirmAdd(): Promise<void> {
           <option v-if="session.isSuperAdmin" value="global">所有已绑定群</option>
         </select>
       </span>
+      <ExpirySelect id="blacklist-days" v-model="days" label="多久" />
       <button
         type="button"
         class="danger"
-        :disabled="
-          target.trim() === '' || (scope === 'group' && groupId === '')
-        "
-        :title="
-          target.trim() === ''
-            ? '先填要拉黑谁'
-            : scope === 'group' && groupId === ''
-              ? '先选一个群'
-              : ''
-        "
+        :disabled="blocked !== ''"
+        :title="blocked"
         @click="openAdd"
       >
         加入黑名单
@@ -129,6 +134,7 @@ async function confirmAdd(): Promise<void> {
       会把 <b>{{ target.trim() }}</b> 移出群
       {{ groupId === "" ? "" : session.groupLabelIn(groupId) }}，并禁止再进；其他群不受影响。
     </p>
+    <p>期限：{{ expiryTermText(days) }}。</p>
     <p>移出群<b>不可逆</b>：之后解除拉黑，也不会自动把人拉回来。</p>
     <p v-if="reason.trim()" class="muted-text">理由：{{ reason.trim() }}</p>
   </ModalDialog>

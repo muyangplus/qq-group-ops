@@ -109,6 +109,49 @@ describe("PermissionsView", () => {
     fetch.restore();
   });
 
+  it("群里的角色可以授予一段时间，全局超管不给选；成员列表写出到期时间", async () => {
+    signIn(240);
+    const fetch = stubFetch((call: StubbedCall) =>
+      call.method === "POST"
+        ? { body: CHANGE }
+        : {
+            body: {
+              ...GRANTS,
+              group: {
+                group: GROUP_REF,
+                roles: [
+                  {
+                    role: "moderator",
+                    roleLabel: "审核员",
+                    members: [
+                      { userId: "u1", user: USER_REF, expiresAt: "2027-01-22T04:00:00.000Z" },
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+    );
+    const wrapper = mount(PermissionsView);
+    await flushPromises();
+    expect(wrapper.text()).toMatch(/2027-01-22 \d\d:00 到期/u);
+
+    await wrapper.get("#perm-role").setValue("super");
+    expect(wrapper.find("#perm-days").exists()).toBe(false);
+    await wrapper.get("#perm-role").setValue("moderator");
+    await wrapper.get("#perm-days").setValue("30");
+    await wrapper.get("#perm-target").setValue("10001");
+    for (const text of ["授予", "确认授予"]) {
+      await wrapper.findAll("button").find((button) => button.text() === text)!.trigger("click");
+      await flushPromises();
+    }
+    expect(fetch.calls.find((call) => call.method === "POST")?.body).toMatchObject({
+      role: "moderator",
+      days: 30,
+    });
+    fetch.restore();
+  });
+
   it("撤销：确认文案写明「会失去什么」，危险按钮带 danger", async () => {
     signIn(240);
     const fetch = stubFetch((call: StubbedCall) =>

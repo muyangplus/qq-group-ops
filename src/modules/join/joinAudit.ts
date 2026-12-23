@@ -209,6 +209,15 @@ export class JoinAuditService {
     return this.pendingRequests().map((request) => ({ ...request }));
   }
 
+  /** 已经通过或拒绝的申请（处理统计用；过期的不算有人处理）。 */
+  public listReviewed(): JoinRequest[] {
+    return [...this.requests.values()].filter(
+      (request) =>
+        request.status === JoinRequestStatus.Approved ||
+        request.status === JoinRequestStatus.Rejected,
+    );
+  }
+
   private pendingRequests(): JoinRequest[] {
     return [...this.requests.values()].filter(
       (request) => request.status === JoinRequestStatus.Pending,

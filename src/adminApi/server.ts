@@ -84,7 +84,15 @@ export function buildAdminApiServer(options: AdminApiServerOptions): AdminApiSer
       actor: request.adminSession?.userId ?? null,
     });
   });
-  registerAuthentication(app, { config, sessions, limiter, now, log });
+  registerAuthentication(app, {
+    config,
+    sessions,
+    limiter,
+    hotConfig,
+    readAccessOf: options.readAccessOf,
+    now,
+    log,
+  });
 
   const ctx = createRouteContext({
     options,

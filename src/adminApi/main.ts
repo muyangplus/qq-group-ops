@@ -82,7 +82,7 @@ async function main(): Promise<void> {
 
   const server = buildAdminApiServer({
     config,
-    // 三项热配置（会话 TTL / 令牌 TTL / 限流）与机器人进程同一份库：现取现用（ADR-0066）
+    // 热配置（会话 TTL / 令牌 TTL / 限流 / 群管理员能否登录）与机器人进程同一份库：现取现用（ADR-0066）
     hotConfig: () => readAdminApiHotConfig(platform),
     tokens: persistence.adminTokens,
     version: process.env.npm_package_version ?? "unknown",

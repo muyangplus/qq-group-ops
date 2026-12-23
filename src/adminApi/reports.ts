@@ -1,4 +1,3 @@
-import type { AuditRecord } from "../kernel/models.js";
 import type { MemberChange } from "../modules/join/memberChangeRepository.js";
 import type { NotificationDelivery } from "../modules/notifications/notificationRepository.js";
 import type { PunishmentRecord } from "../modules/sanctions/punishmentRepository.js";
@@ -9,6 +8,13 @@ import type {
 } from "../modules/activity/activity.js";
 import type { AdminApiEntityRef } from "./entityRef.js";
 
+import {
+  buildReportHandlers,
+  type AdminApiReportHandlers,
+  type ReportHandlersInput,
+} from "./reportHandlers.js";
+
+export type { AdminApiReportHandlers, AdminApiReportHandlerRow } from "./reportHandlers.js";
 export { buildReportsCsv } from "./reportsCsv.js";
 
 /**
@@ -24,7 +30,8 @@ export { buildReportsCsv } from "./reportsCsv.js";
  *   与活动状态；「报名数」与「期间新增」分开给，避免把历史报名算进本期；
  * - **通知投递** = `notification_deliveries` 行（入群申请推送；`sent` / `failed`），
  *   按天与按群聚合；
- * - **成员进出** = QQ 通知的进群与离群次数，不计入「群活跃」。
+ * - **成员进出** = QQ 通知的进群与离群次数，不计入「群活跃」；
+ * - **审核员处理** = 每个人处理的申请、申诉与处罚（ADR-0104，见 `reportHandlers.ts`）。
  *
  * 分桶按**本地日**（`YYYY-MM-DD`），范围含起点与今天；没有事件的那天也补 0 行，
  * 这样图表与 CSV 都不会断档。
@@ -115,6 +122,8 @@ export interface AdminApiReportsView {
   totals: AdminApiReportTotals;
   /** 活动明细（按本期新增报名倒序，最多 `REPORT_ACTIVITY_LIMIT` 条）。 */
   activities: AdminApiReportActivityRow[];
+  /** 每个审核员处理了多少、平均多久。 */
+  handlers: AdminApiReportHandlers;
 }
 
 /** 把天数夹到合法区间；非正整数一律回默认值。 */
@@ -129,20 +138,22 @@ export function normalizeReportDays(raw: number | undefined): number {
   return Math.min(days, REPORT_DAYS_MAX);
 }
 
-export interface AdminApiReportsInput {
+export interface AdminApiReportsInput extends ReportHandlersInput {
   now: Date;
   days: number;
   /** 指定群 = 本群报表；`undefined` = 全量报表（调用方先判 240）。 */
   groupId?: string | undefined;
-  audit: readonly AuditRecord[];
   memberChanges: readonly MemberChange[];
   punishments: readonly PunishmentRecord[];
   activities: readonly Activity[];
   registrations: readonly ActivityRegistration[];
   waitlist: readonly ActivityWaitlistEntry[];
   deliveries: readonly NotificationDelivery[];
-  /** 展示层：群 ID → `AdminApiEntityRef`。 */
-  entities: { group(groupId: string): AdminApiEntityRef };
+  /** 展示层：群 / 人 → `AdminApiEntityRef`。 */
+  entities: {
+    group(groupId: string): AdminApiEntityRef;
+    user(userId: string): AdminApiEntityRef;
+  };
 }
 
 /** 各类事件的「一天一格」计数器。 */
@@ -230,6 +241,10 @@ export function buildAdminApiReports(
     daily,
     totals: totalsOf(input, window, groups, daily),
     activities: activityRowsOf(input, window),
+    handlers: buildReportHandlers(
+      input,
+      (groupId, at) => window.inScope(groupId) && window.inRange(at),
+    ),
   };
 }
 

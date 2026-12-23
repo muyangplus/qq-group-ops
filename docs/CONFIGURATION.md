@@ -264,6 +264,7 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `adminApiSessionTtlMinutes` | `720` | 管理后台会话滑动过期（分钟） |
 | `adminApiTokenTtlMinutes` | `10` | 管理后台一次性登录令牌有效期（分钟） |
 | `adminApiRateLimitPerMinute` | `60` | 管理后台每会话每分钟请求上限；`0` = 不限 |
+| `adminApiGroupLogin` | 开 | 本群超管、群管理员、审核员能不能登录管理后台。他们只能看到和处理自己的群；关掉后只剩全局超管，已登录的人立即失效 |
 | `displayTimezone` | `Asia/Shanghai` | 展示时区。**唯一还从 `.env` 读启动默认值的项**（`TZ`：日志时间在连库之前就要用）；`/config clear` 回落的是 `.env` 里的值 |
 
 ### 权限、来源与限制
@@ -337,13 +338,13 @@ pnpm db:up     # docker compose --profile postgres up -d db
 | `ADMIN_API_SESSION_SECRET` | 开启时必填 | 会话 cookie 的 HMAC 密钥，**≥32 字符**；缺了直接拒绝启动（fail-closed） |
 | `ADMIN_API_COOKIE_SECURE` | 否 | 反代终止 TLS 时设 `true`（cookie 加 `Secure`） |
 | `ADMIN_API_PUBLIC_BASE_URL` | 否 | 浏览器能访问到的地址，用于拼登录链接；留空则 `/admin login` 只给令牌、需手工粘贴 |
-| `ADMIN_API_ALLOWED_OPENIDS` | 否 | 额外白名单（逗号分隔）；留空 = 所有平台超管（240）都能签发令牌 |
+| `ADMIN_API_ALLOWED_OPENIDS` | 否 | 额外白名单（逗号分隔）；留空 = 有权限的人都能签发令牌（全局超管；`adminApiGroupLogin` 开着时还有各群审核员及以上） |
 | `ADMIN_API_TOKENS` | 否 | **机器调用令牌**（与一次性登录令牌分开）：`token:scope1\|scope2[@到期ISO时间]`，多个用逗号分隔；`scope` 可以是 `read` / `write` / `*`，也可以按域写（如 `read:audit`），完整列表见 [ADMIN-API.md](./ADMIN-API.md)；请求带 `Authorization: Bearer <token>`，按方法校验 scope，**不需要 CSRF 头**（不涉及 cookie） |
 | `ADMIN_API_WEB_DIR` | 否 | 管理后台网页静态资源目录，默认 `web/dist`：**由管理 API 自己托管**（`/`、`/login` 等页面 + SPA 回退），于是「整个域名反代到 8787」就够了；目录不存在时自动跳过（接口不受影响）。想改由 nginx 托管就设成空值 |
 
-**会话有效期 / 令牌有效期 / 每会话限流**这三项**不在上表**：它们是热改项
-（`adminApiSessionTtlMinutes` / `adminApiTokenTtlMinutes` / `adminApiRateLimitPerMinute`，
-见「系统配置（热改项）」一节）—— 改完**立即生效**（会话按新的 TTL 判定、限流按新上限算），
+**会话有效期 / 令牌有效期 / 每会话限流 / 群管理员能否登录**这四项**不在上表**：它们是热改项
+（`adminApiSessionTtlMinutes` / `adminApiTokenTtlMinutes` / `adminApiRateLimitPerMinute` /
+`adminApiGroupLogin`，见「系统配置（热改项）」一节）—— 改完**立即生效**（会话按新的 TTL 判定、限流按新上限算），
 `.env` 里的旧键（`ADMIN_API_SESSION_TTL_MINUTES` 等）只在升级后的第一次启动被导入一次。
 
 生成会话密钥：

@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS permission_grants (
   group_id TEXT NOT NULL DEFAULT '',
   user_id TEXT NOT NULL,
   granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ,
   PRIMARY KEY (scope, group_id, user_id)
 );
 
@@ -323,6 +324,7 @@ CREATE TABLE IF NOT EXISTS blacklist_entries (
   actor_id TEXT NOT NULL,
   source TEXT NOT NULL DEFAULT 'manual',
   created_at TIMESTAMPTZ NOT NULL,
+  expires_at TIMESTAMPTZ,
   PRIMARY KEY (scope, group_id, user_id)
 );
 

@@ -370,6 +370,7 @@ export class PunishmentService {
     scope: BlacklistScope;
     actorId: string;
     reason?: string | undefined;
+    expiresAt?: Date | undefined;
   }): Promise<PunishmentActionResult | undefined> {
     const record = this.get(input.code);
     if (!record) {
@@ -382,6 +383,7 @@ export class PunishmentService {
       actorId: input.actorId,
       reason: input.reason ?? `处罚 ${label(record)}`,
       source: "card",
+      expiresAt: input.expiresAt,
     });
     const updated = this.update(record, {
       actions: {

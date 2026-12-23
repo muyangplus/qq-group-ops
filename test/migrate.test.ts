@@ -84,9 +84,13 @@ describe("migrate", () => {
     other.failWith = (text) =>
       text.startsWith("ALTER TABLE") ? new Error("disk I/O error") : undefined;
     const result = await migrate(other);
-    expect(result.issues).toEqual([
-      { step: "column:punishment_records.message_excerpt", error: "disk I/O error" },
-    ]);
+    expect(result.issues).toEqual(
+      [
+        "punishment_records.message_excerpt",
+        "permission_grants.expires_at",
+        "blacklist_entries.expires_at",
+      ].map((column) => ({ step: `column:${column}`, error: "disk I/O error" })),
+    );
   });
 
   it("keeps going when a data migration step fails", async () => {

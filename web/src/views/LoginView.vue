@@ -11,7 +11,7 @@ import { useSessionStore } from "@/stores/session";
  * 三种进入方式：
  * - 机器人私信里的**登录链接**：`<PUBLIC_BASE_URL>/login?token=…` → 直接兑换；
  * - 链接在 QQ 里点不动时：手工把令牌粘进输入框；
- * - 会话过期 / 被撤销：路由守卫带 `?expired=1` 进来，页面说明「是过期，不是令牌错」。
+ * - 会话过期 / 权限没了：带 `?expired=` 进来，页面说明是哪一种，不是令牌错。
  */
 const session = useSessionStore();
 const route = useRoute();
@@ -21,7 +21,17 @@ const fromQuery = route.query["token"];
 const token = ref(typeof fromQuery === "string" ? fromQuery : "");
 const submitting = ref(false);
 
-const expired = computed(() => route.query["expired"] === "1");
+/** 为什么被送回登录页；自己打开的登录页是空串。 */
+const signedOutReason = computed(() => {
+  switch (route.query["expired"]) {
+    case "1":
+      return "登录已失效（到期、机器人重启或密钥更换），请重新登录。";
+    case "access":
+      return "你现在没有可以管理的群，或者全局超管关闭了群管理员登录。需要的话请联系全局超管。";
+    default:
+      return "";
+  }
+});
 const redirect = computed(() => {
   const value = route.query["redirect"];
   return typeof value === "string" && value.startsWith("/") ? value : "/";
@@ -54,11 +64,9 @@ async function submit(): Promise<void> {
       <span class="brand-mark"><AppIcon name="logo" :size="22" /></span>
       <div>
         <h1 class="text-[26px] font-bold leading-tight tracking-tight">登录群管后台</h1>
-        <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。</p>
+        <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。全局超管能看到所有群，群管理员和审核员只能看到自己的群。</p>
       </div>
-      <p v-if="expired" class="error">
-        登录已失效（到期、机器人重启或密钥更换），请重新登录。
-      </p>
+      <p v-if="signedOutReason" class="error">{{ signedOutReason }}</p>
       <ol class="grid list-decimal gap-1 pl-5">
         <li>私信机器人发送 <code>/admin login</code>。</li>
         <li>点它回的链接就能登录；点不动时，把里面的令牌粘到下面。</li>

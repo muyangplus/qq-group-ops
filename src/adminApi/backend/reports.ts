@@ -40,6 +40,8 @@ export function createReportsBackend(
       days: options.days,
       groupId: options.group,
       audit: deps.auditLog.all(),
+      joinRequests: deps.joinAudit.listReviewed(),
+      appeals: deps.appeals?.listAll() ?? [],
       memberChanges: deps.memberChanges?.listAll() ?? [],
       punishments: deps.punishments?.listAll() ?? [],
       activities,

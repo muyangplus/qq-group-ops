@@ -47,7 +47,7 @@ function memoryTokens(): AdminTokenRepository {
   };
 }
 
-function build(config = ENABLED_CONFIG, tokens?: AdminTokenRepository) {
+function build(config = ENABLED_CONFIG, groupLogin = true) {
   return new CommandService({
     permissions,
     joinAudit,
@@ -62,9 +62,10 @@ function build(config = ENABLED_CONFIG, tokens?: AdminTokenRepository) {
     appeals,
     moderationNotifier,
     adminApi: new AdminApiLinkService({
-      tokens: tokens ?? memoryTokens(),
+      tokens: memoryTokens(),
       config,
       permissions,
+      groupLogin: () => groupLogin,
     }),
   });
 }
@@ -77,11 +78,25 @@ describe("/admin login", () => {
     expect(result.text).toContain("只在私信执行");
   });
 
-  it("非平台超管拒绝", async () => {
-    const result = await build().handle(undefined, "admin", "/admin login");
+  it("群管理员、审核员也能签发，普通成员不行", async () => {
+    for (const userId of ["admin", "mod"]) {
+      const result = await build().handle(undefined, userId, "/admin login");
+      expect(result.ok).toBe(true);
+      expect(result.text).toContain("只能看到和处理你有权限的群");
+    }
 
-    expect(result.ok).toBe(false);
-    expect(result.text).toContain("权限不足");
+    const member = await build().handle(undefined, "member", "/admin login");
+    expect(member.ok).toBe(false);
+    expect(member.text).toContain("权限不足");
+  });
+
+  it("关掉群管理员登录后只剩全局超管，并说明是被关了", async () => {
+    const service = build(ENABLED_CONFIG, false);
+
+    const admin = await service.handle(undefined, "admin", "/admin login");
+    expect(admin.ok).toBe(false);
+    expect(admin.text).toContain("关闭了群管理员登录");
+    expect((await service.handle(undefined, "root", "/admin login")).ok).toBe(true);
   });
 
   it("超管私信签发：卡片带令牌与登录链接，并提示一次性", async () => {

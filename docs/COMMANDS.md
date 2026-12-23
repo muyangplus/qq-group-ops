@@ -56,7 +56,8 @@
 | `/status` | 状态 | 本群运行状态；`/status proc` 看进程 | 审核员；进程详情：全局超管 |
 | `/test` | 测试 | 自检：机器人能否收发消息 | 审核员 |
 | `/perm` `/whois` `/alias` | 权限、查询、别名 | 授权、查映射、班级别名 | 全局超管 |
-| `/config` `/admin` `/data` `/migrate` | 配置、后台、隐私、迁移 | 平台配置、后台登录、个人数据、老数据迁移 | 全局超管，私信 |
+| `/admin` | 后台登录 | 拿管理后台的登录链接 | 审核员，私信 |
+| `/config` `/data` `/migrate` | 配置、隐私、迁移 | 平台配置、个人数据、老数据迁移 | 全局超管，私信 |
 | `/restart` `/stop` `/start` | 重启、停机、恢复 | 重启、静默、恢复服务 | 全局超管（`/stop` `/start` 只走私信） |
 | `/testmenu` `/testat` | —、@测试 | 回调按钮与 @ 效果试验 | 全局超管 |
 
@@ -87,6 +88,7 @@
 /perm grant|revoke gsuper [群号|#群短码] <QQ号|userId>   # 本群超级管理员
 /perm grant|revoke admin [群号|#群短码] <QQ号|userId>    # 群管理员
 /perm grant|revoke mod [群号|#群短码] <QQ号|userId>      # 审核员
+/perm grant mod [群号|#群短码] <QQ号|userId> 30天         # 30 天后自动撤销；群里的三种角色都能这样写
 ```
 
 | 能力 | 全局超管 | 本群超管 | 群管理员 | 审核员 | 成员 |
@@ -94,10 +96,13 @@
 | 平台级：`/perm` `/rules all` `/bind user` `/bind groupid` `/whois` `/alias` `/config` 等 | ✅ | ❌ | ❌ | ❌ | ❌ |
 | 审批、改规则、绑群、活动管理、定时发言、导出 | ✅ | 本群 | 本群 | ❌ | ❌ |
 | 待审批、同步、审计、处罚、黑名单、规则（只读）、状态 | ✅ | 本群 | 本群 | 本群 | ❌ |
+| 登录管理后台（只看得到有权限的群） | ✅ | 本群 | 本群 | 本群 | ❌ |
 | `/help` `/menu` `/profile` `/myperm` `/appeal`、活动报名 | ✅ | ✅ | ✅ | ✅ | ✅（私信） |
 
 - 所有角色都靠 `/perm` 手工授予，不会因为某人是 QQ 群主就自动获得；
 - 本群超管只在那个群里是最高权限，拿不到任何跨群能力；
+- 到期时间写 1–3650 天，到点立即失效，同时写一条审计。全局超管不能设到期，免得最后一个超管过期后没人能管；
+- 已经有这个角色的人再授予一次，会改成新的期限，不写天数就改成永久；
 - 不能撤销最后一个全局超管。首个全局超管来自 `.env` 的 `ADMIN_USER_IDS`，见 [CONFIGURATION.md](./CONFIGURATION.md#初始超级管理员)。
 
 ### 群里什么消息会被响应
@@ -917,8 +922,8 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 ```text
 /blacklist                             # 查看黑名单（群内=本群；私信=全局）
 /blacklist list 全局 [+页码]            # 查看全局黑名单
-/blacklist add <QQ号|#短码> [原因]       # 加入本群黑名单（群内使用）
-/blacklist add 全局 <QQ号|#短码> [原因]  # 加入全局黑名单（仅全局超管）
+/blacklist add <QQ号|#短码> [30天] [原因]       # 加入本群黑名单（群内使用）；不写天数就是永久
+/blacklist add 全局 <QQ号|#短码> [30天] [原因]  # 加入全局黑名单（仅全局超管）
 /blacklist del <QQ号|#短码> [全局]       # 解除黑名单
 ```
 
@@ -929,6 +934,10 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 
 列表卡每页 4 条，每条一个「解除N」按钮（二次确认）；顶部按钮可切换「本群 / 全局」与翻页。
 所有增删都写审计。
+
+天数是 1–3650 的整数。到期后立刻不再拦截，机器人随后解除 QQ 那边的群拉黑并写一条审计；只解除限制，不会把人拉回群。
+QQ 那边解除不了时会再试几次，还不行就在审计里写明，需要在群里手动解除。`scanIntervalMs` 设为 0 时不会去解除 QQ 那边的拉黑。
+关键词、刷屏等规则自动拉黑的，以及处罚卡上点「拉黑」的，都是永久。
 
 ## 活动（`/activity`）
 
@@ -1260,7 +1269,8 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /admin status       看管理 API 是否开启
 ```
 
-仅全局超管、只在私信。令牌用一次就失效，不要转发。机器人收不到私信时，在服务器上执行
+全局超管、本群超管、群管理员和审核员可用，只在私信。后三者进后台只能看到和处理有权限的群；全局超管可以用 `/config` 的 `adminApiGroupLogin` 关掉他们的登录。
+令牌用一次就失效，不要转发。机器人收不到私信时，在服务器上执行
 `pnpm admin:token --user=<openid>` 应急签发。后台默认关闭，怎么开见 [OPERATIONS.md](./OPERATIONS.md#管理后台)。
 
 ## 运行状态、重启与停机（`/status` / `/restart` / `/stop`）
