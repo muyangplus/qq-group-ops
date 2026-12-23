@@ -265,6 +265,11 @@ export function formatCloseAt(activity: Activity, now: Date = new Date()): strin
   return now.getTime() >= closeAt.getTime() ? `${text}（已截止）` : text;
 }
 
+/** 活动开始时间的一行；没填时没有这一行。 */
+export function formatStart({ startAt }: Activity): string[] {
+  return startAt === undefined ? [] : [`开始：${formatMonthDayTime(startAt)}`];
+}
+
 export function formatMonthDayTime(date: Date): string {
   const pad = (value: number): string => String(value).padStart(2, "0");
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;

@@ -54,6 +54,8 @@ import type { PermissionRepository } from "../modules/permissions/permissionRepo
 import { PermissionService } from "../modules/permissions/permissions.js";
 import { PrivacyService } from "../modules/privacy/privacy.js";
 import type { MemberChangeRepository } from "../modules/join/memberChangeRepository.js";
+import type { RuleChangeRepository } from "../modules/rules/ruleChangeRepository.js";
+import type { RuleHistoryService } from "../modules/rules/ruleHistory.js";
 import type { MemberChangeService } from "../modules/join/memberChanges.js";
 import { PollService } from "../modules/polls/pollService.js";
 import type { PollRepository } from "../modules/polls/pollRepository.js";
@@ -112,6 +114,7 @@ export interface Runtime {
   scheduledAnnouncements: ScheduledAnnouncementService;
   /** 群成员进出记录。 */
   memberChanges: MemberChangeService;
+  ruleHistory: RuleHistoryService;
   /** 群投票。 */
   polls: PollService;
   /** `/restart` 的重启钩子（未装配时该指令拒绝执行）。 */
@@ -229,6 +232,7 @@ export interface RuntimeRepositories {
   privateFaqs?: PrivateFaqRepository;
   menuDeliveries?: MenuDeliveryRepository;
   memberChanges?: MemberChangeRepository;
+  ruleChanges?: RuleChangeRepository;
   polls?: PollRepository;
   /** 平台级热配置（`/config`）。 */
   platformSettings?: PlatformSettingsRepository;

@@ -92,7 +92,7 @@ export function setRule(
   } catch (error) {
     return failure(`设置失败：${formatError(error)}`);
   }
-  ctx.configStore.setOverride(override);
+  ctx.configStore.setOverride(override, { actorId: userId });
   log.info(isGlobal ? "global rules updated" : "group rules updated", {
     groupId,
     userId,
@@ -157,7 +157,10 @@ function addKeyword(
   if (keywords.includes(keyword)) {
     return failure("该关键词已存在。");
   }
-  ctx.configStore.setOverride({ groupId, keywords: [...keywords, keyword] });
+  ctx.configStore.setOverride(
+    { groupId, keywords: [...keywords, keyword] },
+    { actorId: userId },
+  );
   log.info("rule keyword added", { targetGroupId: groupId, keyword, userId });
   return keywordsUpdated(ctx, groupId);
 }
@@ -172,10 +175,10 @@ function deleteKeyword(
   if (!keywords.includes(keyword)) {
     return failure("该关键词不存在。");
   }
-  ctx.configStore.setOverride({
-    groupId,
-    keywords: keywords.filter((item) => item !== keyword),
-  });
+  ctx.configStore.setOverride(
+    { groupId, keywords: keywords.filter((item) => item !== keyword) },
+    { actorId: userId },
+  );
   log.info("rule keyword deleted", { targetGroupId: groupId, keyword, userId });
   return keywordsUpdated(ctx, groupId);
 }
@@ -223,7 +226,9 @@ function addListEntry(
   if (current.includes(entry)) {
     return failure(`${label}已存在${shown || "。"}`);
   }
-  ctx.configStore.setOverride(listOverride(groupId, field, [...current, entry]));
+  ctx.configStore.setOverride(listOverride(groupId, field, [...current, entry]), {
+    actorId: userId,
+  });
   log.info("rule list entry added", { targetGroupId: groupId, field, entry, userId });
   return {
     ok: true,
@@ -259,6 +264,7 @@ function deleteListEntry(
   }
   ctx.configStore.setOverride(
     listOverride(groupId, field, current.filter((item) => item !== removed)),
+    { actorId: userId },
   );
   log.info("rule list entry removed", { targetGroupId: groupId, field, removed, userId });
   return {

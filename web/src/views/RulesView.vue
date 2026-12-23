@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { onMounted, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import GroupSelect from "@/components/GroupSelect.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
+import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { GLOBAL_GROUP_ID } from "@/lib/entity";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import RuleFieldEditor from "@/views/rules/RuleFieldEditor.vue";
+import RuleHistory from "@/views/rules/RuleHistory.vue";
 import RuleKeywords from "@/views/rules/RuleKeywords.vue";
 import RuleOverridesPanel from "@/views/rules/RuleOverridesPanel.vue";
 import RuleReset from "@/views/rules/RuleReset.vue";
+import { rulesText } from "@/views/rules/ruleSchedule";
+import RuleSchedules from "@/views/rules/RuleSchedules.vue";
+import RuleTry from "@/views/rules/RuleTry.vue";
 import { useRulesPage } from "@/views/rules/useRulesPage";
 
 /**
@@ -26,12 +31,31 @@ import { useRulesPage } from "@/views/rules/useRulesPage";
  * - **覆盖率总览**（平台超管 240，只读）：哪些群覆盖了哪些字段 —— 与机器人
  *   `/rules overrides` 同一数据源。
  *
- * 页面按区块拆在 `views/rules/`：字段表单 / 关键词 / 整群恢复 / 各群设置总览，共用 `useRulesPage`。
+ * 页面按区块拆在 `views/rules/`：字段表单 / 关键词 / 整群恢复 / 分时段 / 试一试 / 改动记录 / 各群设置总览，共用 `useRulesPage`。
  */
 const session = useSessionStore();
 const { groupIds, groupsAt } = useGroupScope();
 const scope = useScopeStore();
 const page = useRulesPage();
+
+const TABS = [
+  { value: "fields", label: "规则" },
+  { value: "schedules", label: "分时段" },
+  { value: "try", label: "试一试" },
+  { value: "history", label: "改动记录" },
+] as const;
+const tab = ref<(typeof TABS)[number]["value"]>("fields");
+
+/** 正在某个时段里：表单上写的是平时的值，要说清楚现在用的不是它。 */
+const activeNow = computed(() => {
+  const active = page.view?.activeSchedule;
+  if (!active) {
+    return "";
+  }
+  return Object.keys(active.rules).length > 0
+    ? `现在是「${active.time}」时段，临时改用：${rulesText(active.rules)}。`
+    : `现在是全局的「${active.time}」时段，但相关的项这个群都单独设置过，仍用这个群的。`;
+});
 
 /** 默认选中第一个自己能改的群；超管额外给一个「全局规则」。规则由下面的 watch 拉取。 */
 onMounted(() => {
@@ -42,6 +66,12 @@ onMounted(() => {
       (session.isSuperAdmin ? GLOBAL_GROUP_ID : ""),
   );
   void page.loadOverrides();
+});
+
+/** 上一个标签里的「已保存」不该跟过来。 */
+watch(tab, () => {
+  page.succeed("");
+  page.clearError();
 });
 
 watch(
@@ -86,15 +116,23 @@ watch(
       empty-text="你名下没有可以查看规则的群。"
     />
 
-    <div class="stack">
+    <SegmentTabs v-if="page.view" v-model="tab" class="mb-4" :options="TABS" label="群规则的内容" />
+    <p v-if="activeNow" id="rule-active-schedule" class="warning">{{ activeNow }}</p>
+
+    <!-- 用 v-show：切走再切回来，没保存的改动还在 -->
+    <div v-show="tab === 'fields'" class="stack">
       <RuleFieldEditor :page="page">
         <template #keywords><RuleKeywords :page="page" /></template>
       </RuleFieldEditor>
       <RuleReset :page="page" />
     </div>
 
+    <RuleSchedules v-show="tab === 'schedules'" :page="page" />
+    <RuleTry v-if="tab === 'try'" :page="page" />
+    <RuleHistory v-if="tab === 'history'" :page="page" />
+
     <RuleOverridesPanel
-      v-if="session.isSuperAdmin"
+      v-if="session.isSuperAdmin && tab === 'fields'"
       :overrides="page.overrides"
       :error="page.overridesError"
     />

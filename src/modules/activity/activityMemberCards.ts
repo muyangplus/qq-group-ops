@@ -6,9 +6,11 @@ import {
   formatCloseAt,
   formatLinks,
   formatRules,
+  formatStart,
   type ActivityCardInput,
   type CardView,
 } from "./activityCardsCore.js";
+import type { Activity } from "./activityCore.js";
 import { isFull } from "./activityRegistration.js";
 
 /** 发到群里、所有人可见的卡片：成员卡与满员广播卡。 */
@@ -25,6 +27,7 @@ export function renderMemberCard(view: CardView, input: ActivityCardInput): Rich
     `活动群：${escapeCardText(groupLabel)}`,
     signupCountLine(input),
     `候补：${(input.waitlist ?? []).length} 人`,
+    ...formatStart(activity),
     `截止：${formatCloseAt(activity, view.now)}`,
     ...formatRules(activity),
     ...(activity.questions?.length
@@ -108,6 +111,34 @@ export function renderFullCard(view: CardView, input: ActivityCardInput): RichMe
       ],
     ],
     footer: [`候补报名：/activity join ${code}`],
+  });
+}
+
+/** 活动开始前私信给已报名的人。 */
+export function renderStartReminderCard(activity: Activity, groupLabel: string): RichMessage {
+  const code = codeOf(activity);
+  return renderCard({
+    title: "活动快开始了",
+    lines: [
+      `**${escapeCardText(activity.title)}**`,
+      ...formatStart(activity),
+      `活动群：${escapeCardText(groupLabel)}`,
+      ...formatLinks(activity),
+    ],
+    rows: [
+      [
+        activityButton("info", "活动详情", "info", code),
+        activityButton("quit", "取消报名", "quit", code, {
+          style: 3,
+          modal: {
+            content: "确认取消报名？",
+            confirmText: "取消报名",
+            cancelText: "返回",
+          },
+        }),
+      ],
+    ],
+    footer: [`你报名了这个活动。来不了请取消报名：/activity quit ${code}`],
   });
 }
 

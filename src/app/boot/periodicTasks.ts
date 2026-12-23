@@ -3,6 +3,7 @@ import type { DatabaseTarget } from "../../kernel/config.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { Runtime } from "../runtimeTypes.js";
 import { ActivityReminderService } from "../../modules/activity/activityReminder.js";
+import { ActivityStartReminderService } from "../../modules/activity/activityStartReminder.js";
 import { AppealWatcher } from "../../modules/sanctions/appealWatcher.js";
 import {
   RetentionService,
@@ -49,12 +50,22 @@ export function createPeriodicTasks(
     runtime.publicProfiles,
     runtime.polls,
     runtime.memberChanges,
+    runtime.ruleHistory,
   );
 
   // C3 活动定时提醒：每轮扫描 `activity_settings.remindAt`，到点在所有绑定群广播一次
   const activityReminder = new ActivityReminderService({
     activity: runtime.activity,
     notifications: runtime.activityNotifications,
+  });
+
+  // 活动开始前私信已报名的人（ADR-0098）；每个活动单独开，默认不提醒
+  const activityStartReminder = new ActivityStartReminderService({
+    activity: runtime.activity,
+    notifications: runtime.activityNotifications,
+    groupLabel: ({ groupId, groupNumber }) =>
+      groupNumber || runtime.display.group(groupId),
+    canSend: () => !runtime.stop.silenced(),
   });
 
   // §B8 申诉值班轮转：超时未处理的申诉转给下一位审核员（管理员本来就全通知）
@@ -96,6 +107,12 @@ export function createPeriodicTasks(
     run: async () => {
       await activityReminder.runOnce();
     },
+  });
+  scheduler.register({
+    name: "activity-start-reminder",
+    // 没加载好时不知道谁已经提醒过，不能发
+    enabled: () => notSilenced() && runtime.health.isAvailable("activity"),
+    run: () => activityStartReminder.scan(),
   });
   scheduler.register({
     name: "appeal-watcher",

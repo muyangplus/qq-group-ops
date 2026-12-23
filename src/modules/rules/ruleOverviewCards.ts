@@ -24,6 +24,7 @@ import {
 } from "./ruleButtons.js";
 import { ruleFieldLabel, ruleFieldShortLabel } from "./ruleFields.js";
 import { groupFooter, paginate } from "./rulePanelKit.js";
+import { describeActiveSchedule, describeSchedules } from "./ruleScheduleText.js";
 import { formatEffectiveConfig, keywordSummary } from "./ruleUsage.js";
 
 /** 概览类卡片：本群规则、全局默认规则、覆盖率总览。 */
@@ -33,17 +34,34 @@ const OVERRIDES_PAGE_SIZE = 5;
 const onOff = (value: boolean): string => (value ? "开" : "关");
 
 export function formatRules(ctx: RulesContext, targetGroupId: string): string {
-  return formatEffectiveConfig(
-    ctx.configStore.get(targetGroupId),
-    `群 ${ctx.helpers.displayGroup(targetGroupId)} 规则配置：`,
-  );
+  return [
+    formatEffectiveConfig(
+      ctx.configStore.get(targetGroupId),
+      `群 ${ctx.helpers.displayGroup(targetGroupId)} 规则配置：`,
+    ),
+    ...scheduleLines(ctx, targetGroupId),
+  ].join("\n");
 }
 
 export function formatGlobalRules(ctx: RulesContext): string {
-  return formatEffectiveConfig(
-    ctx.configStore.default,
-    "全局默认规则（未单独配置的群继承）：",
-  );
+  return [
+    formatEffectiveConfig(
+      ctx.configStore.default,
+      "全局默认规则（未单独配置的群继承）：",
+    ),
+    ...scheduleLines(ctx, DEFAULT_GROUP_ID),
+  ].join("\n");
+}
+
+/** 设了时段才写：上面列的是平时的规则，这里说明现在是不是换了一套。 */
+function scheduleLines(ctx: RulesContext, groupId: string): string[] {
+  const { schedules } = ctx.configStore.get(groupId);
+  return schedules.length > 0
+    ? [
+        `时段规则：${describeSchedules(schedules)}`,
+        `现在：${describeActiveSchedule(ctx.configStore.activeSchedule(groupId, new Date()))}`,
+      ]
+    : [];
 }
 
 /**
@@ -113,6 +131,7 @@ function overviewLines(ctx: RulesContext, groupId: string): string[] {
     `**入群要求**：班级 ${onOff(config.joinRequireClass)} · 姓名 ${onOff(config.joinRequireName)} · 审核意见 ${onOff(config.joinReviewOpinion)}`,
     `**名单筛选**：学院 ${config.allowColleges.length}/${config.denyColleges.length} · 年级 ${config.allowYears.length}/${config.denyYears.length}`,
     `**机器人启用**：${onOff(config.enabled)} · 导出 ${onOff(config.exportEnabled)}`,
+    ...scheduleLines(ctx, groupId),
   ];
 }
 

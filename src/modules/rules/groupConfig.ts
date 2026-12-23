@@ -17,15 +17,55 @@ import {
   normalizeOverride,
   overriddenFieldsOf,
   parseSettingValue,
+  PERSISTED_CONFIG_FIELDS,
   PERSISTED_FIELD_ORDER,
+  type PersistedConfigField,
   SETTING_FIELDS,
   SQL_FIELDS,
 } from "./groupConfigCore.js";
+import {
+  isScheduleField,
+  type RuleSchedule,
+  scheduleAt,
+  type ScheduledRules,
+} from "./ruleSchedules.js";
 
 export { DEFAULT_GROUP_ID, PERSISTED_CONFIG_FIELDS, SETTING_FIELDS } from "./groupConfigCore.js";
 export type { EffectiveGroupConfig, GroupConfig, GroupConfigOverride, GroupSettingKey, PersistedConfigField } from "./groupConfigCore.js";
 
 type ConfigField = keyof GroupConfigOverride;
+
+/** 一个字段的状态：是不是自己单独设置的（ADR-0072），以及当时生效的值。 */
+export interface RuleFieldState {
+  readonly own: boolean;
+  readonly value: unknown;
+}
+
+export interface RuleFieldChange {
+  readonly field: PersistedConfigField;
+  readonly before: RuleFieldState;
+  readonly after: RuleFieldState;
+}
+
+/** 谁改的；`revertOf` 是被改回的那条记录。 */
+export interface RuleEditor {
+  readonly actorId: string;
+  readonly revertOf?: string | undefined;
+}
+
+export type RuleChangeListener = (change: {
+  groupId: string;
+  editor: RuleEditor;
+  fields: readonly RuleFieldChange[];
+}) => void;
+
+/** 某一刻正在用的时段，和它实际换掉的字段。 */
+export interface ActiveSchedule {
+  readonly schedule: RuleSchedule;
+  readonly rules: ScheduledRules;
+}
+
+const UNKNOWN_EDITOR: RuleEditor = { actorId: "" };
 
 /**
  * 群规则配置：全局默认 + 单群字段级覆盖（类型、常量与纯函数见 `groupConfigCore.ts`）。
@@ -49,6 +89,7 @@ export class GroupConfigStore {
   private readonly repository: GroupConfigRepository | undefined;
   private readonly settingsRepository: GroupSettingsRepository | undefined;
   private readonly queue: WriteQueue | undefined;
+  private changeListener: RuleChangeListener | undefined;
 
   public constructor(
     defaultConfig: GroupConfig = { groupId: DEFAULT_GROUP_ID },
@@ -138,6 +179,100 @@ export class GroupConfigStore {
       : { ...this.defaultConfig, groupId };
   }
 
+  /** 某一刻真正生效的规则：平时的规则，加上正在进行的时段。判断消息和申请用这个。 */
+  public getAt(groupId: string, at: Date): EffectiveGroupConfig {
+    const config = this.get(groupId);
+    const active = this.activeSchedule(groupId, at);
+    if (!active) {
+      return config;
+    }
+    return {
+      ...config,
+      ...(active.rules as Partial<EffectiveGroupConfig>),
+      // 旧开关会把「全部人工审批」变成自动通过；时段里写明了处理方式就以时段为准
+      ...(active.rules.joinDecision !== undefined ? { autoApproveJoin: false } : {}),
+    };
+  }
+
+  /** 时段是从全局继承来的时，群里单独设置过的字段不受它影响。 */
+  public activeSchedule(groupId: string, at: Date): ActiveSchedule | undefined {
+    const schedule = scheduleAt(this.get(groupId).schedules, at);
+    if (!schedule) {
+      return undefined;
+    }
+    const own = this.overridden.get(groupId);
+    if (groupId === DEFAULT_GROUP_ID || !own || own.has("schedules")) {
+      return { schedule, rules: schedule.set };
+    }
+    const rules = Object.fromEntries(
+      Object.entries(schedule.set).filter(
+        ([field]) =>
+          isScheduleField(field) &&
+          !own.has(field) &&
+          !(field === "joinDecision" && own.has("autoApproveJoin")),
+      ),
+    ) as ScheduledRules;
+    return { schedule, rules };
+  }
+
+  /** 每次改动后回调一次，带改动前后的值；没有实际变化时不回调。从库里载入不算改动。 */
+  public onChange(listener: RuleChangeListener): void {
+    this.changeListener = listener;
+  }
+
+  /** 每个字段现在的状态。 */
+  public fieldStates(groupId: string): Map<PersistedConfigField, RuleFieldState> {
+    const config = this.get(groupId);
+    const own = this.overriddenFields(groupId);
+    return new Map(
+      PERSISTED_CONFIG_FIELDS.map((field) => [
+        field,
+        { own: own.has(field), value: config[field] },
+      ]),
+    );
+  }
+
+  /** 把几个字段一次改成指定的状态（`own: false` = 恢复继承），只算一次改动。 */
+  public restoreFields(
+    groupId: string,
+    targets: ReadonlyMap<PersistedConfigField, RuleFieldState>,
+    editor: RuleEditor,
+  ): void {
+    const entries = [...targets];
+    this.track(groupId, editor, () => {
+      const own = entries.filter(([, state]) => state.own);
+      if (own.length > 0) {
+        this.writeOverride({
+          ...Object.fromEntries(own.map(([field, state]) => [field, state.value])),
+          groupId,
+        });
+      }
+      this.writeClear(
+        groupId,
+        entries.filter(([, state]) => !state.own).map(([field]) => field),
+      );
+    });
+  }
+
+  private track(groupId: string, editor: RuleEditor, change: () => void): void {
+    const { changeListener } = this;
+    if (!changeListener) {
+      change();
+      return;
+    }
+    const before = this.fieldStates(groupId);
+    change();
+    const fields = [...this.fieldStates(groupId)].flatMap(([field, after]) => {
+      const previous = before.get(field) ?? after;
+      return sameFieldState(previous, after)
+        ? []
+        : [{ field, before: previous, after }];
+    });
+    if (fields.length > 0) {
+      changeListener({ groupId, editor, fields });
+    }
+  }
+
   /**
    * 局部更新配置。
    *
@@ -145,7 +280,14 @@ export class GroupConfigStore {
    *   因此 `/rules set keywords ...` 之后的 `/rules set autoApprove on` 不会把关键词重置掉；
    * - `groupId` 为 `__default__` 时更新**全局默认规则**，影响所有未单独覆盖该字段的群。
    */
-  public setOverride(override: GroupConfigOverride): void {
+  public setOverride(
+    override: GroupConfigOverride,
+    editor: RuleEditor = UNKNOWN_EDITOR,
+  ): void {
+    this.track(override.groupId, editor, () => this.writeOverride(override));
+  }
+
+  private writeOverride(override: GroupConfigOverride): void {
     if (override.groupId === DEFAULT_GROUP_ID) {
       this.setDefaultOverride(override);
       return;
@@ -296,7 +438,12 @@ export class GroupConfigStore {
   public clearFields(
     groupId: string,
     fields: readonly (ConfigField)[],
+    editor: RuleEditor = UNKNOWN_EDITOR,
   ): void {
+    this.track(groupId, editor, () => this.writeClear(groupId, fields));
+  }
+
+  private writeClear(groupId: string, fields: readonly ConfigField[]): void {
     const targets = new Set(fields);
     if (targets.size === 0) {
       return;
@@ -395,7 +542,14 @@ export class GroupConfigStore {
   /**
    * 移除覆盖：单群回落到全局默认；`__default__` 回落到内置初始配置。
    */
-  public removeOverride(groupId: string): void {
+  public removeOverride(
+    groupId: string,
+    editor: RuleEditor = UNKNOWN_EDITOR,
+  ): void {
+    this.track(groupId, editor, () => this.dropOverride(groupId));
+  }
+
+  private dropOverride(groupId: string): void {
     if (groupId === DEFAULT_GROUP_ID) {
       this.defaultConfig = cloneConfig(this.seedDefault);
       this.overriddenDefault.clear();
@@ -413,4 +567,8 @@ export class GroupConfigStore {
   public listOverrides(): GroupConfigOverride[] {
     return [...this.overrides.values()].map((override) => ({ ...override }));
   }
+}
+
+export function sameFieldState(a: RuleFieldState, b: RuleFieldState): boolean {
+  return a.own === b.own && JSON.stringify(a.value) === JSON.stringify(b.value);
 }

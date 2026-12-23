@@ -253,7 +253,8 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     // 跳过哪些词、为什么跳过，要如实显示（后端 skipped）
     expect(view).toContain("skipped");
     expect(view).toContain("ModalDialog");
-    expect(view).toContain("不可逆");
+    // 恢复默认之后能改回来，确认框里要告诉人去哪里改
+    expect(view).toContain("可以在「改动记录」里改回");
   });
 
   it("别名页：平台超管专属，增删都二次确认", () => {

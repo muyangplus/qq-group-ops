@@ -1,3 +1,6 @@
+import { formatError } from "../../bot/commandKit.js";
+import { QQOfficialAPIError } from "../../infra/qq/qqOfficialError.js";
+import { ActivityStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { Activity } from "../../modules/activity/activity.js";
 import { ACTIVITY_SET_USAGE } from "../../modules/activity/activityFormat.js";
@@ -14,7 +17,7 @@ import type {
   AdminApiActivityResult,
 } from "../contract/index.js";
 import type { AdminApiEntities, AdminApiEntityRef } from "../entityRef.js";
-import { badRequest, notFound } from "../errors.js";
+import { badRequest, notFound, qqRejected } from "../errors.js";
 import { orBadRequest, requireService, type AdminApiBackendContext } from "./context.js";
 
 const log = getLogger("admin-api");
@@ -229,6 +232,55 @@ export function createActivitiesBackend(
       };
     },
 
+    copyActivity: async (input) => {
+      const source = requireActivity(input.code);
+      requireGroupAdmin(input.actorId, source.groupId, "复制活动");
+      const copy = orBadRequest(() =>
+        deps.activity.copyActivity(source.activityId, {
+          createdBy: input.actorId,
+          title: input.title,
+        }),
+      );
+      audit({
+        groupId: copy.groupId,
+        actorId: input.actorId,
+        action: "admin_api:activity_copy",
+        reason: `从 ${activityLabel(source)} 复制出 ${activityLabel(copy)}「${copy.title}」（草稿）`,
+      });
+      return {
+        activity: activityItem(copy.activityId),
+        boundGroups: boundGroupsOf(copy.activityId),
+        message: `已复制成新草稿 ${activityLabel(copy)}「${copy.title}」，没有带报名的人和时间。填好时间再开放报名。`,
+      };
+    },
+
+    shareActivity: async (input) => {
+      const activity = requireActivity(input.code);
+      requireGroupAdmin(input.actorId, activity.groupId, "分享活动");
+      if (activity.status === ActivityStatus.Cancelled) {
+        throw badRequest("活动已取消，不能再分享。");
+      }
+      const createLink = requireService(
+        deps.createActivityShareLink,
+        "这个进程不能向 QQ 要链接（只读巡检模式）。",
+      );
+      let url: string;
+      try {
+        url = await createLink(activity);
+      } catch (error) {
+        throw qqRejected(
+          `QQ 没有给出分享链接：${error instanceof QQOfficialAPIError ? error.reason : formatError(error)}`,
+        );
+      }
+      audit({
+        groupId: activity.groupId,
+        actorId: input.actorId,
+        action: "admin_api:activity_share",
+        reason: `活动 ${activityLabel(activity)}「${activity.title}」生成分享链接`,
+      });
+      return { code: activity.code, title: activity.title, status: activity.status, url };
+    },
+
     updateActivity: async (input) => {
       const activity = requireActivity(input.code);
       requireGroupAdmin(input.actorId, activity.groupId, "修改活动信息");
@@ -344,6 +396,8 @@ export function activityItemOf(
     | "capacity"
     | "createdAt"
     | "closeAt"
+    | "startAt"
+    | "remindBeforeMinutes"
     | "questions"
     | "mentionAll"
   >,
@@ -371,6 +425,12 @@ export function activityItemOf(
     boundGroups: extra.boundGroupIds.map((groupId) => entities.group(groupId)),
     ...(activity.closeAt !== undefined
       ? { closeAt: activity.closeAt.toISOString() }
+      : {}),
+    ...(activity.startAt !== undefined
+      ? { startAt: activity.startAt.toISOString() }
+      : {}),
+    ...(activity.remindBeforeMinutes !== undefined
+      ? { remindBeforeMinutes: activity.remindBeforeMinutes }
       : {}),
     ...(activity.questions?.length
       ? { questions: formatQuestions(activity.questions) }

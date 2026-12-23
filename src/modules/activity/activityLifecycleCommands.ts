@@ -28,7 +28,7 @@ import {
 import { activityManageNotice, configCardOf } from "./activityCardCommands.js";
 import { code as codeOf } from "./activityCards.js";
 import { formatGroupList } from "./activityFormat.js";
-import { activityNoticeCard, cardResult } from "./activityReplies.js";
+import { activityDeniedCard, activityNoticeCard, cardResult } from "./activityReplies.js";
 import type { ActivityContext } from "./context.js";
 
 /** 活动的生命周期操作：创建、发布、关闭、取消、重发卡片、释放名额。 */
@@ -76,6 +76,35 @@ export function handleActivityCreate(
   } catch (error) {
     return { ok: false, text: `创建失败：${formatError(error)}` };
   }
+}
+
+/**
+ * `/activity copy <#短码> [新标题]` 与管理卡「复制」：复制成新草稿，返回它的配置卡。
+ *
+ * 等于在归属群新建一个活动，所以要那个群的群管理员；只是原活动的发布者还不够。
+ */
+export function copyActivity(
+  ctx: EnabledContext,
+  request: ActivityRequest,
+  title = "",
+): CardResult {
+  const denied = "复制活动需要群管理员或以上权限。";
+  return withManagedActivity(ctx, request, denied, (source) => {
+    const { userId } = request;
+    if (!ctx.permissions.meetsInGroup(userId, source.groupId, PermissionLevel.GroupAdmin)) {
+      return activityDeniedCard(denied);
+    }
+    const copy = ctx.activity.copyActivity(source.activityId, {
+      createdBy: userId,
+      title: title.trim() || undefined,
+    });
+    log.info("activity copied", {
+      from: source.activityId,
+      activityId: copy.activityId,
+      by: userId,
+    });
+    return cardResult(configCardOf(ctx, copy, userId));
+  });
 }
 
 /** 往各绑定群发卡片的结果；`mentions` 只在活动开了「提醒@全体」时有。 */
