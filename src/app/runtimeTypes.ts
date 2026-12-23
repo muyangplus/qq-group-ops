@@ -37,6 +37,7 @@ import { ShortCodeService } from "../modules/identity/shortCodes.js";
 import { JoinAuditService } from "../modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../modules/join/joinAuditSync.js";
 import type { JoinRequestRepository } from "../modules/join/joinRequestRepository.js";
+import type { JoinReminderService } from "../modules/notifications/joinReminder.js";
 import type {
   NotificationDeliveryRepository,
   NotificationSubscriptionRepository,
@@ -53,6 +54,8 @@ import { StopService, type StopHook } from "../modules/ops/stop.js";
 import type { PermissionRepository } from "../modules/permissions/permissionRepository.js";
 import { PermissionService } from "../modules/permissions/permissions.js";
 import { PrivacyService } from "../modules/privacy/privacy.js";
+import type { JoinListService } from "../modules/join/joinList.js";
+import type { JoinListRepository } from "../modules/join/joinListRepository.js";
 import type { MemberChangeRepository } from "../modules/join/memberChangeRepository.js";
 import type { MemberChangeService } from "../modules/join/memberChanges.js";
 import { PollService } from "../modules/polls/pollService.js";
@@ -110,6 +113,10 @@ export interface Runtime {
   notifyTopics: NotifyTopicLevelStore;
   /** 机器人定时发言（每群群管 130 各自配；默认关闭，走统一计时器触发）。 */
   scheduledAnnouncements: ScheduledAnnouncementService;
+  /** 入群申请超时提醒。 */
+  joinReminder: JoinReminderService;
+  /** 各群的入群名单（只用来核对）。 */
+  joinLists: JoinListService;
   /** 群成员进出记录。 */
   memberChanges: MemberChangeService;
   /** 群投票。 */
@@ -228,6 +235,7 @@ export interface RuntimeRepositories {
   classAliases?: ClassAliasRepository;
   privateFaqs?: PrivateFaqRepository;
   menuDeliveries?: MenuDeliveryRepository;
+  joinLists?: JoinListRepository;
   memberChanges?: MemberChangeRepository;
   polls?: PollRepository;
   /** 平台级热配置（`/config`）。 */

@@ -66,9 +66,11 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
       { field: "autoApproveJoin", label: "自动通过（旧开关）", hint: "开着就等于全部自动通过，会盖过上面的「全部人工审批」。", control: "toggle" },
       { field: "joinRequireClass", label: "回答里要有班级", control: "toggle" },
       { field: "joinRequireName", label: "回答里要有姓名", control: "toggle" },
+      { field: "joinRequireListed", label: "要在本群名单里", hint: "名单在这一组最下面导入。对不上的转人工，不会自动拒绝；没有名单时全部转人工。", control: "toggle" },
       { field: "joinAnswerPattern", label: "回答要符合的格式", hint: "写正则表达式；留空表示不检查。", control: "text" },
       { field: "joinReviewOpinion", label: "给出审核意见", hint: "需要人工时，附上机器人的判断供参考。", control: "toggle" },
       { field: "notifyAutoApproved", label: "自动处理的也通知", hint: "默认只在需要人工时通知审核员。", control: "toggle" },
+      { field: "joinRemindHours", label: "多久没处理就提醒", hint: "私信提醒订阅了入群申请的人，每条申请只提醒一次，夜里 11 点到早上 8 点不发。填 0 表示不提醒。", control: "number", unit: "小时" },
     ],
   },
   {
@@ -132,6 +134,8 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
     fields: [
       { field: "welcomeEnabled", label: "发送欢迎", control: "toggle" },
       { field: "welcomeMessage", label: "欢迎语", hint: "{成员} 会换成 @ 新成员；清空会改用上一级的文案。", control: "textarea" },
+      { field: "welcomeButtons", label: "欢迎卡带按钮", hint: "「看群规」「填资料」「看活动」，点了以后私信回给本人。QQ 没给机器人开自定义按钮时，只发文字。", control: "toggle" },
+      { field: "groupRulesText", label: "群规内容", hint: "点「看群规」时发的内容，最多 1500 字；留空就不放这个按钮。", control: "textarea" },
     ],
   },
   {
@@ -158,6 +162,8 @@ const SHOWN_WITH: Readonly<Record<string, readonly string[]>> = {
   adActions: AD_SWITCHES,
   escalationDays: ["escalationEnabled"],
   escalationSteps: ["escalationEnabled"],
+  welcomeButtons: ["welcomeEnabled"],
+  groupRulesText: ["welcomeButtons"],
 };
 
 /**
@@ -188,6 +194,10 @@ export function describeJoinPolicy(textOf: (field: string) => string): string {
     return "入群审核关着，申请都要人工审批。";
   }
   if (decision === "auto_approve" || (decision === "manual" && textOf("autoApproveJoin") === "on")) {
+    if (textOf("joinRequireListed") === "on") {
+      const denied = hasLists(textOf) ? "学院或年级不在允许范围内的自动拒绝，" : "";
+      return `和本群名单对得上的自动通过；${denied}其余转人工。`;
+    }
     return hasLists(textOf)
       ? "申请会自动通过；学院或年级不在允许范围内的自动拒绝。"
       : "所有申请都会自动通过。";
@@ -201,10 +211,19 @@ export function describeJoinPolicy(textOf: (field: string) => string): string {
     textOf("joinAnswerPattern").trim() !== "" ? "符合指定格式" : "",
     hasLists(textOf) ? "学院和年级在允许范围内" : "",
   ].filter((need) => need !== "");
-  if (needs.length === 0) {
+  const listed = textOf("joinRequireListed") === "on";
+  if (needs.length === 0 && listed && decision === "reject_on_mismatch") {
+    return "名单对不上也不会自动拒绝，所以申请都会转人工。";
+  }
+  if (needs.length === 0 && !listed) {
     return "还没有设任何要求，所以申请都会转人工。请在下面至少勾一项。";
   }
-  const matched = `回答里${needs.join("、")}`;
+  const matched = [
+    needs.length > 0 ? `回答里${needs.join("、")}` : "",
+    listed ? "和本群名单对得上" : "",
+  ]
+    .filter((part) => part !== "")
+    .join("，并且");
   const rest = hasLists(textOf) ? "；学院或年级不符的自动拒绝，其余转人工。" : "；其余转人工。";
   switch (decision) {
     case "approve_on_match":

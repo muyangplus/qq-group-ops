@@ -140,17 +140,14 @@ export class JoinApprovalService {
     if (mode !== JoinDecisionMode.AutoApprove && !this.joinRules) {
       return manualReview("");
     }
-    const evaluation = this.joinRules?.evaluate(request.reason, {
-      mode,
-      requireClass: config.joinRequireClass,
-      requireName: config.joinRequireName,
-      answerPattern: config.joinAnswerPattern,
-      allowColleges: config.allowColleges,
-      denyColleges: config.denyColleges,
-      allowYears: config.allowYears,
-      denyYears: config.denyYears,
-      opinionEnabled: config.joinReviewOpinion,
-    }) ?? {
+    const evaluation = (this.joinRules &&
+      evaluateConfiguredJoinRules(
+        this.joinRules,
+        config,
+        request.reason,
+        config.joinReviewOpinion,
+        mode,
+      )) ?? {
       action: "approve" as const,
       matched: true,
       opinion: "",

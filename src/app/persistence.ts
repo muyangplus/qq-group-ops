@@ -66,6 +66,10 @@ import {
   type PollRepository,
 } from "../modules/polls/pollRepository.js";
 import {
+  SqlJoinListRepository,
+  type JoinListRepository,
+} from "../modules/join/joinListRepository.js";
+import {
   SqlMemberChangeRepository,
   type MemberChangeRepository,
 } from "../modules/join/memberChangeRepository.js";
@@ -277,6 +281,8 @@ export interface RepositorySet {
   privateFaqs: PrivateFaqRepository;
   activityDetails: ActivityDetailsRepository;
   menuDeliveries: MenuDeliveryRepository;
+  /** 各群的入群名单。 */
+  joinLists: JoinListRepository;
   /** 群成员进出记录。 */
   memberChanges: MemberChangeRepository;
   /** 群投票与选票。 */
@@ -317,6 +323,7 @@ export function createRepositories(db: Queryable): RepositorySet {
     classAliases: new SqlClassAliasRepository(db),
     privateFaqs: new SqlPrivateFaqRepository(db),
     menuDeliveries: new SqlMenuDeliveryRepository(db),
+    joinLists: new SqlJoinListRepository(db),
     memberChanges: new SqlMemberChangeRepository(db),
     polls: new SqlPollRepository(db),
     privacy: new SqlPrivacyRepository(db),

@@ -135,6 +135,7 @@ function decisionPanel(
     [
       ruleInheritanceLine(ctx, groupId, "joinDecision"),
       `**回答正则**：${config.joinAnswerPattern || "（未设置，用指令按钮设置）"}`,
+      "**要求在名单**：和后台「群规则」里导入的本群名单核对，对不上的转人工。",
     ],
     [
       [
@@ -160,6 +161,15 @@ function decisionPanel(
           field: "joinRequireName",
           panel: "decision",
           enabled: config.joinRequireName,
+        }),
+      ],
+      [
+        ruleToggleButton(groupId, {
+          id: "requireListed",
+          label: "要求在名单",
+          field: "joinRequireListed",
+          panel: "decision",
+          enabled: config.joinRequireListed,
         }),
       ],
       [
@@ -220,7 +230,8 @@ function punishPanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
  */
 function welcomePanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
   const { groupId } = request;
-  const { welcomeEnabled, welcomeMessage } = ctx.configStore.get(groupId);
+  const { welcomeEnabled, welcomeMessage, welcomeButtons, groupRulesText } =
+    ctx.configStore.get(groupId);
   return rulePanelCard(
     ctx,
     request,
@@ -229,6 +240,8 @@ function welcomePanel(ctx: RulesContext, request: RulePanelRequest): CardResult 
       `**迎新**：${welcomeEnabled ? "开" : "关"}（仅群内欢迎，不发私信）`,
       `**欢迎语**：${welcomeMessage || "（未设置）"}`,
       "`{成员}` 会替换成 @ 该成员；发送时先走纯文本通道，再补一张欢迎卡（两条都失败只记日志）。",
+      `**按钮**：${welcomeButtons ? "开" : "关"}（欢迎卡带「看群规 / 填资料 / 看活动」）`,
+      `**群规内容**：${groupRulesText ? `已填 ${groupRulesText.length} 字` : "（未设置，不显示「看群规」）"}`,
     ],
     [
       [
@@ -240,6 +253,16 @@ function welcomePanel(ctx: RulesContext, request: RulePanelRequest): CardResult 
           enabled: welcomeEnabled,
         }),
         actionButton("welcome-message", "欢迎语", "/rules set welcomeMessage "),
+      ],
+      [
+        ruleToggleButton(groupId, {
+          id: "welcome-buttons",
+          label: "按钮",
+          field: "welcomeButtons",
+          panel: "welcome",
+          enabled: welcomeButtons,
+        }),
+        actionButton("group-rules", "群规内容", "/rules set groupRulesText "),
       ],
       [
         ruleRestoreButton(groupId, "welcome"),
@@ -318,6 +341,7 @@ function morePanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
           ? `${config.rawMessageRetentionDays} 天`
           : "不保留原始消息"
       }`,
+      `**申请超时提醒**：${config.joinRemindHours > 0 ? `${config.joinRemindHours} 小时没处理就私信审核员` : "关"}（\`/rules set joinRemindHours <小时>\`）`,
       "要求班级 / 要求姓名在「入群审核」子卡；关键词在「关键词」子卡；迎新在「迎新」子卡。",
     ],
     [

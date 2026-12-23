@@ -146,6 +146,10 @@ export interface GroupConfig {
   joinRequireClass?: boolean;
   /** 入群答案是否必须包含姓名。 */
   joinRequireName?: boolean;
+  /** 入群申请要和本群导入的名单对得上（默认关）；对不上转人工，不自动拒绝。 */
+  joinRequireListed?: boolean;
+  /** 申请超过几小时没处理就私信提醒审核员；0 = 不提醒（默认）。 */
+  joinRemindHours?: number;
   /** 入群答案必须匹配的额外正则。 */
   joinAnswerPattern?: string;
   /** 需要人工审核时是否给出审核意见。 */
@@ -164,6 +168,10 @@ export interface GroupConfig {
   welcomeEnabled?: boolean;
   /** 欢迎语，支持 `{成员}` 占位（替换成 @ 该成员的 Markdown）。 */
   welcomeMessage?: string;
+  /** 欢迎卡带「看群规 / 填资料 / 看活动」按钮（默认关）。 */
+  welcomeButtons?: boolean;
+  /** 「看群规」发给成员的内容；空 = 不显示这个按钮。 */
+  groupRulesText?: string;
 }
 
 /** 合并默认值之后的生效配置：每个字段都有值。 */
@@ -211,6 +219,8 @@ export const SETTING_FIELDS = [
   "joinDecision",
   "joinRequireClass",
   "joinRequireName",
+  "joinRequireListed",
+  "joinRemindHours",
   "joinAnswerPattern",
   "joinReviewOpinion",
   "notifyAutoApproved",
@@ -220,6 +230,8 @@ export const SETTING_FIELDS = [
   "denyYears",
   "welcomeEnabled",
   "welcomeMessage",
+  "welcomeButtons",
+  "groupRulesText",
 ] as const satisfies readonly (keyof GroupConfigOverride)[];
 
 export type GroupSettingKey = (typeof SETTING_FIELDS)[number];
@@ -270,6 +282,8 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
   joinDecision: JoinDecisionMode.Manual,
   joinRequireClass: false,
   joinRequireName: false,
+  joinRequireListed: false,
+  joinRemindHours: 0,
   joinAnswerPattern: "",
   joinReviewOpinion: true,
   notifyAutoApproved: false,
@@ -279,6 +293,8 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
   denyYears: [],
   welcomeEnabled: false,
   welcomeMessage: "欢迎 {成员} 加入本群！请先看看群规则，有问题可以问管理员。",
+  welcomeButtons: false,
+  groupRulesText: "",
 };
 
 /** 列表类字段：写入时统一去空白、去重、排序。 */
@@ -440,7 +456,8 @@ export function applySettingField(
     case "floodWindowSeconds":
     case "floodMaxRepeats":
     case "adNewcomerDays":
-    case "escalationDays": {
+    case "escalationDays":
+    case "joinRemindHours": {
       if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
         return false;
       }
@@ -465,8 +482,10 @@ export function applySettingField(
     case "escalationEnabled":
     case "joinRequireClass":
     case "joinRequireName":
+    case "joinRequireListed":
     case "joinReviewOpinion":
     case "notifyAutoApproved":
+    case "welcomeButtons":
     case "welcomeEnabled": {
       if (typeof value !== "boolean") {
         return false;
@@ -474,11 +493,12 @@ export function applySettingField(
       target[key] = value;
       return true;
     }
+    case "groupRulesText":
     case "welcomeMessage": {
       if (typeof value !== "string") {
         return false;
       }
-      target.welcomeMessage = value;
+      target[key] = value;
       return true;
     }
     case "joinDecision": {

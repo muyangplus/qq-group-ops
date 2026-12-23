@@ -250,6 +250,15 @@ CREATE TABLE IF NOT EXISTS group_member_changes (
   PRIMARY KEY (group_id, user_id, at, kind)
 );
 
+-- 入群名单：一个群一行，entries 是 [姓名, 班级] 的 JSON 数组；过了 delete_at 就删。
+CREATE TABLE IF NOT EXISTS join_lists (
+  group_id TEXT PRIMARY KEY,
+  entries TEXT NOT NULL,
+  uploaded_by TEXT NOT NULL,
+  uploaded_at TIMESTAMPTZ NOT NULL,
+  delete_at TIMESTAMPTZ NOT NULL
+);
+
 -- 活动扩展设置（键值）：@全体、私信通知发起人、报名截止时间等；
 -- 用独立键值表承载新增项，避免对老表做 ALTER（与 group_settings 同一套经验）。
 CREATE TABLE IF NOT EXISTS activity_settings (

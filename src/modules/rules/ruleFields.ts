@@ -10,6 +10,9 @@ export const RULE_REGEX_MAX_LENGTH = 200;
 
 export const RULE_LIST_MAX_COUNT = 50;
 
+/** 「看群规」内容的长度上限：要能在一张卡片里发完。 */
+export const GROUP_RULES_MAX_LENGTH = 1_500;
+
 /** 关键词子卡每页条数（每行一个关键词 + 删除按钮，受 5 行键盘上限约束）。 */
 export const RULE_KEYWORD_PAGE_SIZE = 3;
 
@@ -69,7 +72,12 @@ export function normalizeRulePanel(panel: string | undefined): RulePanelId {
 /** 每张子卡的字段白名单：`resetPage` 只允许清这些字段，防止伪造按钮清掉别的。 */
 export const RULE_PANEL_FIELDS: Record<RulePanelId, readonly RuleField[]> = {
   toggle: ["wordFilterEnabled", "joinAuditEnabled", "exportEnabled"],
-  decision: ["joinDecision", "joinRequireClass", "joinRequireName"],
+  decision: [
+    "joinDecision",
+    "joinRequireClass",
+    "joinRequireName",
+    "joinRequireListed",
+  ],
   punish: ["punishActions", "muteDurationSeconds"],
   keyword: ["keywords", "keywordExceptions"],
   regex: ["regexRules", "userWhitelist"],
@@ -80,10 +88,16 @@ export const RULE_PANEL_FIELDS: Record<RulePanelId, readonly RuleField[]> = {
     "notifyAutoApproved",
     "joinReviewOpinion",
     "warningMessage",
+    "joinRemindHours",
     "joinAnswerPattern",
     "rawMessageRetentionDays",
   ],
-  welcome: ["welcomeEnabled", "welcomeMessage"],
+  welcome: [
+    "welcomeEnabled",
+    "welcomeMessage",
+    "welcomeButtons",
+    "groupRulesText",
+  ],
   guard: [
     "floodEnabled",
     "floodMaxMessages",
@@ -135,6 +149,8 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   joinDecision: "入群决策",
   joinRequireClass: "要求班级",
   joinRequireName: "要求姓名",
+  joinRequireListed: "要求在名单里",
+  joinRemindHours: "申请超时提醒",
   joinAnswerPattern: "回答正则",
   joinReviewOpinion: "审核意见",
   notifyAutoApproved: "通知自动通过",
@@ -144,6 +160,8 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   denyYears: "禁止年级",
   welcomeEnabled: "迎新",
   welcomeMessage: "欢迎语",
+  welcomeButtons: "欢迎卡按钮",
+  groupRulesText: "群规内容",
 };
 
 /** 覆盖率总览里的短名（一行要塞多个字段）。 */
@@ -163,6 +181,8 @@ const RULE_FIELD_SHORT_LABELS: Partial<Record<RuleField, string>> = {
   joinDecision: "决策",
   joinRequireClass: "班级",
   joinRequireName: "姓名",
+  joinRequireListed: "名单",
+  joinRemindHours: "超时提醒",
   joinAnswerPattern: "正则",
   joinReviewOpinion: "意见",
   notifyAutoApproved: "通知",

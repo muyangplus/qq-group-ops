@@ -9,12 +9,14 @@ export interface RejectReasonInput {
   /** 不在允许范围内的项。 */
   violated: ReadonlyArray<"学院" | "年级">;
   patternFailed: boolean;
+  /** 要求在本群名单里，但没对上。 */
+  listFailed: boolean;
 }
 
 /**
  * 写给申请人的拒绝理由：说清哪里不对、怎么改。
  *
- * 只说申请人自己写的内容。不透露索引里有哪些班级、学院名单和自定义正则——
+ * 只说申请人自己写的内容。不透露索引里有哪些班级、本群名单里有谁、学院名单和自定义正则——
  * 否则陌生人照着提示就能凑出能通过的回答。
  */
 export function applicantRejectReason(input: RejectReasonInput): string {
@@ -49,6 +51,9 @@ export function applicantRejectReason(input: RejectReasonInput): string {
   }
   if (input.patternFailed) {
     return "回答不符合入群问题的要求，请看清问题后重新申请。";
+  }
+  if (input.listFailed) {
+    return "填写的信息和本群名单对不上，请核对姓名和班级后重新申请。";
   }
   return "回答符合本群设置的拒绝条件。";
 }

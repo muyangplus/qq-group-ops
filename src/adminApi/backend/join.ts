@@ -83,10 +83,15 @@ export function createJoinBackend(
             request.groupId,
             request.userId,
           );
+          const listCheck = deps.joinRules?.checkList(
+            request.groupId,
+            request.reason,
+          );
           return {
             ...pendingItemOf(request, entities),
             ...(profile !== undefined ? { profile } : {}),
             ...(left ? { left: { ...left, at: left.at.toISOString() } } : {}),
+            ...(listCheck ? { listCheck } : {}),
           };
         }),
 

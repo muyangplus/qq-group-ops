@@ -1,3 +1,4 @@
+import type { JoinListCheck } from "../../modules/join/joinListMatch.js";
 import type { AdminApiEntityRef } from "../entityRef.js";
 
 /** 待审批申请（`/api/pending`）。 */
@@ -17,6 +18,8 @@ export interface AdminApiPendingItem {
   profile?: AdminApiProfileSummary | undefined;
   /** 申请人最近一次离开这个群；没有记录时缺省。 */
   left?: AdminApiDeparture | undefined;
+  /** 和本群名单核对的结果；没有名单时缺省。 */
+  listCheck?: JoinListCheck | undefined;
 }
 
 export interface AdminApiDeparture {
