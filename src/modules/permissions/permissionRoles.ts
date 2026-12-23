@@ -1,3 +1,4 @@
+import type { PermissionGrantScope } from "./permissionRepository.js";
 import type { PermissionService } from "./permissions.js";
 
 /**
@@ -35,24 +36,51 @@ export function isGlobalPermissionRole(role: PermissionRole): boolean {
   return role === "super";
 }
 
+const GRANT_SCOPES: Record<PermissionRole, PermissionGrantScope> = {
+  super: "super_admin",
+  group_super: "super_admin",
+  group_admin: "group_admin",
+  moderator: "moderator",
+};
+
+export const SUPER_EXPIRY_ERROR =
+  "全局超级管理员不能设到期：最后一个超管过期后就没人能管机器人了。";
+
+/** 某条授权的到期时间；永久、没有这条授权、全局超管都是 `undefined`。 */
+export function permissionExpiry(
+  permissions: PermissionService,
+  role: PermissionRole,
+  groupId: string | undefined,
+  userId: string,
+): Date | undefined {
+  return isGlobalPermissionRole(role)
+    ? undefined
+    : permissions.expiryOf(GRANT_SCOPES[role], requireGroup(role, groupId), userId);
+}
+
+/** 授予；`expiresAt` 不传 = 永久，重复授予会改成新的到期时间。 */
 export function grantPermissionRole(
   permissions: PermissionService,
   role: PermissionRole,
   groupId: string | undefined,
   userId: string,
+  expiresAt?: Date,
 ): void {
   switch (role) {
     case "super":
+      if (expiresAt !== undefined) {
+        throw new Error(SUPER_EXPIRY_ERROR);
+      }
       permissions.grantSuperAdmin(userId);
       return;
     case "group_super":
-      permissions.grantGroupSuperAdmin(requireGroup(role, groupId), userId);
+      permissions.grantGroupSuperAdmin(requireGroup(role, groupId), userId, expiresAt);
       return;
     case "group_admin":
-      permissions.grantGroupAdmin(requireGroup(role, groupId), userId);
+      permissions.grantGroupAdmin(requireGroup(role, groupId), userId, expiresAt);
       return;
     case "moderator":
-      permissions.grantModerator(requireGroup(role, groupId), userId);
+      permissions.grantModerator(requireGroup(role, groupId), userId, expiresAt);
       return;
   }
 }

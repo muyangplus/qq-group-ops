@@ -9,6 +9,7 @@ import {
   sessionCookie,
 } from "../http/credentials.js";
 import { bodyOf, errorBody, stringOf } from "../http/request.js";
+import { LOGIN_ACCESS_REVOKED, mayUseAdminApi } from "../loginAccess.js";
 import type { AdminApiRouteContext } from "../http/routeContext.js";
 import type { WindowRateLimiter } from "../rateLimit.js";
 
@@ -60,8 +61,15 @@ export function registerAuthRoutes(
         ),
       );
     }
+    const { sessionTtlMs, groupLogin } = hotConfig();
+    const access = await options.readAccessOf?.(userId);
+    if (access !== undefined && !mayUseAdminApi(access, groupLogin)) {
+      log.warn("admin api login denied: no access", { userId, ip: request.ip });
+      return reply
+        .code(403)
+        .send(errorBody("no_access", LOGIN_ACCESS_REVOKED));
+    }
     const { cookieValue, session } = sessions.create(userId);
-    const { sessionTtlMs } = hotConfig();
     reply.header(
       "set-cookie",
       sessionCookie(cookieValue, config, Math.floor(sessionTtlMs / 1000)),

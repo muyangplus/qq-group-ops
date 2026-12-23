@@ -24,6 +24,15 @@ const COLUMN_MIGRATIONS: ReadonlyArray<{ name: string; sql: string }> = [
     name: "punishment_records.message_excerpt",
     sql: "ALTER TABLE punishment_records ADD COLUMN message_excerpt TEXT NOT NULL DEFAULT ''",
   },
+  // 到期时间（ADR-0103）：空 = 永久，老数据补列后都是永久
+  {
+    name: "permission_grants.expires_at",
+    sql: "ALTER TABLE permission_grants ADD COLUMN expires_at TIMESTAMPTZ",
+  },
+  {
+    name: "blacklist_entries.expires_at",
+    sql: "ALTER TABLE blacklist_entries ADD COLUMN expires_at TIMESTAMPTZ",
+  },
 ];
 
 /**

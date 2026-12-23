@@ -16,7 +16,7 @@ describe("SqlPermissionRepository", () => {
 
     expect(db.calls[0]?.text).toContain("INSERT INTO permission_grants");
     expect(db.calls[0]?.text).toContain("ON CONFLICT");
-    expect(db.calls[0]?.values).toEqual(["group_admin", "g1", "u1"]);
+    expect(db.calls[0]?.values).toEqual(["group_admin", "g1", "u1", null]);
   });
 
   it("removes grants", async () => {

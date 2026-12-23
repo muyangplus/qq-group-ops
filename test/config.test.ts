@@ -157,6 +157,7 @@ describe("loadSettings", () => {
       "adminApiSessionTtlMinutes",
       "adminApiTokenTtlMinutes",
       "adminApiRateLimitPerMinute",
+      "adminApiGroupLogin",
     ] as const) {
       expect(polluted[key], key).toEqual(base[key]);
     }

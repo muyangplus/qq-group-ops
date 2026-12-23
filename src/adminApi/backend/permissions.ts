@@ -1,3 +1,4 @@
+import { expiryAfterDays, expiryText } from "../../kernel/expiry.js";
 import { getLogger } from "../../kernel/logger.js";
 import {
   PERMISSION_ROLES,
@@ -6,6 +7,7 @@ import {
   grantPermissionRole,
   isGlobalPermissionRole,
   listPermissionRole,
+  permissionExpiry,
   revokePermissionRole,
 } from "../../modules/permissions/permissionRoles.js";
 import type {
@@ -28,10 +30,18 @@ export function createPermissionsBackend(
   const { deps, entities, audit, requireGlobalSuperAdmin, resolveUser } = ctx;
 
   /** 权限成员：`userId` + 展示信息。 */
-  const permissionMember = (userId: string): AdminApiPermissionMember => ({
-    userId,
-    user: entities.user(userId),
-  });
+  const permissionMembers = (
+    role: PermissionRole,
+    groupId: string | undefined,
+  ): AdminApiPermissionMember[] =>
+    listPermissionRole(deps.permissions, role, groupId).map((userId) => {
+      const expiresAt = permissionExpiry(deps.permissions, role, groupId, userId);
+      return {
+        userId,
+        user: entities.user(userId),
+        ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
+      };
+    });
 
   /** 权限目标（群）：内部群 ID / #群短码 / 群号；认不出来按内部群 ID 原样。 */
   const resolvePermissionGroup = (raw: string | undefined): string => {
@@ -78,9 +88,7 @@ export function createPermissionsBackend(
       ): AdminApiPermissionRoleList => ({
         role,
         roleLabel: PERMISSION_ROLE_LABELS[role],
-        members: listPermissionRole(service, role, groupId).map(
-          permissionMember,
-        ),
+        members: permissionMembers(role, groupId),
       });
       return {
         groups: groupIds.map((groupId) => ({
@@ -132,15 +140,23 @@ export function createPermissionsBackend(
       }
       const before = listPermissionRole(deps.permissions, typedRole, groupId);
       const had = before.includes(userId);
+      const oldExpiry = permissionExpiry(deps.permissions, typedRole, groupId, userId);
+      const expiresAt = expiryAfterDays(input.days, ctx.now());
       if (action === "grant") {
-        grantPermissionRole(deps.permissions, typedRole, groupId, userId);
+        orBadRequest(() =>
+          grantPermissionRole(deps.permissions, typedRole, groupId, userId, expiresAt),
+        );
       } else {
         // 领域层的护栏（例如「不能撤销最后一个超级管理员」）原话给界面
         orBadRequest(() =>
           revokePermissionRole(deps.permissions, typedRole, groupId, userId),
         );
       }
-      const changed = action === "grant" ? !had : had;
+      const changed =
+        action === "grant"
+          ? !had || oldExpiry?.getTime() !== expiresAt?.getTime()
+          : had;
+      const term = action === "grant" && expiresAt ? `，${expiryText(expiresAt)}` : "";
       const roleLabel = PERMISSION_ROLE_LABELS[typedRole];
       const scopeLabel =
         groupId === undefined ? "全局" : entities.group(groupId).label;
@@ -152,7 +168,7 @@ export function createPermissionsBackend(
         ok: changed,
         reason: `${roleLabel}（${scopeLabel}）${action === "grant" ? "授予" : "撤销"} ${
           target.label
-        }${changed ? "" : "（未改动：本来就是这个状态）"}`,
+        }${term}${changed ? "" : "（未改动：本来就是这个状态）"}`,
       });
       log.warn("admin api changed permission", {
         action,
@@ -169,14 +185,13 @@ export function createPermissionsBackend(
         ...(groupId !== undefined ? { group: entities.group(groupId) } : {}),
         target,
         changed,
-        members: listPermissionRole(deps.permissions, typedRole, groupId).map(
-          permissionMember,
-        ),
+        members: permissionMembers(typedRole, groupId),
         message: permissionChangeMessage(
           action,
           changed,
           target.label,
           `${roleLabel}（${scopeLabel}）`,
+          term,
         ),
       };
     },
@@ -189,10 +204,12 @@ function permissionChangeMessage(
   changed: boolean,
   target: string,
   role: string,
+  /** 「，2027-01-22 09:30 到期」；永久时为空串。 */
+  term: string,
 ): string {
   if (action === "grant") {
     return changed
-      ? `已授予 ${target} ${role}。`
+      ? `已授予 ${target} ${role}${term}。`
       : `${target} 本来就有 ${role}，未改动。`;
   }
   return changed

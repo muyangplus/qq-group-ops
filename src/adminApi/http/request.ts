@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 
+import { EXPIRY_DAYS_ERROR, isExpiryDays } from "../../kernel/expiry.js";
 import type {
   AdminApiCsvExport,
   AdminApiRange,
@@ -61,6 +62,17 @@ export function requireText(value: unknown, message: string): string {
 export function requireString(value: unknown, message: string): string {
   if (typeof value !== "string") {
     throw badRequest(message);
+  }
+  return value;
+}
+
+/** 可选的到期天数（黑名单 / 权限）：不传或 `null` = 永久，写错回 400（不能悄悄变成永久）。 */
+export function optionalDays(value: unknown): number | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (!isExpiryDays(value)) {
+    throw badRequest(`days 不对：${EXPIRY_DAYS_ERROR}`);
   }
   return value;
 }

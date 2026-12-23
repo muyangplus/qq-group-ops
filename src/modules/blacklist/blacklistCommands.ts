@@ -6,6 +6,12 @@ import {
   isGlobalTarget,
   normalize,
 } from "../../bot/commandKit.js";
+import {
+  EXPIRY_DAYS_ERROR,
+  expiryAfterDays,
+  isExpiryDays,
+  parseDaysToken,
+} from "../../kernel/expiry.js";
 import type { BlacklistService } from "./blacklist.js";
 import {
   BLACKLIST_USAGE,
@@ -56,7 +62,7 @@ export async function handleBlacklist(
   return failure(BLACKLIST_USAGE);
 }
 
-/** `add [全局] <用户> [原因]` */
+/** `add [全局] <用户> [30天] [原因]` */
 async function addEntry(
   ctx: BlacklistContext,
   blacklist: BlacklistService,
@@ -65,7 +71,12 @@ async function addEntry(
   args: readonly string[],
 ): Promise<CommandResult> {
   const isGlobal = isGlobalTarget(args[0]);
-  const [rawUser, ...reason] = isGlobal ? args.slice(1) : args;
+  const [rawUser, ...rest] = isGlobal ? args.slice(1) : args;
+  const days = parseDaysToken(rest[0]);
+  if (days !== undefined && !isExpiryDays(days)) {
+    return failure(EXPIRY_DAYS_ERROR);
+  }
+  const reason = days === undefined ? rest : rest.slice(1);
   const resolved = resolveEdit(ctx, isGlobal, groupId, userId, rawUser, "添加");
   if ("error" in resolved) {
     return failure(resolved.error);
@@ -77,6 +88,7 @@ async function addEntry(
     actorId: userId,
     reason: reason.join(" "),
     source: "manual",
+    expiresAt: expiryAfterDays(days),
   });
   return blacklistCard(
     ctx,

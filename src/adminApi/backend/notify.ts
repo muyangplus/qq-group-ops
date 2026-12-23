@@ -22,7 +22,8 @@ const log = getLogger("admin-api");
 export function createNotifyBackend(
   ctx: AdminApiBackendContext,
 ): AdminApiNotifyReaders & AdminApiNotifyWriters {
-  const { deps, entities, audit, requireGlobalSuperAdmin } = ctx;
+  const { deps, entities, audit, requireGroupModerator, requireGlobalSuperAdmin } =
+    ctx;
 
   const deliveryItem = (row: NotificationDelivery): AdminApiDeliveryItem => ({
     groupId: row.groupId,
@@ -191,6 +192,9 @@ export function createNotifyBackend(
 
     sendNotifyTest: async (input) => {
       const notifications = requireNotifications();
+      if (input.groupId !== undefined) {
+        requireGroupModerator(input.userId, input.groupId, "用这个群发测试卡");
+      }
       const result = await notifications.sendTestCard(
         input.userId,
         input.groupId,

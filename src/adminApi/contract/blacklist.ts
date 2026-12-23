@@ -15,6 +15,8 @@ export interface AdminApiBlacklistEntry {
   /** `manual` / `keyword` / `card`。 */
   source: string;
   createdAt: string;
+  /** 到期自动解除的时间；永久时不带。 */
+  expiresAt?: string | undefined;
 }
 
 /** 黑名单视图：本群一组、全局一组（非平台超管看不到全局那组）。 */
@@ -56,6 +58,8 @@ export interface AdminApiBlacklistWriters {
     userId: string;
     actorId: string;
     reason?: string | undefined;
+    /** 几天后自动解除；不传 = 永久。 */
+    days?: number | undefined;
   }): Promise<AdminApiBlacklistResult>;
   /** 解除黑名单（本群 120 / 全局 240）。 */
   removeBlacklist(input: {

@@ -154,6 +154,7 @@ describe("管理 API 热配置", () => {
       sessionTtlMs: 720 * 60_000,
       tokenTtlMs: 10 * 60_000,
       rateLimitPerMinute: 60,
+      groupLogin: true,
     });
 
     await store.set("adminApiSessionTtlMinutes", "30");
@@ -164,6 +165,7 @@ describe("管理 API 热配置", () => {
       sessionTtlMs: 30 * 60_000,
       tokenTtlMs: 5 * 60_000,
       rateLimitPerMinute: 0,
+      groupLogin: true,
     });
   });
 

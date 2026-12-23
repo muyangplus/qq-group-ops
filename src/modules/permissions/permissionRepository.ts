@@ -1,4 +1,5 @@
 import type { Queryable } from "../../infra/db/queryable.js";
+import { dateOrUndefined } from "../../kernel/expiry.js";
 
 export type PermissionGrantScope = "super_admin" | "group_admin" | "moderator";
 
@@ -14,6 +15,8 @@ export interface PermissionGrant {
   scope: PermissionGrantScope;
   groupId: string;
   userId: string;
+  /** 到期自动失效（ADR-0103）；不填 = 永久。只用于群内角色。 */
+  expiresAt?: Date | undefined;
 }
 
 export interface PermissionRepository {
@@ -26,12 +29,13 @@ interface PermissionGrantRow {
   scope: string;
   group_id: string;
   user_id: string;
+  expires_at: string | Date | null;
 }
 
 const INSERT_SQL = `
-INSERT INTO permission_grants (scope, group_id, user_id)
-VALUES ($1, $2, $3)
-ON CONFLICT (scope, group_id, user_id) DO NOTHING
+INSERT INTO permission_grants (scope, group_id, user_id, expires_at)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (scope, group_id, user_id) DO UPDATE SET expires_at = $4
 `.trim();
 
 const DELETE_SQL = `
@@ -40,7 +44,7 @@ WHERE scope = $1 AND group_id = $2 AND user_id = $3
 `.trim();
 
 const SELECT_ALL_SQL = `
-SELECT scope, group_id, user_id
+SELECT scope, group_id, user_id, expires_at
 FROM permission_grants
 ORDER BY scope ASC, group_id ASC, user_id ASC
 `.trim();
@@ -49,7 +53,12 @@ export class SqlPermissionRepository implements PermissionRepository {
   public constructor(private readonly db: Queryable) {}
 
   public async save(grant: PermissionGrant): Promise<void> {
-    await this.db.query(INSERT_SQL, [grant.scope, grant.groupId, grant.userId]);
+    await this.db.query(INSERT_SQL, [
+      grant.scope,
+      grant.groupId,
+      grant.userId,
+      grant.expiresAt?.toISOString() ?? null,
+    ]);
   }
 
   public async remove(grant: PermissionGrant): Promise<void> {
@@ -62,6 +71,7 @@ export class SqlPermissionRepository implements PermissionRepository {
       scope: parseScope(row.scope),
       groupId: row.group_id,
       userId: row.user_id,
+      expiresAt: dateOrUndefined(row.expires_at),
     }));
   }
 }

@@ -13,6 +13,7 @@ import {
   ScheduledBackupService,
 } from "../../modules/ops/scheduledBackup.js";
 import { DigestService } from "../../modules/digest/digest.js";
+import { removeExpiredPermissions } from "./permissionExpiry.js";
 import { TickScheduler } from "../../kernel/tickScheduler.js";
 import type { Deployment } from "./deployment.js";
 
@@ -111,6 +112,22 @@ export function createPeriodicTasks(
     enabled: () => runtime.health.isAvailable("join"),
     run: () => {
       runtime.joinAudit.expireStalePending();
+    },
+  });
+  // 到期的黑名单和群内权限（ADR-0103）：到点就已经失效，这里只是删记录、解除 QQ 官方拉黑、写审计。
+  // 不给任何人发消息，所以静默期间也跑
+  scheduler.register({
+    name: "blacklist-expiry",
+    enabled: () => runtime.health.isAvailable("blacklist"),
+    run: async () => {
+      await runtime.blacklist.liftExpired();
+    },
+  });
+  scheduler.register({
+    name: "permission-expiry",
+    enabled: () => runtime.health.isAvailable("permissions"),
+    run: () => {
+      removeExpiredPermissions(runtime.permissions, runtime.auditLog);
     },
   });
   scheduler.register({

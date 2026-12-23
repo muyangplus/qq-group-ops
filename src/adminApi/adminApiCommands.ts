@@ -1,14 +1,22 @@
 import { getLogger } from "../kernel/logger.js";
 import type { AdminApiContext } from "./commandContext.js";
+import type { AdminApiLoginDenial } from "./loginLink.js";
 import { cardFromText, type CommandResult, viewButton } from "../bot/commandKit.js";
 
 const log = getLogger("admin-commands");
 
 const ADMIN_USAGE = [
-  "用法（仅全局超管、只在私信）：",
+  "用法（全局超管、群管理员、审核员可用，只在私信）：",
   "  /admin login        签发一次性登录令牌，并给出管理后台登录链接",
   "  /admin status       看管理 API 是否开启",
 ].join("\n");
+
+const LOGIN_DENIALS: Record<AdminApiLoginDenial, string> = {
+  no_role: "管理后台给全局超管、群管理员和审核员用，你现在没有这些身份。",
+  group_login_off:
+    "全局超管关闭了群管理员登录后台（设置项 `adminApiGroupLogin`），现在只有全局超管能登录。",
+  not_listed: "你不在 `ADMIN_API_ALLOWED_OPENIDS` 白名单里，请联系部署机器人的人。",
+};
 
 /**
  * `/admin`：管理后台登录令牌（E1-b，认证方案 B2）。
@@ -40,11 +48,9 @@ export async function handleAdmin(
       "登录令牌是凭据，只在私信里发（群里等于把后台入口贴给全群）。",
     );
   }
-  if (!service.canIssue(operatorId)) {
-    return deny(
-      "权限不足",
-      "需要全局超级管理员权限（或不在 `ADMIN_API_ALLOWED_OPENIDS` 白名单里）。",
-    );
+  const denial = service.denialFor(operatorId);
+  if (denial !== undefined) {
+    return deny("权限不足", LOGIN_DENIALS[denial]);
   }
 
   if (action === "status" || action === "状态") {
@@ -76,6 +82,8 @@ export async function handleAdmin(
       );
     }
     lines.push(
+      "",
+      "进后台后只能看到和处理你有权限的群。",
       "",
       `有效期约 ${minutes} 分钟。这条消息本身就是凭据，**别转发**；用过就失效，下次重新发 /admin login。`,
     );

@@ -674,6 +674,16 @@ describe("管理 API P2：活动创建与发布群绑定", () => {
     // 建的是草稿：还没往任何群发卡
     expect(h.api.sentMessages).toHaveLength(0);
 
+    // 目标群不归自己管：不能把卡片发进别人的群
+    await expect(
+      h.backend.bindActivityGroup({
+        code: created.activity.code,
+        groupId: "g2",
+        actorId: "admin",
+      }),
+    ).rejects.toMatchObject({ statusCode: 403 });
+    h.permissions.grantGroupAdmin("g2", "admin");
+
     // 再绑一个发布群（活动创建群已自动绑定）
     const bound = await h.backend.bindActivityGroup({
       code: created.activity.code,
