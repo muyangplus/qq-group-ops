@@ -184,11 +184,12 @@ describe("入群名单：HTTP", () => {
 
   it("试一试按名单判断，并写明核对结果", async () => {
     const { backend, configStore } = harness();
-    configStore.setOverride("g1", {
+    configStore.setOverride({
+      groupId: "g1",
       joinDecision: JoinDecisionMode.ApproveOnMatch,
       joinRequireListed: true,
     });
-    await backend.replaceJoinList({ ...imported, entries: [{ name: "张三" }] });
+    await backend.replaceJoinList({ ...imported, entries: [{ name: "张三", className: "" }] });
     const tryJoin = (text: string) => backend.tryRuleJoin!({ groupId: "g1", text });
     expect((await tryJoin("姓名：张三 班级：材化2211")).action).toBe("approve");
     const other = await tryJoin("姓名：王五 班级：材化2211");
