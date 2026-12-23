@@ -49,7 +49,10 @@ interface Harness {
 }
 
 function harness(
-  overrides: { moderationNotifier?: ModerationNotifier } = {},
+  overrides: {
+    moderationNotifier?: ModerationNotifier;
+    createActivityShareLink?: () => Promise<string>;
+  } = {},
 ): Harness {
   const api = new FakeQQOfficialAPI();
   const writeQueue = new WriteQueue();
@@ -710,6 +713,44 @@ describe("管理 API P2：活动创建与发布群绑定", () => {
     expect(actions).toContain("admin_api:activity_create");
     expect(actions).toContain("admin_api:activity_bind");
     expect(actions).toContain("admin_api:activity_unbind");
+  });
+
+  it("复制：新草稿 + 审计；分享：带回链接，QQ 没给时 424，没权限拒绝", async () => {
+    let link: () => Promise<string> = async () => "https://qun.qq.com/x";
+    const h = harness({ createActivityShareLink: () => link() });
+    const { activity } = await h.backend.createActivity({
+      groupId: "g1",
+      title: "周例会",
+      actorId: "admin",
+    });
+    const { code } = activity;
+
+    const copied = await h.backend.copyActivity({ code, title: "下周例会", actorId: "admin" });
+    expect(copied.activity).toMatchObject({ title: "下周例会", status: "draft" });
+    expect(copied.activity.code).not.toBe(code);
+
+    expect(await h.backend.shareActivity({ code, actorId: "admin" })).toMatchObject({
+      code,
+      url: "https://qun.qq.com/x",
+    });
+    link = async () => {
+      throw new Error("boom");
+    };
+    await expect(h.backend.shareActivity({ code, actorId: "admin" })).rejects.toMatchObject({
+      statusCode: 424,
+    });
+    for (const actorId of ["mod", "nobody"]) {
+      await expect(h.backend.copyActivity({ code, actorId })).rejects.toMatchObject({
+        statusCode: 403,
+      });
+      await expect(h.backend.shareActivity({ code, actorId })).rejects.toMatchObject({
+        statusCode: 403,
+      });
+    }
+
+    const actions = h.auditLog.all().map((row) => row.action);
+    expect(actions).toContain("admin_api:activity_copy");
+    expect(actions).toContain("admin_api:activity_share");
   });
 
   it("门槛：本群 130；活动不存在 → 404 语义", async () => {

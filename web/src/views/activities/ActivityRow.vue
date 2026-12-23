@@ -11,6 +11,7 @@ import EntityLabel from "@/components/EntityLabel.vue";
 import PopMenu from "@/components/PopMenu.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { entityLabel } from "@/lib/entity";
+import { durationText } from "@/lib/duration";
 import { formatDateTime } from "@/lib/format";
 import { useSessionStore } from "@/stores/session";
 import QuestionEditor from "@/views/activities/QuestionEditor.vue";
@@ -38,6 +39,8 @@ const draft = defineModel<ActivityRowDraft>("draft", { required: true });
 const emit = defineEmits<{
   status: [action: AdminApiActivityAction];
   saveField: [];
+  copy: [];
+  share: [];
   bind: [];
   unbind: [groupId: string];
 }>();
@@ -48,6 +51,9 @@ const session = useSessionStore();
 const selectedField = computed(() =>
   props.settingFields.find((field) => field.field === draft.value.field),
 );
+
+/** 开始前提醒的常用档位；其它时长用指令设。 */
+const LEADS = ["30分钟", "1小时", "2小时", "1天"];
 
 /** 名额进度条的宽度。 */
 const fill = computed(
@@ -80,6 +86,11 @@ function exportUrl(code: string, full: boolean): string {
         人报名
       </p>
       <div v-if="item.capacity" class="meter my-1.5"><span :style="{ width: fill }" /></div>
+      <p v-if="item.startAt" class="muted-text">
+        {{ formatDateTime(item.startAt) }} 开始<template v-if="item.remindBeforeMinutes"
+          >，提前 {{ durationText(item.remindBeforeMinutes * 60) }}私信报名的人</template
+        >
+      </p>
       <p class="muted-text">
         {{ item.closeAt ? `${formatDateTime(item.closeAt)} 截止` : "没设截止时间" }}
       </p>
@@ -107,6 +118,10 @@ function exportUrl(code: string, full: boolean): string {
         结束报名
       </button>
       <PopMenu v-if="canManage">
+        <button v-if="item.status !== 'cancelled'" type="button" @click="emit('share')">
+          分享和二维码
+        </button>
+        <button type="button" :disabled="busy" @click="emit('copy')">复制活动</button>
         <a :href="exportUrl(item.code, false)" title="不含学号、班级、学院和附加问题的答案">导出名单</a>
         <a :href="exportUrl(item.code, true)" title="含学号、班级、学院和附加问题的答案，会记入审计">导出完整名单</a>
         <button
@@ -158,6 +173,17 @@ function exportUrl(code: string, full: boolean): string {
               :current="item.questions ?? ''"
               :disabled="busy"
             />
+            <select
+              v-else-if="selectedField?.kind === 'lead'"
+              :id="`activity-value-${item.code}`"
+              v-model="draft.value"
+              aria-label="提前多久"
+              :disabled="busy"
+            >
+              <option value="">提前多久</option>
+              <option v-for="lead in LEADS" :key="lead" :value="lead">{{ lead }}</option>
+              <option value="clear">不提醒</option>
+            </select>
             <input
               v-else
               :id="`activity-value-${item.code}`"
@@ -176,6 +202,9 @@ function exportUrl(code: string, full: boolean): string {
             >
               保存
             </button>
+            <p v-if="selectedField?.kind === 'lead' && !item.startAt" class="muted-text">
+              还没填开始时间，填了才会提醒。
+            </p>
             <p v-if="selectedField?.notifiesParticipants" class="muted-text">
               保存后会私信已报名和候补的人。
             </p>

@@ -11,6 +11,8 @@ export const ACTIVITY_USAGE = [
   "  /activity create <标题>                   创建活动（群管理员+；私信需先写群号）",
   "  /activity set <#活动短码> <字段> <值>       配置（标题/简介/名额/群号/链接/学院/年级限制）",
   "  /activity open <#活动短码>                 开放报名并把卡片发到所有绑定群",
+  "  /activity copy <#活动短码> [新标题]         复制成新草稿（不带报名和时间）",
+  "  /activity share <#活动短码>                 生成分享链接（扫码加机器人后收到活动卡）",
   "  /activity close|/activity cancel <#活动短码>  关闭 / 取消活动",
   "  /activity bind <#活动短码> <群号|#群短码>   绑定发布/广播的目标群（可多个）",
   "  /activity unbind <#活动短码> <群号|#群短码> 解绑目标群",
@@ -29,6 +31,8 @@ export const ACTIVITY_SET_USAGE = [
   "  group <群号>                               展示用活动群号",
   "  link <url> / link <说明=url>               追加一个链接（可多次）",
   "  links clear                               清空链接",
+  "  startAt <MM-DD HH:mm>                     活动开始时间",
+  "  remindBefore <30分钟|2小时|1天>             开始前私信已报名的人（默认不提醒）",
   "  allowColleges / denyColleges <学院列表>     学院白名单 / 黑名单",
   "  allowYears / denyYears <年级列表>           年级白名单 / 黑名单（22/23/…）",
   "  questions <题目>                          报名时多问几项，写法：",
@@ -104,6 +108,50 @@ export function parseCloseAt(value: string, label = "截止时间"): Date {
     throw new Error("截止时间不合法");
   }
   return date;
+}
+
+/** 活动开始时间：写法同截止时间，但不收已经过去的时间（多半是跨年忘了写年份）。 */
+export function parseStartAt(value: string): Date {
+  const date = parseCloseAt(value, "开始时间");
+  if (date.getTime() <= Date.now()) {
+    throw new Error("开始时间已经过去了；明年的活动请写上年份，例如 2027-01-05 19:00");
+  }
+  return date;
+}
+
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+/** 提前提醒的范围：扫描精度是分钟级，太短没意义；太长多半是填错。 */
+const LEAD_MIN_MINUTES = 5;
+const LEAD_MAX_MINUTES = 7 * MINUTES_PER_DAY;
+
+/** 提前多久：`30分钟` / `30m` / `2小时` / `2h` / `1天` / `1d`，只写数字按分钟算。 */
+export function parseLeadMinutes(value: string): number {
+  const match = /^(\d{1,5})\s*(分钟|分|m|min|小时|时|h|天|日|d)?$/iu.exec(value.trim());
+  if (!match) {
+    throw new Error("提前多久请写成 30分钟、2小时 或 1天");
+  }
+  const unit = (match[2] ?? "m").toLowerCase();
+  const scale = ["天", "日", "d"].includes(unit)
+    ? MINUTES_PER_DAY
+    : ["小时", "时", "h"].includes(unit)
+      ? MINUTES_PER_HOUR
+      : 1;
+  const minutes = Number.parseInt(match[1]!, 10) * scale;
+  if (minutes < LEAD_MIN_MINUTES || minutes > LEAD_MAX_MINUTES) {
+    throw new Error("提前时间要在 5 分钟到 7 天之间");
+  }
+  return minutes;
+}
+
+/** 分钟数写成「30 分钟」「2 小时」「1 天」。 */
+export function formatLead(minutes: number): string {
+  if (minutes % MINUTES_PER_DAY === 0) {
+    return `${minutes / MINUTES_PER_DAY} 天`;
+  }
+  return minutes % MINUTES_PER_HOUR === 0
+    ? `${minutes / MINUTES_PER_HOUR} 小时`
+    : `${minutes} 分钟`;
 }
 
 /** 名单卡页码：`/activity signups #码 [+页码] [full]`。 */

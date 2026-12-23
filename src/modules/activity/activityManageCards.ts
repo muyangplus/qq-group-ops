@@ -7,8 +7,10 @@ import {
   activityButton,
   cancelActivityButton,
   code as codeOf,
+  commandButton,
   distribution,
   formatCloseAt,
+  formatMonthDayTime,
   notifyCreatorButton,
   paginate,
   pagingButtons,
@@ -39,6 +41,7 @@ export function renderManageCard(view: CardView, input: ActivityCardInput): Rich
       `**待释放名额**：${heldSlots}`,
       `**学院分布**：${distribution(profiles.map((profile) => profile.college))}`,
       `**年级分布**：${distribution(profiles.map((profile) => profile.year))}`,
+      ...(activity.startAt ? [`**开始**：${formatMonthDayTime(activity.startAt)}`] : []),
       `**截止**：${formatCloseAt(activity, view.now)}`,
       `**递补**：${promotionLabel(activity)}`,
     ],
@@ -86,6 +89,20 @@ export function renderManageCard(view: CardView, input: ActivityCardInput): Rich
           activity.mentionAll ? "off" : "on",
         ),
         notifyCreatorButton(activity),
+      ],
+      [
+        activityButton("copy", "复制", "copy", code, {
+          modal: {
+            content: "复制成一个新草稿？报名和时间不会带过去。",
+            confirmText: "复制",
+            cancelText: "返回",
+          },
+        }),
+        activityButton("share", "分享", "share", code),
+        commandButton("startAt", "开始时间", `/activity set ${code} startAt `, { fillOnly: true }),
+        commandButton("remindBefore", "提前提醒", `/activity set ${code} remindBefore `, {
+          fillOnly: true,
+        }),
       ],
     ],
   });
