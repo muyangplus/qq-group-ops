@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type {
   AdminApiActivityAction,
@@ -32,6 +32,8 @@ const props = defineProps<{
   settingFields: AdminApiActivitySettingField[];
   /** 还能绑哪些群：自己管得动、且当前没绑过的。 */
   bindableGroups: string[];
+  /** 刚建好的：直接展开「修改内容」。 */
+  expanded?: boolean;
 }>();
 
 /** 这一行还没提交的输入；存在页面里，翻页再回来不丢。 */
@@ -39,7 +41,8 @@ const draft = defineModel<ActivityRowDraft>("draft", { required: true });
 
 const emit = defineEmits<{
   status: [action: AdminApiActivityAction];
-  saveField: [];
+  /** `clear` = 清空这一项。 */
+  saveField: [clear?: boolean];
   copy: [];
   share: [];
   bind: [];
@@ -55,6 +58,39 @@ const selectedField = computed(() =>
 
 /** 开始前提醒的常用档位；其它时长用指令设。 */
 const LEADS = ["30分钟", "1小时", "2小时", "1天"];
+
+/** 清空要点两下：有人报名时会立刻通知他们。换一项就重新来。 */
+const clearing = ref(false);
+watch(
+  () => draft.value.field,
+  () => (clearing.value = false),
+);
+function clear(): void {
+  if (clearing.value) {
+    emit("saveField", true);
+  }
+  clearing.value = !clearing.value;
+}
+
+/** 能直接选的就不让人打字。 */
+const CHOICES: Partial<
+  Record<AdminApiActivitySettingField["kind"], ReadonlyArray<{ value: string; label: string }>>
+> = {
+  toggle: [
+    { value: "开", label: "开" },
+    { value: "关", label: "关" },
+  ],
+  mode: [
+    { value: "manual", label: "有人退出时，我来决定给谁" },
+    { value: "auto", label: "有人退出时，自动给下一位" },
+  ],
+};
+const INPUT_TYPES: Partial<Record<AdminApiActivitySettingField["kind"], string>> = {
+  datetime: "datetime-local",
+  number: "number",
+};
+/** 字段说明是给指令写的，后半句教人写 `clear`；这里有「清空」按钮，去掉它。 */
+const hint = computed(() => selectedField.value?.hint.replace(/[；。]\s*clear = .*$/u, "") ?? "");
 
 /** 名额进度条的宽度。 */
 const fill = computed(
@@ -145,7 +181,7 @@ function exportUrl(code: string, full: boolean): string {
       </PopMenu>
     </div>
 
-    <details class="activity-edit">
+    <details class="activity-edit" :open="expanded">
       <summary>{{ canManage ? "修改内容与发布群" : "发布群" }}</summary>
       <div class="edit-grid">
         <!-- 改字段：字段表与写法完全复用指令层 `/activity set`（所以 `clear` 也能用） -->
@@ -185,14 +221,30 @@ function exportUrl(code: string, full: boolean): string {
               <option v-for="lead in LEADS" :key="lead" :value="lead">{{ lead }}</option>
               <option value="clear">不提醒</option>
             </select>
+            <select
+              v-else-if="selectedField && CHOICES[selectedField.kind]"
+              :id="`activity-value-${item.code}`"
+              v-model="draft.value"
+              :aria-label="selectedField.label"
+              :disabled="busy"
+            >
+              <option value="">选一个</option>
+              <option
+                v-for="choice in CHOICES[selectedField.kind]"
+                :key="choice.value"
+                :value="choice.value"
+              >
+                {{ choice.label }}
+              </option>
+            </select>
             <input
               v-else
               :id="`activity-value-${item.code}`"
               v-model="draft.value"
+              :type="INPUT_TYPES[selectedField?.kind ?? 'text'] ?? 'text'"
               aria-label="新的内容"
               :disabled="busy || !draft.field"
-              :placeholder="selectedField?.hint ?? ''"
-              title="清空写 clear"
+              :placeholder="hint"
             />
             <button
               :id="`activity-field-save-${item.code}`"
@@ -202,6 +254,16 @@ function exportUrl(code: string, full: boolean): string {
               @click="emit('saveField')"
             >
               保存
+            </button>
+            <button
+              v-if="selectedField?.clearable && !['lead', 'mode'].includes(selectedField.kind)"
+              type="button"
+              class="text"
+              :disabled="busy"
+              title="去掉这一项现在的内容"
+              @click="clear"
+            >
+              {{ clearing ? "确认清空" : "清空" }}
             </button>
             <p v-if="selectedField?.kind === 'lead' && !item.startAt" class="muted-text">
               还没填开始时间，填了才会提醒。

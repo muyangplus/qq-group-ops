@@ -14,6 +14,7 @@ import RecordRow from "@/components/RecordRow.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { AUDIT_ACTION_OPTIONS, auditActionText } from "@/lib/auditAction";
 import { entityLabel, isEmptyGroupRef } from "@/lib/entity";
 import { formatClock, formatDateTime } from "@/lib/format";
@@ -36,8 +37,7 @@ const { groupFilter, ensureGroup } = useRequiredGroupFilter(
   "你在任何群里都没有审核员（120）权限，看不到审计记录。",
 );
 const actorFilter = ref("");
-/** 从「查人」过来时地址里带着操作对象。 */
-const targetFilter = ref(new URLSearchParams(window.location.search).get("target") ?? "");
+const targetFilter = ref("");
 const actionFilter = ref("");
 /** 时间范围：`YYYY-MM-DD`（本地日；`to` 含当天）——服务端也认 ISO 时间，坏值回 400。 */
 const fromFilter = ref("");
@@ -62,7 +62,40 @@ const { items, total, page, totalPages, loading, error, load, search, goto } =
       }),
   });
 
-onMounted(load);
+/** 输入框边打边变，写进地址的是上一次真正查过的。 */
+const searched = { actor: ref(""), target: ref("") };
+const rejected = computed({
+  get: () => (rejectedOnly.value ? "1" : ""),
+  set: (value) => (rejectedOnly.value = value === "1"),
+});
+useQuerySync(
+  {
+    group: groupFilter,
+    actor: searched.actor,
+    target: searched.target,
+    action: actionFilter,
+    from: fromFilter,
+    to: toFilter,
+    rejected,
+    page,
+  },
+  { reload: applySearched, allowed: { group: groupIds.value } },
+);
+
+/** 地址里带着操作人或对象（例如从「查人」过来）：填进输入框再查。 */
+function applySearched(): Promise<void> {
+  actorFilter.value = searched.actor.value;
+  targetFilter.value = searched.target.value;
+  return load();
+}
+
+function submit(): Promise<void> {
+  searched.actor.value = actorFilter.value.trim();
+  searched.target.value = targetFilter.value.trim();
+  return search();
+}
+
+onMounted(applySearched);
 
 /** 正常完成的状态：不用在每条上重复写。 */
 const SETTLED = new Set(["executed", "approved"]);
@@ -116,7 +149,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
         v-model="groupFilter"
         :group-ids="groupIds"
         :empty-label="needsGroup ? undefined : '全部群'"
-        @change="search"
+        @change="submit"
       />
       <!--
         导出走**同源下载链接**（靠 cookie 鉴权，所以用 <a> 而不是 fetch）：
@@ -159,7 +192,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
           v-model="actorFilter"
           type="text"
           placeholder="QQ号或 #短码"
-          @keyup.enter="search"
+          @keyup.enter="submit"
         />
       </span>
       <span class="field">
@@ -169,12 +202,12 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
           v-model="targetFilter"
           type="text"
           placeholder="QQ号或 #短码"
-          @keyup.enter="search"
+          @keyup.enter="submit"
         />
       </span>
       <span class="field">
         <label for="audit-action">动作</label>
-        <select id="audit-action" v-model="actionFilter" @change="search">
+        <select id="audit-action" v-model="actionFilter" @change="submit">
           <option value="">全部</option>
           <optgroup v-for="group in AUDIT_ACTION_OPTIONS" :key="group.title" :label="group.title">
             <option v-for="option in group.options" :key="option.value" :value="option.value">
@@ -185,22 +218,22 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
       </span>
       <span class="field">
         <label for="audit-from">从</label>
-        <input id="audit-from" v-model="fromFilter" type="date" @change="search" />
+        <input id="audit-from" v-model="fromFilter" type="date" @change="submit" />
       </span>
       <span class="field">
         <label for="audit-to">到</label>
-        <input id="audit-to" v-model="toFilter" type="date" @change="search" />
+        <input id="audit-to" v-model="toFilter" type="date" @change="submit" />
       </span>
       <label class="checkbox">
         <input
           id="audit-rejected"
           v-model="rejectedOnly"
           type="checkbox"
-          @change="search"
+          @change="submit"
         />
         只看被拒
       </label>
-      <button type="button" :disabled="loading" @click="search">查询</button>
+      <button type="button" :disabled="loading" @click="submit">查询</button>
       <span class="total">共 {{ total }} 条</span>
     </div>
 

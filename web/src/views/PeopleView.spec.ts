@@ -115,6 +115,27 @@ describe("查人", () => {
     fetch.restore();
   });
 
+  it("记录页：直接拉黑这个人，默认选他有记录的群，不用再去黑名单页", async () => {
+    const { wrapper, router, fetch } = await open("/people/u1", []);
+    const click = async (text: string): Promise<void> => {
+      await wrapper.findAll("button").find((button) => button.text() === text)!.trigger("click");
+      await flushPromises();
+    };
+    await click("拉黑");
+    expect((wrapper.get("#person-block-group").element as HTMLSelectElement).value).toBe("g1");
+    // 不是平台超管：没有「所有已绑定群」
+    expect(wrapper.get("#person-block-group").text()).not.toContain("所有已绑定群");
+    await wrapper.get("#person-block-reason").setValue("反复发广告");
+    expect(fetch.calls.some((call) => call.method === "POST")).toBe(false);
+    await click("确认拉黑");
+    expect(fetch.calls.find((call) => call.method === "POST")).toMatchObject({
+      path: "/api/blacklist",
+      body: { scope: "group", group: "g1", userId: "u1", reason: "反复发广告" },
+    });
+    expect(router.currentRoute.value.path).toBe("/people/u1");
+    fetch.restore();
+  });
+
   it("记录页：处罚能当场解除，照样要确认，完了自动刷新", async () => {
     const { wrapper, fetch } = await open("/people/u1", []);
     expect(wrapper.text()).toContain("被处罚 1 次，1 次还在生效");

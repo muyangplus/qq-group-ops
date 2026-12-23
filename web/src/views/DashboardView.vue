@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from "vue";
+import { RouterLink } from "vue-router";
 
 import {
   adminApi,
@@ -136,7 +137,7 @@ const overdue = computed(() => (appeals.value ?? []).filter((item) => item.overd
 const summary = computed(() =>
   [
     overdue.value > 0 ? `先看申诉：有 ${overdue.value} 条已经超时，会转给别的审核员。` : "",
-    queue.feedback > 0 ? `另有 ${queue.feedback} 条举报和意见。` : "",
+    look.value === "sky" && queue.feedback > 0 ? `另有 ${queue.feedback} 条举报和意见。` : "",
   ].join(""),
 );
 
@@ -144,38 +145,43 @@ const kpis = computed((): Kpi[] => [
   {
     icon: "newcomer",
     label: "待审批申请",
-    to: "pending",
+    to: { name: "pending" },
     value: joins.value === null ? null : queue.joins,
     colors: ["#3f9cf5", "#0f62d6"],
   },
   {
     icon: "appeal",
     label: "待复核申诉",
-    to: "appeals",
+    to: { name: "appeals" },
     value: appeals.value === null ? null : queue.appeals,
     colors: ["#ef7f57", "#c94a22"],
   },
   {
     icon: "feedback",
     label: "举报意见",
-    to: "feedback",
+    to: { name: "feedback" },
     value: queue.feedback,
     colors: ["#ea6490", "#c4356a"],
   },
   {
     icon: "enrolling",
     label: "报名中的活动",
-    to: "activities",
+    to: { name: "activities", query: { status: "open" } },
     value: openActivities.value,
     colors: ["#9676f0", "#6a42d8"],
   },
-  {
-    icon: "done",
-    label: "近 7 天处理",
-    to: "reports",
-    value: week.value?.reduce((sum, day) => sum + day.events, 0) ?? null,
-    colors: ["#22a78c", "#0b7a64"],
-  },
+  // 报表要群管理员：审核员点进去什么都看不了，不放这一格
+  ...(reportScopes.value.length > 0
+    ? [
+        {
+          icon: "done",
+          label: "近 7 天处理",
+          to: { name: "reports" },
+          value: week.value?.reduce((sum, day) => sum + day.events, 0) ?? null,
+          colors: ["#22a78c", "#0b7a64"],
+        } as const,
+      ]
+    : []),
 ]);
 
 // —— 当场处理：弹窗与各自的页面共用；回执和失败原因显示在页面顶部
@@ -210,6 +216,9 @@ const platform = computed(() => ({
     <header v-if="look === 'mono' && headline" class="mb-6">
       <h2 class="text-[28px] font-bold leading-tight tracking-tight">{{ headline }}</h2>
       <p v-if="summary" class="mt-1 text-muted">{{ summary }}</p>
+      <p v-if="queue.feedback > 0" class="mt-1 text-muted">
+        另有 {{ queue.feedback }} 条举报和意见，<RouterLink :to="{ name: 'feedback' }">去处理</RouterLink>。
+      </p>
     </header>
 
     <PageFeedback :error="actionError" :notice="notice" />

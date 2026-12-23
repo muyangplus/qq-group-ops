@@ -99,6 +99,11 @@ export function handleMenu(
       rich: main,
     };
   }
+  // 和按钮一致：群里直接出活动列表
+  if (section === "activity" && groupId !== undefined) {
+    const list = ctx.activityMenu(groupId, userId);
+    return { ok: true, text: list.text, rich: list };
+  }
   const view = buildMenu(
     section ?? "main",
     menuContext(ctx, groupId, userId),

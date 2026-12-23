@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { RouterLink } from "vue-router";
 
 import {
   adminApi,
@@ -13,10 +14,11 @@ import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import RefreshButton from "@/components/RefreshButton.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { useTask } from "@/composables/useTask";
 import { errorText } from "@/lib/errors";
 import { useScopeStore } from "@/stores/scope";
-import { GROUP_ADMIN_LEVEL } from "@/stores/session";
+import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import AnnouncementForm from "@/views/announcements/AnnouncementForm.vue";
 import AnnouncementList from "@/views/announcements/AnnouncementList.vue";
 import {
@@ -38,6 +40,7 @@ import {
  *
  * 写操作与群里 `/announce` 是**同一个领域服务**：校验、落库、发送、审计都同一份。
  */
+const session = useSessionStore();
 const { groupsAt } = useGroupScope();
 const manageableGroups = computed(() => groupsAt(GROUP_ADMIN_LEVEL));
 const groupFilter = ref(
@@ -71,6 +74,7 @@ async function load(): Promise<void> {
   });
 }
 
+useQuerySync({ group: groupFilter }, { reload: switchGroup, allowed: { group: manageableGroups.value } });
 onMounted(load);
 
 function switchGroup(): void {
@@ -201,7 +205,7 @@ async function confirmSend(): Promise<void> {
       <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
-          时间表是 5 段 cron：<code>分 时 日 月 周</code>，按服务器所在时区算。支持
+          按服务器所在时区算。每天、每周、每月直接选；更复杂的选「自己写」，写 5 段 cron：<code>分 时 日 月 周</code>，支持
           <code>*</code>、区间 <code>1-5</code>、步长 <code>0-59/10</code>、列表
           <code>8,20</code>。列表里会给出接下来五次的发送时间，写错了一眼就能看出来。
         </p>
@@ -229,8 +233,11 @@ async function confirmSend(): Promise<void> {
       {{ notice }}
     </p>
     <p v-if="view && !view.enabled" id="announcement-switch-off" class="warning">
-      定时发言的总开关现在是<b>关</b>的，下面这些都不会触发。平台超管可以在「配置」页打开，或私信机器人
-      <code>/config set scheduledAnnounceEnabled on</code>。
+      定时发言的总开关现在是<b>关</b>的，下面这些都不会触发。<RouterLink
+        v-if="session.isSuperAdmin"
+        :to="{ name: 'settings', hash: '#scheduledAnnounceEnabled' }"
+        >去打开</RouterLink
+      ><template v-else>请平台超管在「配置」页打开。</template>
     </p>
 
     <template v-if="view">

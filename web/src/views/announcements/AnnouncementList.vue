@@ -5,6 +5,7 @@ import DetailFold from "@/components/DetailFold.vue";
 import PopMenu from "@/components/PopMenu.vue";
 import { entityLabel } from "@/lib/entity";
 import { formatDateTime } from "@/lib/format";
+import { scheduleText } from "@/views/announcements/schedule";
 
 /** 定时发言列表；行内按钮只往外抛事件，请求与二次确认由页面处理。 */
 defineProps<{ items: AdminApiAnnouncementItem[]; busy: boolean }>();
@@ -54,7 +55,8 @@ function shapeOf(item: AdminApiAnnouncementItem): string {
           <p class="state">
             <span v-if="item.enabled" class="badge ok">已启用</span>
             <span v-else class="badge">已停用</span>
-            <code>{{ item.cron }}</code>
+            <span v-if="scheduleText(item.cron)" class="strong" :title="item.cron">{{ scheduleText(item.cron) }}</span>
+            <code v-else>{{ item.cron }}</code>
           </p>
           <div v-if="item.cronError" class="error">时间表有问题：{{ item.cronError }}</div>
           <div v-else-if="item.nextTimes.length === 0" class="error">

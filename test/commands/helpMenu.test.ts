@@ -38,6 +38,30 @@ describe("CommandService · helpMenu", () => {
     expect(root.text).toContain("/whois");
   });
 
+  it("lists every command a role can use", async () => {
+    const mod = (await service.handle("g1", "mod", "/help all")).text;
+    expect(mod).toContain("/punish list");
+    expect(mod).toContain("/blacklist");
+    expect(mod).not.toContain("/announce");
+
+    // 全局超管私信里没有群上下文，也要看得到群管理指令
+    const root = (await service.handle(undefined, "root", "/help all")).text;
+    for (const command of ["/pending", "/punish", "/announce", "/vote", "/alias", "/restart"]) {
+      expect(root).toContain(command);
+    }
+  });
+
+  it("only offers help topics the reader may open", async () => {
+    const ids = async (userId: string): Promise<string[]> =>
+      ((await service.handle("g1", userId, "/help")).rich?.keyboard?.content.rows ?? [])
+        .flatMap((row) => row.buttons)
+        .map((button) => button.id);
+    expect(await ids("member")).not.toContain("topic-rules");
+    expect(await ids("mod")).toContain("topic-punish");
+    expect(await ids("mod")).not.toContain("topic-approve");
+    expect(await ids("admin")).toContain("topic-approve");
+  });
+
   it("shows binding help when user is not bound", async () => {
     const result = await service.handle("g1", "unbound", "/help");
     expect(result.text).toContain("/bind qq");

@@ -24,6 +24,7 @@ import { formatAgo, formatClock, formatDateTime } from "@/lib/format";
 import AppealActions from "@/views/appeals/AppealActions.vue";
 import AppealDecision from "@/views/appeals/AppealDecision.vue";
 import { holdText } from "@/views/appeals/holdText";
+import BlacklistPerson from "@/views/blacklist/BlacklistPerson.vue";
 import BlacklistRemoval from "@/views/blacklist/BlacklistRemoval.vue";
 import BlacklistTable from "@/views/blacklist/BlacklistTable.vue";
 import JoinActions from "@/views/pending/JoinActions.vue";
@@ -94,7 +95,15 @@ const summary = computed((): string[] => {
   ].filter((part) => part !== "");
 });
 
-/** 带去黑名单和审计页的写法：有 QQ号就用它，好认；没有就用完整 id。 */
+/** 他最近在哪个群有记录：等审批的申请最要紧，其次是处罚和申诉。 */
+const recentGroup = computed(
+  () =>
+    view.value?.pending[0]?.groupId ??
+    view.value?.punishments[0]?.groupId ??
+    view.value?.appeals[0]?.groupId,
+);
+
+/** 带去审计页的写法：有 QQ号就用它，好认；没有就用完整 id。 */
 const prefill = computed(() => view.value?.user.externalId ?? props.userId);
 
 function appealText(item: AdminApiAppealItem): string {
@@ -127,13 +136,16 @@ function joinText(item: AdminApiPendingItem): string {
             <li v-for="part in summary" :key="part" class="chip">{{ part }}</li>
           </ul>
         </div>
-        <RouterLink
-          v-if="view.blacklist.length === 0"
-          class="link button"
-          :to="{ name: 'blacklist', query: { user: prefill } }"
-        >
-          去拉黑
-        </RouterLink>
+        <BlacklistPerson
+          v-if="!view.blacklist.some((entry) => entry.scope === 'global')"
+          :user-id="view.userId"
+          :person="view.user"
+          :recent-group="recentGroup"
+          :blocked-groups="view.blacklist.map((entry) => entry.groupId ?? '')"
+          :error="error"
+          @done="onDone"
+          @failed="fail"
+        />
       </div>
 
       <template v-if="view.pending.length > 0">

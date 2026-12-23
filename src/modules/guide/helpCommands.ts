@@ -69,13 +69,26 @@ export function helpCard(
         menuRow,
         [
           viewButton("all", "全部指令", "help", "list"),
-          viewButton("topic-rules", "群规则", "help", "topic", "rules"),
-          viewButton("topic-approve", "审批", "help", "topic", "approve"),
-        ],
-        [
           viewButton("topic-bind", "绑定", "help", "topic", "bind"),
-          viewButton("topic-menu", "菜单", "help", "topic", "menu"),
+          viewButton("topic-activity", "活动", "help", "topic", "activity"),
         ],
+        // 只放这个人看得了的主题，点进去不会撞上「权限不足」
+        ...(access.canModerate
+          ? [
+              [
+                viewButton("topic-rules", "群规则", "help", "topic", "rules"),
+                viewButton("topic-punish", "处罚", "help", "topic", "punish"),
+                ...(access.canAdmin
+                  ? [viewButton("topic-approve", "审批", "help", "topic", "approve")]
+                  : []),
+              ],
+            ]
+          : [
+              [
+                viewButton("topic-profile", "资料", "help", "topic", "profile"),
+                viewButton("topic-appeal", "申诉", "help", "topic", "appeal"),
+              ],
+            ]),
       ],
       footer: ["某个指令的详细用法：/help <指令>"],
     });
@@ -219,38 +232,38 @@ function buildHelp(
   lines.push("/myperm - 查看自己的权限");
   lines.push("/profile - 配置个人资料（班级/学院/姓名/学号）");
   lines.push("/activity - 活动列表；/activity join <#活动短码> 报名");
-  const canModerate =
-    groupId !== undefined
-      ? ctx.permissions.meetsInGroup(
-          userId,
-          groupId,
-          PermissionLevel.Moderator,
-        )
-      : ctx.permissions.meetsAnywhere(userId, PermissionLevel.Moderator);
-  const canAdmin =
-    groupId !== undefined
-      ? ctx.permissions.meetsInGroup(
-          userId,
-          groupId,
-          PermissionLevel.GroupAdmin,
-        )
-      : ctx.permissions.meetsAnywhere(userId, PermissionLevel.GroupAdmin);
+  lines.push("/appeal <#处罚短码> [理由] - 对自己的处罚提交申诉；/appeal list 看进度");
+  lines.push("/form mine - 我填过的收集表");
+  lines.push("/report 举报、/feedback 提意见（私信中使用）");
+  if ((ctx.privateFaq?.listEnabled().length ?? 0) > 0) {
+    lines.push("/faq - 常见问答（私信中使用）");
+  }
+  // 和菜单、`/help <指令>` 用同一份判定：全局超管私信里也看得到群管理指令
+  const { canModerate, canAdmin } = resolveMenuAccess(
+    menuContext(ctx, groupId, userId),
+  );
 
   if (canModerate) {
     lines.push("/pending [#群短码|群号] - 查看待审批入群申请");
     lines.push("/sync [#群短码|群号] - 从官方接口同步待审批申请");
     lines.push("/rules [#群短码|群号] - 查看群规则配置");
+    lines.push("/punish list [#群短码|群号] - 查看和调整处罚记录");
+    lines.push("/blacklist [#群短码|群号] - 查看和修改黑名单");
     lines.push("/audit [#群短码|群号] [数量] - 查看最近审计记录");
     lines.push("/status [#群短码|群号] - 查看群运行状态");
     lines.push("/test - 测试机器人是否正常响应");
   }
-  if (canModerate || isSuper) {
+  if (canModerate) {
     lines.push("/admin login - 登录管理后台（私信中使用）");
   }
   if (canAdmin) {
     lines.push("/approve <申请ID> - 通过入群申请（短码已定位所属群，私信里也不用带群）");
     lines.push("/reject <申请ID> [原因] - 拒绝入群申请（不写原因时自动说明缺什么）");
     lines.push("/notify - 配置入群申请推送（卡片 + 快捷同意/拒绝/自定义理由按钮）");
+    lines.push("/announce - 定时发言");
+    lines.push("/vote - 群投票；/vote new 题目 | 选项一 | 选项二 发起");
+    lines.push("/form - 收集表；/form new 标题 | 题目 新建");
+    lines.push("/export audit - 导出审计 CSV");
     lines.push("/rules set <字段> <值> - 修改群规则（关键词、警告文案等）");
   }
   if (isSuper) {
@@ -263,11 +276,14 @@ function buildHelp(
     lines.push("/perm revoke admin [#群短码|群号] <userId|QQ号> - 撤销群管理员");
     lines.push("/perm grant mod [#群短码|群号] <userId|QQ号> - 授予审核员");
     lines.push("/perm revoke mod [#群短码|群号] <userId|QQ号> - 撤销审核员");
+    lines.push("/alias - 班级 / 学院别名表");
     lines.push("/rules all - 查看全局默认规则");
     lines.push("/rules set all <字段> <值> - 修改全局默认规则");
     lines.push("/migrate - 一次性数据迁移（私信中使用）");
     lines.push("/data delete|anonymize|export <用户> - 个人数据匿名化 / 导出（私信中使用）");
     lines.push("/config - 平台配置热改：保留期 / 计时 / 部署监测等（私信中使用）");
+    lines.push("/status proc - 进程、模块和部署状态");
+    lines.push("/restart、/stop、/start - 重启、停机、恢复");
   }
   if (!canModerate && !canAdmin && !isSuper) {
     lines.push("当前没有更多可执行的管理指令。");

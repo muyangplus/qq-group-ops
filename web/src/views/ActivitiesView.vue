@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 
 import {
   adminApi,
@@ -17,13 +17,16 @@ import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
+import { errorText } from "@/lib/errors";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import ActivityRow from "@/views/activities/ActivityRow.vue";
 import CopyDialog from "@/views/activities/CopyDialog.vue";
 import ShareDialog from "@/views/activities/ShareDialog.vue";
+import { fieldInputToText } from "@/views/activities/fieldInput";
 import { emptyRowDraft, type ActivityRowDraft } from "@/views/activities/rowDraft";
 
 /**
@@ -78,6 +81,10 @@ async function loadSettingFields(): Promise<void> {
   }
 }
 
+useQuerySync(
+  { group: groupFilter, status: statusFilter, page },
+  { reload: load, allowed: { group: groupIds.value } },
+);
 onMounted(() => {
   void load();
   void loadSettingFields();
@@ -109,16 +116,16 @@ async function runOnRow(
 }
 
 /** 改一个活动字段：与 `/activity set` 同一套写法（清空写 `clear`）。 */
-async function saveField(item: AdminApiActivityItem): Promise<void> {
+async function saveField(item: AdminApiActivityItem, clear = false): Promise<void> {
   const draft = drafts.value[item.code] ?? emptyRowDraft();
   const field = draft.field;
-  const value = draft.value.trim();
+  const value = clear ? "clear" : fieldInputToText(String(draft.value));
   if (field.length === 0) {
     fail("先选要改的字段。");
     return;
   }
   if (value.length === 0) {
-    fail("填上新值（清空写 clear）。");
+    fail("填上新的内容；要清空就点「清空」。");
     return;
   }
   await runOnRow(item, async () => {
@@ -225,8 +232,24 @@ async function unbindGroup(item: AdminApiActivityItem, group: string): Promise<v
 }
 
 // —— 新建活动 = 只建**草稿**（不广播），服务端会自动绑定创建群
-const newGroup = ref("");
+/** 只管一个群的人不用选；看着某个群时默认就建在这个群。 */
+const newGroup = ref(
+  manageGroups.value.length === 1
+    ? manageGroups.value[0]!
+    : manageGroups.value.includes(groupFilter.value)
+      ? groupFilter.value
+      : "",
+);
 const newTitle = ref("");
+/** 建活动时最常要填的几项，不填就空着；其余的在活动卡片里改。 */
+const NEW_FIELDS = [
+  { field: "startAt", label: "开始时间", type: "datetime-local" },
+  { field: "closeAt", label: "报名截止", type: "datetime-local" },
+  { field: "capacity", label: "名额", type: "number" },
+] as const;
+const newValues = ref<Record<string, string | number>>({});
+/** 刚建好的那个：卡片直接展开，接着填简介这些。 */
+const createdCode = ref("");
 const { pending: creating, run: runCreate } = useTask(fail);
 
 async function createActivity(): Promise<void> {
@@ -237,10 +260,36 @@ async function createActivity(): Promise<void> {
     return;
   }
   await runCreate(async () => {
-    const result = await adminApi.createActivity(group, title);
-    notice.value = result.message;
+    const { activity, message } = await adminApi.createActivity(group, title);
+    // 活动已经建好：某一项没存上只说明是哪项，不当成整次失败，免得再点一次建出两个
+    const failures: string[] = [];
+    for (const { field, label } of NEW_FIELDS) {
+      const value = fieldInputToText(String(newValues.value[field] ?? ""));
+      if (value !== "") {
+        try {
+          await adminApi.updateActivityField(activity.code, field, value);
+        } catch (cause) {
+          failures.push(`${label}没存上：${errorText(cause)}`);
+        }
+      }
+    }
+    notice.value = message;
     newTitle.value = "";
-    await load();
+    newValues.value = {};
+    createdCode.value = activity.code;
+    // 正筛着别的状态或别的群时，新建的草稿会看不见
+    if (statusFilter.value !== "draft") {
+      statusFilter.value = "";
+    }
+    if (groupFilter.value !== "" && groupFilter.value !== group) {
+      groupFilter.value = group;
+    }
+    await search();
+    await nextTick();
+    document.getElementById(`activity-${activity.code}`)?.scrollIntoView?.({ block: "center" });
+    if (failures.length > 0) {
+      fail(`${failures.join("；")}。可以在活动卡片里再填。`);
+    }
   });
 }
 </script>
@@ -260,7 +309,7 @@ async function createActivity(): Promise<void> {
         <p>查看需要本群审核员（120），新建和修改需要本群群管理员（130）。</p>
         <p>
           改活动内容和在机器人里发 <code>/activity set &lt;短码&gt; &lt;字段&gt; &lt;值&gt;</code>
-          写法一样，清空某一项写 <code>clear</code>。改完会私信已报名和候补的人；
+          效果一样。改完会私信已报名和候补的人；
           名额改小到已满时，还会在群里发一次「活动已满」。
         </p>
         <p>
@@ -303,6 +352,15 @@ async function createActivity(): Promise<void> {
             @keyup.enter="createActivity"
           />
         </span>
+        <span v-for="item in NEW_FIELDS" :key="item.field" class="field">
+          <label :for="`activity-new-${item.field}`">{{ item.label }}（可不填）</label>
+          <input
+            :id="`activity-new-${item.field}`"
+            v-model="newValues[item.field]"
+            :type="item.type"
+            min="1"
+          />
+        </span>
         <button
           type="button"
           :disabled="creating || !newGroup || newTitle.trim().length === 0"
@@ -334,16 +392,17 @@ async function createActivity(): Promise<void> {
       />
     </div>
     <ul v-else class="activities">
-      <li v-for="item in items" :key="item.activityId" class="panel">
+      <li v-for="item in items" :id="`activity-${item.code}`" :key="item.activityId" class="panel">
         <ActivityRow
           v-model:draft="drafts[item.code]!"
           :item="item"
+          :expanded="item.code === createdCode"
           :can-manage="canManage(item.groupId)"
           :busy="busyCode === item.code"
           :setting-fields="settingFields"
           :bindable-groups="bindableGroups(item)"
           @status="(action) => changeStatus(item, action)"
-          @save-field="saveField(item)"
+          @save-field="(clear) => saveField(item, clear)"
           @copy="copyTarget = item"
           @share="shareTarget = item"
           @bind="bindGroup(item)"
@@ -464,6 +523,18 @@ async function createActivity(): Promise<void> {
 
 .grow {
   flex: 1 1 220px;
+}
+
+/* 日期时间控件自带最小宽度，手机上两个排不进一行 */
+@media (max-width: 640px) {
+  .create .field {
+    flex: 1 1 100%;
+  }
+
+  .create .field input {
+    width: 100%;
+    min-width: 0;
+  }
 }
 
 .list-filters {

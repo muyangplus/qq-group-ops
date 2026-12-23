@@ -142,6 +142,44 @@ describe("ActivitiesView", () => {
     fetch.restore();
   });
 
+  it("新建时一起填时间和名额：建好后逐项存；有一项没存上只说明那一项", async () => {
+    signIn(130);
+    const created = { ...activityItem(undefined), code: "NEW001" };
+    const fetch = stubFetch((call: StubbedCall) => {
+      if (call.method === "POST") {
+        return {
+          body: { ok: true, activity: created, boundGroups: [GROUP_REF], message: "已新建活动草稿。" },
+        };
+      }
+      if (call.method === "PUT") {
+        return (call.body as { field: string }).field === "capacity"
+          ? { status: 400, body: { error: { code: "bad_request", message: "名额太大" } } }
+          : { body: { ok: true, activity: created, field: "startAt", fieldLabel: "", before: "", after: "", message: "" } };
+      }
+      return call.path.startsWith("/api/activities/fields")
+        ? { body: { fields: FIELDS } }
+        : { body: { total: 1, page: 1, pageSize: 20, items: [created] } };
+    });
+
+    const wrapper = await mountView();
+    await wrapper.get("#activity-new-title").setValue("周三晚自习");
+    await wrapper.get("#activity-new-startAt").setValue("2027-01-10T14:00");
+    await wrapper.get("#activity-new-capacity").setValue("999999");
+    await wrapper.findAll("button").find((button) => button.text() === "新建活动")!.trigger("click");
+    await flushPromises();
+
+    expect(fetch.calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([
+      { field: "startAt", value: "2027-01-10 14:00" },
+      { field: "capacity", value: "999999" },
+    ]);
+    expect(fetch.calls.filter((call) => call.method === "POST")).toHaveLength(1);
+    expect(wrapper.get(".error").text()).toContain("名额没存上");
+    expect(wrapper.get(".ok").text()).toContain("已新建活动草稿");
+    // 接着填别的：新建的那张卡片已经展开
+    expect(wrapper.get("details.activity-edit").attributes("open")).toBeDefined();
+    fetch.restore();
+  });
+
   it("新建活动：标题为空时按钮禁用；点一下发的是草稿请求（POST /api/activities）", async () => {
     signIn(130);
     const fetch = stubFetch((call: StubbedCall) => {

@@ -15,6 +15,7 @@ import PageFeedback from "@/components/PageFeedback.vue";
 import PageHead from "@/components/PageHead.vue";
 import RefreshButton from "@/components/RefreshButton.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { useTask } from "@/composables/useTask";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL } from "@/stores/session";
@@ -61,6 +62,7 @@ async function load(): Promise<void> {
   });
 }
 
+useQuerySync({ group: groupFilter }, { reload: switchGroup, allowed: { group: manageableGroups.value } });
 onMounted(load);
 
 function switchGroup(): void {

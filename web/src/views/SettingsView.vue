@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 
 import {
   adminApi,
@@ -52,7 +52,16 @@ async function load(): Promise<void> {
   });
 }
 
-onMounted(load);
+/** 从别的页点「去打开」过来：地址里带着是哪一项，滚过去并标出来。 */
+const wanted = decodeURIComponent(window.location.hash.slice(1));
+
+onMounted(async () => {
+  await load();
+  if (wanted) {
+    await nextTick();
+    document.getElementById(wanted)?.scrollIntoView?.({ block: "center" });
+  }
+});
 
 function startEdit(item: AdminApiSettingItem): void {
   editingKey.value = item.key;
@@ -141,7 +150,13 @@ function envDisplay(item: AdminApiEnvItem): string {
 
         <div class="panel">
           <ul class="queue">
-            <li v-for="item in view.settings" :key="item.key" class="setting">
+            <li
+              v-for="item in view.settings"
+              :id="item.key"
+              :key="item.key"
+              class="setting"
+              :class="{ wanted: item.key === wanted }"
+            >
               <div>
                 <p class="strong">{{ item.label }}</p>
                 <p class="muted-text"><code>{{ item.envKey }}</code></p>
@@ -223,6 +238,10 @@ function envDisplay(item: AdminApiEnvItem): string {
 </template>
 
 <style scoped>
+.setting.wanted {
+  background: var(--brand-soft);
+}
+
 .setting {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 160px;

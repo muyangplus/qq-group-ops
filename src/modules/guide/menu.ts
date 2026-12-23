@@ -7,8 +7,8 @@ import type { RichMessage } from "../../bot/richMessages.js";
 /**
  * QQ 端系统交互菜单。
  *
- * 三级结构（按你的确认）：
- *   主菜单 `/menu` → 管理菜单 / 超管菜单 → 各功能子菜单
+ * 两层结构：主菜单 `/menu` → 管理菜单 / 超管菜单 → 点了就是功能本身。
+ * 管理菜单一张卡放齐审核和运营（ADR-0108）；`/menu review`、`/menu ops` 仍可手输。
  *
  * 按钮全部是**指令按钮**（`action.type = 2`）：点击等价于发送对应指令，因此不需要
  * 新增任何事件类型，权限校验、审计与降级逻辑与手输指令完全一致。需要参数的指令
@@ -243,7 +243,8 @@ function mainCard(context: MenuContext, access: MenuAccess): CardSpec {
       cmdButton("myperm", "我的权限", "/myperm"),
     ]);
     rows.push([
-      menuButton("activity", "活动", "activity"),
+      // 直接出活动列表：中间那张只有一个按钮的「活动」卡不用再点一次
+      cmdButton("activity", "活动", "/activity"),
       cmdButton("appeal", "申诉", "/appeal list"),
       ...faq,
     ]);
@@ -286,32 +287,40 @@ function activityCard(context: MenuContext): CardSpec {
   };
 }
 
+/** 审核员能做的都在这张卡上；群管理员多一行运营入口。 */
 function adminCard(context: MenuContext, access: MenuAccess): CardSpec {
   const rows: CardButton[][] = [
     [
       cmdButton("pending", "待审批", "/pending"),
-      cmdButton("sync", "同步", "/sync"),
-      cmdButton("audit", "审计", "/audit"),
+      cmdButton("punish", "处罚记录", "/punish list"),
+      cmdButton("blacklist", "黑名单", "/blacklist"),
     ],
     [
       cmdButton("rules", "群规则", "/rules"),
+      cmdButton("audit", "审计", "/audit"),
       cmdButton("status", "状态", "/status"),
-      cmdButton("test", "自检", "/test"),
     ],
   ];
-  const last: CardButton[] = [];
   if (access.canAdmin) {
-    last.push(menuButton("review", "审核操作", "review"));
-    last.push(menuButton("ops", "活动运营", "ops"));
+    rows.push([
+      cmdButton("announce", "定时发言", "/announce"),
+      cmdButton("vote", "群投票", "/vote"),
+      cmdButton("form", "收集表", "/form"),
+    ]);
   }
-  last.push(backButton());
-  rows.push(last);
-
-  return {
-    title: "管理菜单",
-    lines: [],
-    rows,
-  };
+  rows.push([
+    cmdButton("sync", "同步申请", "/sync"),
+    cmdButton("test", "自检", "/test"),
+    ...(access.canAdmin ? [cmdButton("notify", "通知中心", "/notify")] : []),
+  ]);
+  rows.push([
+    // 登录链接是凭据，只在私信里给
+    ...(context.groupId === undefined
+      ? [cmdButton("adminLogin", "登录后台", "/admin login")]
+      : []),
+    backButton(),
+  ]);
+  return { title: "管理菜单", lines: [], rows };
 }
 
 function reviewCard(context: MenuContext): CardSpec {
@@ -360,17 +369,21 @@ function superCard(context: MenuContext): CardSpec {
         cmdButton("alias", "别名表", "/alias"),
       ],
       [
+        cmdButton("blacklistGlobal", "全局黑名单", "/blacklist list 全局"),
         cmdButton("notify", "通知中心", "/notify"),
-        cmdButton("notifyTest", "推送自检", "/notify test"),
-        cmdButton("testmenu", "翻页测试", "/testmenu"),
       ],
       [
-        cmdButton("blacklistGlobal", "全局黑名单", "/blacklist list 全局"),
+        cmdButton("config", "平台配置", "/config"),
+        cmdButton("proc", "进程状态", "/status proc"),
+      ],
+      [
+        cmdButton("notifyTest", "推送自检", "/notify test"),
+        cmdButton("testmenu", "翻页测试", "/testmenu"),
         cmdButton("testat", "@测试", "/testat"),
       ],
       [
-        cmdButton("pending", "待审批", "/pending"),
-        cmdButton("help", "帮助", "/help perm"),
+        menuButton("admin", "管理菜单", "admin"),
+        cmdButton("help", "帮助", "/help"),
         backButton(),
       ],
     ],
