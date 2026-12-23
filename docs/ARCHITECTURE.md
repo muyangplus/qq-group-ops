@@ -55,6 +55,8 @@ kernel/                     与业务无关的基础：事件类型、日志、�
 | `announcements` | 定时发言 | `/announce` |
 | `digest` | 每日 / 每周小结 | 在 `/notify` 里订阅 |
 | `polls` | 群投票 | `/vote` |
+| `forms` | 信息收集表 | `/form` |
+| `feedback` | 举报和意见箱 | `/report` `/feedback` |
 | `privacy` | 个人数据导出 / 匿名化、保留期清理 | `/data` |
 | `lookup` | 跨模块只读查询 | `/whois` |
 | `faq` | 私信常见问答 | `/faq` |
