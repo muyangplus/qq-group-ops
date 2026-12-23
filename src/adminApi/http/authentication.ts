@@ -4,7 +4,10 @@ import type { Logger } from "../../kernel/logger.js";
 import {
   machineTokenAllows,
   type AdminApiConfig,
+  type AdminApiHotConfig,
 } from "../config.js";
+import type { AdminApiReadAccess } from "../contract/index.js";
+import { LOGIN_ACCESS_REVOKED, mayUseAdminApi } from "../loginAccess.js";
 import type { WindowRateLimiter } from "../rateLimit.js";
 import { requiredScopeFor } from "../scopes.js";
 import type { AdminSession, SessionStore } from "../session.js";
@@ -20,6 +23,8 @@ declare module "fastify" {
   interface FastifyRequest {
     /** 通过会话鉴权后挂上的会话（`preHandler` 里注入）。 */
     adminSession?: AdminSession | undefined;
+    /** 会话账号**这一次请求时**的权限范围（每次现取，撤权立即生效）。 */
+    adminAccess?: AdminApiReadAccess | undefined;
     /** 通过机器令牌鉴权时挂上的 scope（E1-e）。 */
     adminMachineScopes?: readonly string[] | undefined;
     /** 通过机器令牌鉴权时的审计 actor（`machine:<前缀>`，不暴露完整令牌）。 */
@@ -31,6 +36,8 @@ export interface AuthenticationOptions {
   config: AdminApiConfig;
   sessions: SessionStore;
   limiter: WindowRateLimiter;
+  hotConfig: () => AdminApiHotConfig;
+  readAccessOf?: ((userId: string) => Promise<AdminApiReadAccess>) | undefined;
   now: () => Date;
   log: Logger;
 }
@@ -59,13 +66,13 @@ export function registerAuthentication(
   });
 }
 
-/** 会话：限流 + 写操作的 CSRF 头。 */
-function authenticateSession(
-  { limiter }: AuthenticationOptions,
+/** 会话：限流 + 写操作的 CSRF 头 + 现在还有没有权限用后台。 */
+async function authenticateSession(
+  { limiter, sessions, hotConfig, readAccessOf, log }: AuthenticationOptions,
   request: FastifyRequest,
   reply: FastifyReply,
   session: AdminSession,
-): FastifyReply | undefined {
+): Promise<FastifyReply | undefined> {
   if (!limiter.allow(session.id)) {
     return rateLimited(reply);
   }
@@ -75,6 +82,19 @@ function authenticateSession(
       .send(errorBody("csrf", "写操作必须带 X-Admin-Request: 1 请求头。"));
   }
   request.adminSession = session;
+  // 退出登录不需要权限：没权限的人也要能退出
+  if (readAccessOf === undefined || routeOf(request) === "/auth/logout") {
+    return undefined;
+  }
+  const access = await readAccessOf(session.userId);
+  if (!mayUseAdminApi(access, hotConfig().groupLogin)) {
+    sessions.destroy(readCookie(request.headers.cookie, ADMIN_SESSION_COOKIE));
+    log.info("admin api session dropped: no access left", {
+      userId: session.userId,
+    });
+    return reply.code(401).send(errorBody("access_revoked", LOGIN_ACCESS_REVOKED));
+  }
+  request.adminAccess = access;
   return undefined;
 }
 

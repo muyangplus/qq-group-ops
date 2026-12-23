@@ -2,7 +2,7 @@ import { renderCsv } from "../modules/audit/export.js";
 import type { AdminApiReportsView } from "./reports.js";
 
 /**
- * 报表 CSV：**长表**（`section,metric,bucket,group,value`），页面上的四块都能从这里还原。
+ * 报表 CSV：**长表**（`section,metric,bucket,group,value`），页面上的每一块都能从这里还原。
  *
  * - 默认（脱敏）：群只出展示标签（群号 / 短码），不含内部群 ID；
  * - `full=1`（平台 240）：多一列 `group_id`（内部群 ID），便于脚本 join 回库。
@@ -99,6 +99,22 @@ export function buildReportsCsv(
         scopeId,
         value,
       );
+    }
+  }
+  for (const [index, row] of view.handlers.people.entries()) {
+    // 脱敏版不出 QQ号：短码在后台能反查到人，没有短码就只给序号
+    const person = options.full
+      ? row.user.label
+      : (row.user.shortCode ?? `处理人 ${index + 1}`);
+    for (const [metric, value] of [
+      ["join_approved", row.joinApproved],
+      ["join_rejected", row.joinRejected],
+      ["join_average_seconds", row.joinAverageSeconds ?? ""],
+      ["appeals", row.appeals],
+      ["appeal_average_seconds", row.appealAverageSeconds ?? ""],
+      ["sanctions", row.sanctions],
+    ] as const) {
+      push("handler", metric, person, scopeLabel, scopeId, value);
     }
   }
   return renderCsv(headers, rows);

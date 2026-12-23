@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { badRequest } from "../errors.js";
 import {
   bodyOf,
+  optionalDays,
   paginate,
   paginateFrom,
   paramsOf,
@@ -62,6 +63,7 @@ export function registerSanctionRoutes(
           ? body.scope
           : undefined,
       reason: stringOf(body.reason),
+      days: optionalDays(body.days),
     });
     return { ok: result.ok, result };
   });

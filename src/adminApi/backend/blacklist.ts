@@ -1,3 +1,4 @@
+import { expiryAfterDays } from "../../kernel/expiry.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { BlacklistService } from "../../modules/blacklist/blacklist.js";
 import type { BlacklistEntry } from "../../modules/blacklist/blacklistRepository.js";
@@ -20,6 +21,7 @@ export function createBlacklistBackend(
     audit,
     requireGroupModerator,
     requireGlobalSuperAdmin,
+    resolveUser,
   } = ctx;
 
   const requireBlacklist = (): BlacklistService =>
@@ -64,20 +66,22 @@ export function createBlacklistBackend(
       const service = requireBlacklist();
       const { scope } = input;
       const groupId = requireTarget(input, "加入");
+      const userId = resolveUser(input.userId);
       const result = await service.add({
         scope,
         groupId,
-        userId: input.userId,
+        userId,
         actorId: input.actorId,
         ...(input.reason ? { reason: input.reason } : {}),
         source: "manual",
+        expiresAt: expiryAfterDays(input.days),
       });
       audit({
         groupId,
         actorId: input.actorId,
         action: "admin_api:blacklist_add",
-        reason: `黑名单(${scope}) 加入 ${input.userId}：${truncate(result.detail, 120)}`,
-        targetUserId: input.userId,
+        reason: `黑名单(${scope}) 加入 ${userId}：${truncate(result.detail, 120)}`,
+        targetUserId: userId,
       });
       log.info("admin api added blacklist entry", {
         scope,
@@ -91,7 +95,7 @@ export function createBlacklistBackend(
         message: `${result.detail}。`,
         scope,
         groupId,
-        userId: input.userId,
+        userId,
         kickedGroups: result.kicked.length,
       };
     },
@@ -145,5 +149,6 @@ export function blacklistItemOf(
     actor: entities.user(entry.actorId),
     source: entry.source,
     createdAt: entry.createdAt.toISOString(),
+    ...(entry.expiresAt ? { expiresAt: entry.expiresAt.toISOString() } : {}),
   };
 }

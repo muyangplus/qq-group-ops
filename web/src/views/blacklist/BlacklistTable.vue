@@ -4,6 +4,7 @@ import DetailFold from "@/components/DetailFold.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import RecordList from "@/components/RecordList.vue";
 import RecordRow from "@/components/RecordRow.vue";
+import { expiryText } from "@/lib/expiry";
 import { formatAgo, formatDateTime, orDash } from "@/lib/format";
 import { sourceText } from "@/lib/status";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
@@ -42,6 +43,7 @@ function canModerate(groupId: string): boolean {
           {{ entry.scope === "global" ? "所有群" : `群 ${session.groupLabelIn(entry.groupId)}` }}
         </span>
         <time :title="formatDateTime(entry.createdAt)">{{ formatAgo(entry.createdAt) }}加入</time>
+        <span>{{ expiryText(entry.expiresAt) || "永久" }}</span>
         <span>由 <EntityLabel :entity="entry.actor" :fallback="entry.actorId" :details="false" /></span>
       </template>
       <template #actions>

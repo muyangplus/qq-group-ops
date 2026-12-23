@@ -140,6 +140,8 @@ export interface AdminApiSanctionsWriters {
     seconds?: number | undefined;
     scope?: "group" | "global" | undefined;
     reason?: string | undefined;
+    /** 拉黑几天；不传 = 永久。 */
+    days?: number | undefined;
   }): Promise<AdminApiPunishmentActionResult>;
   /**
    * 申诉复核（本群 120）。

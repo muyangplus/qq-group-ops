@@ -8,6 +8,8 @@ import { query } from "@/api/query";
 export interface AdminApiPermissionMember {
   userId: string;
   user: AdminApiEntityRef;
+  /** 到期自动撤销；永久时缺省。 */
+  expiresAt?: string;
 }
 
 /** 一个角色在某个范围内的成员（全局超管没有群）。 */
@@ -86,6 +88,8 @@ export const accessApi = {
     role: string;
     group?: string | undefined;
     userId: string;
+    /** 授予几天；不带 = 永久，只用于群里的角色。 */
+    days?: number | undefined;
   }): Promise<{ ok: boolean } & AdminApiPermissionChangeResult> =>
     api.post<{ ok: boolean } & AdminApiPermissionChangeResult>(
       "/api/permissions",

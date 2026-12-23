@@ -28,13 +28,14 @@ export class ApiError extends Error {
 
 /**
  * 会话失效（401）时的全局回调（E2-b）：路由层注册一次，把用户送回登录页。
+ * 参数是错误码：`access_revoked` = 权限没了，其余是会话过期。
  *
  * 为什么放在客户端模块里：401 可能来自任何一个 API 调用（cookie 过期、换过
  * `ADMIN_API_SESSION_SECRET`、机器人重启），散在每个页面里处理一定会漏。
  */
-let unauthorizedHandler: (() => void) | undefined;
+let unauthorizedHandler: ((code: string) => void) | undefined;
 
-export function onUnauthorized(handler: () => void): void {
+export function onUnauthorized(handler: (code: string) => void): void {
   unauthorizedHandler = handler;
 }
 
@@ -101,13 +102,14 @@ async function request<T>(
 
   const data = parseBody(text);
   if (!response.ok) {
-    if (response.status === 401 && options.silent401 !== true) {
-      unauthorizedHandler?.();
-    }
     const errorBody = data as Partial<ApiErrorBody>;
+    const code = typeof errorBody.error === "string" ? errorBody.error : "error";
+    if (response.status === 401 && options.silent401 !== true) {
+      unauthorizedHandler?.(code);
+    }
     throw new ApiError(
       response.status,
-      typeof errorBody.error === "string" ? errorBody.error : "error",
+      code,
       typeof errorBody.message === "string"
         ? errorBody.message
         : fallbackMessage(response.status),

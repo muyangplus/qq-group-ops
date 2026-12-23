@@ -281,6 +281,7 @@ server {
 |---|---|
 | `/healthz` 连不上 | `ADMIN_API_ENABLED` 没开、端口被占用、或纯内存模式（看启动日志 `admin api listening (in-process)` / `管理 API 监听失败`） |
 | 登录 401 `invalid_token` | 令牌已用过 / 超过 10 分钟 TTL / 复制时漏字符 —— 重新 `/admin login` 或 `pnpm admin:token --user=<openid>` |
+| 登录 403 `no_access`、使用中 401 `access_revoked` | 这个人现在没有任何群的权限（被撤销或到期），或者热改项 `adminApiGroupLogin` 关着 |
 | 登录 403 `csrf` | 页面之外的调用忘了带 `X-Admin-Request: 1` |
 | 写端点 503 `unavailable` | 连到了只读巡检模式（`pnpm admin:api`）的端口；改用机器人进程内的监听口 |
 | 写端点 403 `forbidden` | 该操作要的权限不够（审批 / 规则 / 活动要**本群群管理员 130**，全局规则要**平台超管 240**；`/api/audit` 里也有一条 `admin_api:denied`） |

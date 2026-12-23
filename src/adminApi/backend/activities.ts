@@ -329,6 +329,8 @@ export function createActivitiesBackend(
     bindActivityGroup: async (input) => {
       const activity = requireActivity(input.code);
       requireGroupAdmin(input.actorId, activity.groupId, "绑定活动发布群");
+      // 开放报名会往发布群发卡片：目标群也必须归操作者管，不能把卡片发进别人的群（ADR-0093）
+      requireGroupAdmin(input.actorId, input.groupId, "把活动绑定到这个群");
       const added = deps.activity.bindGroup(activity.activityId, input.groupId);
       audit({
         groupId: activity.groupId,

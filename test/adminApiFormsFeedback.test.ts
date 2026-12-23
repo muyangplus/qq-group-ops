@@ -159,6 +159,6 @@ describe("举报意见接口", () => {
 
   it("成员进不来", async () => {
     const call = await as("member");
-    expect((await call("GET", "/api/feedback?group=g1")).statusCode).toBe(403);
+    expect((await call("GET", "/api/feedback?group=g1")).statusCode).toBe(401);
   });
 });

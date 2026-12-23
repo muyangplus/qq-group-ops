@@ -86,15 +86,20 @@ router.afterEach((to) => {
 
 /**
  * 会话在页面停留期间失效（cookie 过期 / 机器人重启）时，任何一个 API 调用都会回 401：
- * 这里把用户送回登录页，并标记 `expired` 让登录页说清「是过期，不是令牌错」。
+ * 这里把用户送回登录页，并标记 `expired` 让登录页说清是过期还是权限没了。
  */
-onUnauthorized(() => {
+onUnauthorized((code) => {
   const current = router.currentRoute.value;
   if (current.name === "login") {
     return;
   }
-  void router.replace({
-    name: "login",
-    query: { redirect: current.fullPath, expired: "1" },
-  });
+  void router
+    .replace({
+      name: "login",
+      query: { redirect: current.fullPath, expired: code === "access_revoked" ? "access" : "1" },
+    })
+    .then(() => {
+      // 离开原页面后再清：菜单和账号名不该留在登录页旁边
+      useSessionStore().identity = null;
+    });
 });

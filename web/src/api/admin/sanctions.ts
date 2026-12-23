@@ -54,6 +54,8 @@ export interface AdminApiBlacklistEntry {
   actor: AdminApiEntityRef;
   source: string;
   createdAt: string;
+  /** 到期自动解除；永久时缺省。 */
+  expiresAt?: string;
 }
 
 export interface AdminApiBlacklistView {
@@ -142,6 +144,7 @@ export const sanctionsApi = {
       seconds?: number | undefined;
       scope?: "group" | "global" | undefined;
       reason?: string | undefined;
+      days?: number | undefined;
     } = {},
   ): Promise<{ ok: boolean; result: AdminApiPunishmentActionResult }> =>
     api.post(
@@ -159,6 +162,8 @@ export const sanctionsApi = {
     group?: string | undefined;
     userId: string;
     reason?: string | undefined;
+    /** 几天后自动解除；不带 = 永久。 */
+    days?: number | undefined;
   }): Promise<{ ok: boolean; result: AdminApiBlacklistResult }> =>
     api.post("/api/blacklist", body),
 

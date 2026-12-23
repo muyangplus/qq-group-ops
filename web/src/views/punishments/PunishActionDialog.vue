@@ -4,6 +4,7 @@ import { computed, ref, watch } from "vue";
 import { adminApi } from "@/api/admin";
 import DurationInput from "@/components/DurationInput.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
+import ExpirySelect from "@/components/ExpirySelect.vue";
 import ModalDialog from "@/components/ModalDialog.vue";
 import { useTask } from "@/composables/useTask";
 import { readableActions } from "@/lib/duration";
@@ -37,6 +38,8 @@ const emit = defineEmits<{
 const note = ref("");
 /** 禁言秒数用**字符串**存：没选、非数字、负数要在弹窗里就拦住。 */
 const secondsInput = ref("");
+/** 拉黑多久；`undefined` = 永久。 */
+const days = ref<number | null | undefined>(undefined);
 /** 弹窗内的输入错误；服务端错误走页面级 `failed`，两者不混。 */
 const inputError = ref("");
 const { pending: busy, run } = useTask((text) => emit("failed", text));
@@ -53,6 +56,7 @@ watch(
     note.value = "";
     // 不替人选时长：默认填 0 会让直接点确认的人误解除禁言
     secondsInput.value = "";
+    days.value = undefined;
     inputError.value = "";
   },
 );
@@ -65,6 +69,7 @@ async function confirmAction(): Promise<void> {
   const body = buildPunishBody(target, {
     note: note.value,
     seconds: secondsInput.value,
+    days: days.value,
   });
   if (typeof body === "string") {
     inputError.value = body;
@@ -157,6 +162,13 @@ async function confirmAction(): Promise<void> {
         </p>
         <label for="punish-reason">拉黑理由（可选）</label>
         <input id="punish-reason" v-model="note" type="text" maxlength="120" />
+        <ExpirySelect
+          v-if="target.action === 'blacklist'"
+          id="punish-days"
+          :key="target.record.recordId"
+          v-model="days"
+          label="拉黑多久"
+        />
       </template>
 
       <p v-if="inputError" class="error">{{ inputError }}</p>

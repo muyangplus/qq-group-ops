@@ -100,7 +100,7 @@ export function registerNotifyRoutes(
   /**
    * 给自己发测试卡：任何登录管理员都能用。
    *
-   * **只发给自己**（收件人取会话，不接受请求体指定），所以不需要额外门槛。
+   * **只发给自己**（收件人取会话，不接受请求体指定）；带 `group` 时要是那个群的审核员。
    * 私信发不出去时返回 `ok: false` 与原因。
    */
   app.post("/api/notify/test", async (request) => {

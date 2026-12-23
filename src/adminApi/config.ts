@@ -11,7 +11,7 @@
  *
  * 因此这里**没有账号与口令**：身份天然是 openid，权限直接复用现有两轴模型（E1-b）。
  */
-import { DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE, DEFAULT_ADMIN_API_SESSION_TTL_MINUTES, DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES } from "../kernel/config.js";
+import { DEFAULT_ADMIN_API_GROUP_LOGIN, DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE, DEFAULT_ADMIN_API_SESSION_TTL_MINUTES, DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES } from "../kernel/config.js";
 import type { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import { describeKnownScopes, isKnownScope } from "./scopes.js";
 export interface AdminApiConfig {
@@ -43,7 +43,7 @@ export interface AdminApiConfig {
   webDir: string;
   /** 一次性令牌有效期（**内置默认值**；生效值见热改项 `adminApiTokenTtlMinutes`）。 */
   tokenTtlMs: number;
-  /** 额外白名单：留空 = 允许所有**平台超管**（240）签发令牌。 */
+  /** 额外白名单：留空 = 不额外限制（谁能登录见 `loginAccess.ts`）。 */
   allowedOpenIds: readonly string[];
   /**
    * 机器调用用的长期令牌（E1-e）：`Authorization: Bearer <token>`，
@@ -74,7 +74,7 @@ export const DEFAULT_RATE_LIMIT_PER_MINUTE =
   DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE;
 
 /**
- * 管理 API 的**三项热配置**（会话 TTL / 令牌 TTL / 限流）。
+ * 管理 API 的热配置（会话 TTL / 令牌 TTL / 限流 / 群管理员能否登录）。
  *
  * 生效值来自 `PlatformSettingsStore`（`/config` 与管理后台都能改，见 ADR-0066）；
  * 装配方传 `() => readAdminApiHotConfig(platform)`，读点**每次用的时候**才取值 ——
@@ -84,9 +84,11 @@ export interface AdminApiHotConfig {
   sessionTtlMs: number;
   tokenTtlMs: number;
   rateLimitPerMinute: number;
+  /** 群管理员、审核员能不能登录后台（`adminApiGroupLogin`，ADR-0093）。 */
+  groupLogin: boolean;
 }
 
-/** 从平台热配置读出这三项（毫秒 / 毫秒 / 次每分钟）。 */
+/** 从平台热配置读出这几项（时长换算成毫秒）。 */
 export function readAdminApiHotConfig(
   platform: PlatformSettingsStore,
 ): AdminApiHotConfig {
@@ -94,6 +96,7 @@ export function readAdminApiHotConfig(
     sessionTtlMs: platform.get("adminApiSessionTtlMinutes") * 60 * 1000,
     tokenTtlMs: platform.get("adminApiTokenTtlMinutes") * 60 * 1000,
     rateLimitPerMinute: platform.get("adminApiRateLimitPerMinute"),
+    groupLogin: platform.get("adminApiGroupLogin"),
   };
 }
 
@@ -105,6 +108,7 @@ export function staticAdminApiHotConfig(
     sessionTtlMs: config.sessionTtlMs,
     tokenTtlMs: config.tokenTtlMs,
     rateLimitPerMinute: config.rateLimitPerMinute,
+    groupLogin: DEFAULT_ADMIN_API_GROUP_LOGIN,
   };
 }
 

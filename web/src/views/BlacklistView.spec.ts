@@ -100,6 +100,44 @@ describe("BlacklistView", () => {
     fetch.restore();
   });
 
+  it("可以只拉黑一段时间：天数没填对时不能提交；名单写出什么时候到期", async () => {
+    signIn(0);
+    const fetch = stubFetch((call) =>
+      call.method === "GET"
+        ? {
+            body: {
+              groupId: "g1",
+              group: GROUP_REF,
+              entries: [
+                entry("group", "10002"),
+                { ...entry("group", "10004"), expiresAt: "2027-01-22T04:00:00.000Z" },
+              ],
+              globalEntries: [],
+              globalVisible: false,
+            },
+          }
+        : { body: { ok: true, result: { ok: true, message: "已处理" } } },
+    );
+    const wrapper = mount(BlacklistView);
+    await flushPromises();
+    expect(wrapper.text()).toContain("永久");
+    expect(wrapper.text()).toMatch(/2027-01-22 \d\d:00 到期/u);
+
+    await wrapper.get("#blacklist-target").setValue("10002");
+    await wrapper.get("#blacklist-days").setValue("custom");
+    const add = wrapper.findAll("button").find((button) => button.text() === "加入黑名单")!;
+    for (const wrong of ["", "0", "1.5", "3651"]) {
+      await wrapper.get('input[aria-label="天数"]').setValue(wrong);
+      expect(add.attributes("disabled")).toBeDefined();
+    }
+    await wrapper.get('input[aria-label="天数"]').setValue("45");
+    await click(wrapper, "加入黑名单");
+    expect(wrapper.get("dialog[open]").text()).toContain("45 天后自动取消");
+    await click(wrapper, "确认拉黑");
+    expect(fetch.call(1)?.body).toMatchObject({ userId: "10002", days: 45 });
+    fetch.restore();
+  });
+
   it("解除：本群带 group，全局不带", async () => {
     signIn(240);
     const fetch = stub(true);
