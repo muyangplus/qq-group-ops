@@ -94,5 +94,7 @@ describe("App 顶栏", () => {
     expect(menu(120)).not.toMatch(/定时发言|收集表|报表|身份|权限管理/u);
     expect(menu(130)).toMatch(/收集表[\s\S]*定时发言[\s\S]*报表/u);
     expect(menu(130)).not.toContain("权限管理");
+    // 投递记录审核员就能看，以前只有平台超管有入口
+    expect(menu(120)).toContain("投递记录");
   });
 });

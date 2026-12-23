@@ -94,4 +94,18 @@ describe("usePagedList", () => {
     expect(list.total.value).toBe(0);
     expect(list.error.value).toBe("没有够权限的群");
   });
+
+  it("最后一页的都处理完了：退到还有内容的那页，不显示成「没有了」", async () => {
+    let total = 41;
+    const list = usePagedList<string>({
+      pageSize: 20,
+      fetch: async ({ page: at }) => ({ items: (at - 1) * 20 < total ? ["a"] : [], total }),
+    });
+    await list.load();
+    await list.goto(3);
+    total = 40;
+    await list.load();
+    expect(list.page.value).toBe(2);
+    expect(list.items.value).toEqual(["a"]);
+  });
 });

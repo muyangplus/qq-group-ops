@@ -111,7 +111,7 @@ export function draftToRequest(
   }
   const cron = draft.cron.trim();
   if (cron.length === 0) {
-    return "时间表要写标准 cron 5 段，例如：0 9 * * *";
+    return "先选好什么时候发：几点，每周的话选星期几。";
   }
   const title = draft.title.trim();
   const quote = draft.quote.trim();

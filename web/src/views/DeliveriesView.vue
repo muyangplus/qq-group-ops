@@ -19,6 +19,7 @@ import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { statusText } from "@/lib/status";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
@@ -67,6 +68,10 @@ const { items, total, page, totalPages, loading, error, load, search, goto } =
     },
   });
 
+useQuerySync(
+  { group: groupFilter, status: statusFilter, page },
+  { reload: load, allowed: { group: groupIds.value } },
+);
 onMounted(load);
 </script>
 

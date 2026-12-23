@@ -76,7 +76,7 @@ describe("AnnouncementsView", () => {
 
     expect(fetch.calls[0]?.path).toBe("/api/scheduled-announcements?group=g1");
     const table = wrapper.get("#announcement-list").text();
-    expect(table).toContain("0 9 * * *");
+    expect(table).toContain("每天 09:00");
     expect(table).toContain("卡片 + 引用块 + 1 个按钮");
     expect(table).toContain("该交作业了");
     expect(table).toContain("2026-10-08 09:00");
@@ -126,7 +126,7 @@ describe("AnnouncementsView", () => {
     const wrapper = mount(AnnouncementsView);
     await flushPromises();
 
-    await wrapper.get("#announcement-cron").setValue("0 9 * * *");
+    await wrapper.get("#announcement-time").setValue("09:00");
     await wrapper.get("#announcement-mode").setValue("card");
     await wrapper.get("#announcement-title").setValue("作业提醒");
     await wrapper.get("#announcement-text").setValue("该交作业了");
@@ -162,7 +162,7 @@ describe("AnnouncementsView", () => {
     const wrapper = mount(AnnouncementsView);
     await flushPromises();
 
-    await wrapper.get("#announcement-cron").setValue("0 9 * * *");
+    await wrapper.get("#announcement-time").setValue("09:00");
     await wrapper.get("#announcement-text").setValue("正文");
     await wrapper.get("#announcement-buttons").setValue("没有指令的按钮");
     await wrapper.get("#announcement-form").trigger("submit");
@@ -299,7 +299,7 @@ describe("AnnouncementsView", () => {
     const wrapper = mount(AnnouncementsView);
     await flushPromises();
 
-    await wrapper.get("#announcement-cron").setValue("0 9 * * *");
+    await wrapper.get("#announcement-time").setValue("09:00");
     await wrapper.get("#announcement-text").setValue("该交作业了");
     await pickFile(wrapper, new File(["abc"], "海报.png", { type: "image/png" }));
     await vi.waitFor(() => expect(wrapper.find(".preview").exists()).toBe(true));
@@ -334,7 +334,7 @@ describe("AnnouncementsView", () => {
     const wrapper = mount(AnnouncementsView);
     await flushPromises();
 
-    await wrapper.get("#announcement-cron").setValue("0 9 * * *");
+    await wrapper.get("#announcement-time").setValue("09:00");
     await wrapper.get("#announcement-text").setValue("该交作业了");
     await pickFile(wrapper, new File(["abc"], "a.png", { type: "image/png" }));
     await vi.waitFor(() => expect(wrapper.find(".preview").exists()).toBe(true));

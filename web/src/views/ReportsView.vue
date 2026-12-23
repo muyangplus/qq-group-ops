@@ -10,6 +10,7 @@ import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { useTask } from "@/composables/useTask";
 import { durationText } from "@/lib/duration";
 import { formatWhen } from "@/lib/format";
@@ -87,6 +88,7 @@ async function load(): Promise<void> {
   });
 }
 
+useQuerySync({ group: groupFilter, days }, { reload: load, allowed: { group: manageableGroups.value } });
 onMounted(load);
 
 function exportUrl(full: boolean): string {
@@ -276,7 +278,7 @@ function exportUrl(full: boolean): string {
             </div>
           </dl>
           <p v-if="view.totals.deliveryFailed > 0" class="mt-3">
-            <RouterLink to="/deliveries">看哪些没送到</RouterLink>
+            <RouterLink :to="{ name: 'deliveries', query: { status: 'failed' } }">看哪些没送到</RouterLink>
           </p>
         </section>
       </div>

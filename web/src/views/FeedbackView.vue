@@ -17,6 +17,7 @@ import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { useTask } from "@/composables/useTask";
 import { formatAgo, formatDateTime, orDash } from "@/lib/format";
 import { useQueueStore } from "@/stores/queue";
@@ -69,6 +70,10 @@ async function load(): Promise<void> {
   });
 }
 
+useQuerySync(
+  { group: groupFilter, status: statusFilter },
+  { reload: load, allowed: { group: groupIds.value } },
+);
 onMounted(load);
 
 // —— 开关：选了具体的群才能改

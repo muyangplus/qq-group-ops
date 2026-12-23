@@ -12,6 +12,7 @@ import QueueBoard from "@/components/QueueBoard.vue";
 import RefreshButton from "@/components/RefreshButton.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { useTask } from "@/composables/useTask";
 import { entityLabel } from "@/lib/entity";
 import { errorText } from "@/lib/errors";
@@ -52,6 +53,7 @@ const { items, page, totalPages, loading, error, load, search, goto } =
     fetch: (paging) => adminApi.pending({ ...paging, group: groupFilter.value }),
   });
 
+useQuerySync({ group: groupFilter, page }, { reload: load, allowed: { group: groupIds.value } });
 onMounted(load);
 
 const notice = ref("");

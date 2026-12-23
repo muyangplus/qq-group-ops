@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, useTemplateRef, watch } from "vue";
 
+import SchedulePicker from "@/views/announcements/SchedulePicker.vue";
 import { readImage, type AnnouncementDraft } from "@/views/announcements/announcementDraft";
 
 /** 新建 / 修改一条定时发言的表单；校验在 `announcementDraft.ts`，请求由页面发。 */
@@ -50,12 +51,12 @@ defineExpose({ focus });
   <section ref="panel" class="panel pad">
     <h2 class="panel-title">{{ editing ? "修改这一条" : "新建一条" }}</h2>
     <form id="announcement-form" class="form" @submit.prevent="emit('submit')">
+      <div class="field">
+        <span class="field-label">什么时候发</span>
+        <SchedulePicker v-model="draft.cron" />
+      </div>
+
       <div class="pair">
-        <span class="field">
-          <label for="announcement-cron">时间表（分 时 日 月 周）</label>
-          <input id="announcement-cron" v-model="draft.cron" placeholder="0 9 * * *" />
-          <span class="muted-text"><code>0 9 * * *</code> 是每天 9 点，<code>30 21 * * 1-5</code> 是工作日 21:30</span>
-        </span>
         <span class="field">
           <label for="announcement-mode">形式</label>
           <select id="announcement-mode" v-model="draft.mode">

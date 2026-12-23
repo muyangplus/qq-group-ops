@@ -27,7 +27,7 @@ const { pending: loading, run } = useTask((reason) => (error.value = reason));
 const input = ref<HTMLInputElement | null>(null);
 onMounted(() => input.value?.focus());
 
-async function find(jump: boolean): Promise<void> {
+async function find(jump: boolean, replace = false): Promise<void> {
   const q = props.q;
   error.value = "";
   if (q === "") {
@@ -41,17 +41,20 @@ async function find(jump: boolean): Promise<void> {
     }
     matches.value = items;
     if (jump && items.length === 1) {
-      await router.push({ name: "person", params: { userId: items[0]!.userId } });
+      await router.push({ name: "person", params: { userId: items[0]!.userId }, replace });
     }
   });
 }
+
+/** 从「快速跳转」过来的：替换掉这一页，后退直接回到原来的地方。 */
+const direct = (window.history.state as { jump?: boolean } | null)?.jump === true;
 
 /** 地址变了就查；第一次进来（含从记录页退回）不自动跳，不然退不出来。 */
 watch(
   () => props.q,
   (q, before) => {
     text.value = q;
-    void find(before !== undefined && q !== "");
+    void find((before !== undefined || direct) && q !== "", direct && before === undefined);
   },
   { immediate: true },
 );

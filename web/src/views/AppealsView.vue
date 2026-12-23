@@ -13,6 +13,7 @@ import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import StatusBadge from "@/components/StatusBadge.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { useTask } from "@/composables/useTask";
 import { holdText } from "@/views/appeals/holdText";
 import { formatAgo, formatDateTime, orDash } from "@/lib/format";
@@ -79,6 +80,10 @@ async function load(): Promise<void> {
   });
 }
 
+useQuerySync(
+  { group: groupFilter, status: statusFilter },
+  { reload: load, allowed: { group: groupIds.value } },
+);
 onMounted(load);
 
 const decision = useTemplateRef<InstanceType<typeof AppealDecision>>("decision");

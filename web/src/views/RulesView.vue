@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, toRef, watch } from "vue";
 
 import GroupSelect from "@/components/GroupSelect.vue";
 import PageFeedback from "@/components/PageFeedback.vue";
@@ -7,6 +7,7 @@ import PageHead from "@/components/PageHead.vue";
 import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope } from "@/composables/useGroupScope";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { GLOBAL_GROUP_ID } from "@/lib/entity";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
@@ -48,6 +49,18 @@ const TABS = [
 ] as const;
 const tab = ref<(typeof TABS)[number]["value"]>("fields");
 
+useQuerySync(
+  { group: toRef(page, "groupId"), tab },
+  {
+    // 换群由下面的 watch 拉取，换标签不用拉
+    reload: () => undefined,
+    allowed: {
+      group: session.isSuperAdmin ? [...groupIds.value, GLOBAL_GROUP_ID] : groupIds.value,
+      tab: TABS.map(({ value }) => value),
+    },
+  },
+);
+
 /** 正在某个时段里：表单上写的是平时的值，要说清楚现在用的不是它。 */
 const activeNow = computed(() => {
   const active = page.view?.activeSchedule;
@@ -61,12 +74,17 @@ const activeNow = computed(() => {
 
 /** 默认选中第一个自己能改的群；超管额外给一个「全局规则」。规则由下面的 watch 拉取。 */
 onMounted(() => {
-  page.groupId = scope.initial(
-    groupIds.value,
-    groupsAt(GROUP_ADMIN_LEVEL)[0] ??
-      groupIds.value[0] ??
-      (session.isSuperAdmin ? GLOBAL_GROUP_ID : ""),
-  );
+  if (page.groupId === "") {
+    page.groupId = scope.initial(
+      groupIds.value,
+      groupsAt(GROUP_ADMIN_LEVEL)[0] ??
+        groupIds.value[0] ??
+        (session.isSuperAdmin ? GLOBAL_GROUP_ID : ""),
+    );
+  } else {
+    // 地址里已经写了群：值没变过，下面的 watch 不会触发
+    void page.load();
+  }
   void page.loadOverrides();
 });
 

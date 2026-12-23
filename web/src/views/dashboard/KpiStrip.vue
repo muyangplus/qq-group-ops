@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from "vue-router";
+
 import AppIcon, { type IconName } from "@/components/AppIcon.vue";
 import CountUp from "@/views/dashboard/CountUp.vue";
 
@@ -6,8 +8,8 @@ import CountUp from "@/views/dashboard/CountUp.vue";
 export interface Kpi {
   icon: IconName;
   label: string;
-  /** 对应页面的路由名。 */
-  to: string;
+  /** 点了去哪；数字是筛过的，就带着同样的条件过去。 */
+  to: RouteLocationRaw;
   value: number | null;
   /** 「鲜艳」配色下图标底的色调，见 `styles.css` 的 `.tone-*`；素色下都是灰底。 */
   tone: string;
@@ -17,14 +19,14 @@ defineProps<{ items: Kpi[] }>();
 </script>
 
 <template>
-  <dl class="panel kpis">
+  <dl class="panel kpis" :style="{ '--kpis': items.length }">
     <div v-for="item in items" :key="item.label">
       <span class="mark" :class="item.tone">
         <AppIcon :name="item.icon" :size="23" />
       </span>
       <div class="flex flex-col-reverse">
         <dt class="text-muted">
-          <RouterLink :to="{ name: item.to }">{{ item.label }}</RouterLink>
+          <RouterLink :to="item.to">{{ item.label }}</RouterLink>
         </dt>
         <dd class="text-[30px] font-bold leading-tight tracking-tight tabular-nums">
           <CountUp :value="item.value" />
@@ -37,7 +39,7 @@ defineProps<{ items: Kpi[] }>();
 <style scoped>
 .kpis {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--kpis), minmax(0, 1fr));
   overflow: hidden;
 }
 
@@ -120,7 +122,7 @@ defineProps<{ items: Kpi[] }>();
     border-left: 0;
   }
 
-  .kpis > div:last-child {
+  .kpis > div:last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 

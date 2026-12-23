@@ -63,6 +63,13 @@ export function usePagedList<T>(options: PagedListOptions<T>): PagedList<T> {
       if (current !== latest) {
         return;
       }
+      const lastPage = Math.max(1, Math.ceil(result.total / options.pageSize));
+      if (result.items.length === 0 && page.value > lastPage) {
+        // 最后一页的都处理完了：退到还有内容的那页，不显示成「没有了」
+        page.value = lastPage;
+        await load();
+        return;
+      }
       items.value = result.items;
       total.value = result.total;
       error.value = "";

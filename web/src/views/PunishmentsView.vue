@@ -10,6 +10,7 @@ import RefreshButton from "@/components/RefreshButton.vue";
 import SegmentTabs from "@/components/SegmentTabs.vue";
 import { useGroupScope, useRequiredGroupFilter } from "@/composables/useGroupScope";
 import { usePagedList } from "@/composables/usePagedList";
+import { useQuerySync } from "@/composables/useQuerySync";
 import { MODERATOR_LEVEL, useSessionStore } from "@/stores/session";
 import PunishmentList from "@/views/punishments/PunishmentList.vue";
 
@@ -49,6 +50,10 @@ const { items, total, page, totalPages, loading, error, load, search, goto } =
       }),
   });
 
+useQuerySync(
+  { group: groupFilter, status: statusFilter, page },
+  { reload: load, allowed: { group: groupIds.value } },
+);
 onMounted(load);
 
 /** 成功回执：动作结果 + 连带判定的申诉条数。 */

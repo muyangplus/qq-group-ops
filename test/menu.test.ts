@@ -84,6 +84,28 @@ describe("menu", () => {
     expect(view.message.text).toContain("审核员");
   });
 
+  it("lets moderators reach everything they may use from the admin menu", () => {
+    const mod = buttonIds(buildMenu("admin", context("mod", { groupId: undefined })));
+    expect(mod).toEqual(
+      expect.arrayContaining(["pending", "punish", "blacklist", "rules", "audit", "adminLogin"]),
+    );
+    // 群管理员才能用的不给入口
+    expect(mod).not.toContain("announce");
+    expect(mod).not.toContain("notify");
+
+    const admin = buttonIds(buildMenu("admin", context("admin")));
+    expect(admin).toEqual(expect.arrayContaining(["announce", "vote", "form", "notify"]));
+    // 登录链接只在私信里给
+    expect(admin).not.toContain("adminLogin");
+  });
+
+  it("opens the activity list directly from the main menu", () => {
+    const rows = buildMenu("main", context("member")).message.keyboard?.content.rows ?? [];
+    expect(
+      rows.flatMap((row) => row.buttons).find((button) => button.id === "activity")?.action.data,
+    ).toBe("cb:cmd:run:/activity");
+  });
+
   it("gates the review and ops sub menus behind group admin", () => {
     expect(buildMenu("admin", context("mod")).ok).toBe(true);
     expect(buildMenu("review", context("mod")).ok).toBe(false);
