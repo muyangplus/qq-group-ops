@@ -101,7 +101,8 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 |---|---|
 | `GET /api/status`、`/api/tasks`、`/api/health`、`/api/settings`、`/api/tokens`、`/api/identities`、`/api/permissions`、`/api/aliases`、`/api/private/faqs`、`/api/private/menu` | 240 |
 | `GET /api/notify/topics`、`/api/notify/subscriptions`、`/api/rules/overrides` | 240 |
-| `GET /api/rules?group=` | 本群 120；全局规则（`__default__`）240 |
+| `GET /api/rules?group=`、`POST /api/rules/try` | 本群 120；全局规则（`__default__`）240 |
+| `GET /api/rules/history?group=` | 本群 130；全局规则 240 |
 | `GET /api/pending`、`/api/activities` | 按本群 120 裁剪，看不到的群不返回，不报错 |
 | `GET /api/people`、`/api/people/:userId` | 登录即可，只含自己本群 120 的群里的记录；全局黑名单和平台级审计只有 240 能看。机器令牌要 `read` |
 | `GET /api/audit`、`/api/punishments`、`/api/appeals`、`/api/notify/deliveries` | 240 可看全部；其余必须带 `?group=` 且本群 120 |
@@ -115,7 +116,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `POST /api/pending/:requestId/approve`、`/reject` | 本群 130 |
 | `POST /api/punishments/:code/:action`、`POST /api/appeals/:code/:decision` | 本群 120；拉黑带 `scope=global` 时 240 |
 | `POST /api/blacklist`、`DELETE /api/blacklist/:userId` | 本群 120；`scope=global` 时 240 |
-| `PUT /api/rules`、`POST /api/rules/keywords`、`/reset-fields`、`/reset` | 本群 130；`group=__default__` 时 240 |
+| `PUT /api/rules`、`POST /api/rules/keywords`、`/reset-fields`、`/reset`、`/revert` | 本群 130；`group=__default__` 时 240 |
 | 活动的写端点 | 活动所属群 130 |
 | 定时发言的写端点 | 任务所属群 130（不接受客户端另传 `group`） |
 | `POST /api/notify/test` | 登录即可，只发给自己 |
@@ -209,15 +210,18 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 
 | 端点 | 说明 |
 |---|---|
-| `GET /api/rules?group=` | 覆盖字段与合并后的生效值 |
+| `GET /api/rules?group=` | 覆盖字段与合并后的生效值；正在某个时段里时带 `activeSchedule` |
 | `PUT /api/rules { group, field, value }` | 改一项 |
 | `PUT /api/rules { group, updates: [{ field, value }] }` | 一次改多项，最多 20 项；任何一项不合法则全部不保存 |
 | `POST /api/rules/keywords { group, action, words }` | 批量增删关键词；已存在或不存在的词进 `skipped`，不影响其它词 |
-| `POST /api/rules/reset-fields { group, fields }` | 指定字段恢复继承，不可逆 |
-| `POST /api/rules/reset { group }` | 整群恢复继承，包括关键词，不可逆 |
+| `POST /api/rules/reset-fields { group, fields }` | 指定字段恢复继承 |
+| `POST /api/rules/reset { group }` | 整群恢复继承，包括关键词 |
+| `GET /api/rules/history?group=` | 改动记录，从新到旧，最多 100 条；`revert` 写明现在改回去会改哪些、哪些后来又改过不会动 |
+| `POST /api/rules/revert { group, changeId }` | 改回一次改动；没有可改回的项时 400 |
+| `POST /api/rules/try { group, kind, text, day?, time?, newcomer?, offenses? }` | 试一试，`kind` 是 `message` 或 `join`；`day`（0 = 周日）和 `time`（`23:00`）一起给。只判断不处理，不保存输入 |
 | `GET /api/rules/overrides` | 哪些群单独改过哪些字段 |
 
-`group=__default__` 表示全局规则。字段名和取值写法与 `/rules set` 相同，回执的 `changes` 给出改动前后的生效值。
+`group=__default__` 表示全局规则。时段规则是字段 `schedules`，值是 JSON：`[{ start, end, days, set: { 字段: 值 } }]`，`days` 为空表示每天。字段名和取值写法与 `/rules set` 相同，回执的 `changes` 给出改动前后的生效值。
 
 ### 别名
 
