@@ -11,6 +11,8 @@ export interface Kpi {
   /** 点了去哪；数字是筛过的，就带着同样的条件过去。 */
   to: RouteLocationRaw;
   value: number | null;
+  /** 「鲜艳」配色下图标底的色调，见 `styles.css` 的 `.tone-*`；素色下都是灰底。 */
+  tone: string;
 }
 
 defineProps<{ items: Kpi[] }>();
@@ -19,7 +21,7 @@ defineProps<{ items: Kpi[] }>();
 <template>
   <dl class="panel kpis" :style="{ '--kpis': items.length }">
     <div v-for="item in items" :key="item.label">
-      <span class="mark">
+      <span class="mark" :class="item.tone">
         <AppIcon :name="item.icon" :size="23" />
       </span>
       <div class="flex flex-col-reverse">
@@ -79,6 +81,11 @@ defineProps<{ items: Kpi[] }>();
   border-radius: 16px;
   background: var(--soft);
   color: var(--muted);
+}
+
+[data-color="vivid"] .mark {
+  background: linear-gradient(160deg, var(--from), var(--to));
+  color: #fff;
 }
 
 .kpis dt {

@@ -24,21 +24,21 @@ watch(
 );
 const photo = computed(() => (failed.value ? undefined : props.entity?.avatarUrl));
 
-/** 只差色相；深浅和饱和度在 `styles.css` 的 `.avatar`，明暗两套各一份。 */
-const HUES = [212, 18, 262, 165, 38, 338, 232] as const;
+/** 色调，颜色在 `styles.css`。类名要写全：拼出来的 Tailwind 认不到，打包时会把样式删掉。 */
+const TONES = ["tone-0", "tone-1", "tone-2", "tone-3", "tone-4", "tone-5", "tone-6"];
 
 const initial = computed(() => [...(props.name?.trim() || props.entity?.nickname || "")][0]);
-const hue = computed(() => {
+const tone = computed(() => {
   let hash = 0;
   for (const char of props.id) {
     hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   }
-  return HUES[hash % HUES.length]!;
+  return TONES[hash % TONES.length];
 });
 </script>
 
 <template>
-  <span class="avatar" :style="{ '--hue': hue }" aria-hidden="true">
+  <span class="avatar" :class="tone" aria-hidden="true">
     <span v-if="initial" class="col-start-1 row-start-1">{{ initial }}</span>
     <AppIcon v-else name="person" :size="20" class="col-start-1 row-start-1" />
     <!-- 盖在首字上面：图片没加载出来之前先看到首字。不带来源页地址给头像服务。 -->

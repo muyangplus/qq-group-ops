@@ -147,24 +147,28 @@ const kpis = computed((): Kpi[] => [
     label: "待审批申请",
     to: { name: "pending" },
     value: joins.value === null ? null : queue.joins,
+    tone: "tone-0",
   },
   {
     icon: "appeal",
     label: "待复核申诉",
     to: { name: "appeals" },
     value: appeals.value === null ? null : queue.appeals,
+    tone: "tone-1",
   },
   {
     icon: "feedback",
     label: "举报意见",
     to: { name: "feedback" },
     value: queue.feedback,
+    tone: "tone-5",
   },
   {
     icon: "enrolling",
     label: "报名中的活动",
     to: { name: "activities", query: { status: "open" } },
     value: openActivities.value,
+    tone: "tone-2",
   },
   // 报表要群管理员：审核员点进去什么都看不了，不放这一格
   ...(reportScopes.value.length > 0
@@ -174,6 +178,7 @@ const kpis = computed((): Kpi[] => [
           label: "近 7 天处理",
           to: { name: "reports" },
           value: week.value?.reduce((sum, day) => sum + day.events, 0) ?? null,
+          tone: "tone-3",
         } as const,
       ]
     : []),
