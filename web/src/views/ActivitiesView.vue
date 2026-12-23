@@ -21,6 +21,8 @@ import { entityLabel } from "@/lib/entity";
 import { useScopeStore } from "@/stores/scope";
 import { GROUP_ADMIN_LEVEL, useSessionStore } from "@/stores/session";
 import ActivityRow from "@/views/activities/ActivityRow.vue";
+import CopyDialog from "@/views/activities/CopyDialog.vue";
+import ShareDialog from "@/views/activities/ShareDialog.vue";
 import { emptyRowDraft, type ActivityRowDraft } from "@/views/activities/rowDraft";
 
 /**
@@ -180,6 +182,20 @@ async function confirmCancel(): Promise<void> {
   }
 }
 
+const copyTarget = ref<AdminApiActivityItem | null>(null);
+const shareTarget = ref<AdminApiActivityItem | null>(null);
+
+async function copyActivity(title: string): Promise<void> {
+  const item = copyTarget.value;
+  if (item !== null) {
+    await runOnRow(item, async () => {
+      const result = await adminApi.copyActivity(item.code, title);
+      copyTarget.value = null;
+      return result.message;
+    });
+  }
+}
+
 /** 该行还能绑哪些群：只列自己管得动、且当前没绑过的群。 */
 function bindableGroups(item: AdminApiActivityItem): string[] {
   const bound = new Set(item.boundGroups.map((group) => group.officialId));
@@ -245,6 +261,10 @@ async function createActivity(): Promise<void> {
           改活动内容和在机器人里发 <code>/activity set &lt;短码&gt; &lt;字段&gt; &lt;值&gt;</code>
           写法一样，清空某一项写 <code>clear</code>。改完会私信已报名和候补的人；
           名额改小到已满时，还会在群里发一次「活动已满」。
+        </p>
+        <p>
+          填了「开始时间」和「开始前私信提醒」，到时会私信已报名的人；没和机器人私聊过、或关了主动消息的人收不到，
+          发完会把结果私信给发起人。
         </p>
         <p>
           「报名附加问题」最多 5 道，报名人在私信里逐题回答，答案只出现在完整名单里。
@@ -323,6 +343,8 @@ async function createActivity(): Promise<void> {
           :bindable-groups="bindableGroups(item)"
           @status="(action) => changeStatus(item, action)"
           @save-field="saveField(item)"
+          @copy="copyTarget = item"
+          @share="shareTarget = item"
           @bind="bindGroup(item)"
           @unbind="(groupId) => unbindGroup(item, groupId)"
         />
@@ -330,6 +352,15 @@ async function createActivity(): Promise<void> {
     </ul>
 
     <ListPager :page="page" :total-pages="totalPages" @goto="goto" />
+
+    <CopyDialog
+      :item="copyTarget"
+      :busy="copyTarget !== null && busyCode === copyTarget.code"
+      :error="error"
+      @close="copyTarget = null"
+      @confirm="copyActivity"
+    />
+    <ShareDialog :item="shareTarget" @close="shareTarget = null" />
 
     <ModalDialog
       :open="openTarget !== null"

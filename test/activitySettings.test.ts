@@ -36,6 +36,8 @@ describe("活动字段解析：字段表", () => {
       "capacity",
       "group",
       "closeAt",
+      "startAt",
+      "remindBefore",
       "link",
       "links",
       "questions",

@@ -115,6 +115,7 @@ export function createRuntime(
     activityExport: services.activityExport,
     scheduledAnnouncements,
     everyoneMention,
+    shareLinks: api,
     polls,
     notifications,
     exportService,

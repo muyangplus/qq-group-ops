@@ -243,6 +243,8 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `GET /api/activities/fields` | 可改字段的清单与填写提示 |
 | `POST /api/activities { group, title }` | 新建草稿并绑定所属群，不会发消息 |
 | `PUT /api/activities/:code { field, value }` | 改一个字段，写法与 `/activity set` 相同，`clear` 表示清空 |
+| `POST /api/activities/:code/copy { title? }` | 复制成新草稿，不带报名和时间；`title` 不传就沿用 |
+| `POST /api/activities/:code/share` | 向 QQ 要一条分享链接，返回 `{ code, title, status, url }`；QQ 没给时回 424 |
 | `POST /api/activities/:code/open { sendCards? }` | 开放报名。`sendCards: true` 时往所有发布群发活动卡片、私信订阅者，活动设了 `mentionAll` 时再 @全体，结果在 `delivery: { sent, failed }` 和 `message`；不传或 `false` 只改状态 |
 | `POST /api/activities/:code/close` | 结束报名 |
 | `POST /api/activities/:code/cancel { notify? }` | 取消活动。`notify: true` 时私信已报名和候补的人，私信在后台发，不等发完就返回；不传或 `false` 只改状态 |

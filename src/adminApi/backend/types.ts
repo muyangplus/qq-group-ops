@@ -2,7 +2,7 @@ import type { MigrationResult } from "../../infra/db/migrate.js";
 import type { WriteQueue } from "../../infra/db/writeQueue.js";
 import type { HealthRegistry } from "../../kernel/health.js";
 import type { TickSchedulerState } from "../../kernel/tickScheduler.js";
-import type { ActivityService } from "../../modules/activity/activity.js";
+import type { Activity, ActivityService } from "../../modules/activity/activity.js";
 import type { ActivityExportService } from "../../modules/activity/activityExport.js";
 import type { ActivityAnnouncement } from "../../modules/activity/activityLifecycleCommands.js";
 import type { ScheduledAnnouncementService } from "../../modules/announcements/scheduledAnnouncements.js";
@@ -97,6 +97,8 @@ export interface AdminApiBackendDeps {
    * 没有通知服务时返回 undefined；只读巡检进程不装配。
    */
   notifyActivityCancelled?: ((activityId: string) => number | undefined) | undefined;
+  /** 向 QQ 要一条活动分享链接；失败抛错。只读巡检进程不装配。 */
+  createActivityShareLink?: ((activity: Activity) => Promise<string>) | undefined;
   /** 登录令牌仓储（`/api/status` 的 `activeTokens`）；内存模式为 undefined。 */
   adminTokens?: AdminTokenRepository | undefined;
   /**

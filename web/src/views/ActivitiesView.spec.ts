@@ -338,4 +338,108 @@ describe("ActivitiesView", () => {
     expect(write.body).toEqual({ field: "questions", value: "组别=A组/B组；备注（选填）" });
     fetch.restore();
   });
+
+  it("复制活动：可以改标题，提交后显示回执", async () => {
+    signIn(130);
+    const fetch = stubFetch((call: StubbedCall) => {
+      if (call.path.startsWith("/api/activities/fields")) {
+        return { body: { fields: FIELDS } };
+      }
+      return call.method === "GET"
+        ? { body: { total: 1, page: 1, pageSize: 20, items: [activityItem(20)] } }
+        : { body: { activity: activityItem(20), boundGroups: [], message: "已复制成新草稿" } };
+    });
+    const wrapper = await mountView();
+    const click = async (text: string): Promise<void> => {
+      await wrapper.findAll("button").find((button) => button.text() === text)!.trigger("click");
+      await flushPromises();
+    };
+    await click("复制活动");
+    const title = wrapper.get("#activity-copy-title");
+    expect((title.element as HTMLInputElement).value).toBe("周三晚自习");
+    await title.setValue("周四晚自习");
+    await click("复制成草稿");
+    expect(fetch.calls.find((call) => call.method === "POST")).toMatchObject({
+      path: "/api/activities/ACT001/copy",
+      body: { title: "周四晚自习" },
+    });
+    expect(wrapper.text()).toContain("已复制成新草稿");
+    fetch.restore();
+  });
+
+  it("分享：显示二维码、链接和短码；没开放报名时说明；失败时写原因", async () => {
+    signIn(130);
+    let fail = false;
+    const fetch = stubFetch((call: StubbedCall) => {
+      if (call.path.startsWith("/api/activities/fields")) {
+        return { body: { fields: FIELDS } };
+      }
+      if (call.method === "GET") {
+        return { body: { total: 1, page: 1, pageSize: 20, items: [activityItem(20)] } };
+      }
+      return fail
+        ? { status: 424, body: { error: "qq_rejected", message: "QQ 没有给出分享链接" } }
+        : {
+            body: {
+              code: "ACT001",
+              title: "周三晚自习",
+              status: "draft",
+              url: "https://qun.qq.com/x",
+            },
+          };
+    });
+    const wrapper = await mountView();
+    const click = async (text: string): Promise<void> => {
+      await wrapper.findAll("button").find((button) => button.text() === text)!.trigger("click");
+      await flushPromises();
+    };
+    await click("分享和二维码");
+    expect(wrapper.get("img.qr").attributes("src")).toMatch(/^data:image\/svg\+xml,/u);
+    expect((wrapper.get(".share-url").element as HTMLInputElement).value).toBe(
+      "https://qun.qq.com/x",
+    );
+    expect(wrapper.text()).toContain("/activity #ACT001");
+    expect(wrapper.text()).toContain("没有开放报名");
+
+    await click("关闭");
+    fail = true;
+    await click("分享和二维码");
+    expect(wrapper.find("img.qr").exists()).toBe(false);
+    expect(wrapper.text()).toContain("QQ 没有给出分享链接");
+    fetch.restore();
+  });
+
+  it("开始前提醒用下拉选，没填开始时间时说明", async () => {
+    signIn(130);
+    const fields = [
+      {
+        field: "remindBefore",
+        label: "开始前私信提醒",
+        kind: "lead",
+        aliases: ["remindbefore"],
+        clearable: true,
+        hint: "",
+        notifiesParticipants: false,
+      },
+    ];
+    const fetch = stubFetch((call: StubbedCall) => {
+      if (call.path.startsWith("/api/activities/fields")) {
+        return { body: { fields } };
+      }
+      return call.method === "GET"
+        ? { body: { total: 1, page: 1, pageSize: 20, items: [activityItem(20)] } }
+        : { body: { fieldLabel: "开始前私信提醒", before: "不提醒", after: "提前 1 小时", message: "" } };
+    });
+    const wrapper = await mountView();
+    await wrapper.get("#activity-field-ACT001").setValue("remindBefore");
+    expect(wrapper.text()).toContain("还没填开始时间");
+    await wrapper.get("#activity-value-ACT001").setValue("1小时");
+    await wrapper.get("#activity-field-save-ACT001").trigger("click");
+    await flushPromises();
+    expect(fetch.calls.find((call) => call.method === "PUT")!.body).toEqual({
+      field: "remindBefore",
+      value: "1小时",
+    });
+    fetch.restore();
+  });
 });

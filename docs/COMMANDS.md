@@ -926,6 +926,8 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /activity set #A7K2Q9 link 报名入口=https://example.com/signup
 /activity set #A7K2Q9 closeAt 03-05 18:00    # 报名截止（MM-DD HH:mm；clear 取消）
 /activity set #A7K2Q9 remindAt 03-04 20:00   # 定时提醒：到点在所有绑定群广播一次（clear 取消）
+/activity set #A7K2Q9 startAt 03-08 19:00    # 活动开始时间
+/activity set #A7K2Q9 remindBefore 2小时     # 开始前私信已报名的人（默认不提醒；clear 取消）
 /activity set #A7K2Q9 waitlistPromotion auto # 递补方式（默认 manual = 管理员手动释放名额）
 /activity set #A7K2Q9 notifyCreator on       # 有人报名时私信通知发起人
 /activity set #A7K2Q9 mentionAll on          # 开放报名时 @全体成员（要先打开总开关）
@@ -934,6 +936,8 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 /activity set #A7K2Q9 denyColleges 化学       # 学院黑名单
 /activity set #A7K2Q9 questions 组别=A组/B组；尺码=S/M/L；备注（选填）  # 报名附加问题
 /activity open #A7K2Q9                       # 开放报名并把卡片发到**所有绑定群**
+/activity copy #A7K2Q9 [新标题]               # 复制成新草稿（不带报名和时间，需群管理员）
+/activity share #A7K2Q9                      # 分享链接：对方加机器人为好友后收到活动卡
 /activity close #A7K2Q9                      # 关闭报名
 /activity cancel #A7K2Q9                     # 取消活动（私信通知已报名 + 候补）
 /activity bind #A7K2Q9 654321                # 绑定发布 / 广播目标群（可多个）
@@ -960,6 +964,8 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 | `allowColleges` / `denyColleges` | 学院白名单 / 黑名单（逗号、顿号或空格分隔） |
 | `allowYears` / `denyYears` | 年级白名单 / 黑名单（22、23…；`2022` 也接受） |
 | `questions <题目>` | 报名附加问题，最多 5 道，用分号分开；带 `=选项/选项` 是选择题，否则是填空题；末尾写 `（选填）` 表示可跳过；`clear` 不再问 |
+| `startAt <MM-DD HH:mm>` | 活动开始时间，不能填已经过去的时间；`clear` 不写 |
+| `remindBefore <30分钟\|2小时\|1天>` | 开始前多久私信已报名的人，5 分钟到 7 天；`clear` 不提醒（**默认**） |
 | `remindAt <MM-DD HH:mm>` | 定时提醒：到点在所有绑定群各广播一次；`clear` 取消 |
 
 ### 四张卡片
@@ -992,7 +998,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
   需要自由文本的（自定义名额 / 截止）是指令按钮，点击预填指令；
 - **管理卡**（点「管理」）：报名 X/Y、候补 N、**待释放名额 M**、学院分布（前 3）、年级分布、截止、
   递补方式；按钮：报名名单、释放名额（**只在有冻结名额时出现**）、重发卡片、开关报名、取消活动、
-  统计图片；
+  统计图片、复制、分享、开始时间、提前提醒；
 - **名单卡**：每页 5 人，默认只列 `序号 姓名（班级）备注`（**不显示学号 / 学院**），
   点「完整信息」才显示；候补区单独列出（最多 10 个 + 「还有 N 人」）；只有管理者可用。
 
@@ -1010,6 +1016,11 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 - **定时提醒**：管理员用 `/activity set <短码> remindAt MM-DD HH:mm` 设置提醒时间（`clear` 取消），
   到点后在**所有绑定群**各广播一次提醒卡（去重键 `(活动, group:<群ID>, remind)`，同一次提醒重启不重发，之后可以再设新的提醒）；
   精度等于统一扫描周期（`scanIntervalMs`，默认 1 分钟）；活动已取消 / 已关闭 / 已过截止时只清提醒、不广播。
+- **开始前提醒**（ADR-0098）：填了 `startAt` 和 `remindBefore` 才有，到时私信**已报名**的人（候补不发），发完把成功和失败人数私信给发起人。
+  结束报名后照发，已取消的不发；改了开始时间按新时间再提醒一次；不受每人每日上限限制。
+  没和机器人私聊过、或关了主动消息的人收不到，不会重试；
+- **分享链接**（ADR-0106）：对方加机器人为好友后收到活动卡，不在群里的人也能报名；已经是好友的人可能收不到，
+  让他们私信发 `/activity #短码`。二维码在管理后台「活动」页下载；
 - **满员广播**：**每次报名后恰好满员**时，以及**管理员把名额调小到「已满」**（名额 ≤ 已报名数 + 冻结名额）时，
   往**所有绑定群**各发一张「活动已满 X/X」卡
   （正文含「后续报名将自动进入候补队列（当前候补 N 人）」与截止时间），**每个群只发一次**
