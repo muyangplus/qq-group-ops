@@ -6,6 +6,7 @@ import { WebhookEventGateway } from "../../infra/qq/webhookEventGateway.js";
 import { isRateLimitedError } from "../../infra/qq/qqOfficial.js";
 import type { Settings } from "../../kernel/config.js";
 import { instrumentEventGateway } from "../../infra/qq/instrumentation.js";
+import { runInBackground } from "../../kernel/backgroundTasks.js";
 import { getLogger } from "../../kernel/logger.js";
 import { retryWithBackoff } from "../../kernel/retry.js";
 import { attachGateway } from "../gatewayRunner.js";
@@ -17,6 +18,16 @@ import { handleOfficialEvent } from "./officialEvents.js";
 const RATE_LIMIT_STARTUP_COOLDOWN_MS = 60_000;
 
 const log = getLogger("main");
+
+/** 进退群、好友、权限变化等事件：失败只记日志，停机时等它做完。 */
+function handleInBackground(
+  runtime: Runtime,
+  info: { eventType: string; payload: unknown },
+): void {
+  runInBackground(`official-event:${info.eventType}`, () =>
+    handleOfficialEvent(runtime, info),
+  );
+}
 
 /** 按 `EVENT_MODE` 建事件通道（WebSocket 网关或 Webhook，二选一）。 */
 export function createEventGateway(
@@ -30,9 +41,7 @@ export function createEventGateway(
           api: runtime.api,
           createSocket: (url) => new NativeWebSocketFactory(url).create(),
           mapper: new QQOfficialEventMapper({
-            onUnhandledEvent: (info) => {
-              void handleOfficialEvent(runtime, info);
-            },
+            onUnhandledEvent: (info) => handleInBackground(runtime, info),
           }),
           onHello: (heartbeatIntervalMs) => {
             log.debug("gateway hello", { heartbeatIntervalMs });
@@ -119,9 +128,7 @@ function buildWebhookGateway(
     host: settings.webhookHost,
     path: settings.webhookPath,
     mapper: new QQOfficialEventMapper({
-      onUnhandledEvent: (info) => {
-        void handleOfficialEvent(runtime, info);
-      },
+      onUnhandledEvent: (info) => handleInBackground(runtime, info),
     }),
   });
 }

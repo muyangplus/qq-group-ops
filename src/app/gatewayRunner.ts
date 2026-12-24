@@ -4,6 +4,7 @@ import { PlatformLevel } from "../kernel/enums.js";
 import { getLogger } from "../kernel/logger.js";
 import type { Runtime } from "./runtimeTypes.js";
 import type { QQEvent } from "../kernel/events.js";
+import { RecentIds } from "../kernel/recentIds.js";
 import { withGroupMention } from "../bot/groupMention.js";
 import type { RichMessage } from "../bot/richMessages.js";
 
@@ -24,15 +25,55 @@ function isSuperAdminEvent(runtime: Runtime, event: QQEvent): boolean {
   );
 }
 
+/** 记住最近多少条事件：平台重复推送隔得不久，够用了。 */
+const RECENT_EVENTS = 2_000;
+
+/**
+ * 平台把同一件事又推了一遍：再处理一次会重复回复、重复处罚。
+ *
+ * 入群申请不在这里挡：重推时要补发上次没发出去的通知（见 `joinRequestIntake.ts`）。
+ */
+function isRepeated(seen: RecentIds, event: QQEvent): boolean {
+  switch (event.type) {
+    case "interaction":
+      return remember(seen, `interaction:${event.interactionId}`);
+    case "private_message":
+      return remember(seen, `private:${event.messageId}`);
+    case "group_message": {
+      const id = `group:${event.groupId}:${event.messageId}`;
+      // 开了「接收所有消息」的群，同一条可能先当普通消息推来、再当 @ 机器人推来：后者不能丢
+      if (event.mentioned === true) {
+        seen.add(id);
+        return remember(seen, `${id}:mentioned`);
+      }
+      return remember(seen, id);
+    }
+    default:
+      return false;
+  }
+}
+
+/** 记下来；之前就有返回 `true`。 */
+function remember(seen: RecentIds, id: string): boolean {
+  const known = seen.has(id);
+  seen.add(id);
+  return known;
+}
+
 export async function attachGateway(
   runtime: Runtime,
   gateway: EventGateway,
 ): Promise<void> {
+  const seen = new RecentIds(RECENT_EVENTS);
   await gateway.start(async (event) => {
     // 停机静默（ADR-0070）：非超管的事件**完全不处理** —— 不回复、不审核、不推送。
     // 用户口径（2026-10-12）：静默期间「所有群聊 / 私信功能静默」，只有超管仍可用。
     if (runtime.stop.silenced() && !isSuperAdminEvent(runtime, event)) {
       log.debug("event dropped during silence", { type: event.type });
+      return;
+    }
+    if (isRepeated(seen, event)) {
+      log.info("repeated event ignored", { type: event.type });
       return;
     }
     const result = await runtime.router.handle(event);
