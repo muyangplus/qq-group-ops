@@ -99,4 +99,24 @@ describe("ActivityReminderService", () => {
     expect(await reminder.runOnce()).toEqual({ fired: 1, skipped: 0 });
     expect(calls).toHaveLength(0);
   });
+
+  it("广播途中改了提醒时间：新的时间留着", async () => {
+    const { activity, activityId } = makeActivity();
+    const next = new Date("2026-09-25T12:00:00");
+    const reminder = new ActivityReminderService({
+      activity,
+      notifications: {
+        notifyGroupsCard: async () => {
+          activity.updateActivity(activityId, { remindAt: next });
+          return { available: true, sent: 1, skipped: 0, failed: 0, recipients: 1, groups: [] };
+        },
+      } as unknown as ActivityNotificationService,
+      now: () => new Date("2026-09-25T10:00:00"),
+    });
+    activity.updateActivity(activityId, { remindAt: new Date("2026-09-25T09:59:00") });
+
+    await reminder.runOnce();
+
+    expect(activity.getActivity(activityId).remindAt).toEqual(next);
+  });
 });

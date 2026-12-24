@@ -178,7 +178,8 @@ export class ActivityRegistrationDesk {
     const cancelled = this.cancel(registrationId, userId);
     const { activityId } = cancelled;
     const activity = this.store.get(activityId);
-    if (activity.waitlistPromotion === "auto") {
+    // 不限名额的活动没有「空位」可冻结，否则以后设了上限会平白少几个名额
+    if (activity.waitlistPromotion === "auto" || activity.capacity === undefined) {
       return { cancelled, heldSlots: 0, ...this.promoteNext(activityId) };
     }
     return {
