@@ -387,6 +387,7 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应该只有一行
 | 任务 | 多久做一次 |
 |---|---|
 | 活动提醒、定时发言、投票截止、申诉转派、申请过期和超时提醒 | 每次检查 |
+| 数据写不进数据库时私信「启动报告」的订阅者（ADR-0112） | 每次检查，最多 6 小时发一次 |
 | 检查新版本 | 每 60 秒，`deployCheckIntervalMs` |
 | 和 QQ 核对入群申请 | 每 10 分钟，`joinSyncIntervalMs` |
 | 备份 SQLite | 每 24 小时，`dbBackupIntervalHours` |
