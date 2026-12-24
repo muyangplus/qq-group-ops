@@ -2,11 +2,12 @@
 
 [中文](SECURITY.md) | English
 
-Read this when you find a security vulnerability. Routine audits and dependency upgrades are covered in [Security and dependency audits](docs/SECURITY.md) (Chinese).
+Read this when you find a security vulnerability. For ordinary problems see [Reporting a bug](docs/en/BUG-REPORT.md). Routine audits and dependency upgrades are covered in [Security and dependency audits](docs/SECURITY.md) (Chinese).
 
 ## How to report
 
-**Do not report security vulnerabilities in a public issue.** Contact the maintainer by the email or private message listed on their GitHub profile, and include:
+**Do not report security vulnerabilities in a public issue.** On the repository's "Security" page, choose "Report a vulnerability" to send a private report that only the maintainer can see.
+If that does not work, use the contact details on the maintainer's GitHub profile. Include:
 
 - what the problem is
 - how to reproduce it

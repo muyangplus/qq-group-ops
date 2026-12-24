@@ -7,6 +7,8 @@ Code structure and how to add commands and modules are described in the [develop
 
 ## Contents
 
+- [Ways to contribute](#ways-to-contribute)
+- [Your first code contribution](#your-first-code-contribution)
 - [Set up](#set-up)
 - [Checks before you submit](#checks-before-you-submit)
 - [Code conventions](#code-conventions)
@@ -16,6 +18,32 @@ Code structure and how to add commands and modules are described in the [develop
 - [Pull requests](#pull-requests)
 - [Security](#security)
 - [License](#license)
+
+## Ways to contribute
+
+You can help without writing code:
+
+| What you want to do | How |
+|---|---|
+| Report a problem | Open an issue as described in [Reporting a bug](docs/en/BUG-REPORT.md) |
+| Suggest a feature | Open an issue, choose 「功能建议」 (feature request) and describe the situation where you need it |
+| Improve the docs, fix a typo or translate | Open a pull request directly; see [Documentation conventions](#documentation-conventions) |
+| Verify features in a real group | Follow the [acceptance checklist](docs/ACCEPTANCE.md) (Chinese) and post the results in an issue |
+| Fix a bug or build a feature | See [Your first code contribution](#your-first-code-contribution) |
+
+Small fixes can go straight to a pull request. For larger changes, such as new features, database changes or changes to existing behavior, open an issue and agree on the approach first so your work is not wasted.
+The project uses only the official QQ open platform API. Features that depend on personal-account protocol clients will not be merged; see [What we will not do](README.en.md#what-we-will-not-do).
+
+## Your first code contribution
+
+1. Fork this repository on GitHub and clone your fork.
+2. Install the dependencies as described in [Set up](#set-up), then run `pnpm test` to confirm it passes before your change.
+3. Create a branch from the latest `main`: `git switch -c fix/<name>`.
+4. Change the code and add tests. For a bug, first write a test that reproduces it.
+5. Run the [checks before you submit](#checks-before-you-submit) and commit in the format described in [Branches and commits](#branches-and-commits).
+6. Push to your fork, open a pull request against `main` in this repository and fill in the template.
+
+You can develop without a QQ bot account: the tests do not connect to QQ, and most changes can be verified with tests alone.
 
 ## Set up
 
@@ -100,7 +128,10 @@ A commit message says what changed and why. It does not say "this commit does no
 
 ## Pull requests
 
+- Do one thing per pull request. Leave unrelated code alone.
 - Describe the background, the approach and how you verified it. Link the issue if there is one.
+- Attach screenshots if you changed the interface or a card.
+- You can open a draft before you finish. After a review, keep committing to the same branch instead of opening a new pull request.
 - Type checks, tests and the build must pass.
 - Do not submit secrets, real group numbers, personal data or chat messages.
 

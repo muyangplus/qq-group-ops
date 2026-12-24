@@ -107,7 +107,7 @@ Docker 部署、Webhook 模式、反向代理、管理后台、备份与升级�
 
 **开发**
 
-- [贡献指南](CONTRIBUTING.md)、[文档规范](docs/STYLE.md)、[开发指南](docs/DEVELOPMENT.md)、[架构设计](docs/ARCHITECTURE.md)
+- [贡献指南](CONTRIBUTING.md)、[Bug 提交说明](docs/BUG-REPORT.md)、[文档规范](docs/STYLE.md)、[开发指南](docs/DEVELOPMENT.md)、[架构设计](docs/ARCHITECTURE.md)
 - [管理 API](docs/ADMIN-API.md)、[卡片标准](docs/CARD-STANDARD.md)、[关键决策记录](docs/DECISIONS.md)
 
 **项目与合规**

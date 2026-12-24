@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 报告安全漏洞 (Security)
+    url: https://github.com/muyangplus/qq-group-ops/security/advisories/new
+    about: 安全漏洞请在这里私下报告，不要开公开 Issue
+  - name: 排障速查 (Troubleshooting)
+    url: https://github.com/muyangplus/qq-group-ops/blob/main/docs/OPERATIONS.md#排障速查
+    about: 机器人不理人、收不到通知、后台打不开时先看这里

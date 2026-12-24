@@ -2,11 +2,12 @@
 
 中文 | [English](SECURITY.en.md)
 
-发现安全漏洞时看这里。日常的漏洞审计和依赖升级见[安全与依赖审计](docs/SECURITY.md)。
+发现安全漏洞时看这里。普通问题见 [Bug 提交说明](docs/BUG-REPORT.md)，日常的漏洞审计和依赖升级见[安全与依赖审计](docs/SECURITY.md)。
 
 ## 怎么报告
 
-**不要用公开 Issue 报告安全漏洞。** 请通过项目维护者 GitHub 主页上的邮箱或私信联系，并写明：
+**不要用公开 Issue 报告安全漏洞。** 请在仓库的「Security」页点「Report a vulnerability」私下提交，只有维护者能看到。
+用不了时，通过维护者 GitHub 主页上的联系方式联系。请写明：
 
 - 问题是什么
 - 怎么复现

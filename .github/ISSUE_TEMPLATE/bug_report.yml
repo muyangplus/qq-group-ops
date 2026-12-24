@@ -1,0 +1,102 @@
+name: Bug 报告
+description: 程序的行为和文档不一样，或者报错、崩溃 (Bug report; English is fine)
+title: "[Bug] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请看 [Bug 提交说明](https://github.com/muyangplus/qq-group-ops/blob/main/docs/BUG-REPORT.md)（[English](https://github.com/muyangplus/qq-group-ops/blob/main/docs/en/BUG-REPORT.md)）。
+        Issue 是公开的，不要贴密钥、真实的 QQ号和群号、聊天原文。
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 看过排障速查，也搜过已有的 Issue
+          required: true
+        - label: 已经去掉密钥、QQ号、群号和聊天原文
+          required: true
+        - label: 这不是安全漏洞
+          required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际发生了什么
+      description: 写看到的现象，附上报错原文。可以拖入截图。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 本来应该怎样
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      description: 包括发的指令、点的按钮，在群里还是私信。不能稳定复现时写明试过什么。
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: 出现频率
+      options:
+        - 每次都有
+        - 偶尔出现
+        - 只出现过一次
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 私信机器人发 `/status`，或看后台「运行状态」页。用源码运行的再写上提交号。
+      placeholder: "1.2.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: 部署方式
+      options:
+        - systemd
+        - Docker Compose
+        - 直接运行 node dist/main.js
+        - 本地开发 pnpm dev
+        - 其他或不清楚
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: 数据库
+      options:
+        - SQLite（默认）
+        - PostgreSQL
+        - memory
+        - 不清楚
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 操作系统和 Node.js 版本
+      description: 管理后台的问题请再写上浏览器和版本。
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志
+      description: 只贴出问题前后的几十行，先替换掉号码和密钥。这里会自动按代码块显示。
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
+      description: 例如 QQ 返回的 err_code、操作的人是什么角色、有没有开启「接收所有消息」、是不是刚升级或改过配置。
