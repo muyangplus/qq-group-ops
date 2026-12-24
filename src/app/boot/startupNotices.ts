@@ -3,6 +3,7 @@ import { getLogger } from "../../kernel/logger.js";
 import { formatDisplayTime } from "../../kernel/timeFormat.js";
 import type { Runtime } from "../runtimeTypes.js";
 import { renderCard } from "../../bot/cardTemplate.js";
+import { viewButton } from "../../bot/commandKit.js";
 import { startupReportText } from "../../modules/ops/healthCommands.js";
 import type { MigrationResult } from "../../infra/db/migrate.js";
 import {
@@ -40,6 +41,27 @@ export async function announceRestartIfAny(runtime: Runtime): Promise<void> {
     return;
   }
   await deliverCard(runtime, recipients, card, "restart notice not delivered");
+}
+
+/** 停机后被守护进程拉起：告诉停机的人现在是静默，怎么恢复（ADR-0111）。 */
+export async function announceKeptSilent(
+  runtime: Runtime,
+  userId: string,
+): Promise<void> {
+  await deliverCard(
+    runtime,
+    [userId],
+    renderCard({
+      title: "已停下，保持静默",
+      lines: [
+        "服务器会自动拉起机器人，所以进程又起来了，但它不会说话，也不处理别人的消息。",
+        "",
+        "要恢复请发 /start。",
+      ],
+      rows: [[viewButton("resume", "立即恢复", "stop", "resume")]],
+    }),
+    "kept-silent notice not delivered",
+  );
 }
 
 /**

@@ -39,6 +39,8 @@ export const DEFAULT_MENTION_EVERYONE_ENABLED = false;
 export const DEFAULT_DB_BACKUP_INTERVAL_HOURS = 24;
 /** SQLite 定时备份：默认留最近 7 份。 */
 export const DEFAULT_DB_BACKUP_KEEP = 7;
+/** 加好友、进群后的使用引导：会主动发私信，默认关。 */
+export const DEFAULT_NEWCOMER_GUIDE_ENABLED = false;
 /** 每日 / 每周小结：默认早上 9 点发。 */
 export const DEFAULT_DIGEST_HOUR = 9;
 /** 管理后台三项（也在热改项里，见 `src/adminApi/config.ts`）。 */
@@ -155,6 +157,8 @@ export interface Settings {
   dbBackupIntervalHours: number;
   /** 定时备份保留最近几份（默认 7，至少 1）。 */
   dbBackupKeep: number;
+  /** 有人加好友、把机器人拉进群时，私信对方使用引导（默认关，ADR-0110）。 */
+  newcomerGuideEnabled: boolean;
   /** 每日 / 每周小结几点发（0–23，按展示时区，默认 9）。 */
   digestHour: number;
   /**
@@ -350,6 +354,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     mentionEveryoneEnabled: DEFAULT_MENTION_EVERYONE_ENABLED,
     dbBackupIntervalHours: DEFAULT_DB_BACKUP_INTERVAL_HOURS,
     dbBackupKeep: DEFAULT_DB_BACKUP_KEEP,
+    newcomerGuideEnabled: DEFAULT_NEWCOMER_GUIDE_ENABLED,
     digestHour: DEFAULT_DIGEST_HOUR,
     activityStatsFontUrl: DEFAULT_ACTIVITY_STATS_FONT_URL,
     adminApiSessionTtlMinutes: DEFAULT_ADMIN_API_SESSION_TTL_MINUTES,

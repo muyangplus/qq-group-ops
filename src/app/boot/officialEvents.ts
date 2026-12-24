@@ -12,10 +12,16 @@ import {
   receivesAllMessages,
 } from "../../modules/notifications/botAccessChange.js";
 import {
+  isFriendAddEvent,
   sendSharedActivity,
   sharedActivityCode,
 } from "../../modules/activity/activityShare.js";
+import {
+  botJoinedGroupCard,
+  newFriendCard,
+} from "../../modules/guide/newcomerGuide.js";
 import { sendWelcome } from "../../modules/guide/welcome.js";
+import { deliverCard } from "./deliverCard.js";
 
 const log = getLogger("main");
 
@@ -46,8 +52,9 @@ function firstString(
  * 1. `GROUP_MEMBER_ADD` / `GROUP_MEMBER_REMOVE` → 记进出；离群只记录，不发私信；
  * 2. `GROUP_MEMBER_ADD` → 尝试**群内迎新**（`/rules set welcome on`，默认关）；
  * 3. 从活动分享链接加的好友 → 私信活动卡，不再通知超管（扫码的人多时会刷屏）；
- * 4. 机器人的权限变化 → 说清「现在做不了什么、怎么恢复」的私信卡；
- * 5. 其余按原有口径给全部全局超管出一张告警卡（每类型一次，由 mapper 去重）。
+ * 4. 加好友、机器人进群 → 私信对方使用引导（热配置 `newcomerGuideEnabled`，默认关）；
+ * 5. 机器人的权限变化 → 说清「现在做不了什么、怎么恢复」的私信卡；
+ * 6. 其余按原有口径给全部全局超管出一张告警卡（每类型一次，由 mapper 去重）。
  */
 export async function handleOfficialEvent(
   runtime: Runtime,
@@ -63,6 +70,7 @@ export async function handleOfficialEvent(
   if (await sendActivityToNewFriend(runtime, info)) {
     return;
   }
+  await sendNewcomerGuide(runtime, info);
   if (await notifyBotAccessChange(runtime, info)) {
     return;
   }
@@ -80,6 +88,37 @@ async function sendActivityToNewFriend(
   return code !== undefined && userId !== undefined && !runtime.stop.silenced()
     ? sendSharedActivity(runtime.commandService.context, code, userId)
     : false;
+}
+
+/** 发完照样走后面的通用通知：超管仍会知道谁加了好友、机器人进了哪个群。 */
+async function sendNewcomerGuide(
+  runtime: Runtime,
+  { eventType, payload }: { eventType: string; payload: unknown },
+): Promise<void> {
+  if (
+    !runtime.platform.get("newcomerGuideEnabled") ||
+    runtime.stop.silenced() ||
+    !isRecordLike(payload)
+  ) {
+    return;
+  }
+  if (isFriendAddEvent(eventType)) {
+    const userId = firstString(payload, "openid", "user_openid");
+    if (userId !== undefined) {
+      await deliverCard(runtime, [userId], newFriendCard(), "newcomer guide not delivered");
+    }
+    return;
+  }
+  const groupId = firstString(payload, "group_openid");
+  const inviter = firstString(payload, "op_member_openid");
+  if (eventType === "GROUP_ADD_ROBOT" && groupId !== undefined && inviter !== undefined) {
+    await deliverCard(
+      runtime,
+      [inviter],
+      botJoinedGroupCard(runtime.display.group(groupId)),
+      "newcomer guide not delivered",
+    );
+  }
 }
 
 /** 记一次进群或离群；不是这两类事件、或缺群和成员 ID 时返回 `false`。 */

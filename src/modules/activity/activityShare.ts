@@ -29,6 +29,10 @@ const TAG_PATTERN = /^activity-([0-9A-Za-z]{4,16})$/u;
 /** 「加好友」事件：官方文档写 `FRIEND_ADD`，真机见过 `C2C_FRIEND_ADD`。 */
 const FRIEND_ADD_EVENTS = new Set(["FRIEND_ADD", "C2C_FRIEND_ADD"]);
 
+export function isFriendAddEvent(eventType: string): boolean {
+  return FRIEND_ADD_EVENTS.has(eventType);
+}
+
 /** 向 QQ 要一条带活动短码的加好友链接；失败抛错。 */
 export function createActivityShareLink(
   links: NonNullable<ActivityContext["shareLinks"]>,
@@ -39,7 +43,7 @@ export function createActivityShareLink(
 
 /** 从加好友事件里取活动短码；不是从活动链接来的返回 `undefined`。 */
 export function sharedActivityCode(eventType: string, payload: unknown): string | undefined {
-  if (!FRIEND_ADD_EVENTS.has(eventType) || typeof payload !== "object" || payload === null) {
+  if (!isFriendAddEvent(eventType) || typeof payload !== "object" || payload === null) {
     return undefined;
   }
   const { scene_param: param } = payload as Record<string, unknown>;

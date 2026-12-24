@@ -6,6 +6,7 @@ import { createPeriodicTasks } from "./app/boot/periodicTasks.js";
 import { createRestartFlow, type RestartFlow } from "./app/boot/restartFlow.js";
 import { finishStartupCheck } from "./app/boot/selfCheck.js";
 import {
+  announceKeptSilent,
   announceRestartIfAny,
   announceStartupReport,
   announceRollbackIfAny,
@@ -144,13 +145,14 @@ async function main(): Promise<void> {
   runtime.seedSuperAdminNotifications();
   await runtime.flush();
   // 停机 / 静默（ADR-0070）：留痕清理 + 启动时的可见性。
-  // ① 上次是被 `/stop` 停的 → 清掉留痕并记一条（审计里已有 who/when）；
+  // ① 上次是被 `/stop` 停的 → 记一条；刚停就被守护进程拉起的保持静默（ADR-0111）；
   // ② 现在仍在静默期 / 永久静默 → 明确记一条「只有超管会被服务」，免得以为机器人坏了。
-  const stoppedBefore = runtime.stop.clearStoppedMarker();
+  const stoppedBefore = runtime.stop.settleStoppedMarker();
   if (stoppedBefore) {
     log.warn("previous run was stopped by /stop", {
-      by: stoppedBefore.setBy,
-      at: stoppedBefore.setAt,
+      by: stoppedBefore.state.setBy,
+      at: stoppedBefore.state.setAt,
+      keptSilent: stoppedBefore.keptSilent,
     });
   }
   if (runtime.stop.silenced()) {
@@ -173,6 +175,9 @@ async function main(): Promise<void> {
     await announceRollbackIfAny(runtime);
     // 上次 `/restart` 留下的回执：给发起人私信一条「已重启」（说明进程管理器真的拉回来了）
     await announceRestartIfAny(runtime);
+    if (stoppedBefore?.keptSilent) {
+      await announceKeptSilent(runtime, stoppedBefore.state.setBy);
+    }
   });
 
   /**

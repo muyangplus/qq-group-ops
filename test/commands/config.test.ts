@@ -75,7 +75,7 @@ describe("CommandService · /config", () => {
   it("面板列出各项的当前值与来源，并按键盘上限分页", async () => {
     const first = await service.handle(undefined, "root", "/config");
     expect(first.ok).toBe(true);
-    expect(first.rich.markdown).toContain("平台配置（1/3）");
+    expect(first.rich.markdown).toContain("平台配置（1/4）");
     expect(first.rich.markdown).toContain("扫描周期");
     // 这些项的默认值都在代码里（`.env` 只在启动时导入一次，ADR-0066）
     expect(first.rich.markdown).toContain("内置默认");
@@ -84,12 +84,12 @@ describe("CommandService · /config", () => {
     expect(JSON.stringify(first.rich.keyboard)).toContain("/config set scanIntervalMs ");
 
     const second = await configPanelCard(service.context, "root", 2);
-    expect(second.rich.markdown).toContain("平台配置（2/3）");
+    expect(second.rich.markdown).toContain("平台配置（2/4）");
     expect(second.rich.markdown).toContain("@全体成员总开关**（`mentionEveryoneEnabled`）：关");
 
     // 第三页是 0.29.0 新增的管理后台三项（会话 / 令牌 / 限流）
     const third = await configPanelCard(service.context, "root", 3);
-    expect(third.rich.markdown).toContain("平台配置（3/3）");
+    expect(third.rich.markdown).toContain("平台配置（3/4）");
     expect(third.rich.markdown).toContain("展示时区");
     // `TZ` 是唯一「默认值真的来自 `.env`」的项：它的来源文案要区分开
     expect(third.rich.markdown).toContain("`.env` 默认");
