@@ -47,17 +47,30 @@ export function formatLogTime(date: Date): string {
   return `${dateParts(date).replace(" ", "T")}.${millis}${offsetSuffix(date)}`;
 }
 
+/** 建一个格式化器要几十微秒，而每行日志都要用，所以留着，换了时区才重建。 */
+let cachedFormatter: { timeZone: string; format: Intl.DateTimeFormat } | undefined;
+
+function partsFormatter(): Intl.DateTimeFormat {
+  if (cachedFormatter?.timeZone !== displayTimeZone) {
+    cachedFormatter = {
+      timeZone: displayTimeZone,
+      format: new Intl.DateTimeFormat("en-CA", {
+        timeZone: displayTimeZone,
+        hourCycle: "h23",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      }),
+    };
+  }
+  return cachedFormatter.format;
+}
+
 function dateParts(date: Date): string {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: displayTimeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).formatToParts(date);
+  const parts = partsFormatter().formatToParts(date);
   const get = (type: string): string =>
     parts.find((part) => part.type === type)?.value ?? "";
   return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}:${get("second")}`;

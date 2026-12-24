@@ -17,7 +17,7 @@ export interface AuditLog {
  * 异步写穿透到数据库；未注入仓储时退化为纯内存实现，便于单元测试。
  */
 export class AuditLogStore implements AuditLog {
-  private readonly records: AuditRecord[] = [];
+  private records: AuditRecord[] = [];
   private readonly repository: AuditRepository | undefined;
   private readonly queue: WriteQueue | undefined;
 
@@ -34,9 +34,7 @@ export class AuditLogStore implements AuditLog {
     if (!this.repository) {
       return;
     }
-    const records = await this.repository.findAll();
-    this.records.length = 0;
-    this.records.push(...records);
+    this.records = await this.repository.findAll();
   }
 
   public async flush(): Promise<void> {
@@ -66,8 +64,7 @@ export class AuditLogStore implements AuditLog {
     if (removed === 0) {
       return 0;
     }
-    this.records.length = 0;
-    this.records.push(...kept);
+    this.records = kept;
     const repository = this.repository;
     if (repository) {
       this.queue?.enqueue("audit.prune", () => repository.deleteOlderThan(cutoff));

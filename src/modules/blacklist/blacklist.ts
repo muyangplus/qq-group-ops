@@ -321,14 +321,6 @@ export class BlacklistService {
     return lifted;
   }
 
-  public async pruneOlderThan(cutoff: Date): Promise<number> {
-    const stale = this.all().filter((entry) => entry.createdAt < cutoff);
-    for (const entry of stale) {
-      this.entries.delete(keyOf(entry));
-    }
-    return stale.length;
-  }
-
   private persistSave(entry: BlacklistEntry): void {
     if (this.repository) {
       this.queue?.enqueue("blacklist.save", () => this.repository!.save(entry));
