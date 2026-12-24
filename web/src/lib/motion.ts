@@ -1,25 +1,6 @@
-import { nextTick } from "vue";
-
 /** 能不能放动画：系统设了「减少动态效果」、或浏览器太旧问不出来时，一律直接切换。 */
 export function motionAllowed(): boolean {
   return window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches ?? false;
-}
-
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => Promise<void>) => { finished: Promise<void> };
-};
-
-/** 整页换样子（外观、明暗）时淡入淡出；浏览器不支持就直接换。 */
-export function crossfade(update: () => void): void {
-  const page = document as ViewTransitionDocument;
-  if (!page.startViewTransition || !motionAllowed()) {
-    update();
-    return;
-  }
-  page.startViewTransition(async () => {
-    update();
-    await nextTick();
-  });
 }
 
 /** 列表里有东西离开时，把它钉在原地淡出，后面的才能同时补上来。给 `TransitionGroup` 的 `before-leave` 用。 */
