@@ -12,6 +12,7 @@ services:
 
   # 可选：使用 PostgreSQL 时启动。需要 .env 里 DATABASE_URL 指向 db 服务：
   #   DATABASE_URL=postgres://qqbot:change-me@db:5432/qq_group_ops
+  # 还要填 POSTGRES_PASSWORD，留空时 postgres 镜像会拒绝启动。
   # 启动命令：pnpm db:up（即 docker compose --profile postgres up -d db）
   db:
     profiles: ["postgres"]
@@ -19,7 +20,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-qq_group_ops}
       POSTGRES_USER: ${POSTGRES_USER:-qqbot}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:

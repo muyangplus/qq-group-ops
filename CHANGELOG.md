@@ -7,7 +7,10 @@
 
 ## [Unreleased]
 
-（暂无未发布改动）
+### 修复
+
+- **不用 PostgreSQL 时 Docker Compose 也要求填数据库密码**：没填 `POSTGRES_PASSWORD` 会直接报错，机器人启动不了。
+  现在只有启用 PostgreSQL 时才需要。
 
 ## [1.6.0] - 2026-12-24
 

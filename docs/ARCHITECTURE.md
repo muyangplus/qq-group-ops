@@ -6,6 +6,7 @@
 ## 目录
 
 - [设计原则](#设计原则)
+- [技术栈](#技术栈)
 - [分层](#分层)
 - [功能模块](#功能模块)
 - [一条消息怎么走](#一条消息怎么走)
@@ -20,6 +21,17 @@
 4. **显式依赖**：模块在自己的 `context.ts` 里列出需要什么，由 `app/` 注入，没有全局上下文。
 5. **业务逻辑可测试**：不连 QQ 平台、不连数据库也能单元测试。
 6. **数据最小化**：默认不保存消息原文；审计日志使用内部 ID。
+
+## 技术栈
+
+| 组件 | 选型 |
+|---|---|
+| 运行时 | Node.js 24 以上（内置 `node:sqlite`）、TypeScript、pnpm |
+| 服务端 | Fastify；原生 `fetch` 与 WebSocket 接官方接口 |
+| 数据库 | SQLite（默认）或 PostgreSQL 16（可选） |
+| 管理后台网页 | Vite、Vue 3、TypeScript、Tailwind CSS 3，在 `web/`，独立依赖 |
+| 测试 | Vitest |
+| 部署 | GitHub Actions 打包发布，或 Docker Compose |
 
 ## 分层
 

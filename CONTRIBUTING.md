@@ -49,16 +49,7 @@
 
 需要 Git、pnpm 和 Node.js 24 以上，程序用到了内置的 `node:sqlite`。Docker 只在要试 PostgreSQL 时需要。
 
-```bash
-corepack enable
-pnpm install
-```
-
-默认 npm 源连不上时：
-
-```bash
-pnpm install --registry=https://registry.npmmirror.com
-```
+下载代码、安装 pnpm 和依赖的命令见[安装](README.md#安装)。只跑测试不用填 `.env`。
 
 ## 提交前检查
 

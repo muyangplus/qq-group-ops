@@ -2,12 +2,12 @@
 
 [中文](../OPERATIONS.md) | English
 
-How to install, start, upgrade and back up the bot, and what to check when something goes wrong.
+How to run the bot long term, upgrade it and back it up once it is installed, and what to check when something goes wrong. For a first install, see [Installation](../../README.en.md#installation).
 Every setting is described in [Configuration](./CONFIGURATION.md), automatic releases in [Automatic releases](./CD.md), and the steps to verify a deployment in the [acceptance checklist](../ACCEPTANCE.md) (Chinese).
 
 ## Contents
 
-- [Quick start](#quick-start)
+- [Working directory and common commands](#working-directory-and-common-commands)
 - [Run it with systemd](#run-it-with-systemd)
 - [Deploy with Docker Compose](#deploy-with-docker-compose)
 - [Event channel: WebSocket or webhook](#event-channel-websocket-or-webhook)
@@ -24,22 +24,7 @@ Every setting is described in [Configuration](./CONFIGURATION.md), automatic rel
 - [Moving settings from `.env` to the database](#moving-settings-from-env-to-the-database)
 - [Troubleshooting](#troubleshooting)
 
-## Quick start
-
-You need Node.js 24 or later and pnpm.
-
-```bash
-corepack enable
-pnpm install
-cp .env.example .env            # fill in QQ_BOT_APP_ID, QQ_BOT_CLIENT_SECRET, ADMIN_USER_IDS
-pnpm build && pnpm start
-```
-
-SQLite is the default and its tables are created at startup, so there is no database to install. If the npm registry is unreachable, install with:
-
-```bash
-pnpm install --registry=https://registry.npmmirror.com
-```
+## Working directory and common commands
 
 > **Note**: always start from the repository root. `.env`, `data/` and `logs/` are looked up in the current working directory. Starting somewhere else creates a second set, which looks like lost data.
 
@@ -99,14 +84,10 @@ The bot does not come back by itself after the server reboots. For long-term use
 
 ## Deploy with Docker Compose
 
-```bash
-cp .env.example .env          # fill in the credentials
-docker compose up -d --build bot
-docker compose logs -f bot
-```
+The commands to install and start it are in [Installation](../../README.en.md#installation).
 
 - Data is in the mounted `./data` and survives deleting the container. To upgrade, run `up -d --build` again.
-- For PostgreSQL, run `docker compose --profile postgres up -d` and set `DATABASE_URL` to `postgres://…`.
+- For PostgreSQL, fill in `POSTGRES_PASSWORD` in `.env`, set `DATABASE_URL` to `postgres://…`, then run `docker compose --profile postgres up -d`.
 - The image contains **only the backend**, without the console's web files or the script that builds the class index. For the console, build it locally and mount `web/dist` into the container, or serve it with nginx. Build the class index locally and put it in `./data`.
 - **No ports are published** by default. For the webhook or the console, add `ports`, set `WEBHOOK_HOST` or `ADMIN_API_HOST` to `0.0.0.0`, and put an HTTPS reverse proxy in front.
 - Docker restarts the container when it exits. Do not add another supervisor.

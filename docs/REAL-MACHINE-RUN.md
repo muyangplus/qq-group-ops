@@ -116,7 +116,7 @@ grep -E "gateway ready|identify|ERROR|WARN" logs/qq-group-ops.log | tail -40   #
 | 步骤 | 操作 |
 |---|---|
 | R13 | Docker Desktop 启动后：`docker compose -p qqops-smoke build bot`；`POSTGRES_PASSWORD=<临时> docker compose -p qqops-smoke --profile postgres up -d db`；`docker compose -p qqops-smoke ps`；测完 `docker compose -p qqops-smoke --profile postgres down -v` |
-| R14 | 按 [OPERATIONS.md](./OPERATIONS.md)「快速开始」从零走一遍，`pnpm dev` 启动后群里发 `/test` |
+| R14 | 按 [README](../README.md#安装)「安装」从零走一遍，`pnpm dev` 启动后群里发 `/test` |
 
 **回填**：R13 构建是否成功、db 容器是否 healthy、清理是否干净；R14 是否出现 `gateway ready` 且 `/test` 出自检卡。
 
@@ -187,7 +187,7 @@ R10 规则开关与恢复继承：__
 R11 正则 + 白名单：__
 R12 审核日志导出：__
 R13 Docker Compose：2026-12-22 本机通过（镜像构建、db healthy、`down -v` 清理干净）
-R14 快速开始复现：__
+R14 安装步骤复现：__
 R15 J 系列未通过项：__
 R19 定时发言：__
 R20 包化部署：__（耗时__s；指纹一致__；坏包__；回滚 v__→v__；保留__个）

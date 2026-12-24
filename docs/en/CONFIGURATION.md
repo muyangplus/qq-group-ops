@@ -97,6 +97,13 @@ grep -E 'cooling down|reconnect scheduled|rate limited' logs/qq-group-ops.log
 |---|---|---|
 | `ADMIN_USER_IDS` | On first start | Official IDs of the initial global super admins, separated by commas. **Not QQ numbers** |
 
+To get your own official ID:
+
+1. Set `LOG_LEVEL` to `debug` in `.env` and start the bot.
+2. Send the bot any private message.
+3. In the log, find the line with `"type":"private_message"`. The value of `userId` is your official ID.
+4. Put it in `ADMIN_USER_IDS`, set `LOG_LEVEL` back to `info`, and restart the bot.
+
 - It is written once, only when the database has no global super admin. After that the database decides.
 - Removing someone from this list does **not** revoke the role. Use `/perm revoke super`.
 - See [Roles and permissions](./COMMANDS.md#roles-and-permissions).
