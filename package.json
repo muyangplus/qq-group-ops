@@ -1,7 +1,28 @@
 {
   "name": "qq-group-ops",
   "version": "1.6.0",
-  "description": "基于 QQ 官方开放平台 API 的开源 QQ 群管理与运营平台：群管、审核、活动报名、信息导出",
+  "private": true,
+  "description": "基于 QQ 官方开放平台 API 的开源 QQ 群管理与运营平台：入群审批、内容审核、处罚申诉、活动报名、群投票、信息收集、定时发言，附网页管理后台",
+  "keywords": [
+    "qq",
+    "qq-bot",
+    "qq-group",
+    "qq-official-api",
+    "chatbot",
+    "group-management",
+    "content-moderation",
+    "admin-dashboard",
+    "self-hosted"
+  ],
+  "homepage": "https://github.com/muyangplus/qq-group-ops#readme",
+  "bugs": {
+    "url": "https://github.com/muyangplus/qq-group-ops/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muyangplus/qq-group-ops.git"
+  },
+  "author": "muyangplus (https://github.com/muyangplus)",
   "type": "module",
   "license": "Apache-2.0",
   "engines": {

@@ -2,8 +2,14 @@
   "name": "qq-group-ops-web",
   "private": true,
   "version": "0.0.0",
-  "description": "qq-group-ops 管理后台（E2）：Vite + Vue 3 + TypeScript",
+  "description": "QQ Group Ops 的管理后台网页：Vite + Vue 3 + TypeScript",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muyangplus/qq-group-ops.git",
+    "directory": "web"
+  },
   "type": "module",
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit -p tsconfig.json && vite build",

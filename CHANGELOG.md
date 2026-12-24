@@ -656,7 +656,7 @@
   现在用 `ModalDialog` 浮层：群（展示名）+ 群 ID + 任务 ID + 时间表 + 配置者 + 最后修改 + 上次触发。
 - **本就能热改的项不再在「`.env` 只读」段重复列出**：同一批键出现在两段里（可改段是当前生效值、
   只读段是 `.env` 原值），看着像「不能改」。`buildEnvItems` 现在跳过已经是热改项的键。
-- **补回丢失的「定时发言总开关」定义**：热改项注册分两处（`HOT_SETTING_KEYS` 键 + 
+- **补回丢失的「定时发言总开关」定义**：热改项注册分两处（`HOT_SETTING_KEYS` 键 +
   `SETTING_DEFINITIONS` 定义表），一次脚本化编辑把定义表里那一行吃掉了 —— 键还在、定义没了，
   于是配置页**根本不显示**「定时发言总开关」、`/config` 也报「未知配置项」，
   事实上只能改 `.env` 后重启（与热改项的设计不符）。同时补了一条漂移守卫：
@@ -1444,7 +1444,7 @@
   `punishAppeal`「原文保留」用例间歇性失败）：`Array.prototype.sort` 是**稳定排序**，
   而这些列表来自 `Map.values()`（插入顺序 = 创建顺序），原来的
   `sort((a, b) => b.createdAt - a.createdAt)` 在时间戳相同时会保留「旧的在前」——
-  同一份数据在快慢机器上顺序不同。现在统一走 [`src/core/ordering.ts`](src/core/ordering.ts) 的
+  同一份数据在快慢机器上顺序不同。现在统一走 `src/core/ordering.ts` 的
   `newestFirst()`（先按时间升序稳定排序再反转 ⇒ 并列项「后创建的在前」），
   并补 `test/ordering.test.ts` 与 `PunishmentService` 的同毫秒回归用例；
   那条 CI 用例也改成按 `messageId` 取记录，不再依赖列表排序。
@@ -2072,6 +2072,16 @@
 [0.27.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.24.1...v0.25.0
+[0.24.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.24.0...v0.24.1
+[0.24.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.23.2...v0.24.0
+[0.23.2]: https://github.com/muyangplus/qq-group-ops/compare/v0.23.1...v0.23.2
+[0.23.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.23.0...v0.23.1
+[0.23.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.22.1...v0.23.0
+[0.22.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.22.0...v0.22.1
+[0.22.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.21.0...v0.22.0
+[0.21.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.19.0...v0.20.0
+[0.19.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.18.2...v0.19.0
 [0.18.2]: https://github.com/muyangplus/qq-group-ops/compare/v0.18.1...v0.18.2
 [0.18.1]: https://github.com/muyangplus/qq-group-ops/compare/v0.18.0...v0.18.1
 [0.18.0]: https://github.com/muyangplus/qq-group-ops/compare/v0.17.4...v0.18.0
