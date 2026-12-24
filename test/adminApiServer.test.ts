@@ -238,6 +238,33 @@ describe("管理 API HTTP 层", () => {
     await app.close();
   });
 
+  it("登录限流按真实来访 IP 算：自己写的 X-Forwarded-For 不算数", async () => {
+    const { app } = build();
+    const attempt = async (i: number, remoteAddress: string, forwarded: string) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/auth/token",
+          remoteAddress,
+          headers: { "x-admin-request": "1", "x-forwarded-for": forwarded },
+          payload: { token: `坏的-${i}` },
+        })
+      ).statusCode;
+
+    const direct: number[] = [];
+    const proxied: number[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      direct.push(await attempt(i, "203.0.113.7", `198.51.100.${i}`));
+      // 经本机反代：反代把真实 IP 接在来访者自己写的后面
+      proxied.push(await attempt(i, "127.0.0.1", `198.51.100.${i}, 203.0.113.8`));
+    }
+    expect(direct.at(-1)).toBe(429);
+    expect(proxied.at(-1)).toBe(429);
+    // 反代后面的其他人不受影响
+    expect(await attempt(0, "127.0.0.1", "203.0.113.9")).toBe(401);
+    await app.close();
+  });
+
   it("会话级限流：超过每分钟上限返回 429", async () => {
     const { app, tokens } = build({ limitPerMinute: 1 });
     const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });
@@ -2531,5 +2558,19 @@ describe("WindowRateLimiter（HTTP 层用到的实例）", () => {
     const limiter = new WindowRateLimiter({ limitPerWindow: 0 });
     expect(limiter.allow("s1")).toBe(true);
     expect(limiter.allow("s1")).toBe(true);
+  });
+
+
+  it("过了窗口的键会清掉，窗口内的照样算数", () => {
+    let now = 1_000_000;
+    const limiter = new WindowRateLimiter({ limitPerWindow: 1, windowMs: 1_000, now: () => now });
+    for (let i = 0; i < 100; i += 1) {
+      limiter.allow(`ip:${i}`);
+    }
+    now += 1_500;
+    expect(limiter.allow("late")).toBe(true);
+    expect(limiter["hits"].size).toBe(1);
+    now += 500;
+    expect(limiter.allow("late")).toBe(false);
   });
 });

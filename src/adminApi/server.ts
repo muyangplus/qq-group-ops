@@ -68,11 +68,10 @@ export function buildAdminApiServer(options: AdminApiServerOptions): AdminApiSer
   const startedAt = Date.now();
 
   const app = Fastify({
-    logger: false,
     // 路由级日志由下面的 onResponse 统一打（Fastify 自带的会打全量请求体）
-    disableRequestLogging: true,
-    // 反代后面才拿得到真实 IP；默认部署本来就在 127.0.0.1，trustProxy 只影响 IP 判定
-    trustProxy: true,
+    logger: false,
+    // 只信本机和内网的反代报来的来访 IP：全信的话，外面的人自己写个头就能绕过登录限流
+    trustProxy: ["loopback", "linklocal", "uniquelocal"],
   });
 
   app.addHook("onResponse", async (request, reply) => {

@@ -19,6 +19,7 @@ export interface WindowRateLimiterOptions {
 
 export class WindowRateLimiter {
   private readonly hits = new Map<string, number[]>();
+  private lastSweptAt = 0;
   private readonly limitSource: number | (() => number);
   private readonly windowMs: number;
   private readonly now: () => number;
@@ -41,6 +42,7 @@ export class WindowRateLimiter {
       return true;
     }
     const cutoff = this.now() - this.windowMs;
+    this.sweep(cutoff);
     const recent = (this.hits.get(key) ?? []).filter((at) => at > cutoff);
     if (recent.length >= this.limit) {
       this.hits.set(key, recent);
@@ -49,6 +51,19 @@ export class WindowRateLimiter {
     recent.push(this.now());
     this.hits.set(key, recent);
     return true;
+  }
+
+  /** 每过一个窗口清一次没再来过的键：登录接口按来访 IP 记，不清会一直变多。 */
+  private sweep(cutoff: number): void {
+    if (this.lastSweptAt > cutoff) {
+      return;
+    }
+    this.lastSweptAt = this.now();
+    for (const [key, times] of this.hits) {
+      if ((times.at(-1) ?? 0) <= cutoff) {
+        this.hits.delete(key);
+      }
+    }
   }
 
   /** 某个键当前窗口内已用次数（测试与日志用）。 */
