@@ -17,7 +17,8 @@ The bot and the admin console are in Chinese only. These documents quote names f
 | [Operations and deployment](./OPERATIONS.md) | Install, start, reverse proxy, backup, silence, troubleshooting |
 | [Configuration](./CONFIGURATION.md) | `.env`, `/config`, database tables |
 | [Automatic releases](./CD.md) | How a GitHub Release updates your server, and how to roll back |
-| [Contributing](../../CONTRIBUTING.en.md) | Setup, checks, branches and commits |
+| [Contributing](../../CONTRIBUTING.en.md) | Ways to contribute, setup, checks, branches and commits |
+| [Reporting a bug](./BUG-REPORT.md) | Where to report, what to include, getting logs and removing private data |
 | [Reporting a vulnerability](../../SECURITY.en.md) | How to report a security problem |
 
 ## Chinese only

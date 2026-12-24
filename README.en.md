@@ -100,7 +100,7 @@ English versions are available for the documents most people need. The Chinese d
 - [Operations and deployment](docs/en/OPERATIONS.md): install, start, upgrade, back up, troubleshoot
 - [Configuration](docs/en/CONFIGURATION.md): `.env`, `/config`, database tables
 - [Automatic releases](docs/en/CD.md): how a GitHub Release reaches your server
-- [Contributing](CONTRIBUTING.en.md) and [reporting a vulnerability](SECURITY.en.md)
+- [Contributing](CONTRIBUTING.en.md), [reporting a bug](docs/en/BUG-REPORT.md) and [reporting a vulnerability](SECURITY.en.md)
 
 ## What we will not do
 
