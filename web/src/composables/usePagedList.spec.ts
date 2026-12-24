@@ -81,6 +81,29 @@ describe("usePagedList", () => {
     expect(list.loading.value).toBe(false);
   });
 
+  it("旧请求后来失败了，不把新结果盖上一句错误", async () => {
+    const replies: Array<{ ok: () => void; fail: () => void }> = [];
+    const list = usePagedList<string>({
+      pageSize: 20,
+      fetch: () =>
+        new Promise((resolve, reject) => {
+          replies.push({
+            ok: () => resolve({ items: ["新"], total: 1 }),
+            fail: () => reject(new ApiError(500, "internal", "出错了")),
+          });
+        }),
+    });
+    const first = list.load();
+    const second = list.load();
+    replies[1]?.ok();
+    await second;
+    replies[0]?.fail();
+    await first;
+
+    expect(list.items.value).toEqual(["新"]);
+    expect(list.error.value).toBe("");
+  });
+
   it("guard 拦下时不发请求，清空列表并显示原因", async () => {
     const fetch = vi.fn(page(1));
     let blocked: string | undefined;

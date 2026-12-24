@@ -20,6 +20,7 @@ import {
   type PunishActions,
 } from "./groupConfigCore.js";
 import { normalizeAllowedHost } from "./linkHosts.js";
+import { isRunawayRegex } from "./regexCost.js";
 import {
   describeScheduleTime,
   isClockTime,
@@ -478,6 +479,7 @@ function parseJoinDecision(value: string): JoinDecisionMode {
  * 正则合法性校验（内容审核正则与入群答案正则共用）。
  *
  * - 编译标志与引擎一致：`iu`（引擎默认不区分大小写；`u` 缺了会让 `\p{Han}` 这类写法失效）；
+ * - 能编译但会回溯爆炸的也拒绝（见 `isRunawayRegex`）；
  * - `label` 由调用方给，避免内容审核正则报错写成「入群正则不合法」（真机踩过）；
  * - 常见写法错误翻成中文提示（`(?i)` 是 PCRE/Python 的写法，JS 不支持），
  *   后面仍附上 V8 原文，但去掉里面的 pattern：回执可能发在群里，不能明文带出内容审核正则。
@@ -488,7 +490,6 @@ export function requireValidRegex(
 ): string {
   try {
     new RegExp(value, "iu");
-    return value;
   } catch (error) {
     const raw = (error instanceof Error ? error.message : String(error)).replace(
       `/${value}/iu: `,
@@ -501,6 +502,12 @@ export function requireValidRegex(
         : `${label}不合法：${raw}`,
     );
   }
+  if (isRunawayRegex(value)) {
+    throw new Error(
+      `${label}太慢，遇到某些消息会让机器人卡住。请去掉套在一起的重复，例如把 (a+)+ 改成 a+`,
+    );
+  }
+  return value;
 }
 
 /** 把最常见的几种正则写法错误翻成中文（命中不了就返回空串，只报 V8 原文）。 */

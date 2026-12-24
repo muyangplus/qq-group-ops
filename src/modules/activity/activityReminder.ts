@@ -73,7 +73,11 @@ export class ActivityReminderService {
         });
       }
       // 无论是否发出都清掉提醒（persistSettings 会删掉 KV 行），避免下一轮重复扫描
-      this.activity.updateActivity(activity.activityId, { remindAt: undefined });
+      // 广播途中有人改了时间的不清，留给新的时间
+      const current = this.activity.getActivity(activity.activityId).remindAt;
+      if (current?.getTime() === due.getTime()) {
+        this.activity.updateActivity(activity.activityId, { remindAt: undefined });
+      }
       fired += 1;
     }
     return { fired, skipped };

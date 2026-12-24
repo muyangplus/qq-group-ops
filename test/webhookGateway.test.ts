@@ -270,4 +270,47 @@ describe("WebhookEventGateway", () => {
       await gateway.stop();
     }
   });
+
+  it("一个人的指令还没处理完，不挡别人的消息；同一个人的仍按顺序", async () => {
+    const keyPair = deriveWebhookKeyPair(SECRET);
+    const events: string[] = [];
+    let finishFirst = (): void => undefined;
+    const gateway = new WebhookEventGateway({
+      secret: SECRET,
+      port: 0,
+      host: "127.0.0.1",
+      path: PATH,
+      mapper: new QQOfficialEventMapper(),
+      keyPair,
+    });
+    await gateway.start(async (event) => {
+      const id = event.type === "group_message" ? event.messageId : event.type;
+      events.push(`${id}:start`);
+      if (id === "m1") {
+        await new Promise<void>((resolve) => (finishFirst = resolve));
+      }
+      events.push(`${id}:end`);
+    });
+    try {
+      for (const [id, user] of [["m1", "u1"], ["m2", "u1"], ["m3", "u2"]]) {
+        await signedRequest(
+          `http://127.0.0.1:${gateway.listeningPort}${PATH}`,
+          keyPair,
+          {
+            op: 0,
+            t: "GROUP_MESSAGE_CREATE",
+            d: { id, group_openid: "g1", content: "hi", author: { id: user } },
+          },
+        );
+      }
+      expect(events).toEqual(["m1:start", "m3:start", "m3:end"]);
+      expect(gateway.pending).toBe(2);
+      finishFirst();
+      await gateway.flush();
+      expect(events.slice(3)).toEqual(["m1:end", "m2:start", "m2:end"]);
+    } finally {
+      finishFirst();
+      await gateway.stop();
+    }
+  });
 });

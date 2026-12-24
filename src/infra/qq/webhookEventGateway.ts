@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { getLogger } from "../../kernel/logger.js";
 import type { OfficialEventMapper } from "./qqOfficialEventMapper.js";
 import type { QQEvent } from "../../kernel/events.js";
+import { KeyedQueue } from "../../kernel/keyedQueue.js";
 import type { EventGateway, EventHandler } from "./eventGateway.js";
 import {
   deriveWebhookKeyPair,
@@ -11,6 +12,9 @@ import {
 } from "./qqWebhookSignature.js";
 
 const log = getLogger("webhook-gateway");
+
+/** 同时处理的事件数上限。 */
+const MAX_CONCURRENT_EVENTS = 8;
 
 /** 官方回调体：`op=0` 事件推送 / `op=13` URL 校验握手。 */
 interface WebhookBody {
@@ -47,7 +51,8 @@ export interface WebhookGatewayOptions {
  * - `op=13` 是 URL 校验握手（平台不签名），回 `{plain_token, signature}`；
  * - `op=0` 是事件推送，**验签失败一律 401**（fail-closed），成功则先回 200 再异步处理
  *   （避免我们发卡片耗时导致平台超时重推 → 重复处理）；
- * - 事件处理按接收顺序**串行化**，保持与 WebSocket 网关一致的顺序语义；
+ * - 同一个人的事件按接收顺序处理，不同人的同时处理：一条指令等 QQ 接口要一秒左右，
+ *   不该挡住别的群撤回违规消息；
  * - 按钮回调用的是 `PUT /interactions/{id}`（REST，与事件通道无关），因此 webhook 模式下照旧可用。
  */
 export class WebhookEventGateway implements EventGateway {
@@ -58,9 +63,7 @@ export class WebhookEventGateway implements EventGateway {
   private readonly mapper: OfficialEventMapper;
   private server: FastifyInstance | undefined;
   private handler: EventHandler | undefined;
-  /** 事件处理串行队列（先回 ACK，再按序处理）。 */
-  private queue: Promise<void> = Promise.resolve();
-  private queued = 0;
+  private readonly queue = new KeyedQueue(MAX_CONCURRENT_EVENTS);
 
   public constructor(options: WebhookGatewayOptions) {
     this.keyPair = options.keyPair ?? deriveWebhookKeyPair(options.secret);
@@ -76,7 +79,7 @@ export class WebhookEventGateway implements EventGateway {
 
   /** 已接收但还没处理完的事件数（排查/测试用）。 */
   public get pending(): number {
-    return this.queued;
+    return this.queue.size;
   }
 
   /**
@@ -91,7 +94,7 @@ export class WebhookEventGateway implements EventGateway {
 
   /** 等待队列里的事件处理完（测试与优雅退出用）。 */
   public async flush(): Promise<void> {
-    await this.queue;
+    await this.queue.idle();
   }
 
   public async start(handler: EventHandler): Promise<void> {
@@ -167,7 +170,7 @@ export class WebhookEventGateway implements EventGateway {
         return reply.code(401).send({ error: "invalid signature" });
       }
 
-      // 3) 映射成内部事件并**先回 ACK、再串行处理**
+      // 3) 映射成内部事件并**先回 ACK、再处理**
       const eventType = typeof payload.t === "string" ? payload.t : "";
       const event =
         payload.op === 0 && eventType.length > 0
@@ -203,26 +206,20 @@ export class WebhookEventGateway implements EventGateway {
     await this.flush();
   }
 
-  /** 先回 ACK 再处理：按接收顺序串行，单个事件失败只记日志。 */
+  /** 排队处理；单个事件失败只记日志。 */
   private enqueue(event: QQEvent): void {
-    this.queued += 1;
     const handler = this.handler;
-    this.queue = this.queue
-      .then(async () => {
-        if (!handler) {
-          return;
-        }
-        try {
-          await handler(event);
-        } catch (error) {
-          log.error("webhook event handling failed", {
-            type: event.type,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      })
-      .finally(() => {
-        this.queued -= 1;
+    if (!handler) {
+      return;
+    }
+    const key = event.userId ?? ("groupId" in event ? event.groupId : undefined) ?? "";
+    void this.queue
+      .run(key, async () => handler(event))
+      .catch((error: unknown) => {
+        log.error("webhook event handling failed", {
+          type: event.type,
+          error: error instanceof Error ? error.message : String(error),
+        });
       });
   }
 }

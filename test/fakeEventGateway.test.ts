@@ -253,4 +253,38 @@ describe("FakeEventGateway", () => {
       }),
     ).resolves.toBeUndefined();
   });
+
+  it("handles an event once when the platform pushes it again", async () => {
+    const runtime = createRuntime(loadSettings({}));
+    const handle = vi.spyOn(runtime.router, "handle");
+    const gateway = new FakeEventGateway();
+    await attachGateway(runtime, gateway);
+
+    const message = { type: "group_message", groupId: "g1", userId: "u1", content: "你好" } as const;
+    await gateway.emit({ ...message, messageId: "m1" });
+    await gateway.emit({ ...message, messageId: "m1" });
+    expect(handle).toHaveBeenCalledTimes(1);
+
+    // 同一条先当普通消息、再当 @ 机器人推来：后者要处理，且也只处理一次
+    await gateway.emit({ ...message, messageId: "m1", mentioned: true });
+    await gateway.emit({ ...message, messageId: "m1", mentioned: true });
+    expect(handle).toHaveBeenCalledTimes(2);
+
+    await gateway.emit({ ...message, messageId: "m2" });
+    await gateway.emit({ ...message, groupId: "g2", messageId: "m1" });
+    expect(handle).toHaveBeenCalledTimes(4);
+  });
+
+  it("still passes on a join request that is pushed again", async () => {
+    const runtime = createRuntime(loadSettings({}));
+    const handle = vi.spyOn(runtime.router, "handle");
+    const gateway = new FakeEventGateway();
+    await attachGateway(runtime, gateway);
+    const request = { type: "join_request", groupId: "g1", userId: "u1", requestId: "r1" } as const;
+
+    await gateway.emit(request);
+    await gateway.emit(request);
+
+    expect(handle).toHaveBeenCalledTimes(2);
+  });
 });

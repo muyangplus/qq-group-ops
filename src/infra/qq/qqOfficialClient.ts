@@ -53,6 +53,9 @@ const log = getLogger("qq-official-api");
 /** 单次接口调用超过这个时长（毫秒）就记一条日志。 */
 const SLOW_REQUEST_MS = 1_000;
 
+/** 主动消息（不是回复某条消息）共用的发送队。 */
+const PROACTIVE_LANE = "proactive";
+
 /** 日志里只留接口形状：去掉查询串，并把路径里的群 / 用户 / 消息 id 换成 `:id`。 */
 function maskPathIds(path: string): string {
   return (path.split("?")[0] ?? "").replace(
@@ -231,7 +234,7 @@ export class QQOfficialClient implements QQOfficialAPI {
   ): Promise<Record<string, unknown>> {
     this.assertPassiveReplyAllowed(msgId);
     const payload = buildMessagePayload(content, msgId, options);
-    const response = await this.throttled(`group:${groupId}`, () =>
+    const response = await this.throttled(`group:${groupId}`, msgId, () =>
       this.request("POST", fill(this.endpoints.sendGroupMessage, { groupId }), payload),
     );
     this.recordPassiveReply(msgId);
@@ -246,7 +249,7 @@ export class QQOfficialClient implements QQOfficialAPI {
   ): Promise<Record<string, unknown>> {
     this.assertPassiveReplyAllowed(msgId);
     const payload = buildMessagePayload(content, msgId, options, true);
-    const response = await this.throttled(`user:${userOpenid}`, () =>
+    const response = await this.throttled(`user:${userOpenid}`, msgId, () =>
       this.request(
         "POST",
         fill(this.endpoints.sendPrivateMessage, { userOpenid }),
@@ -542,7 +545,7 @@ export class QQOfficialClient implements QQOfficialAPI {
       throw new Error("sendGroupImage requires file_info");
     }
     this.assertPassiveReplyAllowed(msgId);
-    const response = await this.throttled(`group:${groupId}`, () =>
+    const response = await this.throttled(`group:${groupId}`, msgId, () =>
       this.request(
         "POST",
         fill(this.endpoints.sendGroupMessage, { groupId }),
@@ -664,14 +667,19 @@ export class QQOfficialClient implements QQOfficialAPI {
     return this.explicitToken.length === 0;
   }
 
+  /**
+   * 回复按对象分队，主动消息全部排一队逐条发：群发通知时不耽误回复别人，
+   * 主动消息的频率也不会因此变高（QQ 对它的限额更紧）。
+   */
   private async throttled(
     label: string,
+    msgId: string | undefined,
     task: () => Promise<HttpResponse>,
   ): Promise<HttpResponse> {
     if (!this.sendThrottle) {
       return task();
     }
-    return this.sendThrottle.run(label, task);
+    return this.sendThrottle.run(label, task, msgId ? label : PROACTIVE_LANE);
   }
 
   private async request(

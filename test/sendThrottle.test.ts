@@ -35,7 +35,7 @@ describe("SendThrottle", () => {
     expect(sleeps).toEqual([300]);
   });
 
-  it("serializes concurrent sends", async () => {
+  it("同一队逐条发", async () => {
     const events: string[] = [];
     const throttle = new SendThrottle({ minIntervalMs: 0, jitterRatio: 0 });
 
@@ -44,12 +44,29 @@ describe("SendThrottle", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       events.push("a:end");
     });
-    const second = throttle.run("b", async () => {
+    const second = throttle.run("a", async () => {
       events.push("b:start");
     });
 
     await Promise.all([first, second]);
     expect(events).toEqual(["a:start", "a:end", "b:start"]);
+  });
+
+  it("不同队的只错开开始时间，不等前一条有结果", async () => {
+    const events: string[] = [];
+    const throttle = new SendThrottle({ minIntervalMs: 5, jitterRatio: 0 });
+    let finishSlow = (): void => undefined;
+    const slow = throttle.run("group:a", async () => {
+      events.push("slow:start");
+      await new Promise<void>((resolve) => (finishSlow = resolve));
+      events.push("slow:end");
+    });
+    await throttle.run("group:b", async () => {
+      events.push("quick");
+    });
+    finishSlow();
+    await slow;
+    expect(events).toEqual(["slow:start", "quick", "slow:end"]);
   });
 
   it("retries rate limited sends after the fixed cooldown", async () => {

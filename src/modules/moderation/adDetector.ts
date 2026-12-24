@@ -45,7 +45,7 @@ const AMBIGUOUS_TLDS: ReadonlySet<string> = new Set("net io me ai app so tv co d
 /** QQ 的加群邀请链接：按「群号」管，放行 `qq.com` 不会连它一起放行。 */
 const GROUP_INVITE_HOSTS: ReadonlySet<string> = new Set(["qm.qq.com", "jq.qq.com"]);
 
-const GROUP_WORD = String.raw`(?:q\s*q\s*群|[q扣企鹅]+群|群\s*号码?|群聊号|加\s*群|进\s*群|入\s*群|群\s*[:：])`;
+const GROUP_WORD = String.raw`(?:q\s*q\s*群|[q扣企鹅]群|群\s*号码?|群聊号|加\s*群|进\s*群|入\s*群|群\s*[:：])`;
 /** 5 位和 11 位不算：前者太短，后者多半是学号或手机号。 */
 const NUMBER = String.raw`(?<!\d)(\d{6,10})(?!\d)`;
 const GROUP_THEN_NUMBER = new RegExp(`${GROUP_WORD}([^\\d\\n]{0,10})${NUMBER}`, "giu");

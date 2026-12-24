@@ -89,4 +89,13 @@ describe("activity registration state machine", () => {
     expect(registered()).toEqual(["u2"]);
     expect(waiting()).toEqual([]);
   });
+
+  it("does not freeze a seat when there is no limit", () => {
+    service.updateActivity("a1", { capacity: undefined });
+    join("u1");
+    expect(quit("u1").heldSlots).toBe(0);
+
+    service.updateActivity("a1", { capacity: 1 });
+    expect(join("u2")).toMatchObject({ status: "registered" });
+  });
 });

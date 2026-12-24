@@ -331,6 +331,24 @@ describe("CommandService · blacklist / punish / appeal", () => {
     expect(punishments.get(record.recordId)?.status).toBe("released");
   });
 
+  it("lets only one reviewer handle an appeal while QQ is still answering", async () => {
+    const record = await createPunishment("u3");
+    const { appeal } = await appeals.submit({ punishment: record, userId: "u3", reason: "误判" });
+    let release: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    api.muteGroupMember = () => answered;
+
+    const accepting = appealCallbackCard(service.context, "accept", [appeal.appealId], "mod");
+    const rejected = await appealCallbackCard(service.context, "reject", [appeal.appealId], "mod");
+    expect(rejected?.text).toContain("正在处理这条申诉");
+
+    release();
+    expect((await accepting)?.text).toContain("申诉已通过");
+    expect(appeals.get(appeal.appealId)?.status).toBe("accepted");
+  });
+
   it("shows the matched rule and the excerpt only in DMs", async () => {
     const reveal = (card: { text: string; rich?: { markdown: string } | undefined } | undefined) =>
       `${card?.text}${card?.rich?.markdown}`;
