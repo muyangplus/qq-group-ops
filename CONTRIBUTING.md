@@ -1,96 +1,105 @@
-# Contributing
+# 贡献指南
 
-感谢参与 QQ Group Ops。
+感谢参与 QQ Group Ops。本文讲怎么准备环境、提交前要过哪些检查，以及代码、文档和提交的约定。
+代码结构、怎么加指令和模块见[开发指南](docs/DEVELOPMENT.md)。
 
-## 开发环境
+## 目录
 
-- Node.js 24+（默认数据库使用内置 `node:sqlite`）
-- pnpm
-- Git
-- Docker / Docker Compose（可选，仅切换 PostgreSQL 时需要）
+- [准备环境](#准备环境)
+- [提交前检查](#提交前检查)
+- [代码约定](#代码约定)
+- [文档约定](#文档约定)
+- [行文：不写自证式声明](#行文不写自证式声明)
+- [分支与提交](#分支与提交)
+- [Pull Request](#pull-request)
+- [安全](#安全)
+- [许可证](#许可证)
+
+## 准备环境
+
+需要 Git、pnpm 和 Node.js 24 以上，程序用到了内置的 `node:sqlite`。Docker 只在要试 PostgreSQL 时需要。
 
 ```bash
 corepack enable
 pnpm install
 ```
 
-如果默认 npm 源不可用：
+默认 npm 源连不上时：
 
 ```bash
 pnpm install --registry=https://registry.npmmirror.com
 ```
 
-## 测试与检查
+## 提交前检查
 
 ```bash
-pnpm test        # Vitest
-pnpm typecheck   # TypeScript 类型检查
-pnpm build       # 编译到 dist/
+pnpm typecheck
+pnpm test
+pnpm build
 ```
 
 改了管理后台网页（`web/`）时再跑：
 
 ```bash
-pnpm web:install     # 首次，网页有自己的一套依赖
+pnpm web:install     # 第一次才需要，网页有自己的一套依赖
 pnpm web:typecheck
 pnpm web:test
 pnpm web:build
 ```
 
-代码结构、怎么加指令和模块见 [开发指南](docs/DEVELOPMENT.md)。
+只改文档时，跑文档守卫就行，见[文档规范](docs/STYLE.md#8-提交前检查)。
 
-## 代码风格
+## 代码约定
 
-- 使用 TypeScript。
-- 缩进 2 空格。
-- 优先纯函数和可测试服务，不把业务逻辑写进入口文件。
-- 平台适配层与业务服务层保持分离。
-- 官方接口能力必须先按 [官方文档](https://bot.q.qq.com/wiki/develop/api-v2/) 核对请求体与返回结构，再写实现。
-- 提交前至少运行 `pnpm typecheck && pnpm test`。
+- 用 TypeScript，缩进 2 个空格。
+- 优先写纯函数和可以单独测试的服务，不把业务逻辑写进入口文件。
+- 接 QQ 的代码和业务代码分开，依赖方向见[架构设计](docs/ARCHITECTURE.md)。
+- 用到 QQ 官方接口时，先对照[官方文档](https://bot.q.qq.com/wiki/develop/api-v2/)核对请求和返回，再写代码。
 
 ## 文档约定
 
-- 关键设计取舍写入 [docs/DECISIONS.md](docs/DECISIONS.md)（ADR 格式）。
-- 新增或修改配置项时更新 [docs/CONFIGURATION.md](docs/CONFIGURATION.md)：`.env` 核心项还要改 `.env.example`，热改项还要改 `settingDefinitions.ts`。
-- 指令用法变化更新 [docs/COMMANDS.md](docs/COMMANDS.md)。其余文档的分工见 [开发指南](docs/DEVELOPMENT.md#8-文档地图)。
-- 用户可见变更记入 [CHANGELOG.md](CHANGELOG.md) 的 `Unreleased`。
-- 真实环境行为变更请同步 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) 的验收步骤。
+写法统一按[文档规范](docs/STYLE.md)，每份文档管什么见[文档索引](docs/README.md)。改代码时同步更新：
+
+| 改了什么 | 更新哪里 |
+|---|---|
+| 用户能感知的行为 | [CHANGELOG.md](CHANGELOG.md) 的 `Unreleased` |
+| 指令用法 | [指令参考](docs/COMMANDS.md)，群规则写在[群规则](docs/GROUP-RULES.md) |
+| 配置项 | [配置说明](docs/CONFIGURATION.md)；核心项还要改 `.env.example` |
+| 重要的设计取舍 | [关键决策记录](docs/DECISIONS.md)，追加一条 ADR |
+| 要在真实群里确认的行为 | [真实环境验收清单](docs/ACCEPTANCE.md) |
 
 ## 行文：不写自证式声明
 
-自证式声明 = 对「这个产物自己」的冗余解释，读者已经知道的事不要再说。一律去掉，代码注释 / 卡片文案 / 文档 / 提交信息都适用。
+自证式声明是对「这个东西自己」的多余解释，读者已经知道，不用再说。代码注释、卡片文案、文档和提交信息都适用。
 
 | 反例 | 为什么删 | 正确写法 |
 |---|---|---|
-| 只有全局超管可见的卡上写「该命令仅全局超管可用」 | 能看到的只有超管，这句话没有信息量 | 直接写功能本身 |
-| Release / CHANGELOG 里写「本次 Release 会触发 CD 部署」 | 读者看的是这个版本改了什么 | 只写变更；部署机制写在 `docs/CD.md` |
-| 「已连续 3 次检测到，说明上传完成」 | 内部判定过程不是用户信息 | 「（已就绪）」 |
-| 注释里复述代码（`// 返回 true`）、文档里复述文件名（`（本文件）`） | 同义反复 | 删掉 |
+| 只有全局超管能看到的卡片上写「该命令仅全局超管可用」 | 能看到的只有全局超管，这句话没有信息量 | 直接写功能本身 |
+| CHANGELOG 里写「本次 Release 会触发部署」 | 读者想知道这个版本改了什么 | 只写变更，部署方式写在[自动发布](docs/CD.md) |
+| 「已连续 3 次检测到，说明上传完成」 | 内部判断过程不是用户要的信息 | 「已就绪」 |
+| 注释里复述代码，例如 `// 返回 true` | 同义反复 | 删掉 |
 
-提交信息同理：只写「改了什么、为什么」，不写「这个提交不会影响 X」这类自证。
+提交信息只写改了什么、为什么改，不写「这个提交不影响 X」。
 
 ## 分支与提交
 
-- 主分支：`main`
-- 功能分支：`feat/<name>`
-- 修复分支：`fix/<name>`
-- 文档分支：`docs/<name>`
-- 提交信息用中文 Conventional Commits，代码与文档分开提交，例如：
+- 主分支是 `main`，改动都走 Pull Request。
+- 分支名写成 `feat/<名称>`、`fix/<名称>` 或 `docs/<名称>`。
+- 提交信息用中文的 Conventional Commits，代码和文档分开提交：
   - `feat(审批): 支持自定义拒绝理由`
   - `fix(规则): 修复空关键词列表报错`
   - `docs(配置): 更新热改项说明`
 
 ## Pull Request
 
-- 描述改动背景、方案和验证方式。
-- 关联 Issue。
-- 确保测试、类型检查和构建通过。
-- 不要提交密钥、真实群号、用户隐私数据或聊天原文。
+- 写清楚背景、做法和怎么验证的，有对应的 Issue 就关联上。
+- 类型检查、测试和构建都要通过。
+- 不要提交密钥、真实群号、用户隐私数据和聊天原文。
 
 ## 安全
 
-安全问题请参考 [SECURITY.md](SECURITY.md)。
+发现安全漏洞时按[漏洞报告方式](SECURITY.md)处理，不要开公开 Issue。
 
 ## 许可证
 
-贡献代码即表示同意以 Apache-2.0 发布。
+贡献代码即表示同意以 [Apache-2.0](LICENSE) 发布。

@@ -156,7 +156,7 @@ pnpm-lock.yaml      依赖锁定文件
 | 传完报 `Permission denied` | `incoming/` 是否归上传账号可写 |
 | 上传成功但没有收到新版本卡片 | 机器人是否在运行；`incoming/` 里两个文件是否齐全；有没有 `*.failed-*` 文件 |
 | 新版本起不来 | 依赖是否有变化（见第 3 节）；`.env` 是否完整；`node dist/main.js --check` 的输出 |
-| 版本号是新的、行为是旧的 | 用 OPERATIONS 的「三连 `grep -c`」确认产物 |
+| 版本号是新的、行为是旧的 | 按 [OPERATIONS.md](./OPERATIONS.md) 的「确认更新真的生效」核对构建指纹 |
 
 ## 7. CI/CD 触发策略
 
