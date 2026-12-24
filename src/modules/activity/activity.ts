@@ -40,26 +40,19 @@ import { ActivityStore } from "./activityStore.js";
 import type { ActivityWaitlistRepository } from "./activityWaitlistRepository.js";
 
 export {
-  ACTIVITY_CODE_LENGTH,
-  ACTIVITY_SETTING_KEYS,
   ActivityRuleError,
-  detailsOf,
 } from "./activityCore.js";
-export { studentYear } from "./activityEligibility.js";
 export type {
   Activity,
   ActivityAnswer,
   ActivityDetails,
   ActivityEligibility,
   ActivityLink,
-  ActivityQuestion,
   ActivityRegistration,
-  ActivityRules,
   ActivityWaitlistEntry,
   CreateActivityInput,
   RegisterActivityInput,
   UpdateActivityInput,
-  WaitlistPromotionMode,
 } from "./activityCore.js";
 
 /**

@@ -218,7 +218,7 @@ describe("activity & profile commands", () => {
       "admin",
       "g1",
     );
-    expect(fullSignups.text).toContain("22123456789");
+    expect(fullSignups!.text).toContain("22123456789");
 
     // 管理卡正文给出报名进度（详情卡本身不含隐私字段）
     const info = await activityCallbackCard(service.context, "manage",
@@ -226,10 +226,10 @@ describe("activity & profile commands", () => {
       "admin",
       "g1",
     );
-    expect(info.ok).toBe(true);
-    expect(info.text).toContain("报名");
-    expect(info.text).toContain("1 / 2");
-    expect(info.text).not.toContain("22123456789");
+    expect(info!.ok).toBe(true);
+    expect(info!.text).toContain("报名");
+    expect(info!.text).toContain("1 / 2");
+    expect(info!.text).not.toContain("22123456789");
 
     const quit = await service.handle("g1", "member", "/activity quit #ACT001");
     expect(quit.ok).toBe(true);

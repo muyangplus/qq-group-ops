@@ -97,18 +97,18 @@ describe("CommandService · /migrate", () => {
   it("预览卡只扫描、不改库，并给出确认按钮", async () => {
     const result = await service.handle(undefined, "root", "/migrate");
     expect(result.ok).toBe(true);
-    expect(result.rich.markdown).toContain("数据迁移");
-    expect(result.rich.markdown).toContain("群配置键值：1 行");
-    expect(result.rich.markdown).toContain("违规处理老字段：1 个群");
+    expect(result.rich!.markdown).toContain("数据迁移");
+    expect(result.rich!.markdown).toContain("群配置键值：1 行");
+    expect(result.rich!.markdown).toContain("违规处理老字段：1 个群");
     // 备份提示与幂等说明
-    expect(result.rich.markdown).toContain("备份数据库");
-    expect(result.rich.markdown).toContain("幂等");
+    expect(result.rich!.markdown).toContain("备份数据库");
+    expect(result.rich!.markdown).toContain("幂等");
     // 没有点确认之前一行都没改
     expect(localStorage()).toContain("你好");
     expect(settings.rows.get("g1\u0000punishActions")).toBeUndefined();
     expect(reloads).toBe(0);
 
-    const keyboard = JSON.stringify(result.rich.keyboard);
+    const keyboard = JSON.stringify(result.rich!.keyboard);
     // 一键进入「开始迁移」→ 官方弹窗二次确认 → `cb:migrate:run` 才真正改写
     expect(keyboard).toContain("cb:migrate:run");
     // 弹窗文案必须压在官方 40 字上限以内（超限会让整块键盘一起丢，见 ADR-0054）
@@ -123,8 +123,8 @@ describe("CommandService · /migrate", () => {
     settings.rows.clear();
     const result = await service.handle(undefined, "root", "/migrate");
     expect(result.ok).toBe(true);
-    expect(result.rich.markdown).toContain("（无）");
-    expect(JSON.stringify(result.rich.keyboard)).not.toContain("cb:migrate:run");
+    expect(result.rich!.markdown).toContain("（无）");
+    expect(JSON.stringify(result.rich!.keyboard)).not.toContain("cb:migrate:run");
   });
 
   it("执行前自动备份，并在结果卡上写明备份文件", async () => {
@@ -136,7 +136,7 @@ describe("CommandService · /migrate", () => {
   it("文本兜底：`/migrate run` 直接执行（按钮没渲染时手输也能走）", async () => {
     const result = await service.handle(undefined, "root", "/migrate run");
 
-    expect(result.rich.markdown).toContain("数据迁移完成");
+    expect(result.rich!.markdown).toContain("数据迁移完成");
     expect(settings.rows.get("g1\u0000welcomeMessage")?.value).toBe(
       JSON.stringify("你好"),
     );

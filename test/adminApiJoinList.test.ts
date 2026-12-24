@@ -125,6 +125,8 @@ describe("入群名单：HTTP", () => {
         redeem: async (token) => token.replace(TOKEN, "") || undefined,
         pruneExpired: async () => {},
         countActive: async () => 0,
+        listActive: async () => [],
+        revokeActiveForUser: async () => 0,
       },
       version: "test",
       readers: backend,

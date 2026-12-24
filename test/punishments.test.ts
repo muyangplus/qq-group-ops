@@ -1,3 +1,4 @@
+import type { PunishmentActions } from "../src/modules/sanctions/punishmentRepository.js";
 import { describe, expect, it } from "vitest";
 
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
@@ -106,7 +107,7 @@ describe("PunishmentService", () => {
     const blacklist = new BlacklistService(api);
     const frozen = new Date("2026-09-26T00:00:00.000Z");
     const svc = new PunishmentService(api, blacklist, { now: () => frozen });
-    const actions = {
+    const actions: PunishmentActions = {
       recalled: false,
       muted: false,
       muteDurationSeconds: 0,
@@ -161,7 +162,7 @@ describe("PunishmentService", () => {
     // §卡片规范 v2：不再写「通过申诉 = 解除处罚…」这类解释句
     expect(String(notice.markdown)).not.toContain("通过申诉");
 
-    const guide = notifier.appealGuide(kept, "u1");
+    const guide = notifier.appealGuide(kept);
     expect(String(guide.markdown)).toContain("**原文**：\n> 快来买广告\n\n**处罚记录**：");
     expect(guide.keyboard).toBeDefined();
     // 主按钮是回调（被禁言也能点），另有预填指令的「写理由提交」
@@ -196,7 +197,6 @@ describe("PunishmentService", () => {
       recordId: kept.recordId,
       groupLabel: "g1",
       messageExcerpt: "快来买广告",
-      recipientId: "u1",
       withButtons: false,
     });
     expect(fallback.keyboard).toBeUndefined();
@@ -362,9 +362,7 @@ describe("PunishmentService", () => {
     expect(appealRecipients(api)).toEqual(["mod"]);
     api.sentPrivateMessages.length = 0;
 
-    const watcher = new AppealWatcher(notifier, appeals, punishments, {
-      intervalMs: 0,
-    });
+    const watcher = new AppealWatcher(notifier, appeals, punishments);
     expect(await watcher.runOnce()).toBe(0);
     clock += 61_000;
     expect(await watcher.runOnce()).toBe(1);

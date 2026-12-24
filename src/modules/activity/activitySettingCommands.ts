@@ -1,3 +1,4 @@
+import { runInBackground } from "../../kernel/backgroundTasks.js";
 import { getLogger } from "../../kernel/logger.js";
 import {
   formatError,
@@ -57,13 +58,17 @@ export async function applyActivitySetting(
   return applyActivitySettingValue(ctx.activity, activity, field, value, {
     notify,
     announceFull: (activityId) => announceActivityFull(ctx, activityId),
-    // 变更私信不阻塞回复（内部已兜住异常）
+    // 变更私信不阻塞回复
     notifyParticipants: (updated, changedField) => {
-      void notifyActivityChanged(ctx, updated, changedField);
+      runInBackground("activity-change-notify", () =>
+        notifyActivityChanged(ctx, updated, changedField),
+      );
     },
     notifyPromoted: (updated, promoted) => {
       for (const entry of promoted) {
-        void notifyPromoted(ctx, updated, entry);
+        runInBackground("activity-promotion-notify", () =>
+          notifyPromoted(ctx, updated, entry),
+        );
       }
     },
   });

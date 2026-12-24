@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { DEFAULT_ACTIVITY_STATS_FONT_URL } from "../../kernel/config.js";
 import { compareLabels } from "../../kernel/collation.js";
 import { getLogger } from "../../kernel/logger.js";
@@ -362,7 +363,7 @@ export function normalizeLabel(value: string | undefined): string {
 }
 
 export function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return formatError(error);
 }
 
 /** 缺省系统字体探测：同步 `existsSync`（启动/首次渲染时才调用）。 */

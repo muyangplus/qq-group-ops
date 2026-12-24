@@ -114,7 +114,7 @@ describe("acceptance dry run (sqlite)", () => {
       // /pending 只展示短码；用短码审批（同时验证旧的完整 id 仍然兼容）
       expect(pending.text).toMatch(/#[0-9A-Za-z]{6}/u);
       expect(pending.text).not.toContain("r1");
-      const shortCode = /#[0-9A-Za-z]{6}/u.exec(pending.text)?.[0];
+      const shortCode = /#[0-9A-Za-z]{6}/u.exec(pending.text as never)![0];
       expect(shortCode).toBeDefined();
 
       const approveByCode = await runtime.router.handle({

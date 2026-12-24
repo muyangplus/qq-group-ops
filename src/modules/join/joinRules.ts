@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { JoinDecisionMode } from "../../kernel/enums.js";
 import {
   recognizeAnswer,
@@ -277,7 +278,7 @@ function checkPattern(
     return {
       missing: ["自定义规则（配置错误）"],
       configIssue: `自定义规则不是合法正则：${
-        error instanceof Error ? error.message : String(error)
+        formatError(error)
       }`,
     };
   }

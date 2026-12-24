@@ -17,8 +17,7 @@ import {
 } from "./notifyTopics.js";
 
 export { notifyCard } from "./notifyCards.js";
-export { notifyLevelPanel, notifyResetLevelsCard } from "./notifyLevelCards.js";
-export { isNotifyChannel } from "./notifyTopics.js";
+export { notifyResetLevelsCard } from "./notifyLevelCards.js";
 
 const log = getLogger("notify-commands");
 

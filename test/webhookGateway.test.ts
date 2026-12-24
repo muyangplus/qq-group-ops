@@ -210,6 +210,13 @@ describe("WebhookEventGateway", () => {
       });
       expect(badJson.status).toBe(400);
 
+      const notObject = await fetch(harness.url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "null",
+      });
+      expect(notObject.status).toBe(400);
+
       const missingFields = await fetch(harness.url, {
         method: "POST",
         headers: { "content-type": "application/json" },

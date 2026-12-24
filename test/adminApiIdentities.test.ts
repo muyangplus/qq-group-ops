@@ -4,7 +4,6 @@ import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
 import type { IdentityBinding } from "../src/modules/identity/identityBindingRepository.js";
-import { WriteQueue } from "../src/infra/db/writeQueue.js";
 import { ActivityService } from "../src/modules/activity/activity.js";
 import { ActivityExportService } from "../src/modules/activity/activityExport.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
@@ -26,7 +25,6 @@ function harness(options: {
   memoryOnly?: boolean;
 }): { backend: AdminApiBackend; identityMap: IdentityMapService } {
   const api = new FakeQQOfficialAPI();
-  const writeQueue = new WriteQueue();
   const auditLog = new AuditLogStore();
   const joinAudit = new JoinAuditService(auditLog);
   const configStore = new GroupConfigStore({ groupId: DEFAULT_GROUP_ID });
@@ -65,7 +63,7 @@ describe("身份映射只读（GET /api/identities）", () => {
       ],
     });
 
-    const view = await backend.identities();
+    const view = await backend.identities!();
 
     expect(view.users.map((row) => row.officialId)).toEqual(["u1", "u2"]);
     expect(view.users[0]).toMatchObject({
@@ -89,7 +87,7 @@ describe("身份映射只读（GET /api/identities）", () => {
     await identityMap.bindUser("u1", "10001");
     await identityMap.bindGroup("g1", "50001");
 
-    const view = await backend.identities();
+    const view = await backend.identities!();
 
     expect(view.users).toEqual([
       expect.objectContaining({ officialId: "u1", externalId: "10001" }),
@@ -102,7 +100,7 @@ describe("身份映射只读（GET /api/identities）", () => {
 
   it("空表：两条空列表（页面显示「还没有绑定」而不是报错）", async () => {
     const { backend } = harness({ bindings: [] });
-    const view = await backend.identities();
+    const view = await backend.identities!();
     expect(view).toEqual({ users: [], groups: [] });
   });
 });

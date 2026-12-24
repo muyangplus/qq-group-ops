@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type {
   ApproveJoinRequestOptions,
+  GetJoinRequestsOptions,
   PrivateMenuItem,
   QQOfficialAPI,
   RemoveGroupMemberOptions,
@@ -198,7 +199,10 @@ export class FakeQQOfficialAPI implements QQOfficialAPI {
     });
   }
 
-  public async getJoinRequests(groupId: string): Promise<Record<string, unknown>[]> {
+  public async getJoinRequests(
+    groupId: string,
+    _options?: GetJoinRequestsOptions,
+  ): Promise<Record<string, unknown>[]> {
     if (this.failJoinRequestList) {
       throw new Error("fake join request list failure");
     }
@@ -247,7 +251,7 @@ export class FakeQQOfficialAPI implements QQOfficialAPI {
     groupId: string,
     userId: string,
     reason = "",
-    requestId = randomUUID(),
+    requestId: string = randomUUID(),
   ): Record<string, unknown> {
     const request = {
       request_id: requestId,

@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import { readJsonRecord } from "./jsonFile.js";
 
@@ -142,7 +143,7 @@ function readStopState(file: string): StopState | undefined {
   } catch (error) {
     log.warn("stop state unreadable, treating as running", {
       file,
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
     });
     return undefined;
   }
@@ -286,7 +287,7 @@ export class StopService {
     } catch (error) {
       log.warn("stop state write failed", {
         file: this.file,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
     }
   }
@@ -297,7 +298,7 @@ export class StopService {
     } catch (error) {
       log.warn("stop state remove failed", {
         file: this.file,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
     }
   }

@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { ActivityDetailsRepository } from "../activity/activityDetailsRepository.js";
 import type { ShortCodeRepository } from "../identity/shortCodeRepository.js";
@@ -119,7 +120,7 @@ export class DataMigrationService {
       }
       return result;
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = formatError(error);
       log.warn("database backup threw before migration", { error: detail });
       return { ok: false, detail };
     }

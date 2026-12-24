@@ -1,4 +1,5 @@
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
+import { formatError } from "../../kernel/errors.js";
 import { JoinDecisionMode, JoinRequestStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { BlacklistService } from "../blacklist/blacklist.js";
@@ -313,7 +314,7 @@ export class JoinApprovalService {
         groupId,
         requestId,
         ...logFields,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
       return manualReview(opinion);
     }

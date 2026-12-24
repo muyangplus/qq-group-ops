@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 import { FakeQQOfficialAPI } from "../../src/infra/qq/fakeQqOfficial.js";
 import { loadSettings } from "../../src/kernel/config.js";
 import { WriteQueue } from "../../src/infra/db/writeQueue.js";
-import type { AdminCommandContext } from "../../src/bot/context.js";
+import type { OpsContext } from "../../src/modules/ops/context.js";
 import { backupNameFor } from "../../src/modules/ops/dbBackup.js";
 import { processCard } from "../../src/modules/ops/statusCommands.js";
 import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
@@ -23,7 +23,7 @@ import { PermissionService } from "../../src/modules/permissions/permissions.js"
 import { service } from "../helpers/commandHarness.js";
 
 /** 手工拼一个只含 `/status proc` 需要的那几项的上下文（测试用）。 */
-function contextWith(env: NodeJS.ProcessEnv): AdminCommandContext {
+function contextWith(env: NodeJS.ProcessEnv): OpsContext {
   const permissions = new PermissionService({
     superAdminIds: new Set(["root"]),
   });
@@ -32,7 +32,7 @@ function contextWith(env: NodeJS.ProcessEnv): AdminCommandContext {
     joinAudit: new JoinAuditService(),
     notifications: new NotificationService(new FakeQQOfficialAPI(), permissions),
     diagnostics: { settings: loadSettings(env), writeQueue: new WriteQueue() },
-  } as unknown as AdminCommandContext;
+  } as unknown as OpsContext;
 }
 
 /**
@@ -42,14 +42,14 @@ describe("CommandService · /status 进程信息", () => {
   it("群状态卡带精简进程行；「进程」按钮只对超管渲染", async () => {
     const mod = await service.handle("g1", "mod", "/status");
     expect(mod.ok).toBe(true);
-    expect(mod.rich.markdown).toContain("**进程**：v");
-    expect(mod.rich.markdown).toContain("已运行");
-    expect(mod.rich.markdown).toContain("内存");
-    expect(JSON.stringify(mod.rich.keyboard)).not.toContain("cb:status:proc");
+    expect(mod.rich!.markdown).toContain("**进程**：v");
+    expect(mod.rich!.markdown).toContain("已运行");
+    expect(mod.rich!.markdown).toContain("内存");
+    expect(JSON.stringify(mod.rich!.keyboard)).not.toContain("cb:status:proc");
 
     const root = await service.handle("g1", "root", "/status");
-    expect(root.rich.markdown).toContain("**进程**：v");
-    expect(JSON.stringify(root.rich.keyboard)).toContain("cb:status:proc");
+    expect(root.rich!.markdown).toContain("**进程**：v");
+    expect(JSON.stringify(root.rich!.keyboard)).toContain("cb:status:proc");
   });
 
   it("/status proc：非超管被拒，超管能看到全套字段", async () => {
@@ -59,7 +59,7 @@ describe("CommandService · /status 进程信息", () => {
 
     const card = await service.handle("g1", "root", "/status proc");
     expect(card.ok).toBe(true);
-    const text = card.rich.markdown;
+    const text = card.rich!.markdown;
     for (const field of [
       "**运行版本**：v",
       "**磁盘产物**：v",
@@ -76,17 +76,17 @@ describe("CommandService · /status 进程信息", () => {
     ]) {
       expect(text, field).toContain(field);
     }
-    expect(JSON.stringify(card.rich.keyboard)).toContain("cb:status:proc");
+    expect(JSON.stringify(card.rich!.keyboard)).toContain("cb:status:proc");
   });
 
   it("别名可用，私信里也能查（sys / 诊断）", async () => {
     const byAlias = await service.handle(undefined, "root", "/status 诊断");
     expect(byAlias.ok).toBe(true);
-    expect(byAlias.rich.markdown).toContain("**运行版本**：v");
+    expect(byAlias.rich!.markdown).toContain("**运行版本**：v");
 
     const bySys = await service.handle(undefined, "root", "/status sys");
     expect(bySys.ok).toBe(true);
-    expect(bySys.rich.markdown).toContain("**待写数据库**：");
+    expect(bySys.rich!.markdown).toContain("**待写数据库**：");
   });
 
   it("进程卡带构建自证（ADR-0065）：指纹 / commit 有就显示，没有就如实说", () => {
@@ -114,7 +114,7 @@ describe("CommandService · /status 进程信息", () => {
           message: "ok",
         }),
       },
-    } as unknown as AdminCommandContext;
+    } as unknown as OpsContext;
 
     const card = processCard(withTarget, "root");
     expect(card.ok).toBe(true);
@@ -141,7 +141,7 @@ describe("CommandService · /status 进程信息", () => {
           message: "no",
         }),
       },
-    } as unknown as AdminCommandContext;
+    } as unknown as OpsContext;
     const bare = processCard(withoutTarget, "root");
     expect(JSON.stringify(bare.rich.keyboard)).not.toContain("cb:deploy:rollback");
     // 没有可回滚目标 → 不写「可回滚到 …」，但记账本身照旧显示

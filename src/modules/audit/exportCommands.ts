@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { PermissionLevel } from "../../kernel/enums.js";
 import type { AuditContext } from "./context.js";
 import { resolveGroupScope } from "../../bot/groupScope.js";
@@ -83,7 +84,7 @@ export async function handleExport(
   } catch (error) {
     return {
       ok: false,
-      text: `导出失败：${error instanceof Error ? error.message : String(error)}`,
+      text: `导出失败：${formatError(error)}`,
     };
   }
   let delivered = false;

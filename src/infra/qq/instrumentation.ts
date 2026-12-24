@@ -12,7 +12,6 @@ import type {
   RemoveGroupMemberOptions,
   RichMessageOptions,
 } from "./qqOfficial.js";
-import type { Queryable, QueryResult } from "../db/queryable.js";
 import type { Logger } from "../../kernel/logger.js";
 
 type QQOfficialMethod =
@@ -302,36 +301,6 @@ export function instrumentTransport(
   };
 }
 
-export function instrumentQueryable(db: Queryable, logger: Logger): Queryable {
-  const log = logger.child("db");
-  return {
-    async query<Row = Record<string, unknown>>(
-      text: string,
-      values?: readonly unknown[],
-    ): Promise<QueryResult<Row>> {
-      const startedAt = Date.now();
-      const sql = summarizeSql(text);
-      log.debug("query", { sql, params: values?.length ?? 0 });
-      try {
-        const result = await db.query<Row>(text, values);
-        log.debug("query ok", {
-          sql,
-          rows: result.rows.length,
-          durationMs: Date.now() - startedAt,
-        });
-        return result;
-      } catch (error) {
-        log.error("query failed", {
-          sql,
-          durationMs: Date.now() - startedAt,
-          error: formatError(error),
-        });
-        throw error;
-      }
-    },
-  };
-}
-
 export function instrumentEventGateway(
   gateway: EventGateway,
   logger: Logger,
@@ -356,11 +325,6 @@ export function instrumentEventGateway(
       log.info("stopped");
     },
   };
-}
-
-function summarizeSql(text: string): string {
-  const compact = text.replace(/\s+/gu, " ").trim();
-  return compact.length > 200 ? `${compact.slice(0, 200)}...` : compact;
 }
 
 function richLogFields(options: RichMessageOptions | undefined): {

@@ -1,4 +1,5 @@
 import type { Queryable } from "../../infra/db/queryable.js";
+import { mapReadableRows } from "../../infra/db/rows.js";
 import type { RuleFieldChange } from "./groupConfig.js";
 
 /** 一次规则改动：一起改的几个字段算一次。 */
@@ -47,7 +48,7 @@ export class SqlRuleChangeRepository implements RuleChangeRepository {
 
   public async findAll(): Promise<RuleChange[]> {
     const { rows } = await this.db.query<RuleChangeRow>(SELECT_SQL);
-    return rows.map((row) => ({
+    return mapReadableRows("rule_changes", rows, (row) => ({
       changeId: row.change_id,
       groupId: row.group_id,
       actorId: row.actor_id,

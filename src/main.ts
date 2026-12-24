@@ -3,8 +3,10 @@ import { createDeployment } from "./app/boot/deployment.js";
 import { importEnvSettingsOnce } from "./app/boot/envImport.js";
 import { createEventGateway, startGateway } from "./app/boot/gateway.js";
 import { createPeriodicTasks } from "./app/boot/periodicTasks.js";
+import { installCrashGuard } from "./app/boot/crashGuard.js";
 import { createRestartFlow, type RestartFlow } from "./app/boot/restartFlow.js";
 import { finishStartupCheck } from "./app/boot/selfCheck.js";
+import { createShutdown } from "./app/boot/shutdown.js";
 import {
   announceKeptSilent,
   announceRestartIfAny,
@@ -108,8 +110,8 @@ async function main(): Promise<void> {
     onRestartRequested: (info) => restartFlow?.restart(info),
     // `/stop`（立即停机）：命令层只调这个钩子，真正退出由 `restartFlow` 负责（不自启）
     onStopRequested: (info) => restartFlow?.stop(info) ?? false,
-    // 两条「新版本」来源（包模式 / 逐文件模式）合成同一个控制面：`/deploy cancel`、
-    // `/deploy now`、卡片按钮与后台「状态」页都只认它（包模式优先 —— 它还要替换产物）。
+    // 两条「新版本」来源（包模式 / 逐文件模式）合成同一个控制面：
+    // 卡片按钮与后台「状态」页都只认它（包模式优先 —— 它还要替换产物）。
     deploy: combineDeployControls([deployInstaller, deployWatcher]),
     installer: {
       rollback: () => deployInstaller.rollback(),
@@ -138,6 +140,10 @@ async function main(): Promise<void> {
     await finishStartupCheck(runtime, persistence);
     return;
   }
+  installCrashGuard({
+    flush: () => runtime.flush(),
+    exit: (code) => process.exit(code),
+  });
   // 超管专属话题「默认开」：给现有全局超管补订阅行（**写库**，ADR-0069）。
   // 放在自检早退**之后**：`--check` 是「这份构建能不能起来」的只读演练，不该顺手改持久化状态
   // （真机踩过：一次自检给 `notification_subscriptions` 插了 6 行）。所以它也不能留在
@@ -221,19 +227,36 @@ async function main(): Promise<void> {
 
   const gateway = createEventGateway(settings, runtime);
   // 停机与信号处理先装好：接上事件后马上可能收到 `/restart` 或 SIGTERM
-  const shutdown = async (): Promise<void> => {
-    tasks.stop();
-    deployWatcher.stop();
-    // 放开单实例锁：下一份进程（自我重启助手拉起的）才能顺利接管
-    releaseInstanceLock();
-    await adminApiHost?.close();
-    await gateway.stop();
-    await drainBackgroundTasks();
-    await runtime.flush();
-    await persistence?.close();
-    await closeLogging();
-    process.exit(0);
-  };
+  const shutdown = createShutdown({
+    steps: [
+      {
+        name: "stop-timers",
+        run: () => {
+          tasks.stop();
+          deployWatcher.stop();
+        },
+      },
+      { name: "admin-api", run: () => adminApiHost?.close() },
+      { name: "gateway", run: () => gateway.stop() },
+      { name: "periodic-tasks", run: () => tasks.idle() },
+      {
+        name: "background-tasks",
+        run: () => drainBackgroundTasks(),
+        timeoutMs: 12_000,
+      },
+      { name: "flush", run: () => runtime.flush(), timeoutMs: 15_000 },
+      { name: "database", run: () => persistence?.close() },
+      // 库关好了才放开单实例锁：早放的话，新进程会读到还没写完的数据
+      {
+        name: "instance-lock",
+        run: () => {
+          releaseInstanceLock();
+        },
+      },
+      { name: "logging", run: () => closeLogging() },
+    ],
+    exit: () => process.exit(0),
+  });
   restartFlow = createRestartFlow({ runtime, deployWatcher, shutdown });
   process.once("SIGINT", () => {
     void shutdown();

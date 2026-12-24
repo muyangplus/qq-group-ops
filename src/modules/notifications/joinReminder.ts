@@ -2,6 +2,7 @@ import { renderCard } from "../../bot/cardTemplate.js";
 import { viewButton } from "../../bot/commandKit.js";
 import type { RichMessage } from "../../bot/richMessages.js";
 import type { WriteQueue } from "../../infra/db/writeQueue.js";
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import { displayClock, formatDisplayTime } from "../../kernel/timeFormat.js";
 import type { DisplayNameService } from "../identity/displayNames.js";
@@ -111,7 +112,7 @@ export class JoinReminderService {
     } catch (error) {
       log.debug("sync before reminder skipped", {
         groupId,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
     }
     const overdue = this.overdue(groupId, hours);

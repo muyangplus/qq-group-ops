@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, vi } from "vitest";
 
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
-import { AuditStatus, KeywordPunish, ModerationAction } from "../src/kernel/enums.js";
+import { AuditStatus, ModerationAction } from "../src/kernel/enums.js";
 import { newIncomingMessage } from "../src/kernel/models.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import { BlacklistService } from "../src/modules/blacklist/blacklist.js";

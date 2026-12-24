@@ -74,7 +74,7 @@ function harness(): Harness {
   }> = [];
   const deliveries: NotificationDeliveryRepository = {
     async findAll() {
-      return [...rows];
+      return [...rows] as never;
     },
     async save(delivery) {
       rows.push({ ...delivery });
@@ -183,7 +183,7 @@ describe("管理 API P1：处罚记录（只读）", () => {
     const h = harness();
     const recordId = await seedPunishment(h);
 
-    const items = await h.backend.punishments({ group: "g1" });
+    const items = await h.backend.punishments!({ group: "g1" });
 
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
@@ -212,10 +212,10 @@ describe("管理 API P1：处罚记录（只读）", () => {
       note: "申诉通过",
     });
 
-    expect(await h.backend.punishments({ group: "g1" })).toHaveLength(1);
-    expect(await h.backend.punishments({})).toHaveLength(2);
-    expect(await h.backend.punishments({ status: "released" })).toHaveLength(1);
-    expect(await h.backend.punishments({ status: "active" })).toHaveLength(1);
+    expect(await h.backend.punishments!({ group: "g1" })).toHaveLength(1);
+    expect(await h.backend.punishments!({})).toHaveLength(2);
+    expect(await h.backend.punishments!({ status: "released" })).toHaveLength(1);
+    expect(await h.backend.punishments!({ status: "active" })).toHaveLength(1);
   });
 
   it("没装配处罚服务：明确抛「未装配」而不是回空列表", async () => {
@@ -234,7 +234,7 @@ describe("管理 API P1：处罚记录（只读）", () => {
       activityExport: new ActivityExportService({ profiles: { get: () => undefined } }),
     });
 
-    await expect(bare.punishments({ group: "g1" })).rejects.toBeInstanceOf(
+    await expect(bare.punishments!({ group: "g1" })).rejects.toBeInstanceOf(
       AdminApiRequestError,
     );
   });
@@ -260,12 +260,12 @@ describe("管理 API P1：黑名单（只读）", () => {
       source: "manual",
     });
 
-    const forMod = await h.backend.blacklist("g1", { includeGlobal: false });
+    const forMod = await h.backend.blacklist!("g1", { includeGlobal: false });
     expect(forMod.entries.map((entry) => entry.user.label)).toEqual(["10001"]);
     expect(forMod.globalEntries).toEqual([]);
     expect(forMod.globalVisible).toBe(false);
 
-    const forBoss = await h.backend.blacklist("g1", { includeGlobal: true });
+    const forBoss = await h.backend.blacklist!("g1", { includeGlobal: true });
     expect(forBoss.globalVisible).toBe(true);
     expect(forBoss.globalEntries.map((entry) => entry.user.label)).toEqual([
       "10002",
@@ -286,7 +286,7 @@ describe("管理 API P1：申诉（只读）", () => {
     });
     expect(submitted.updated).toBe(false);
 
-    const view = await h.backend.appeals({ group: "g1" });
+    const view = await h.backend.appeals!({ group: "g1" });
 
     expect(view.holdMinutes).toBe(15);
     expect(view.pendingCount).toBe(1);
@@ -307,14 +307,14 @@ describe("管理 API P1：通知投递（只读）", () => {
   it("按时间倒序、可按群与状态过滤，并带上收件人展示信息", async () => {
     const h = harness();
 
-    const all = await h.backend.deliveries({});
+    const all = await h.backend.deliveries!({});
     expect(all.map((item) => item.requestId)).toEqual(["n3", "n2", "n1"]);
     expect(all[0]?.recipient.officialId).toBe("u3");
 
-    const g1 = await h.backend.deliveries({ group: "g1" });
+    const g1 = await h.backend.deliveries!({ group: "g1" });
     expect(g1.map((item) => item.requestId)).toEqual(["n2", "n1"]);
 
-    const failed = await h.backend.deliveries({ status: "failed" });
+    const failed = await h.backend.deliveries!({ status: "failed" });
     expect(failed).toHaveLength(1);
     expect(failed[0]?.detail).toBe("rate limited");
   });
@@ -324,7 +324,7 @@ describe("管理 API P1：运维只读（/api/health）", () => {
   it("进程 / 队列 / 模块 / 恢复现场都给得出来", async () => {
     const h = harness();
 
-    const view = await h.backend.health();
+    const view = await h.backend.health!();
 
     expect(view.process.mode).toBe("fake");
     expect(view.process.runningVersion).toBeTruthy();
@@ -345,7 +345,7 @@ describe("管理 API P1：运维只读（/api/health）", () => {
     });
     await h.writeQueue.flush();
 
-    const view = await h.backend.health();
+    const view = await h.backend.health!();
 
     expect(view.queue.failures).toBe(1);
     expect(view.queue.lastError).toContain("boom");

@@ -4,6 +4,7 @@ import { filterAuditRecords, parseAuditBound } from "../auditFilters.js";
 import { badRequest } from "../errors.js";
 import { paginate, paginateFrom, queryOf, sendCsv, textOf } from "../http/request.js";
 import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
+import { formatError } from "../../kernel/errors.js";
 
 /** 审计：查询与导出。 */
 export function registerAuditRoutes(
@@ -67,6 +68,6 @@ function auditBound(value: unknown, bound: "from" | "to"): Date | undefined {
   try {
     return parseAuditBound(raw, bound);
   } catch (error) {
-    throw badRequest(error instanceof Error ? error.message : String(error));
+    throw badRequest(formatError(error));
   }
 }

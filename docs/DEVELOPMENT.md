@@ -23,7 +23,7 @@
 | 目的 | 命令 |
 |---|---|
 | 本地开发，改代码自动重启 | `pnpm dev`，读 `.env` |
-| 类型检查 | `pnpm typecheck` |
+| 类型检查（源码和测试） | `pnpm typecheck` |
 | 全部测试 | `pnpm test` |
 | 单个测试文件 | `node node_modules/vitest/vitest.mjs run --configLoader runner test/xxx.test.ts` |
 | 构建并启动 | `pnpm build && pnpm start`；改了代码要重新构建，`dist/` 不会自动更新 |
@@ -36,6 +36,7 @@
 
 ```bash
 node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit
+node node_modules/typescript/bin/tsc -p tsconfig.test.json
 node node_modules/vitest/vitest.mjs run --configLoader runner
 ```
 

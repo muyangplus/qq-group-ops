@@ -228,6 +228,7 @@ export function scopedShortCodeLabel(
       // `/restart` 的钩子替身：测试断言「谁请求了重启」，绝不真的退出进程
       restart: {
         available: true,
+        preflight: () => undefined,
         request: (info) => {
           restartRequests.push(info);
           return true;

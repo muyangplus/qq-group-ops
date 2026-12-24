@@ -1,3 +1,4 @@
+import { formatError } from "../kernel/errors.js";
 import { loadSettings } from "../kernel/config.js";
 import { loadEnvFile } from "../kernel/env.js";
 import { connectPersistence } from "../app/persistence.js";
@@ -88,7 +89,7 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   console.error(
-    `签发失败：${error instanceof Error ? error.message : String(error)}`,
+    `签发失败：${formatError(error)}`,
   );
   process.exitCode = 1;
 });

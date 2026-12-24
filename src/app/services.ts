@@ -337,7 +337,7 @@ export function createServices(
           applicantName,
           questions,
         },
-        { fromSync: true },
+        { answerMayBeMissing: true },
       ),
   });
   const joinReminder = new JoinReminderService({

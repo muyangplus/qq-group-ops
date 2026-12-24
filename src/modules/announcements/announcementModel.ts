@@ -17,8 +17,8 @@ export const DEFAULT_ANNOUNCEMENT_TITLE = "定时发言";
 
 /**
  * 消息形态：
- * - `text`：走**纯文本通道**（官方 `<@!openid>` 提及只在这条通道里生效）；
- * - `card`：Markdown 卡片（引用块与按钮都只在这条通道里可用）。
+ * - `text`：纯文本；
+ * - `card`：Markdown 卡片。引用块、按钮和 `<@!openid>` 提及都只在卡片里有效。
  */
 export type AnnouncementMode = "text" | "card";
 

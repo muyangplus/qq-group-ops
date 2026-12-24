@@ -1,5 +1,6 @@
 import type { Queryable } from "./queryable.js";
 import { SCHEMA_SQL } from "./schema.js";
+import { formatError } from "../../kernel/errors.js";
 
 /** 启动期迁移里**不致命**的问题：进程照旧起来，但相关数据 / 列可能没归一到最新格式。 */
 export interface MigrationIssue {
@@ -52,7 +53,7 @@ export async function migrate(db: Queryable): Promise<MigrationResult> {
       if (!isDuplicateColumnError(error)) {
         issues.push({
           step: `column:${migration.name}`,
-          error: describeError(error),
+          error: formatError(error),
         });
       }
     }
@@ -82,7 +83,7 @@ export async function runDataMigrations(db: Queryable): Promise<MigrationIssue[]
     try {
       await step.run(db);
     } catch (error) {
-      issues.push({ step: step.name, error: describeError(error) });
+      issues.push({ step: step.name, error: formatError(error) });
     }
   }
   return issues;
@@ -169,10 +170,6 @@ function subscriptionKey(userId: string, scope: string): string {
 /** SQLite：`duplicate column name: x`；PostgreSQL：`column "x" of relation "y" already exists`。 */
 function isDuplicateColumnError(error: unknown): boolean {
   return /duplicate column name|already exists|duplicate column/iu.test(
-    describeError(error),
+    formatError(error),
   );
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

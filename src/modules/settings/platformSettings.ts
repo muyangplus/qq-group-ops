@@ -21,7 +21,6 @@ export {
   type HotSettingKey,
   IMPORTED_FROM_ENV_KEYS,
   isEnvBacked,
-  type ParsedSetting,
   SETTING_DEFINITIONS,
   type SettingDefinition,
 } from "./settingDefinitions.js";

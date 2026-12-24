@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { AuditStatus } from "../src/kernel/enums.js";
 import type { AuditRecord } from "../src/kernel/models.js";
@@ -416,6 +416,32 @@ describe("buildReportsCsv", () => {
   });
 });
 
+describe("夏令时切换", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    if (zone === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = zone;
+    }
+  });
+
+  it("切换那几天也是一天一格，不重不漏", () => {
+    process.env.TZ = "America/New_York";
+    const report = buildAdminApiReports({
+      ...baseInput(),
+      now: new Date(2026, 10, 3, 23, 30),
+      days: 4,
+    });
+    expect(report.daily.map((day) => day.date)).toEqual([
+      "2026-10-31",
+      "2026-11-01",
+      "2026-11-02",
+      "2026-11-03",
+    ]);
+  });
+});
+
 describe("审核员处理统计", () => {
   const at = (hour: number, day = 2) => new Date(2026, 9, day, hour, 0, 0);
 
@@ -447,7 +473,7 @@ describe("审核员处理统计", () => {
       reason: "",
       status: reviewedAt ? "accepted" : "pending",
       reviewerId,
-      reviewNote: "",
+      note: "",
       createdAt,
       ...(reviewedAt ? { reviewedAt } : {}),
     };

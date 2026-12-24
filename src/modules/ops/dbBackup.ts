@@ -1,6 +1,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 
 const log = getLogger("db-backup");
@@ -62,7 +63,7 @@ export async function backupSqliteDatabase(
   try {
     mkdirSync(dirname(target), { recursive: true });
   } catch (error) {
-    return { ok: false, detail: describeError(error) };
+    return { ok: false, detail: formatError(error) };
   }
 
   // ① 首选：VACUUM INTO（单文件一致快照）
@@ -99,7 +100,7 @@ export async function backupSqliteDatabase(
       detail: `已备份到 ${target}（兜底：文件拷贝，**不是**原子快照）`,
     };
   } catch (error) {
-    const detail = describeError(error);
+    const detail = formatError(error);
     log.error("sqlite backup failed", { sourcePath, error: detail });
     return { ok: false, detail };
   }
@@ -124,7 +125,7 @@ export async function vacuumInto(
     db.exec(`VACUUM INTO '${targetPath.replaceAll("'", "''")}'`);
     return { ok: true, detail: "" };
   } catch (error) {
-    return { ok: false, detail: describeError(error) };
+    return { ok: false, detail: formatError(error) };
   } finally {
     try {
       db?.close();
@@ -154,8 +155,4 @@ export async function backupDatabase(target: {
     };
   }
   return backupSqliteDatabase(target.path);
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

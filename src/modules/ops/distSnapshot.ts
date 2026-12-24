@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { formatError } from "../../kernel/errors.js";
 import { appVersion, DIST_DIR } from "../../kernel/buildInfo.js";
 import { getLogger } from "../../kernel/logger.js";
 
@@ -81,7 +82,7 @@ export function snapshotDist(
     log.info("dist snapshot updated", { backup, files });
     return { ok: true, files };
   } catch (error) {
-    const detail = describeError(error);
+    const detail = formatError(error);
     log.warn("dist snapshot failed", { backup, error: detail });
     return { ok: false, files: 0, detail };
   }
@@ -153,7 +154,7 @@ export function restoreDistFromBackup(
           : ""),
     };
   } catch (error) {
-    const detail = describeError(error);
+    const detail = formatError(error);
     log.error("dist restore failed", { dist, backup, error: detail });
     return { ok: false, detail };
   }
@@ -169,7 +170,7 @@ export function readRollbackNotice(
     }
     return JSON.parse(readFileSync(file, "utf8")) as RollbackNotice;
   } catch (error) {
-    log.warn("rollback notice unreadable", { error: describeError(error) });
+    log.warn("rollback notice unreadable", { error: formatError(error) });
     return undefined;
   }
 }
@@ -185,7 +186,7 @@ export function takeRollbackNotice(
   try {
     rmSync(file, { force: true });
   } catch (error) {
-    log.warn("rollback notice not removed", { error: describeError(error) });
+    log.warn("rollback notice not removed", { error: formatError(error) });
   }
   return notice;
 }
@@ -199,7 +200,7 @@ export function writeRollbackNotice(
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify(notice), "utf8");
   } catch (error) {
-    log.warn("rollback notice write failed", { error: describeError(error) });
+    log.warn("rollback notice write failed", { error: formatError(error) });
   }
 }
 
@@ -221,7 +222,7 @@ export function removeSyncStateFiles(root: string = "."): string[] {
   try {
     names = readdirSync(root).filter((name) => SYNC_STATE_PATTERN.test(name));
   } catch (error) {
-    log.debug("sync state scan failed", { root, error: describeError(error) });
+    log.debug("sync state scan failed", { root, error: formatError(error) });
     return [];
   }
   const removed: string[] = [];
@@ -232,7 +233,7 @@ export function removeSyncStateFiles(root: string = "."): string[] {
     } catch (error) {
       log.warn("sync state removal failed", {
         file: join(root, name),
-        error: describeError(error),
+        error: formatError(error),
       });
     }
   }
@@ -246,8 +247,4 @@ function countFiles(path: string): number {
   return readdirSync(path, { recursive: true, withFileTypes: true }).filter(
     (entry) => entry.isFile(),
   ).length;
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

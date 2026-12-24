@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { AnnouncementImage } from "./announcementModel.js";
 
@@ -69,7 +70,7 @@ export class AnnouncementImageStore {
     } catch (error) {
       log.warn("announcement image unreadable", {
         file: image.file,
-        error: messageOf(error),
+        error: formatError(error),
       });
       return undefined;
     }
@@ -82,12 +83,8 @@ export class AnnouncementImageStore {
     } catch (error) {
       log.warn("announcement image not removed", {
         file: image.file,
-        error: messageOf(error),
+        error: formatError(error),
       });
     }
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

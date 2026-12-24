@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { AdminCommandContext } from "../../src/bot/context.js";
+import type { OpsContext } from "../../src/modules/ops/context.js";
 import {
   deployCancelCard,
   deployRestartNowCard,
@@ -18,7 +18,7 @@ function context(options: {
   /** 回滚结果：`ok:false` 时如实回原因。 */
   rollbackResult?: { ok: boolean; message: string };
 }): {
-  ctx: AdminCommandContext;
+  ctx: OpsContext;
   cancelled: () => number;
   restarted: () => number;
   rollbacks: () => number;
@@ -57,7 +57,7 @@ function context(options: {
         };
       },
     },
-  } as unknown as AdminCommandContext;
+  } as unknown as OpsContext;
   return {
     ctx,
     cancelled: () => cancelled,

@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { RichMessage, RichSendResult } from "../../bot/richMessages.js";
 import { DEFAULT_PASSIVE_REPLY_WINDOW_MS } from "../../infra/qq/passiveReplyQuota.js";
@@ -152,7 +153,7 @@ export class AnnouncementDelivery {
     } catch (error) {
       log.warn("failed to notify announcement owner", {
         taskId: task.id,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
     }
   }

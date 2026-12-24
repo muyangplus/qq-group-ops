@@ -4,8 +4,8 @@ import { FetchTransport } from "../src/infra/qq/fetchTransport.js";
 
 describe("FetchTransport", () => {
   it("sends JSON and parses JSON responses", async () => {
-    const calls: Array<{ input: RequestInfo | URL; init?: RequestInit }> = [];
-    const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const calls: Array<{ input: string | URL | Request; init?: RequestInit }> = [];
+    const fakeFetch = (async (input: string | URL | Request, init?: RequestInit) => {
       calls.push({ input, init });
       return {
         status: 200,
@@ -46,7 +46,7 @@ describe("FetchTransport", () => {
 
   it("aborts requests on timeout", async () => {
     const fakeFetch = ((
-      _input: RequestInfo | URL,
+      _input: string | URL | Request,
       init?: RequestInit,
     ) =>
       new Promise<Response>((_resolve, reject) => {

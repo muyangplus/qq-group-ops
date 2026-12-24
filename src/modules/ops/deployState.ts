@@ -49,27 +49,6 @@ export interface DeployReceipt {
   fromVersion?: string | undefined;
 }
 
-export function readDeployReceipt(file: string = DEPLOY_RECEIPT_FILE): DeployReceipt | undefined {
-  try {
-    const record = readJsonRecord(file);
-    if (!record) {
-      return undefined;
-    }
-    return {
-      at: str(record.at),
-      actor: str(record.actor),
-      ok: record.ok === true,
-      code: str(record.code),
-      version: str(record.version),
-      message: str(record.message),
-      ...(typeof record.fromVersion === "string" ? { fromVersion: record.fromVersion } : {}),
-    };
-  } catch (error) {
-    log.debug("deploy receipt unreadable", { file, error: formatError(error) });
-    return undefined;
-  }
-}
-
 export function writeReceipt(file: string, receipt: DeployReceipt): void {
   try {
     mkdirSync(dirname(file), { recursive: true });

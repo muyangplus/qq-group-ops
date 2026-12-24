@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { formatError } from "../../kernel/errors.js";
 import { AuditStatus } from "../../kernel/enums.js";
 import { EXPIRY_ACTOR_ID } from "../../modules/join/joinAudit.js";
 import { rawMessageDaysResolver } from "../../modules/privacy/excerptRetention.js";
@@ -18,7 +19,9 @@ import {
   ScheduledBackupService,
 } from "../../modules/ops/scheduledBackup.js";
 import { DigestService } from "../../modules/digest/digest.js";
+import { deliverCard } from "./deliverCard.js";
 import { removeExpiredPermissions } from "./permissionExpiry.js";
+import { WriteFailureAlert } from "./writeFailureAlert.js";
 import { TickScheduler } from "../../kernel/tickScheduler.js";
 import type { Deployment } from "./deployment.js";
 
@@ -227,7 +230,7 @@ export function createPeriodicTasks(
           // 单群失败（限流 / 未开审核 / 网络）不打断其它群，也不刷 error
           log.debug("join reconcile skipped", {
             groupId,
-            error: error instanceof Error ? error.message : String(error),
+            error: formatError(error),
           });
         }
       }
@@ -278,6 +281,20 @@ export function createPeriodicTasks(
     run: async () => {
       await runtime.polls.runOnce();
     },
+  });
+  const writeFailures = new WriteFailureAlert(runtime.writeQueue, (card) =>
+    deliverCard(
+      runtime,
+      runtime.notifications.topicSubscribers("startup"),
+      card,
+      "write failure alert not delivered",
+    ),
+  );
+  scheduler.register({
+    name: "write-failure-alert",
+    enabled: () =>
+      notSilenced() && runtime.health.isAllAvailable(["notify", "permissions"]),
+    run: (now) => writeFailures.runOnce(now),
   });
   return scheduler;
 }

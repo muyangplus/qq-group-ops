@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { formatDisplayTime } from "../../kernel/timeFormat.js";
 import {
   JOIN_LIST_MAX_ENTRIES,
@@ -108,6 +109,6 @@ function checked<T>(run: () => T): T {
   try {
     return run();
   } catch (error) {
-    throw badRequest(error instanceof Error ? error.message : String(error));
+    throw badRequest(formatError(error));
   }
 }

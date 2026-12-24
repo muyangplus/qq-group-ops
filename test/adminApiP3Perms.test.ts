@@ -4,7 +4,6 @@ import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { createAdminApiBackend } from "../src/adminApi/backend.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
 import { AdminApiRequestError } from "../src/adminApi/errors.js";
-import { WriteQueue } from "../src/infra/db/writeQueue.js";
 import { ActivityService } from "../src/modules/activity/activity.js";
 import { ActivityExportService } from "../src/modules/activity/activityExport.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
@@ -33,7 +32,6 @@ interface Harness {
 
 function harness(): Harness {
   const api = new FakeQQOfficialAPI();
-  const writeQueue = new WriteQueue();
   const auditLog = new AuditLogStore();
   const joinAudit = new JoinAuditService(auditLog);
   const configStore = new GroupConfigStore({ groupId: DEFAULT_GROUP_ID });
@@ -63,7 +61,7 @@ describe("权限总览（GET /api/permissions）", () => {
     h.permissions.grantModerator("g1", "u1");
     h.permissions.grantGroupSuperAdmin("g2", "u2");
 
-    const all = await h.backend.permissions({});
+    const all = await h.backend.permissions!({});
     expect(all.global).toHaveLength(1);
     expect(all.global[0]).toMatchObject({
       role: "super",
@@ -73,7 +71,7 @@ describe("权限总览（GET /api/permissions）", () => {
     expect(all.group).toBeUndefined();
     expect(all.groups.map((row) => row.groupId)).toEqual(["g1", "g2"]);
 
-    const group = await h.backend.permissions({ group: "g1" });
+    const group = await h.backend.permissions!({ group: "g1" });
     expect(group.group?.roles.map((role) => role.role)).toEqual([
       "group_super",
       "group_admin",
@@ -91,7 +89,7 @@ describe("权限总览（GET /api/permissions）", () => {
 
   it("选了一个还没有授权的群：groups 里也要带上它（选择器不跳）", async () => {
     const h = harness();
-    const view = await h.backend.permissions({ group: "g9" });
+    const view = await h.backend.permissions!({ group: "g9" });
     expect(view.groups.map((row) => row.groupId)).toContain("g9");
     expect(view.group?.roles.every((role) => role.members.length === 0)).toBe(true);
   });

@@ -50,7 +50,7 @@ async function setup(): Promise<AdminApiBackend> {
         muted: true,
         muteDurationSeconds: 600,
         kicked: false,
-        blacklist: undefined,
+        blacklist: "",
       },
     });
   const inG1 = await punish("g1", "u1");

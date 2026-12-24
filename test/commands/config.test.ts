@@ -75,13 +75,13 @@ describe("CommandService · /config", () => {
   it("面板列出各项的当前值与来源，并按键盘上限分页", async () => {
     const first = await service.handle(undefined, "root", "/config");
     expect(first.ok).toBe(true);
-    expect(first.rich.markdown).toContain("平台配置（1/4）");
-    expect(first.rich.markdown).toContain("扫描周期");
+    expect(first.rich!.markdown).toContain("平台配置（1/4）");
+    expect(first.rich!.markdown).toContain("扫描周期");
     // 这些项的默认值都在代码里（`.env` 只在启动时导入一次，ADR-0066）
-    expect(first.rich.markdown).toContain("内置默认");
-    expect(JSON.stringify(first.rich.keyboard)).toContain("cb:config:view:2");
+    expect(first.rich!.markdown).toContain("内置默认");
+    expect(JSON.stringify(first.rich!.keyboard)).toContain("cb:config:view:2");
     // 每项一个「填入指令」按钮
-    expect(JSON.stringify(first.rich.keyboard)).toContain("/config set scanIntervalMs ");
+    expect(JSON.stringify(first.rich!.keyboard)).toContain("/config set scanIntervalMs ");
 
     const second = await configPanelCard(service.context, "root", 2);
     expect(second.rich.markdown).toContain("平台配置（2/4）");
@@ -107,8 +107,8 @@ describe("CommandService · /config", () => {
     expect(platform.get("scanIntervalMs")).toBe(120_000);
     await platform.flush();
     expect(repository.rows.get("scanIntervalMs")).toBe("120000");
-    expect(changed.rich.markdown).toContain("立即生效");
-    expect(changed.rich.markdown).toContain("已覆盖");
+    expect(changed.rich!.markdown).toContain("立即生效");
+    expect(changed.rich!.markdown).toContain("已覆盖");
 
     const records = auditLog.all();
     expect(records).toHaveLength(1);
@@ -133,7 +133,7 @@ describe("CommandService · /config", () => {
 
     const unknown = await service.handle(undefined, "root", "/config set nope 1");
     expect(unknown.ok).toBe(false);
-    expect(unknown.rich.markdown).toContain("没有叫");
+    expect(unknown.rich!.markdown).toContain("没有叫");
   });
 
   it("clear 回落到 .env 默认并记审计", async () => {
@@ -158,9 +158,9 @@ describe("CommandService · /config", () => {
 
   it("用法不对时回面板并提示，不改任何东西", async () => {
     const typo = await service.handle(undefined, "root", "/config set");
-    expect(typo.rich.markdown).toContain("要写清改哪一项");
+    expect(typo.rich!.markdown).toContain("要写清改哪一项");
     const unknownAction = await service.handle(undefined, "root", "/config 删除");
-    expect(unknownAction.rich.markdown).toContain("未识别的动作");
+    expect(unknownAction.rich!.markdown).toContain("未识别的动作");
     expect(repository.rows.size).toBe(0);
   });
 

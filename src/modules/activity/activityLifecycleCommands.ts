@@ -1,3 +1,4 @@
+import { runInBackground } from "../../kernel/backgroundTasks.js";
 import { PermissionLevel } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
@@ -134,7 +135,7 @@ async function announceOpenActivity(
 /**
  * 管理后台「开放报名」选了发卡片时调用：群里收到的与指令一致，结果回给页面。
  *
- * 给订阅者的私信可能有很多条，不让页面等它发完（内部已兜住异常）。
+ * 给订阅者的私信可能有很多条，不让页面等它发完。
  */
 export async function announceActivityFromAdmin(
   ctx: ActivityContext,
@@ -146,7 +147,7 @@ export async function announceActivityFromAdmin(
   }
   const opened = ctx.activity.getActivity(activityId);
   const announcement = await announceOpenActivity(ctx, opened, operatorId);
-  void pushNewActivity(ctx, opened);
+  runInBackground("activity-publish-notify", () => pushNewActivity(ctx, opened));
   return announcement;
 }
 
@@ -286,7 +287,7 @@ export async function cancelActivity(
 /**
  * 管理后台「取消活动」选了通知时调用：私信与指令一致，返回要通知的人数。
  *
- * 人多时要发很久，不让页面等它发完（内部已兜住异常）；没有通知服务时返回 undefined。
+ * 人多时要发很久，不让页面等它发完；没有通知服务时返回 undefined。
  */
 export function notifyCancelledFromAdmin(
   ctx: ActivityContext,
@@ -296,7 +297,9 @@ export function notifyCancelledFromAdmin(
     return undefined;
   }
   const cancelled = ctx.activity.getActivity(activityId);
-  void notifyActivityCancelled(ctx, cancelled);
+  runInBackground("activity-cancel-notify", () =>
+    notifyActivityCancelled(ctx, cancelled),
+  );
   return participantIds(ctx, cancelled).length;
 }
 

@@ -1,5 +1,6 @@
 import type { KeyboardPayload, QQOfficialAPI } from "../infra/qq/qqOfficial.js";
 import { isUnknownOutcomeError } from "../infra/qq/qqOfficialError.js";
+import { formatError } from "../kernel/errors.js";
 import { getLogger } from "../kernel/logger.js";
 
 const log = getLogger("rich-messages");
@@ -228,7 +229,7 @@ export class RichMessageSender {
     } catch (error) {
       return {
         ok: false,
-        detail: error instanceof Error ? error.message : String(error),
+        detail: formatError(error),
         mode: "none",
       };
     }
@@ -485,7 +486,7 @@ export function describeError(error: unknown): {
   errorCode?: number | undefined;
   traceId?: string | undefined;
 } {
-  const text = error instanceof Error ? error.message : String(error);
+  const text = formatError(error);
   const code = (error as { errorCode?: unknown } | null)?.errorCode;
   const payload = (error as { payload?: unknown } | null)?.payload;
   const trace =

@@ -1,3 +1,4 @@
+import { runInBackground } from "../../kernel/backgroundTasks.js";
 import { getLogger } from "../../kernel/logger.js";
 import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
 import { formatError, viewButton, type CardResult } from "../../bot/commandKit.js";
@@ -118,15 +119,17 @@ export async function joinActivity(
 
   const total = ctx.activity.listRegistrations(activityId).length;
   const ticket = capacity === undefined ? `${total}` : `${total} / ${capacity}`;
-  // 不阻塞报名人的回执（内部已兜住异常）
-  void notifyCreatorOfSignup(ctx, activity, {
-    userId,
-    name: profile.name,
-    result:
-      outcome.status === "waitlisted"
-        ? `进入候补 · 第 ${outcome.position} 位`
-        : `报名成功 · 当前 ${ticket}`,
-  });
+  // 不阻塞报名人的回执
+  runInBackground("activity-signup-notify", () =>
+    notifyCreatorOfSignup(ctx, activity, {
+      userId,
+      name: profile.name,
+      result:
+        outcome.status === "waitlisted"
+          ? `进入候补 · 第 ${outcome.position} 位`
+          : `报名成功 · 当前 ${ticket}`,
+    }),
+  );
   if (outcome.status === "waitlisted") {
     return replyPrivately(
       ctx,

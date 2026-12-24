@@ -59,11 +59,10 @@ describe("热配置立即生效", () => {
       // 只用到 pruneOlderThan，其余不参与
     } as unknown as AuditLogStore;
     const joinAudit = { pruneReviewedOlderThan: async () => 0 } as never;
-    const retention = new RetentionService(auditLog, joinAudit, {
-      auditLogRetentionDays: () => store.get("auditLogRetentionDays"),
-      joinRequestRetentionDays: () => store.get("joinRequestRetentionDays"),
-      rawMessageRetentionDays: () => store.get("rawMessageRetentionDays"),
-    });
+    const retention = new RetentionService(auditLog, joinAudit, () => ({
+      auditLogRetentionDays: store.get("auditLogRetentionDays"),
+      rawMessageRetentionDays: store.get("rawMessageRetentionDays"),
+    }) as never);
 
     await retention.runOnce();
     expect(pruned).toHaveLength(1);

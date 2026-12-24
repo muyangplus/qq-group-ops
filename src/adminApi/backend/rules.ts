@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import { formatDisplayTime } from "../../kernel/timeFormat.js";
 import { DEFAULT_GROUP_ID } from "../../modules/rules/groupConfig.js";
@@ -178,7 +179,7 @@ export function createRulesBackend(
     try {
       return parseRuleSetting(groupId, trimmedField, value, deps.configStore);
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = formatError(error);
       audit({
         groupId,
         actorId,

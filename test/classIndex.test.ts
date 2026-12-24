@@ -21,7 +21,7 @@ const RAW = [
   null,
 ];
 
-const tempDirs = [];
+const tempDirs: string[] = [];
 function tempDir() {
   const dir = mkdtempSync(join(tmpdir(), "class-index-"));
   tempDirs.push(dir);

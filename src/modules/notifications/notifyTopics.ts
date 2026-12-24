@@ -136,7 +136,7 @@ export const NOTIFY_TOPIC_META: Readonly<Record<NotifyChannel, NotifyTopicMeta>>
   startup: {
     label: "启动报告",
     short: "启动",
-    hint: "启动时模块降级、数据迁移失败，或模块重试恢复时私信超管",
+    hint: "启动时模块降级、数据迁移失败、模块重试恢复，或数据写不进数据库时私信超管",
     defaultLevel: PlatformLevel.GlobalSuperAdmin,
   },
   bot_access: {

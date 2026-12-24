@@ -81,7 +81,7 @@ describe("runtime 仓储装配完整性", () => {
     const { everyoneMention } = commandService.context;
 
     expect(await everyoneMention?.send("g1", "大家好")).toMatchObject({ status: "skipped" });
-    await platform.set("mentionEveryoneEnabled", "on", "root");
+    await platform.set("mentionEveryoneEnabled", "on");
     expect(await everyoneMention?.send("g1", "大家好")).toMatchObject({ status: "sent" });
   });
 
@@ -95,12 +95,12 @@ describe("runtime 仓储装配完整性", () => {
       runtime.identityMap.bindGroup("g1", "654321");
       const sent: string[] = [];
       vi.spyOn(helpers.cardSender()!, "sendToGroup").mockImplementation(
-        async (groupId) => {
+        (async (groupId: string) => {
           sent.push(groupId);
           return groupId === "g2"
             ? { ok: false, mode: "text", detail: "被禁言" }
             : { ok: true, mode: "text" };
-        },
+        }) as never,
       );
       const create = (title: string) => {
         const created = activity!.createActivity({ groupId: "g1", title, createdBy: "root" });
@@ -133,7 +133,7 @@ describe("runtime 仓储装配完整性", () => {
         activity!.updateActivity(activityId, { capacity: 1 });
         activity!.openActivity(activityId);
         for (const userId of ["u1", "u2"]) {
-          activity!.joinActivity({ activityId, userId, name: userId });
+          activity!.joinActivity({ activityId, userId });
         }
         return code;
       };
@@ -183,7 +183,7 @@ describe("runtime 仓储装配完整性", () => {
     expect(enabled({ driver: "sqlite", path: "data/x.db" })).toBe(true);
     expect(enabled({ driver: "postgres", url: "postgres://db/x" })).toBe(false);
 
-    await runtime.platform.set("dbBackupIntervalHours", "0", "root");
+    await runtime.platform.set("dbBackupIntervalHours", "0");
     expect(enabled({ driver: "sqlite", path: "data/x.db" })).toBe(false);
   });
 
@@ -256,16 +256,19 @@ describe("runtime 仓储装配完整性", () => {
       source.indexOf("startGateway(runtime, gateway)"),
     );
     const shutdown = source.slice(
-      source.indexOf("const shutdown = async"),
+      source.indexOf("const shutdown = createShutdown("),
       source.indexOf("restartFlow = createRestartFlow("),
     );
-    expect(shutdown).toContain("await gateway.stop()");
-    expect(shutdown.indexOf("await gateway.stop()")).toBeLessThan(
-      shutdown.indexOf("await drainBackgroundTasks()"),
-    );
-    expect(shutdown.indexOf("await drainBackgroundTasks()")).toBeLessThan(
-      shutdown.indexOf("await runtime.flush()"),
-    );
+    const order = [
+      "gateway.stop()",
+      "tasks.idle()",
+      "drainBackgroundTasks()",
+      "runtime.flush()",
+      "persistence?.close()",
+      "releaseInstanceLock()",
+    ].map((step) => shutdown.indexOf(step));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
   /**

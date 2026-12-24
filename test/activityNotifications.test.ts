@@ -166,7 +166,7 @@ describe("ActivityNotificationService", () => {
 
     // 跨天后计数重置（用同一用户、不同活动）
     now = new Date("2026-01-11T01:00:00");
-    const capped = new ActivityNotificationService(spy.notifications, undefined, undefined, {
+    const capped = new ActivityNotificationService(spy.notifications, undefined, {
       dailyLimit: 0,
       now: () => now,
     });
@@ -299,7 +299,7 @@ describe("ActivityNotificationService", () => {
         this.stored = [];
       },
     };
-    const service = new ActivityNotificationService(notifications, rows);
+    const service = new ActivityNotificationService(notifications, rows as never);
     service.subscribe("g1", "u1");
     await notifications.flush();
 
@@ -307,7 +307,7 @@ describe("ActivityNotificationService", () => {
     const restoredNotifications = buildNotifications();
     await restoredNotifications.load();
     expect(restoredNotifications.isSubscribed("u1", "g1", "activity")).toBe(true);
-    const restored = new ActivityNotificationService(restoredNotifications, rows);
+    const restored = new ActivityNotificationService(restoredNotifications, rows as never);
     await restored.load();
     expect(restored.isSubscribed("g1", "u1")).toBe(true);
 
@@ -474,7 +474,7 @@ function createMemoryNotificationRepository(
 ): ActivityNotificationRepository {
   return {
     async findAll() {
-      return [...stored];
+      return [...stored] as never;
     },
     async save(entry) {
       stored.push(entry);

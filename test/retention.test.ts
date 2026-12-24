@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { Scheduler } from "../src/kernel/scheduler.js";
 import { AuditStatus, JoinRequestStatus } from "../src/kernel/enums.js";
 import { utcNow } from "../src/kernel/models.js";
 import type { AuditRecord } from "../src/kernel/models.js";
@@ -30,22 +29,6 @@ class FakeAuditRepository implements AuditRepository {
 
   public async deleteOlderThan(cutoff: Date): Promise<void> {
     this.deletedCutoffs.push(cutoff);
-  }
-}
-
-class FakeScheduler implements Scheduler {
-  public readonly callbacks: Array<{ callback: () => void; delayMs: number }> = [];
-
-  public setTimeout(callback: () => void, delayMs: number): unknown {
-    this.callbacks.push({ callback, delayMs });
-    return this.callbacks.length;
-  }
-
-  public clearTimeout(handle: unknown): void {
-    const index = Number(handle) - 1;
-    if (index >= 0 && index < this.callbacks.length) {
-      this.callbacks.splice(index, 1);
-    }
   }
 }
 

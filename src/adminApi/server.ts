@@ -17,11 +17,8 @@ import { SessionStore } from "./session.js";
 import { registerWebUi } from "./webUi.js";
 
 export type * from "./contract/index.js";
-export { isAdminApiRoute } from "./http/authentication.js";
 export {
   ADMIN_SESSION_COOKIE,
-  findMachineToken,
-  readBearerToken,
   readCookie,
   sessionCookie,
 } from "./http/credentials.js";

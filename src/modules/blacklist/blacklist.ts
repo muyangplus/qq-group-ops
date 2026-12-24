@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
+import { formatError } from "../../kernel/errors.js";
 import { AuditStatus } from "../../kernel/enums.js";
 import { expiryText, isExpired } from "../../kernel/expiry.js";
 import { getLogger } from "../../kernel/logger.js";
@@ -344,7 +345,7 @@ export class BlacklistService {
       log.warn("blacklist kick failed", {
         groupId,
         userId,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
       return false;
     }
@@ -363,7 +364,7 @@ export class BlacklistService {
         groupId,
         userId,
         add,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
       return false;
     }

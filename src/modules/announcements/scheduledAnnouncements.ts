@@ -41,7 +41,6 @@ export * from "./announcementModel.js";
 export * from "./cron.js";
 export {
   normalizeAnnouncementContent,
-  type ContentNormalizeResult,
 } from "./announcementContent.js";
 export {
   ANNOUNCEMENT_IMAGE_MAX_BYTES,
@@ -53,7 +52,6 @@ export type { AnnouncementSender } from "./announcementDelivery.js";
 export {
   packButtonRows,
   renderAnnouncementMessage,
-  renderAnnouncementPreview,
 } from "./announcementRender.js";
 export { ScheduledAnnouncementStore } from "./announcementStore.js";
 

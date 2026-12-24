@@ -1,3 +1,5 @@
+import type { CommandResult } from "../../src/bot/commandKit.js";
+import type { KeyboardButton } from "../../src/infra/qq/qqOfficialTypes.js";
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -44,7 +46,7 @@ const EMPTY: PrivacyCounts = {
   activitySubscriptions: 0,
   activityNotifications: 0,
   menuDeliveries: 0,
-};
+} as never;
 
 const SECTIONS: PrivacyExportSection[] = [
   {
@@ -103,12 +105,8 @@ function buildService(
   });
 }
 
-function baseButtons(result: {
-  rich: { keyboard?: { content: { rows: Array<{ buttons: unknown[] }> } } };
-}): Array<{ id: string; label: string; action: { type: number; data: string } }> {
-  return (
-    result.rich.keyboard?.content.rows.flatMap((row) => row.buttons) ?? []
-  ) as Array<{ id: string; label: string; action: { type: number; data: string } }>;
+function baseButtons(result: CommandResult): KeyboardButton[] {
+  return result.rich?.keyboard?.content.rows.flatMap((row) => row.buttons) ?? [];
 }
 
 describe("/data（个人数据）", () => {
@@ -131,10 +129,10 @@ describe("/data（个人数据）", () => {
     const result = await service.handle(undefined, "root", "/data delete u1 资料不实");
 
     expect(result.ok).toBe(true);
-    expect(result.rich.markdown).toContain("待匿名化");
-    expect(result.rich.markdown).toContain("个人资料：1 条");
-    expect(result.rich.markdown).toContain("申诉记录：2 条");
-    expect(result.rich.markdown).toContain("理由");
+    expect(result.rich!.markdown).toContain("待匿名化");
+    expect(result.rich!.markdown).toContain("个人资料：1 条");
+    expect(result.rich!.markdown).toContain("申诉记录：2 条");
+    expect(result.rich!.markdown).toContain("理由");
     const buttons = baseButtons(result);
     const confirm = buttons.find((button) => button.id === "confirm");
     // 指令按钮（type=2），理由随指令文本走——回调 data 承载不了自由文本
@@ -159,8 +157,8 @@ describe("/data（个人数据）", () => {
     expect(repository.anonymizeCalls).toEqual([
       { userId: "u1", anonId: "anon:test" },
     ]);
-    expect(result.rich.markdown).toContain("anon:test");
-    expect(result.rich.markdown).toContain("已处理");
+    expect(result.rich!.markdown).toContain("anon:test");
+    expect(result.rich!.markdown).toContain("已处理");
     const audit = auditLog.all().at(-1);
     expect(auditLog.all().length).toBe(before + 1);
     expect(audit?.action).toBe("data_delete");

@@ -1,3 +1,4 @@
+import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 import { describe, expect, it } from "vitest";
 
 import { loadAdminApiConfig } from "../src/adminApi/config.js";
@@ -6,7 +7,7 @@ import {
   type AdminApiDeniedInput,
   type AdminApiReadAccess,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
+import { memoryTokens } from "./helpers/memoryTokens.js";
 
 /**
  * 只读端点的逐路由门槛（E1-g）。
@@ -22,33 +23,6 @@ const ACCESS: Record<string, AdminApiReadAccess> = {
   mod1: { platformLevel: 0, groups: [{ groupId: "g1", level: 120 }] },
   other: { platformLevel: 0, groups: [{ groupId: "g2", level: 140 }] },
 };
-
-function memoryTokens(): AdminTokenRepository {
-  const rows = new Map<string, string>();
-  let serial = 0;
-  return {
-    async issue({ userId }) {
-      serial += 1;
-      const token = `tok-${serial}`;
-      rows.set(token, userId);
-      return { token, expiresAt: new Date(Date.now() + 60_000) };
-    },
-    async redeem(token) {
-      const userId = rows.get(token.trim());
-      if (userId === undefined) {
-        return undefined;
-      }
-      rows.delete(token.trim());
-      return userId;
-    },
-    async pruneExpired() {
-      // 内存版无需清理
-    },
-    async countActive() {
-      return rows.size;
-    },
-  };
-}
 
 function build(options: { gated?: boolean; machineTokens?: string } = {}) {
   const tokens = memoryTokens();
@@ -68,12 +42,12 @@ function build(options: { gated?: boolean; machineTokens?: string } = {}) {
       pending: async () => [
         { requestId: "r1", groupId: "g1", userId: "u1", reason: "", createdAt: "" },
         { requestId: "r2", groupId: "g2", userId: "u2", reason: "", createdAt: "" },
-      ],
+      ] as never,
       rules: async (groupId: string) => ({
         groupId,
         override: null,
         settings: [],
-      }),
+      }) as never,
       notifyTopics: async () => [],
       activities: async () => [
         {
@@ -94,7 +68,7 @@ function build(options: { gated?: boolean; machineTokens?: string } = {}) {
           registered: 0,
           createdAt: "",
         },
-      ],
+      ] as never,
     },
     auditReader: {
       list: async () => [
@@ -116,7 +90,7 @@ function build(options: { gated?: boolean; machineTokens?: string } = {}) {
           reason: "",
           createdAt: "",
         },
-      ],
+      ] as never,
     },
     ...(options.gated === false
       ? {}

@@ -2,7 +2,7 @@ import { getLogger } from "../../kernel/logger.js";
 import type { AuditRecord } from "../../kernel/models.js";
 import type { AdminApiAuditRecord, AdminApiAuditWriters } from "../contract/index.js";
 import { selectAuditRecords } from "../auditFilters.js";
-import type { AdminApiEntities } from "../entityRef.js";
+import type { AdminApiEntities, AdminApiEntityRef } from "../entityRef.js";
 import { requireService, sliceOf, type AdminApiBackendContext } from "./context.js";
 import type { AdminApiBackend } from "./types.js";
 
@@ -27,12 +27,22 @@ export function createAuditBackend(
       ),
 
     auditPage: async (filters, range) => {
+      // 同一个人有很多条记录，展示信息只换算一次
+      const users = new Map<string, AdminApiEntityRef>();
+      const userOf = (userId: string): AdminApiEntityRef => {
+        let user = users.get(userId);
+        if (!user) {
+          user = entities.user(userId);
+          users.set(userId, user);
+        }
+        return user;
+      };
       const records = selectAuditRecords(deps.auditLog.all(), filters, {
-        actor: (record) => entities.user(record.actorId),
+        actor: (record) => userOf(record.actorId),
         target: (record) =>
           record.targetUserId === undefined
             ? undefined
-            : entities.user(record.targetUserId),
+            : userOf(record.targetUserId),
       });
       return sliceOf(latestFirst(records), range, (record) =>
         auditRecordOf(record, entities),

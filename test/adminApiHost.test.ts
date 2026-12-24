@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadAdminApiConfig } from "../src/adminApi/config.js";
 import { startAdminApiHost } from "../src/adminApi/host.js";
 import type { AdminApiBackend } from "../src/adminApi/backend.js";
-import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
+import { memoryTokens } from "./helpers/memoryTokens.js";
 
 /**
  * 同进程回环监听口（E1-d）。
@@ -18,32 +18,12 @@ const BASE = {
   ADMIN_API_SESSION_SECRET: "y".repeat(40),
 };
 
-function memoryTokens(): AdminTokenRepository {
-  const rows = new Set<string>();
-  return {
-    async issue({ userId }) {
-      const token = `tok-${rows.size + 1}`;
-      rows.add(token);
-      return { token, expiresAt: new Date(Date.now() + 60_000) };
-    },
-    async redeem(token) {
-      return rows.has(token) ? "op1" : undefined;
-    },
-    async pruneExpired() {
-      // 内存版无需清理
-    },
-    async countActive() {
-      return rows.size;
-    },
-  };
-}
-
 /** 只读 + 写都回固定值的桩后端：本文件只关心监听口本身。 */
-const backend: AdminApiBackend = {
+const backend = {
   status: async () => ({ database: "memory", migrationIssues: 0 }),
   audit: async () => [],
   pending: async () => [],
-  rules: async (groupId) => ({ groupId, override: null, settings: [] }),
+  rules: async (groupId) => ({ groupId, override: null, settings: [] }) as never,
   notifyTopics: async () => [],
   activities: async () => [],
   permissionsOf: async () => ({ platformLevel: 240, groups: [] }),
@@ -67,7 +47,7 @@ const backend: AdminApiBackend = {
     locale: "group",
     fields: [],
     message: "ok",
-  }),
+  }) as never,
   setActivityStatus: async (code) => ({
     activityId: "a1",
     code,
@@ -81,7 +61,7 @@ const backend: AdminApiBackend = {
     rows: 1,
     full: false,
   }),
-};
+} as Partial<AdminApiBackend> as AdminApiBackend;
 
 describe("startAdminApiHost", () => {
   it("绑一个真实回环端口：/healthz 能通，url 用真实端口，close 之后端口释放", async () => {

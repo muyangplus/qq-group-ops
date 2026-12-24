@@ -1,3 +1,4 @@
+import { formatError } from "./errors.js";
 import { type Scheduler, SystemScheduler } from "./scheduler.js";
 import type { Provider } from "./provider.js";
 import { valueOf } from "./provider.js";
@@ -93,6 +94,8 @@ export class TickScheduler {
   private timer: unknown;
   private running = false;
   private inFlight: Promise<void> | undefined;
+  /** 停过几次：一轮跑到一半被停下时，靠它知道别再往下跑。 */
+  private stops = 0;
 
   public constructor(options: TickSchedulerOptions) {
     this.intervalMs = options.intervalMs;
@@ -103,7 +106,7 @@ export class TickScheduler {
       ((task, error) => {
         log.error("tick task failed", {
           task,
-          error: error instanceof Error ? error.message : String(error),
+          error: formatError(error),
         });
       });
   }
@@ -167,8 +170,23 @@ export class TickScheduler {
    * `runOnStart: false` 的任务会在这里被跳过**一次**，并把 `lastRun` 置为当前时刻（等一个周期再上场）。
    */
   public async runOnce(): Promise<void> {
+    const round = this.runRound();
+    this.inFlight = round;
+    try {
+      await round;
+    } finally {
+      this.inFlight = undefined;
+    }
+  }
+
+  private async runRound(): Promise<void> {
     const now = this.clock();
+    const generation = this.stops;
     for (const task of this.tasks) {
+      // 停机后不再开始新任务
+      if (this.stops !== generation) {
+        return;
+      }
       // 依赖的模块降级时整轮跳过：不执行、也不更新 `lastRun`（恢复后立刻补跑）
       if (task.enabled && !task.enabled()) {
         continue;
@@ -209,10 +227,16 @@ export class TickScheduler {
 
   public stop(): void {
     this.running = false;
+    this.stops += 1;
     if (this.timer !== undefined) {
       this.scheduler.clearTimeout(this.timer);
       this.timer = undefined;
     }
+  }
+
+  /** 等正在跑的那一轮做完（停机时先 `stop()` 再等，免得关库后还在写）。 */
+  public async idle(): Promise<void> {
+    await this.inFlight;
   }
 
   /**
@@ -246,8 +270,6 @@ export class TickScheduler {
       });
       return;
     }
-    this.inFlight = this.runOnce().finally(() => {
-      this.inFlight = undefined;
-    });
+    void this.runOnce();
   }
 }
