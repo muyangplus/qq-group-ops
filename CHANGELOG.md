@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.5.0] - 2026-12-24
+
 ### 新增
 
 - **加好友和进群引导**（ADR-0110，默认关）：有人加机器人好友，私信告诉他怎么绑定和看菜单；有人把机器人拉进群，私信告诉他还要设置什么。
@@ -2027,7 +2031,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.0...v1.2.1
