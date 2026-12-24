@@ -2,7 +2,6 @@
 import { ref } from "vue";
 
 import SegmentTabs from "@/components/SegmentTabs.vue";
-import { crossfade } from "@/lib/motion";
 import {
   look,
   palette,
@@ -42,7 +41,7 @@ const color = ref(palette.value);
         type="button"
         class="bare look"
         :aria-pressed="look === option.value"
-        @click="crossfade(() => saveLook(option.value))"
+        @click="saveLook(option.value)"
       >
         <span class="sample" :class="option.value" aria-hidden="true">
           <i /><span><i /><i /><i /><i /></span>
@@ -51,8 +50,8 @@ const color = ref(palette.value);
         <span class="block text-[12px] text-muted">{{ option.hint }}</span>
       </button>
     </div>
-    <SegmentTabs v-model="color" label="配色" :options="PALETTES" @change="crossfade(() => savePalette(color))" />
-    <SegmentTabs v-model="theme" label="明暗" :options="THEMES" @change="crossfade(() => saveTheme(theme))" />
+    <SegmentTabs v-model="color" label="配色" :options="PALETTES" @change="savePalette(color)" />
+    <SegmentTabs v-model="theme" label="明暗" :options="THEMES" @change="saveTheme(theme)" />
   </div>
 </template>
 

@@ -2058,9 +2058,12 @@ details[open]:not(.pop-menu, .entity-details) > :not(summary) {
   }
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 0.22s;
+/* 换外观、配色、明暗的那一下（`lib/theme.ts` 加上，画完就去掉）：几百个元素一起渐变会卡，直接换 */
+.switching,
+.switching *,
+.switching *::before,
+.switching *::after {
+  transition: none !important;
 }
 
 /* —— 操作的结果：往下翻着时也贴在顶上，不用滚回去才知道成没成 —— */
@@ -2507,10 +2510,7 @@ details[open]:not(.pop-menu, .entity-details) > :not(summary) {
   *,
   *::before,
   *::after,
-  ::backdrop,
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
+  ::backdrop {
     animation: none !important;
     transition: none !important;
   }

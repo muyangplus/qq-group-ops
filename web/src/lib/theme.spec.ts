@@ -47,6 +47,34 @@ describe("界面外观", () => {
   });
 });
 
+describe("换样子时不卡", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    savePalette("calm");
+    localStorage.clear();
+  });
+
+  it("切换那一下关掉过渡，画完再恢复；连着点时等最后一次", () => {
+    let frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
+    const nextFrame = (): void => {
+      const due = frames;
+      frames = [];
+      due.forEach((callback) => callback(0));
+    };
+    const switching = (): boolean => document.documentElement.classList.contains("switching");
+
+    savePalette("vivid");
+    expect(switching()).toBe(true);
+    nextFrame();
+    savePalette("calm");
+    nextFrame();
+    expect(switching()).toBe(true);
+    nextFrame();
+    expect(switching()).toBe(false);
+  });
+});
+
 describe("界面配色", () => {
   afterEach(() => {
     savePalette("calm");

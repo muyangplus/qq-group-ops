@@ -66,6 +66,25 @@ const BAR_COLORS: Record<Look, Record<Palette, Record<"light" | "dark", string>>
   },
 };
 
+let switches = 0;
+
+/**
+ * 换样子的那一下关掉所有过渡，等新样子画出来再恢复。
+ * 每个元素都带颜色过渡，整页一起渐变时每一帧都要重算全部样式，会明显卡顿。
+ */
+function withoutTransitions(root: HTMLElement): void {
+  const current = ++switches;
+  root.classList.add("switching");
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      // 连着点几下时，由最后一次来恢复
+      if (current === switches) {
+        root.classList.remove("switching");
+      }
+    }),
+  );
+}
+
 export function applyTheme(choice: ThemeChoice = themeChoice()): void {
   const dark =
     choice === "dark" ||
@@ -74,6 +93,7 @@ export function applyTheme(choice: ThemeChoice = themeChoice()): void {
       window.matchMedia("(prefers-color-scheme: dark)").matches);
   const theme = dark ? "dark" : "light";
   const root = document.documentElement;
+  withoutTransitions(root);
   root.dataset["theme"] = theme;
   root.dataset["look"] = look.value;
   root.dataset["color"] = palette.value;
