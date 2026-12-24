@@ -2,6 +2,11 @@
 
 中文 | [English](README.en.md)
 
+[![CI 状态](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml)
+[![最新版本](https://img.shields.io/github/v/release/muyangplus/qq-group-ops?label=%E7%89%88%E6%9C%AC)](https://github.com/muyangplus/qq-group-ops/releases/latest)
+[![许可证](https://img.shields.io/github/license/muyangplus/qq-group-ops?label=%E8%AE%B8%E5%8F%AF%E8%AF%81)](LICENSE)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+
 > 基于 QQ 官方开放平台 API 的开源 QQ 群管理与运营平台：入群审批、内容审核、活动报名、管理后台。
 
 只使用 QQ 官方开放平台 API，不使用 OneBot、NapCat、Lagrange 等个人号协议端。
