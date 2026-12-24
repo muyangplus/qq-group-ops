@@ -10,11 +10,11 @@ The bot and the admin console are in Chinese only. These documents quote names f
 
 | Document | What it covers |
 |---|---|
-| [Project README](../../README.en.md) | What the project does, quick start |
+| [Project README](../../README.en.md) | What the project does, installation |
 | [Command reference](./COMMANDS.md) | Every command, its permissions and behavior |
 | [Group rules](./GROUP-RULES.md) | Keywords, penalties, flood and ad control, join review, welcome messages, global rules |
 | [Admin console guide](./ADMIN-BACKEND.md) | Console pages and the command each one matches |
-| [Operations and deployment](./OPERATIONS.md) | Install, start, reverse proxy, backup, silence, troubleshooting |
+| [Operations and deployment](./OPERATIONS.md) | Long-term running, reverse proxy, backup, silence, troubleshooting |
 | [Configuration](./CONFIGURATION.md) | `.env`, `/config`, database tables |
 | [Automatic releases](./CD.md) | How a GitHub Release updates your server, and how to roll back |
 | [Contributing](../../CONTRIBUTING.en.md) | Ways to contribute, setup, checks, branches and commits |
@@ -26,7 +26,7 @@ The bot and the admin console are in Chinese only. These documents quote names f
 | Document | What it covers |
 |---|---|
 | [Development guide](../DEVELOPMENT.md) | Everyday commands, adding commands and modules, writing tests |
-| [Architecture](../ARCHITECTURE.md) | Layers, module boundaries, how a message flows |
+| [Architecture](../ARCHITECTURE.md) | Technology stack, layers, module boundaries, how a message flows |
 | [Admin API](../ADMIN-API.md) | Authentication, permission levels, every endpoint |
 | [Card standard](../CARD-STANDARD.md) | Hard limits and design rules for cards and buttons |
 | [Decisions](../DECISIONS.md) | Background and outcome of each important choice (ADR) |

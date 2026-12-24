@@ -97,6 +97,13 @@ grep -E 'cooling down|reconnect scheduled|rate limited' logs/qq-group-ops.log
 |---|---|---|
 | `ADMIN_USER_IDS` | 首次启动时必填 | 初始全局超管的官方 ID，多个用逗号分隔。**不是 QQ号** |
 
+怎么取得自己的官方 ID：
+
+1. 在 `.env` 里把 `LOG_LEVEL` 改成 `debug`，启动机器人；
+2. 私信机器人任意一句话；
+3. 在日志里找 `"type":"private_message"` 那一行，`userId` 的值就是你的官方 ID；
+4. 把它填进 `ADMIN_USER_IDS`，`LOG_LEVEL` 改回 `info`，重启机器人。
+
 - 只在数据库里没有任何全局超管时写入一次，之后以数据库为准。
 - 从这里删掉某人**不会**撤销权限，要用 `/perm revoke super`。
 - 角色与授权见[角色与权限](./COMMANDS.md#角色与权限)。

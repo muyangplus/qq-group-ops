@@ -2,12 +2,12 @@
 
 中文 | [English](./en/OPERATIONS.md)
 
-怎么安装、启动、升级和备份，以及出问题时怎么查。
+装好之后怎么长期运行、升级和备份，以及出问题时怎么查。第一次安装见[安装](../README.md#安装)。
 配置项逐项说明见[配置说明](./CONFIGURATION.md)，自动发布见[自动发布](./CD.md)，上线后的验收步骤见[真实环境验收清单](./ACCEPTANCE.md)。
 
 ## 目录
 
-- [快速开始](#快速开始)
+- [启动目录与常用命令](#启动目录与常用命令)
 - [用 systemd 长期运行](#用-systemd-长期运行)
 - [用 Docker Compose 部署](#用-docker-compose-部署)
 - [事件通道：WebSocket 还是 Webhook](#事件通道websocket-还是-webhook)
@@ -24,22 +24,7 @@
 - [配置搬家：`.env` → 系统配置](#配置搬家env--系统配置)
 - [排障速查](#排障速查)
 
-## 快速开始
-
-需要 Node.js 24 以上和 pnpm。
-
-```bash
-corepack enable
-pnpm install
-cp .env.example .env            # 填 QQ_BOT_APP_ID、QQ_BOT_CLIENT_SECRET、ADMIN_USER_IDS
-pnpm build && pnpm start
-```
-
-默认使用 SQLite，启动时自动建表，不用装数据库。npm 源连不上时，安装命令换成：
-
-```bash
-pnpm install --registry=https://registry.npmmirror.com
-```
+## 启动目录与常用命令
 
 > **注意**：必须在仓库根目录启动。`.env`、`data/`、`logs/` 都按当前工作目录找，换个目录启动会另建一份，看起来像数据丢了。
 
@@ -99,14 +84,10 @@ ADMIN_USER_IDS=10001 node /path/to/qq-group-ops/dist/main.js; echo "退出码 $?
 
 ## 用 Docker Compose 部署
 
-```bash
-cp .env.example .env          # 填好凭据
-docker compose up -d --build bot
-docker compose logs -f bot
-```
+安装和启动的命令见[安装](../README.md#安装)。
 
 - 数据在挂载的 `./data` 里，删掉容器不会丢。升级时重新执行 `up -d --build`。
-- 想用 PostgreSQL：执行 `docker compose --profile postgres up -d`，并把 `DATABASE_URL` 设成 `postgres://…`。
+- 想用 PostgreSQL：在 `.env` 里填 `POSTGRES_PASSWORD`，把 `DATABASE_URL` 设成 `postgres://…`，再执行 `docker compose --profile postgres up -d`。
 - 镜像**只有后端**，没有后台网页，也没有生成班级索引的脚本。需要后台网页时，在本机构建后把 `web/dist` 挂进容器，或改由 nginx 提供。班级索引在本机生成后放进 `./data`。
 - 默认**不开放端口**。要用 Webhook 或后台，自己加 `ports`，把 `WEBHOOK_HOST` 或 `ADMIN_API_HOST` 设成 `0.0.0.0`，外面再加带 HTTPS 的反向代理。
 - 容器退出后由 Docker 自动拉起，不要再叠加别的守护程序。

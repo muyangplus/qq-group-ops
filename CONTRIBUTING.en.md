@@ -49,16 +49,7 @@ You can develop without a QQ bot account: the tests do not connect to QQ, and mo
 
 You need Git, pnpm and Node.js 24 or later, because the program uses the built-in `node:sqlite`. Docker is only needed to try PostgreSQL.
 
-```bash
-corepack enable
-pnpm install
-```
-
-If the default npm registry is unreachable:
-
-```bash
-pnpm install --registry=https://registry.npmmirror.com
-```
+The commands to get the code and install pnpm and the dependencies are in [Installation](README.en.md#installation). You do not need to fill in `.env` just to run the tests.
 
 ## Checks before you submit
 

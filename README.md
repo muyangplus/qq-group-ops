@@ -2,16 +2,14 @@
 
 中文 | [English](README.en.md)
 
-[![CI 状态](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml)
 [![最新版本](https://img.shields.io/github/v/release/muyangplus/qq-group-ops?label=%E7%89%88%E6%9C%AC)](https://github.com/muyangplus/qq-group-ops/releases/latest)
 [![许可证](https://img.shields.io/github/license/muyangplus/qq-group-ops?label=%E8%AE%B8%E5%8F%AF%E8%AF%81)](LICENSE)
-[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
 > 基于 QQ 官方开放平台 API 的开源 QQ 群管理与运营平台：入群审批、内容审核、处罚申诉、活动报名、群投票、信息收集、定时发言，附网页管理后台。
 
 只使用 QQ 官方开放平台 API，不使用 OneBot、NapCat、Lagrange 等个人号协议端。
 
-## 能做什么
+## 功能
 
 | 功能 | 说明 |
 |---|---|
@@ -30,90 +28,87 @@
 
 群里**只回应审核员及以上**的指令，普通成员请私信机器人；关键词审查对所有成员照常执行。
 
-## 项目状态
+不少功能还没有在真实群里逐项验证，进度和已知限制见[待办与已知限制](TODO.md)。
 
-- 核心功能都已实现，并已部署运行。最新版本与每次改动见[变更日志](CHANGELOG.md)。
-- 不少功能还没有在真实群里逐项验证，清单、已知限制和后续计划见[待办与已知限制](TODO.md)。
-- 部分能力取决于官方是否给机器人开通（自定义按钮、移出成员、官方黑名单），没开通时会自动降级或在日志里说明。
-- 官方没有内容安全接口，所以不审查图片内容；链接、群号和分享卡片用本地规则拦。AI 辅助审核暂未实现。
+## 安装
 
-## 快速开始
+### 环境要求
 
-需要 Node.js 24+ 和 pnpm。
+- 在 [QQ 开放平台](https://q.qq.com/)创建的机器人，需要它的 AppID 和 Client Secret。
+- 源码安装：Git、Node.js 24 以上、pnpm。
+- Docker 安装：Git、Docker 和 Docker Compose。
+
+默认使用 SQLite，不用另外装数据库；默认用长连接收消息，不需要公网地址。
+
+### 1. 下载代码
 
 ```bash
-corepack enable
-pnpm install
-cp .env.example .env     # 填 QQ_BOT_APP_ID、QQ_BOT_CLIENT_SECRET、ADMIN_USER_IDS
-pnpm build && pnpm start # 本地开发用 pnpm dev
+git clone https://github.com/muyangplus/qq-group-ops.git
+cd qq-group-ops
+cp .env.example .env
 ```
 
-默认使用 SQLite，不用另外装数据库。启动后先做三件事：
+### 2. 填写配置
 
-1. 私信机器人 `/bind qq <你的QQ号>`，再发 `/myperm` 确认自己是全局超级管理员（全局超管）。
-2. 在群里发 `/bind group <群号>` 绑定群，发 `/rules` 配置规则。
-3. 用 `/perm grant admin <群号> <QQ号>` 指定群管理员。
+编辑 `.env`，先填这两项，其余保持默认：
 
-群里不带 `@` 的指令和普通消息要能被识别，需要群管理员在机器人资料页开启「接收所有消息」。
+```bash
+QQ_BOT_APP_ID=你的AppID
+QQ_BOT_CLIENT_SECRET=你的ClientSecret
+```
 
-Docker 部署、Webhook 模式、反向代理、管理后台、备份与升级见 [运维与部署](docs/OPERATIONS.md)。
+### 3. 启动
 
-## 配置
+两种方式选一种。
 
-- **核心项**写在 `.env`：密钥、数据库、监听口、日志，改完要重启。
-- **热改项**存在数据库：保留期、扫描周期、定时发言开关等，私信 `/config` 或在后台「配置」页修改，立即生效。
+**源码安装**：
 
-`.env` 里不要写行尾注释（`KEY=value # 说明` 会把说明当成值），也不要把真实值写进 `.env.example`。逐项说明见 [配置说明](docs/CONFIGURATION.md)。
+```bash
+npm install -g pnpm@11
+pnpm install
+pnpm build
+pnpm start
+```
 
-## 权限
+默认 npm 源连不上时，在两条安装命令后面加上 `--registry=https://registry.npmmirror.com`。
 
-| 角色 | 范围 | 能做什么 |
-|---|---|---|
-| 全局超管 | 全平台 | 全部功能，包括授权、全局规则、平台配置、管理后台里的所有群 |
-| 本群超管 | 单个群 | 该群内的全部管理功能，没有跨群能力 |
-| 群管理员 | 单个群 | 审批、改规则、活动、定时发言、导出 |
-| 审核员 | 单个群 | 看待审批与审计、处理处罚与申诉、本群黑名单 |
+**Docker 安装**：
 
-四种角色都能登录管理后台，后三种只看得到自己的群。
-角色全部用 `/perm` 手工授予，不会因为某人是 QQ 群主就自动获得。详见 [指令参考](docs/COMMANDS.md#角色与权限)。
+```bash
+docker compose up -d --build bot
+docker compose logs -f bot
+```
 
-## 技术栈
+日志出现 `gateway ready: bot authenticated` 就是连上 QQ 了。
 
-| 组件 | 选型 |
-|---|---|
-| 运行时 | Node.js 24+（内置 `node:sqlite`）、TypeScript、pnpm |
-| 服务端 | Fastify；原生 `fetch` 与 WebSocket 接官方接口 |
-| 数据库 | SQLite（默认）/ PostgreSQL 16（可选） |
-| 管理后台网页 | Vite + Vue 3 + TypeScript + Tailwind CSS 3（`web/`，独立依赖） |
-| 测试 | Vitest |
-| 部署 | GitHub Actions 打包发布，或 Docker Compose |
+### 4. 首次设置
+
+1. 按[初始全局超管](docs/CONFIGURATION.md#初始全局超管)取得自己的官方 ID，填进 `.env` 的 `ADMIN_USER_IDS`，然后重启。Docker 安装时，改完 `.env` 要用 `docker compose up -d bot` 才生效。
+2. 私信机器人 `/myperm`，确认自己是全局超级管理员（全局超管）；再发 `/bind qq <你的QQ号>` 绑定 QQ号。
+3. 把机器人拉进群，在群里 @机器人 发 `/bind group <群号>` 绑定群，再发 `/rules` 设置规则。
+4. 请 QQ 群管理员在机器人资料页开启「接收所有消息」，否则机器人只收得到 @ 它的消息，关键词审查不会生效。
+
+长期运行、网页后台、备份和升级见[运维与部署](docs/OPERATIONS.md)。
 
 ## 文档
 
-完整清单见[文档索引](docs/README.md)，常用的有：
+| 想做什么 | 看哪份 |
+|---|---|
+| 查指令和角色权限 | [指令参考](docs/COMMANDS.md) |
+| 设置入群审批、内容审核和欢迎语 | [群规则](docs/GROUP-RULES.md) |
+| 使用网页后台 | [管理后台功能对照](docs/ADMIN-BACKEND.md) |
+| 改配置 | [配置说明](docs/CONFIGURATION.md) |
+| 长期运行、升级、备份、排障 | [运维与部署](docs/OPERATIONS.md) |
+| 了解代码结构和技术选型 | [架构设计](docs/ARCHITECTURE.md) |
+| 看每个版本改了什么 | [变更日志](CHANGELOG.md) |
 
-**使用与管理**
+其余文档见[文档索引](docs/README.md)。
 
-- [指令参考](docs/COMMANDS.md)：全部指令的用法、权限与行为
-- [群规则](docs/GROUP-RULES.md)：入群审批、内容审核和欢迎语的每一项怎么设
-- [管理后台功能对照](docs/ADMIN-BACKEND.md)：每个指令在网页上对应哪一页
+## 参与贡献
 
-**部署与运维**
-
-- [运维与部署](docs/OPERATIONS.md)：安装、启动、升级、备份、排障
-- [配置说明](docs/CONFIGURATION.md)：`.env`、`/config`、数据库表
-- [自动发布](docs/CD.md)：发 Release 后怎么部署到服务器
-- [真实环境验收清单](docs/ACCEPTANCE.md)、[真机跑批手册](docs/REAL-MACHINE-RUN.md)、[真机速查清单](docs/REAL-MACHINE-CHECKLIST.md)
-
-**开发**
-
-- [贡献指南](CONTRIBUTING.md)、[Bug 提交说明](docs/BUG-REPORT.md)、[文档规范](docs/STYLE.md)、[开发指南](docs/DEVELOPMENT.md)、[架构设计](docs/ARCHITECTURE.md)
-- [管理 API](docs/ADMIN-API.md)、[卡片标准](docs/CARD-STANDARD.md)、[关键决策记录](docs/DECISIONS.md)
-
-**项目与合规**
-
-- [待办与已知限制](TODO.md)、[路线图](docs/ROADMAP.md)、[变更日志](CHANGELOG.md)
-- [安全与依赖审计](docs/SECURITY.md)、[数据合规建议](docs/DATA-COMPLIANCE.md)、[漏洞报告方式](SECURITY.md)
+- 提交代码或文档：[贡献指南](CONTRIBUTING.md)
+- 反馈问题：[Bug 提交说明](docs/BUG-REPORT.md)
+- 报告安全漏洞：[漏洞报告方式](SECURITY.md)，不要公开提 Issue
 
 ## 明确不做
 

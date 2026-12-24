@@ -2,10 +2,8 @@
 
 [中文](README.md) | English
 
-[![CI status](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/muyangplus/qq-group-ops?label=release)](https://github.com/muyangplus/qq-group-ops/releases/latest)
 [![License](https://img.shields.io/github/license/muyangplus/qq-group-ops?label=license)](LICENSE)
-[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 
 > An open-source platform for managing and running QQ groups, built on the official QQ Open Platform API: join approval, moderation, punishments and appeals, event sign-up, polls, forms and scheduled messages, with a web admin console.
 
@@ -32,75 +30,87 @@ The bot's replies and the admin console are in Chinese only. The English docs qu
 
 In a group, the bot **only responds to commands from moderators and above**. Ordinary members should message the bot privately. Keyword checks still apply to every member.
 
-## Project status
+Many features have not yet been verified one by one in a real group. Progress and known limits are in [TODO](TODO.md) (Chinese).
 
-- The core features are all built and deployed. See the [changelog](CHANGELOG.md) (Chinese) for the latest version and every change.
-- Many features have not yet been verified one by one in a real group. The list, known limits and plans are in [TODO](TODO.md) (Chinese).
-- Some abilities depend on what QQ has enabled for your bot: custom buttons, removing members, the official blacklist. Without them the bot falls back or explains why in the log.
-- QQ offers bots no content safety API, so image content is not checked. Links, group numbers and share cards are blocked by local rules. AI-assisted moderation is not implemented.
+## Installation
 
-## Quick start
+### Requirements
 
-You need Node.js 24+ and pnpm.
+- A bot created on the [QQ Open Platform](https://q.qq.com/). You need its AppID and Client Secret.
+- From source: Git, Node.js 24 or later, and pnpm.
+- With Docker: Git, Docker and Docker Compose.
+
+SQLite is the default, so there is no database to install. Messages arrive over a long-lived connection by default, so no public address is needed.
+
+### 1. Get the code
 
 ```bash
-corepack enable
-pnpm install
-cp .env.example .env     # fill in QQ_BOT_APP_ID, QQ_BOT_CLIENT_SECRET, ADMIN_USER_IDS
-pnpm build && pnpm start # use pnpm dev for local development
+git clone https://github.com/muyangplus/qq-group-ops.git
+cd qq-group-ops
+cp .env.example .env
 ```
 
-SQLite is the default, so there is no database to install. After starting the bot, do three things:
+### 2. Fill in the settings
 
-1. Message the bot privately with `/bind qq <your QQ number>`, then send `/myperm` to confirm you are the global super admin.
-2. In the group, send `/bind group <group number>` to bind it, then `/rules` to set up its rules.
-3. Appoint group admins with `/perm grant admin <group number> <QQ number>`.
+Edit `.env`. Start with these two and leave the rest at their defaults:
 
-To let the bot see ordinary messages and commands without an `@`, a QQ group administrator has to turn on 「接收所有消息」 (receive all messages) on the bot's profile page.
+```bash
+QQ_BOT_APP_ID=your-app-id
+QQ_BOT_CLIENT_SECRET=your-client-secret
+```
 
-Docker, webhook mode, reverse proxy, the admin console, backup and upgrades are covered in [Operations and deployment](docs/en/OPERATIONS.md).
+### 3. Start the bot
 
-## Configuration
+Choose one of the two ways.
 
-- **Core settings** live in `.env`: secrets, database, listening ports, logging. Restart after changing them.
-- **Hot settings** live in the database: retention periods, scan intervals, the scheduled message switch and so on. Change them with `/config` in a private message or on the console's 「配置」 (Settings) page. They take effect immediately.
+**From source**:
 
-Do not write trailing comments in `.env`: with `KEY=value # note`, the note becomes part of the value. Do not put real values in `.env.example`. Every setting is described in [Configuration](docs/en/CONFIGURATION.md).
+```bash
+npm install -g pnpm@11
+pnpm install
+pnpm build
+pnpm start
+```
 
-## Permissions
+If the default npm registry is unreachable, add `--registry=https://registry.npmmirror.com` to both install commands.
 
-| Role | Scope | Can do |
-|---|---|---|
-| Global super admin (全局超管) | Everything | All features, including granting roles, global rules, platform settings and every group in the console |
-| Group super admin (本群超管) | One group | Every management feature in that group, nothing across groups |
-| Group admin (群管理员) | One group | Approve requests, edit rules, run events, schedule messages, export |
-| Moderator (审核员) | One group | View pending requests and audit records, handle punishments and appeals, manage the group blacklist |
+**With Docker**:
 
-All four roles can sign in to the admin console. The last three only see their own groups.
-Roles are always granted by hand with `/perm`. Owning a QQ group does not give anyone a role. See [Roles and permissions](docs/en/COMMANDS.md#roles-and-permissions).
+```bash
+docker compose up -d --build bot
+docker compose logs -f bot
+```
 
-## Tech stack
+The bot is connected to QQ when the log shows `gateway ready: bot authenticated`.
 
-| Part | Choice |
-|---|---|
-| Runtime | Node.js 24+ (built-in `node:sqlite`), TypeScript, pnpm |
-| Server | Fastify; native `fetch` and WebSocket for the QQ API |
-| Database | SQLite (default) or PostgreSQL 16 (optional) |
-| Admin console | Vite + Vue 3 + TypeScript + Tailwind CSS 3 (`web/`, with its own dependencies) |
-| Tests | Vitest |
-| Deployment | Packaged by GitHub Actions, or Docker Compose |
+### 4. First-time setup
+
+1. Get your own official ID as described in [Initial global super admin](docs/en/CONFIGURATION.md#initial-global-super-admin), put it in `ADMIN_USER_IDS` in `.env`, and restart. With Docker, run `docker compose up -d bot` for changes in `.env` to take effect.
+2. Message the bot privately with `/myperm` to confirm you are the global super admin, then send `/bind qq <your QQ number>` to bind your QQ number.
+3. Add the bot to a group. In the group, mention the bot and send `/bind group <group number>` to bind it, then `/rules` to set up its rules.
+4. Ask a QQ group administrator to turn on 「接收所有消息」 (receive all messages) on the bot's profile page. Without it the bot only receives messages that mention it, and keyword checks do not work.
+
+For long-term running, the web console, backup and upgrades, see [Operations and deployment](docs/en/OPERATIONS.md).
 
 ## Documentation
 
-English versions are available for the documents most people need. The Chinese documents are the primary version; if the two differ, follow the Chinese one. The full list is in the [documentation index](docs/en/README.md).
+| What you want to do | Read |
+|---|---|
+| Look up commands and roles | [Command reference](docs/en/COMMANDS.md) |
+| Set up join approval, moderation and welcome messages | [Group rules](docs/en/GROUP-RULES.md) |
+| Use the web console | [Admin console guide](docs/en/ADMIN-BACKEND.md) |
+| Change settings | [Configuration](docs/en/CONFIGURATION.md) |
+| Run long term, upgrade, back up, troubleshoot | [Operations and deployment](docs/en/OPERATIONS.md) |
+| Understand the code structure and technology choices | [Architecture](docs/ARCHITECTURE.md) (Chinese) |
+| See what changed in each version | [Changelog](CHANGELOG.md) (Chinese) |
 
-- [Command reference](docs/en/COMMANDS.md): every command, its permissions and behavior
-- [Group rules](docs/en/GROUP-RULES.md): join approval, moderation and welcome settings
-- [Admin console guide](docs/en/ADMIN-BACKEND.md): which page does what
-- [Operations and deployment](docs/en/OPERATIONS.md): install, start, upgrade, back up, troubleshoot
-- [Configuration](docs/en/CONFIGURATION.md): `.env`, `/config`, database tables
-- [Automatic releases](docs/en/CD.md): how a GitHub Release reaches your server
-- [Contributing](CONTRIBUTING.en.md), [reporting a bug](docs/en/BUG-REPORT.md) and [reporting a vulnerability](SECURITY.en.md)
+The rest is in the [documentation index](docs/en/README.md). The Chinese documents are the primary version; if the two differ, follow the Chinese one.
+
+## Contributing
+
+- Submit code or documentation: [Contributing](CONTRIBUTING.en.md)
+- Report a problem: [Reporting a bug](docs/en/BUG-REPORT.md)
+- Report a security problem: [Reporting a vulnerability](SECURITY.en.md); do not open a public issue
 
 ## What we will not do
 
