@@ -909,7 +909,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       "  · 全局黑名单：影响机器人**所有已绑定群**，仅全局超级管理员可操作。",
       "",
       "用法：",
-      "  /blacklist                            查看黑名单（群内=本群；私信=全局）",
+      "  /blacklist                            查看黑名单（群内=本群；私信=你管的群，全局超管看全局）",
       "  /blacklist list 全局 [+页码]           查看全局黑名单",
       "  /blacklist add <QQ号|#短码> [30天] [原因]      加入本群黑名单（群内使用）；不写天数就是永久",
       "  /blacklist add 全局 <QQ号|#短码> [30天] [原因] 加入全局黑名单（仅全局超管）",

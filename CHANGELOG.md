@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.4.0] - 2026-12-24
+
 ### 新增
 
 - **后台快速跳转**（ADR-0108）：按 Ctrl K 或点「搜页面或查人」，写要做的事（如「禁言」「没收到」）或 QQ号，直接到那一页。
@@ -28,6 +32,7 @@
 - 后台切换素色和鲜艳、外观、浅色深色时会卡。现在点了直接换，不再整页渐变。
 - 后台处理完最后一页的申请后，会显示成「没有待审批的申请」。现在退到还有内容的那一页。
 - 审核员在工作台点「近 7 天处理」会进到看不了的报表页。现在不显示这一格。
+- 审核员私信里发 `/blacklist` 会提示权限不足。现在直接看自己管的群，管多个群先选；全局超管仍看全局名单。
 
 ## [1.3.0] - 2026-12-23
 
@@ -1998,7 +2003,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.1.0...v1.2.0
