@@ -10,8 +10,7 @@ describe("FetchTransport", () => {
       return {
         status: 200,
         headers: new Headers({ "Retry-After": "2" }),
-        json: async () => ({ ok: true }),
-        text: async () => "",
+        text: async () => JSON.stringify({ ok: true }),
       } as Response;
     }) as typeof fetch;
 
@@ -28,6 +27,21 @@ describe("FetchTransport", () => {
     expect(response.headers?.["retry-after"]).toBe("2");
     expect(calls[0]?.init?.body).toBe(JSON.stringify({ a: 1 }));
     expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it.each([
+    ["空响应体", new Response("", { status: 200 }), 200, ""],
+    ["204", new Response(null, { status: 204 }), 204, ""],
+    [
+      "网关的 HTML 错误页",
+      new Response("<html>502</html>", { status: 502 }),
+      502,
+      "<html>502</html>",
+    ],
+  ])("%s：保留状态码，不抛错", async (_name, reply, statusCode, text) => {
+    const transport = new FetchTransport((async () => reply) as typeof fetch);
+    const response = await transport.request("DELETE", "https://example.test", {});
+    expect(response).toMatchObject({ statusCode, jsonData: null, text });
   });
 
   it("aborts requests on timeout", async () => {

@@ -54,21 +54,26 @@ export class FetchTransport implements AsyncTransport {
     response.headers.forEach((value, key) => {
       responseHeaders[key.toLowerCase()] = value;
     });
-    let jsonData: unknown = null;
-    try {
-      jsonData = await response.json();
-    } catch {
-      jsonData = null;
-    }
+    // 响应体只能读一次：先取文字再解析，空响应和网关的 HTML 错误页也要留得住状态码
+    const text = await response.text();
+    const jsonData = parseJson(text);
     return {
       statusCode: response.status,
       jsonData,
-      text: jsonData === null ? await response.text() : "",
+      text: jsonData === null ? text : "",
       headers: responseHeaders,
     };
   }
 
   public async aclose(): Promise<void> {
     return Promise.resolve();
+  }
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
   }
 }
