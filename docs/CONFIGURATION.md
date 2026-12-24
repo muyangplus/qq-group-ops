@@ -71,7 +71,8 @@ cp .env.example .env
 - `onReconnect` 会写日志：`gateway reconnect scheduled { attempt, delayMs, reason, rateLimited }`。
 
 **出站消息**
-- 所有出站消息串行发送并强制最小间隔 400ms；
+- 任意两条出站消息的开始时间至少隔 400ms，同时等 QQ 回应的最多 5 条；
+- 发给同一个群或同一个人的回复逐条发；主动消息（通知、定时发言等）全部排一队逐条发，不耽误回复（ADR-0109）；
 - 命中 22009（消息频率限制）后按 5 秒冷却重试，最多 3 次；
 - 被动回复配额在发送前拦截：单聊同一 `msg_id` 最多 5 次，群聊被动回复有效期 5 分钟；
   超限时抛出 `err_code=22009` 的错误并记录 `passive reply quota exhausted` 日志，不会发出无效请求；
