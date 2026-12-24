@@ -272,18 +272,25 @@ export function createSanctionsBackend(
       const { actorId } = input;
       const accepted = input.decision === "accepted";
       const punishment = deps.punishments?.get(appeal.punishmentId);
-      const message = accepted
-        ? await releaseForAppeal(appeal.punishmentId, actorId)
-        : input.note?.trim() || "已驳回";
-      const updated = await service.decide({
-        code: appeal.appealId,
-        reviewerId: actorId,
-        status: input.decision,
-        note: message,
+      const outcome = await service.whileReviewing(appeal.appealId, async () => {
+        const note = accepted
+          ? await releaseForAppeal(appeal.punishmentId, actorId)
+          : input.note?.trim() || "已驳回";
+        const decided = await service.decide({
+          code: appeal.appealId,
+          reviewerId: actorId,
+          status: input.decision,
+          note,
+        });
+        if (!decided) {
+          throw notFound(`未找到申诉记录：${input.code}`);
+        }
+        return { updated: decided, message: note };
       });
-      if (!updated) {
-        throw notFound(`未找到申诉记录：${input.code}`);
+      if (!outcome) {
+        throw conflict("其他审核员正在处理这条申诉，稍后再看结果。");
       }
+      const { updated, message } = outcome;
       if (punishment) {
         // 逐个私信要等 QQ 接口（线上约 2 秒），结论已经落定，不让页面跟着等
         runInBackground(`appeal-notify:${appeal.appealId}`, () =>

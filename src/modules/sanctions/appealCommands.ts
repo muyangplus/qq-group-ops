@@ -244,7 +244,10 @@ async function reviewAppeal(
       `该申诉已经处理过了（${STATUS_LABELS[appeal.status]}）。`,
     );
   }
-  return action === "accept"
-    ? acceptAppeal(services, appeal, reviewerId)
-    : rejectAppeal(services, appeal, reviewerId);
+  const result = await services.appeals.whileReviewing(appeal.appealId, () =>
+    action === "accept"
+      ? acceptAppeal(services, appeal, reviewerId)
+      : rejectAppeal(services, appeal, reviewerId),
+  );
+  return result ?? cardFromText("申诉处理", "其他审核员正在处理这条申诉，稍后再看结果。");
 }

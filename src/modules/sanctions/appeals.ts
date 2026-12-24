@@ -41,6 +41,8 @@ export interface AppealSubmitResult {
  */
 export class AppealService {
   private readonly appeals = new Map<string, AppealRecord>();
+  /** 正在处理的申诉：撤销处罚要等官方接口，这期间别人不能再处理。 */
+  private readonly reviewing = new Set<string>();
   private readonly repository: AppealRepository | undefined;
   private readonly queue: WriteQueue | undefined;
   private readonly now: () => Date;
@@ -155,6 +157,22 @@ export class AppealService {
       punishmentId: record.punishmentId,
     });
     return { appeal: record, updated: false };
+  }
+
+  /** 独占一条申诉来处理；已经有人在处理时不执行，返回 `undefined`。 */
+  public async whileReviewing<T>(
+    appealId: string,
+    run: () => Promise<T>,
+  ): Promise<T | undefined> {
+    if (this.reviewing.has(appealId)) {
+      return undefined;
+    }
+    this.reviewing.add(appealId);
+    try {
+      return await run();
+    } finally {
+      this.reviewing.delete(appealId);
+    }
   }
 
   /** 审核员在卡片上通过 / 驳回申诉。 */
