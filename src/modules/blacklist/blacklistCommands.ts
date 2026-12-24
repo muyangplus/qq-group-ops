@@ -6,6 +6,8 @@ import {
   isGlobalTarget,
   normalize,
 } from "../../bot/commandKit.js";
+import { resolveGroupScope } from "../../bot/groupScope.js";
+import { PermissionLevel, PlatformLevel } from "../../kernel/enums.js";
 import {
   EXPIRY_DAYS_ERROR,
   expiryAfterDays,
@@ -46,12 +48,7 @@ export async function handleBlacklist(
   }
   const action = normalize(parts[1]);
   if (LIST_WORDS.has(action)) {
-    // 私信里没有「本群」，缺省看全局
-    const target = blacklistTarget(
-      isGlobalTarget(parts[2]) || !groupId,
-      groupId,
-    );
-    return blacklistCard(ctx, target, extractPageToken(parts).page, userId);
+    return listEntries(ctx, groupId, userId, parts);
   }
   if (ADD_WORDS.has(action)) {
     return addEntry(ctx, ctx.blacklist, groupId, userId, parts.slice(2));
@@ -60,6 +57,44 @@ export async function handleBlacklist(
     return removeEntry(ctx, ctx.blacklist, groupId, userId, parts.slice(2));
   }
   return failure(BLACKLIST_USAGE);
+}
+
+/** `[list] [全局|群号] [+页码]`；私信里没写时，全局超管看全局，其他人看自己管的群。 */
+function listEntries(
+  ctx: BlacklistContext,
+  groupId: string | undefined,
+  userId: string,
+  parts: readonly string[],
+): CardResult {
+  const args = parts.slice(2);
+  const { page } = extractPageToken(parts);
+  if (groupId || isGlobalTarget(args[0])) {
+    const target = blacklistTarget(isGlobalTarget(args[0]), groupId);
+    return blacklistCard(ctx, target, page, userId);
+  }
+  const named = ctx.helpers.resolveTargetGroupId(undefined, args[0]);
+  if (named !== undefined) {
+    return blacklistCard(ctx, blacklistTarget(false, named), page, userId);
+  }
+  if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
+    const scope = resolveGroupScope(ctx.helpers, {
+      groupId,
+      userId,
+      args,
+      level: PermissionLevel.Moderator,
+      title: "黑名单",
+      command: "/blacklist list",
+      intro: () => "请选择要查看黑名单的群：",
+    });
+    if (scope.kind === "card") {
+      return scope.card;
+    }
+    if (scope.kind === "group") {
+      const target = blacklistTarget(false, scope.groupId);
+      return blacklistCard(ctx, target, page, userId);
+    }
+  }
+  return blacklistCard(ctx, blacklistTarget(true, undefined), page, userId);
 }
 
 /** `add [全局] <用户> [30天] [原因]` */

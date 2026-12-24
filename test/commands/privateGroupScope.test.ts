@@ -100,6 +100,28 @@ describe("私信里没写群号", () => {
     expect(fetchList).toHaveBeenCalledTimes(1);
   });
 
+  it("黑名单：审核员看自己管的群，全局超管仍看全局", async () => {
+    const own = await service.handle(undefined, "mod", "/blacklist");
+    expect(own.ok).toBe(true);
+    expect(own.text).toContain("本群 654321");
+
+    addGroups(3);
+    permissions.grantModerator("g2", "mod");
+    const choose = await service.handle(undefined, "mod", "/blacklist");
+    expect(buttonData(choose)).toContain("cb:cmd:run:/blacklist list 700002");
+    expect(choose.text).not.toContain("700003");
+    const opened = await service.handle(undefined, "mod", "/blacklist list 700002");
+    expect(opened.text).toContain("本群 700002");
+    const other = await service.handle(undefined, "mod", "/blacklist list 700003");
+    expect(other.ok).toBe(false);
+    expect(other.text).toContain("权限不足");
+
+    const root = await service.handle(undefined, "root", "/blacklist");
+    expect(root.text).toContain("全局（所有绑定群）");
+    const denied = await service.handle(undefined, "mod", "/blacklist list 全局");
+    expect(denied.text).toContain("权限不足");
+  });
+
   it("只列够权限的群", async () => {
     addGroups(3);
     permissions.grantModerator("g2", "mod");

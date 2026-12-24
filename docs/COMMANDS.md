@@ -931,7 +931,7 @@ pnpm class:index     # 读取 data/class.json，输出 data/class-index.json + d
 名单筛选与班级姓名等一切规则；已在群内则踢出。
 
 ```text
-/blacklist                             # 查看黑名单（群内=本群；私信=全局）
+/blacklist                             # 查看黑名单（群内=本群；私信=你管的群，全局超管看全局）
 /blacklist list 全局 [+页码]            # 查看全局黑名单
 /blacklist add <QQ号|#短码> [30天] [原因]       # 加入本群黑名单（群内使用）；不写天数就是永久
 /blacklist add 全局 <QQ号|#短码> [30天] [原因]  # 加入全局黑名单（仅全局超管）
