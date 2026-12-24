@@ -1,75 +1,99 @@
-# 运维与部署（Operations）
+# 运维与部署
 
-> 怎么装、怎么跑、怎么升级、怎么备份，以及出问题时怎么查。
->
-> - 配置项逐项说明见 [CONFIGURATION.md](./CONFIGURATION.md)，指令用法见 [COMMANDS.md](./COMMANDS.md)
-> - 自动发布（GitHub Actions）怎么工作见 [CD.md](./CD.md)
-> - 上线后怎么验收见 [ACCEPTANCE.md](./ACCEPTANCE.md)
+怎么安装、启动、升级和备份，以及出问题时怎么查。
+配置项逐项说明见[配置说明](./CONFIGURATION.md)，自动发布见[自动发布](./CD.md)，上线后的验收步骤见[真实环境验收清单](./ACCEPTANCE.md)。
 
 ## 目录
 
 - [快速开始](#快速开始)
+- [用 systemd 长期运行](#用-systemd-长期运行)
 - [用 Docker Compose 部署](#用-docker-compose-部署)
 - [事件通道：WebSocket 还是 Webhook](#事件通道websocket-还是-webhook)
 - [管理后台](#管理后台)
+- [升级](#升级)
 - [备份与恢复（SQLite）](#备份与恢复sqlite)
 - [备份与恢复（PostgreSQL）](#备份与恢复postgresql)
-- [配置搬家：.env → 系统配置](#配置搬家env--系统配置)
-- [活动统计图片（可选）](#活动统计图片可选)
 - [只跑一份进程](#只跑一份进程)
-- [应急：让机器人先闭嘴（/stop）](#应急让机器人先闭嘴stop)
+- [应急：让机器人先停手](#应急让机器人先停手)
 - [启动自检、降级与回滚](#启动自检降级与回滚)
-- [定时任务与自动重启](#定时任务与自动重启)
+- [周期任务](#周期任务)
+- [活动统计图片（可选）](#活动统计图片可选)
 - [手工救急：包化部署](#手工救急包化部署)
+- [配置搬家：`.env` → 系统配置](#配置搬家env--系统配置)
+- [排障速查](#排障速查)
 
 ## 快速开始
+
+需要 Node.js 24 以上和 pnpm。
 
 ```bash
 corepack enable
 pnpm install
-cp .env.example .env
-# 然后按需填写 .env（默认使用 SQLite，无需配置数据库）
+cp .env.example .env            # 填 QQ_BOT_APP_ID、QQ_BOT_CLIENT_SECRET、ADMIN_USER_IDS
+pnpm build && pnpm start
 ```
 
-默认数据库是 SQLite 文件 `data/qq-group-ops.db`，启动时自动建表，不需要 Docker 或额外的数据库服务。
-
-> **必须在仓库根目录启动**：`.env`、`data/`、`logs/` 都是相对当前工作目录解析的——从别处运行
-> 会在那个目录另建一份 `.env`/`data`/`logs`，看起来像「数据丢了」。
-
-如果默认 npm 源不可用，可使用镜像：
+默认使用 SQLite，启动时自动建表，不用装数据库。npm 源连不上时，安装命令换成：
 
 ```bash
 pnpm install --registry=https://registry.npmmirror.com
 ```
 
-`pnpm dev`、`pnpm start` 会自动读取项目根目录的 `.env`。
-
-`pnpm dev` 会默认使用 `debug` 日志级别，控制台按 `LOG_COLOR=auto` 自动判断是否彩色，并把日志写入 `logs/qq-group-ops.log`。
-
-`pnpm dev`（或先 `pnpm build` 再 `pnpm start` / `node dist/main.js`）启动后：
-**填好 QQ 凭据**（`QQ_BOT_APP_ID` / `QQ_BOT_CLIENT_SECRET`）才会连接官方 WebSocket 网关；
-**缺凭据时进入 fake 模式**——只加载状态、不连网，打印一条 `fake mode: official WebSocket gateway not started` 后直接退出。
-因此「启动是否正常」可以在**不含 `.env` 的临时目录**里冒烟验证（数据与日志会写在该临时目录，不会碰到项目数据）：
-
-```bash
-# 冒烟验证：不读仓库 .env、不连官方网关，退出码 0 即启动链路正常
-mkdir -p /tmp/qqops-smoke && cd /tmp/qqops-smoke
-ADMIN_USER_IDS=10001 node /path/to/qq-group-ops/dist/main.js
-```
+> **注意**：必须在仓库根目录启动。`.env`、`data/`、`logs/` 都按当前工作目录找，换个目录启动会另建一份，看起来像数据丢了。
 
 常用命令：
 
+| 命令 | 作用 |
+|---|---|
+| `pnpm dev` | 本地开发，改代码自动重启，日志默认 `debug` |
+| `pnpm build` | 编译到 `dist/` |
+| `pnpm start` | 运行编译后的程序 |
+| `pnpm class:index` | 生成班级索引，入群审核用 |
+| `pnpm db:up` | 用 Docker 启动 PostgreSQL，可选 |
+
+没填 QQ 凭据时，程序只做初始化，不连接 QQ，然后正常退出。可以借此在一个空目录里检查程序能不能启动：
+
 ```bash
-pnpm dev         # 本地开发入口（tsx 直接跑源码）
-pnpm class:index # 可选：把 data/class.json 转成班级索引（入群审核规则用）
-pnpm db:up       # 可选：用 Docker Compose 启动 PostgreSQL
-pnpm test        # 运行 Vitest
-pnpm typecheck   # TypeScript 类型检查
-pnpm build       # 编译到 dist/（tsc -p tsconfig.json）
-pnpm start       # 运行编译后的入口（需先 pnpm build）
+mkdir -p /tmp/qqops-smoke && cd /tmp/qqops-smoke
+ADMIN_USER_IDS=10001 node /path/to/qq-group-ops/dist/main.js; echo "退出码 $?"
 ```
 
-> 只有**一个**机器人进程能连着同一个应用目录，见「[只跑一份进程](#只跑一份进程)」。
+## 用 systemd 长期运行
+
+机器人不会在服务器重启后自己起来，长期运行要交给 systemd 或 Docker。
+
+1. 建一个专用用户，把程序放在它有写权限的目录，例如 `/opt/qq-group-ops`；
+2. 新建 `/etc/systemd/system/qqops.service`，路径和用户名按实际改：
+
+   ```ini
+   [Unit]
+   Description=QQ Group Ops
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   Type=simple
+   User=qqops
+   WorkingDirectory=/opt/qq-group-ops
+   ExecStart=/usr/bin/node dist/main.js
+   Restart=always
+   RestartSec=5
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+3. 启动，并设成开机自动启动：
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now qqops
+   sudo systemctl status qqops
+   ```
+
+- `WorkingDirectory` 必须是程序目录，自动更新和数据文件都依赖它。
+- 日志在 `logs/qq-group-ops.log`，也可以用 `journalctl -u qqops -f` 看。
+- 用了 systemd 就不要再用别的方式另起一份，见[只跑一份进程](#只跑一份进程)。
 
 ## 用 Docker Compose 部署
 
@@ -79,149 +103,91 @@ docker compose up -d --build bot
 docker compose logs -f bot
 ```
 
-- 数据在挂载的 `./data` 里，删容器不丢；升级时重新 `up -d --build`；
-- 想用 PostgreSQL：`docker compose --profile postgres up -d`，并把 `DATABASE_URL` 设为 `postgres://…`；
-- 镜像**只含后端**：没有管理后台的网页文件，也没有生成班级索引的脚本。需要后台网页时，在本机构建后把 `web/dist` 挂进容器，
-  或改由 nginx 托管（见「[管理后台](#管理后台)」的方式 B）；班级索引在本机生成后放进 `./data`；
-- compose 默认**不映射端口**。要用 Webhook 或管理后台，需自己加 `ports`，并把对应的 `WEBHOOK_HOST` / `ADMIN_API_HOST` 设为 `0.0.0.0`，
-  外面再由反向代理加上 TLS；
-- 容器由 `restart: unless-stopped` 拉起，不要再叠加别的守护进程。
+- 数据在挂载的 `./data` 里，删掉容器不会丢。升级时重新执行 `up -d --build`。
+- 想用 PostgreSQL：执行 `docker compose --profile postgres up -d`，并把 `DATABASE_URL` 设成 `postgres://…`。
+- 镜像**只有后端**，没有后台网页，也没有生成班级索引的脚本。需要后台网页时，在本机构建后把 `web/dist` 挂进容器，或改由 nginx 提供。班级索引在本机生成后放进 `./data`。
+- 默认**不开放端口**。要用 Webhook 或后台，自己加 `ports`，把 `WEBHOOK_HOST` 或 `ADMIN_API_HOST` 设成 `0.0.0.0`，外面再加带 HTTPS 的反向代理。
+- 容器退出后由 Docker 自动拉起，不要再叠加别的守护程序。
 
 ## 事件通道：WebSocket 还是 Webhook
 
-默认走**官方 WebSocket 长连接**（出站连接，内网/家用宽带的机器都能跑，不需要公网入口）。
-如果平台侧要求 HTTP 回调，或你的部署环境只提供公网 HTTPS 入站，则切到 **Webhook 模式**：
-
 | | WebSocket（默认） | Webhook |
 |---|---|---|
-| 公网入口 | 不需要（出站连接） | **必须有**：公网 HTTPS 域名 + 证书（可挂反向代理） |
-| 实例数 | 只能单实例 | 只能单实例 |
-| 配置 | 零配置 | `EVENT_MODE=webhook` + `WEBHOOK_*` 五项 + 后台填回调地址 |
-| 事件顺序 | 网关保证顺序 | 本项目**先回 ACK、再处理**：同一个人的事件按接收顺序逐条处理，不同人的同时处理，最多 8 个（ADR-0109） |
+| 公网入口 | 不需要，家用宽带也能跑 | **必须有**公网 HTTPS 域名 |
+| 配置 | 不用配 | 改 `.env`，并在开放平台后台填回调地址 |
+| 事件顺序 | 按 QQ 推送的顺序 | 同一个人的事件按顺序处理，不同人的同时处理，最多 8 个（ADR-0109） |
 
-切换步骤：
+两种方式都只能跑一个机器人进程，也**不能同时开**，否则同一条消息会处理两次。
 
-```bash
-# .env
-EVENT_MODE=webhook
-WEBHOOK_PORT=3000          # 任选空闲端口（.env.example 里示例是 8786）；反向代理把 443 转发到这里
-WEBHOOK_HOST=127.0.0.1     # 只让本机反代访问；确需直接暴露才写 0.0.0.0
-WEBHOOK_PATH=/webhook/qq   # 必须与开放平台后台填写的一致
-WEBHOOK_SECRET=            # 留空则复用 QQ_BOT_CLIENT_SECRET
-```
+切换到 Webhook：
 
-1. 反向代理（Nginx / Caddy / frp 等）把 `https://<你的域名>/webhook/qq` 转发到 `127.0.0.1:<WEBHOOK_PORT>`，
-   **不要**改写请求头与请求体（`X-Signature-Ed25519` / `X-Signature-Timestamp` 与原始 body 都要原样透传）；
-2. 在开放平台后台把回调地址填成同一个 URL，保存时平台会发一次 `op=13` 校验请求 ——
-   日志出现 `webhook url validation answered` 即校验通过；
-3. 启动后日志应出现 `webhook gateway listening` 与 `event gateway started {mode:"webhook"}`；
-4. **不要再开 WebSocket 通道**（`EVENT_MODE` 二选一），否则同一事件会被处理两次。
+1. 改 `.env`：
 
-排查：
+   ```bash
+   EVENT_MODE=webhook
+   WEBHOOK_PORT=8786
+   WEBHOOK_HOST=127.0.0.1     # 只让本机的反向代理访问
+   WEBHOOK_PATH=/webhook/qq   # 必须和开放平台后台填的一致
+   WEBHOOK_SECRET=            # 留空就用 QQ_BOT_CLIENT_SECRET
+   ```
+
+2. 让反向代理把 `https://<你的域名>/webhook/qq` 转发到 `127.0.0.1:8786`，**请求头和请求体都要原样转发**；
+3. 重启机器人，日志应出现 `webhook gateway listening` 和 `event gateway started`；
+4. 在开放平台后台填同一个回调地址并保存。QQ 会发一次校验请求，日志出现 `webhook url validation answered` 就是通过了。
+
+### 回调校验不通过
+
+校验和正式推送用同一对密钥，由机器人的 Client Secret 生成，算法和官方一致，不用怀疑算法。按顺序查：
+
+1. `WEBHOOK_SECRET` 或 `QQ_BOT_CLIENT_SECRET` 填的是不是 **Client Secret**，不是 AppID 或 Token；
+2. 反向代理有没有改动 `X-Signature-Ed25519`、`X-Signature-Timestamp` 或请求体；
+3. 开放平台后台的地址和 `WEBHOOK_PATH` 是否完全一致，包括结尾有没有斜杠。
 
 | 现象 | 先看 |
 |---|---|
-| 平台保存回调地址报「签名校验不通过」 | 见下节「校验不通过怎么试」：九成是密钥填错/密钥格式不符，不是算法 |
-| 事件进来但机器人不回 | 日志有没有 `webhook request rejected: bad signature`（401）；有则核对密钥与反代是否改写请求体 |
-| 重复处理 | 是不是多实例部署，或同时开了 WebSocket |
-| 完全收不到 | 反代是否只暴露了路径前缀、HTTPS 证书是否有效、后台是否保存了回调地址 |
-
-### 校验不通过怎么试（签名算法对齐）
-
-事件回调和 URL 校验握手**用同一对 Ed25519 密钥**，密钥由机器人密钥（Bot Secret）派生。
-本项目的实现与官方《安全和授权》逐字节一致：
-
-```go
-seed := botSecret                                    // 密钥原文字节
-for len(seed) < ed25519.SeedSize { seed = strings.Repeat(seed, 2) }  // 翻倍到 ≥32 字节
-rand := strings.NewReader(seed[:ed25519.SeedSize])    // 取前 32 字节
-// 验签：msg = X-Signature-Timestamp + HTTP Body（header 原文 + 原始 body，不是 JSON）
-```
-
-`test/webhookSignature.test.ts` 里钉了官方 Demo 的公钥向量（secret 28 位 → seed 32 位 → 32 字节公钥逐字节比对），
-算法被改错测试必红。
-
-所以「签名校验不通过」基本不是算法问题，先按这个顺序查：
-
-1. `WEBHOOK_SECRET` / `QQ_BOT_CLIENT_SECRET` 填的是不是 **Bot Secret**（别填成 AppID / Token）；
-2. 反向代理有没有改写请求头或请求体 —— `X-Signature-*` 与**原始 body** 必须原样透传；
-3. 后台填的回调地址与本服务 `WEBHOOK_PATH` 是否完全一致（含路径与结尾斜杠）。
-
-三条都确认过仍不通过时，把「后台密钥字段的原文形态（多少位、是否含非十六进制字符）」与启动日志里的
-`webhook url validation answered` / `webhook request rejected: bad signature` 一起发出来 ——
-派生算法与握手签名内容都固定按官方实现（`WEBHOOK_KEY_DERIVATION` / `WEBHOOK_SIGN_CONTENT` 两个逃生舱已删除）。
+| 事件进来但机器人不回 | 日志有没有 `webhook request rejected: bad signature`，有就按上面三条查 |
+| 同一条消息处理两次 | 是不是跑了两份进程，或同时开着 WebSocket |
+| 完全收不到 | 反向代理有没有转发这个路径，HTTPS 证书是否有效，开放平台后台有没有保存成功 |
 
 ## 管理后台
 
-管理后台由两部分组成：机器人进程内的**管理 API**（默认关闭），和 `web/` 里的网页。用浏览器登录后可以审批、改规则、看审计、管活动等。
-接口设计见 [ADMIN-API.md](./ADMIN-API.md)，功能清单见 [ADMIN-BACKEND.md](./ADMIN-BACKEND.md)。
+管理后台分两部分：机器人进程里的管理 API，和 `web/` 里的网页。默认关闭。
+能做什么见[管理后台功能对照](./ADMIN-BACKEND.md)，接口见[管理 API](./ADMIN-API.md)。
 
-### 打开管理 API
+### 打开后台
 
-**默认关闭**；打开后它是**机器人进程内的第二个 Fastify 监听口**（默认 `127.0.0.1:8787`），
-与 webhook 端口互不相干，所以「webhook 必须对外」与「管理面只在回环」可以同时成立。
-设计与认证见 [ADMIN-API.md](./ADMIN-API.md)，配置项见 [CONFIGURATION.md](./CONFIGURATION.md) 的「管理 API」一节。
+1. 在 `.env` 里加上：
+
+   ```bash
+   ADMIN_API_ENABLED=true
+   ADMIN_API_SESSION_SECRET=<至少 32 个字符的随机串>
+   ADMIN_API_PUBLIC_BASE_URL=https://ops.example.com
+   ADMIN_API_COOKIE_SECURE=true
+   ```
+
+2. 配好反向代理，见下一节；
+3. 重启机器人，确认接口能访问：
+
+   ```bash
+   curl -s http://127.0.0.1:8787/healthz
+   ```
+
+4. 私信机器人 `/admin login`，点开链接登录。
+
+- 后台随机器人一起启动和停止，不用单独的服务。
+- 监听地址保持 `127.0.0.1`，由反向代理加上 HTTPS，不要直接对外开放。
+- 端口被占用时只记一条日志，机器人照常收消息。
+- 数据库用 `memory` 时后台不会启动。
+
+机器人收不到私信时，在服务器上生成登录令牌：
 
 ```bash
-# .env
-ADMIN_API_ENABLED=true
-ADMIN_API_HOST=127.0.0.1      # 对外由反向代理终结 TLS；不要直接 0.0.0.0
-ADMIN_API_PORT=8787
-ADMIN_API_SESSION_SECRET=<32 字符以上的随机串>
-ADMIN_API_PUBLIC_BASE_URL=https://ops.example.com
-ADMIN_API_COOKIE_SECURE=true  # 挂了 TLS 反代才开
+pnpm admin:token --user=<官方ID>
 ```
 
-**不需要第二个进程单元** —— 端口随机器人一起起停。systemd / compose 都不用改，
-只要 `.env` 里有上面几项、并且机器人连了数据库（`DATABASE_URL=memory` 时没有令牌表，
-监听口会被跳过并记一条 `管理 API 已开启但没有数据库，跳过监听口`）：
+### 配置反向代理
 
-```bash
-pnpm build && pnpm start            # 机器人起，管理 API 的监听口跟着起
-curl -s http://127.0.0.1:8787/healthz   # 健康检查：{"ok":true,"version":…}
-```
-
-- 端口被占用只记 `管理 API 监听失败（机器人继续运行）` 并继续跑机器人 —— 管理面是旁路能力，
-  不该拖垮收消息；改 `ADMIN_API_PORT` 或先停掉旧进程；
-- `node dist/main.js --check`（启动自检）**不占端口**：自检只做初始化。
-
-`pnpm admin:api`（`dist/adminApi/main.js`）是**只读巡检入口**：独立进程、只读仓储，
-适合「不想重启机器人、只想看状态 / 审计」的场景；它不装配写端点（审批 / 规则 / 活动 / 导出
-一律回 503），写操作一律走机器人进程内那个监听口。
-
-### 重启、以及两个入口并存
-
-管理 API 有**两个入口**，都用 `ADMIN_API_HOST:ADMIN_API_PORT`（默认 `127.0.0.1:8787`）：
-
-| | 机器人进程内的监听口 | `pnpm admin:api` 只读巡检 |
-|---|---|---|
-| 谁能起 | 机器人（`ADMIN_API_ENABLED=true`） | 手工执行 |
-| 读端点 | ✅ | ✅（直读仓储） |
-| 写端点 | ✅ | ❌ 一律 503 |
-| 会话 | 内存（**重启即全部失效**） | 内存（与机器人互不影响） |
-| `/restart` 时 | **跟着机器人一起关掉再重建**，期间短暂不可用（几秒，前端表现为请求失败而不是 401） | 不受影响（除非你自己停它） |
-
-- **同一个端口只能有一个入口**：两个都起时，后起的那个必然 `EADDRINUSE`。
-  - 巡检先起 → 机器人侧只记一条 `管理 API 监听失败（机器人继续运行）` 并继续收消息。
-    此时端口上服务的是**只读**的巡检进程：**写端点会 503**（日志里会写明这一点）；
-  - 机器人先起 → 巡检进程打印同样的提示后退出（退出码 1）。
-  - 想长期共存就换端口（例如只读巡检用 `ADMIN_API_PORT=8788`）。
-- 自检（`node dist/main.js --check`，`/restart` 前后各跑一次）**不占管理端口**：
-  自检在起监听口之前就返回了，所以不会和旧 / 新进程抢 8787。
-
-### 网页怎么交付
-
-发版时会构建网页并随产物一起上传（`web/dist`），服务器上**不需要**装前端依赖，也不用手工构建。
-
-**方式 A（默认，推荐）：机器人自己托管。**
-
-管理 API 默认就会托管 `web/dist`（`ADMIN_API_WEB_DIR`，默认值就是它）：`/`、`/login`、
-`/pending` 等页面由它提供，带扩展名的请求按文件给、导航请求回退 `index.html`（SPA）。
-
-- 反向代理只需要 `location / { proxy_pass http://127.0.0.1:8787; }`；
-- 「整个域名反代到 8787」于是完全够用，**不用**在 nginx 里配 `root`；
-- 目录不存在（没构建 / 没部署前端）时自动跳过：接口照常，页面回 404 并提示；
-- 想关掉（改回 nginx 托管）就设 `ADMIN_API_WEB_DIR=`（空值）。
+机器人会同时提供网页和接口，所以把整个域名转给它就行：
 
 ```nginx
 server {
@@ -239,404 +205,303 @@ server {
 }
 ```
 
-**方式 B：nginx 托管网页，只把接口转给机器人。**
-
-不想让机器人发静态文件时，把 `ADMIN_API_WEB_DIR` 设成空值，改由 nginx 托管：
+想让 nginx 直接提供网页，就把 `ADMIN_API_WEB_DIR` 设成空值，再把上面的 `location` 换成：
 
 ```nginx
-server {
-  listen 443 ssl;
-  server_name ops.example.com;
-  # ssl_certificate / ssl_certificate_key ...
-
-  # SPA：找不到的路径一律回 index.html（前端路由自己处理）
   root /opt/qq-group-ops/web/dist;
   location / {
     try_files $uri $uri/ /index.html;
   }
 
-  # 管理 API（机器人进程内的回环监听口）：同源反代，绕开 CORS 与 SameSite 限制
   location ~ ^/(api|auth|healthz) {
     proxy_pass http://127.0.0.1:8787;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
-    client_max_body_size 8m;   # 定时发言上传图片用，nginx 默认只有 1m
+    client_max_body_size 8m;
   }
-}
 ```
 
-同源是关键 —— 会话 cookie 是 `SameSite=Strict` 的，跨源会把登录态吃掉（两种方式都同源）。
+网页和接口**必须用同一个域名**，否则登录状态保存不下来。
 
-- `.env` 里 `ADMIN_API_PUBLIC_BASE_URL=https://ops.example.com`（拼登录链接）、
-  `ADMIN_API_COOKIE_SECURE=true`（挂了 TLS 才开）；
-- **本地开发**不需要 nginx：`pnpm web:dev` 会把上面前缀代理到 `ADMIN_API_PROXY`；
-- **只想在本机看一眼构建产物**：`pnpm web:build && pnpm --dir web run preview`（默认 4173，不代理 API）；
-- **想手工补一次前端**（例如不想等下次发版）：在本地 `pnpm web:install && pnpm web:build`，
-  把 `web/dist` 传到应用目录的同名位置即可（CD 走的是同一套命令、同一份产物）。
+网页文件随发布包一起上传，服务器上不用构建。要自己构建时，在本机执行 `pnpm web:install && pnpm web:build`，把 `web/dist` 传到程序目录的同一位置。
 
-### 管理后台排障
+### 只读巡检
 
-| 现象 | 原因 / 处理 |
+`pnpm admin:api` 单独启动一个只读的管理 API，适合不想动机器人、只想看状态和审计的时候。
+
+- 所有修改操作都会返回 503。
+- 它默认用同一个端口。机器人的后台已经开着时，要换一个：`ADMIN_API_PORT=8788 pnpm admin:api`。
+- 如果巡检先占了端口，机器人照常运行，但那个端口上只能看不能改。
+
+### 后台排障
+
+| 现象 | 原因和处理 |
 |---|---|
-| `/healthz` 连不上 | `ADMIN_API_ENABLED` 没开、端口被占用、或纯内存模式（看启动日志 `admin api listening (in-process)` / `管理 API 监听失败`） |
-| 登录 401 `invalid_token` | 令牌已用过 / 超过 10 分钟 TTL / 复制时漏字符 —— 重新 `/admin login` 或 `pnpm admin:token --user=<openid>` |
-| 登录 403 `no_access`、使用中 401 `access_revoked` | 这个人现在没有任何群的权限（被撤销或到期），或者热改项 `adminApiGroupLogin` 关着 |
-| 登录 403 `csrf` | 页面之外的调用忘了带 `X-Admin-Request: 1` |
-| 写端点 503 `unavailable` | 连到了只读巡检模式（`pnpm admin:api`）的端口；改用机器人进程内的监听口 |
-| 写端点 403 `forbidden` | 该操作要的权限不够（审批 / 规则 / 活动要**本群群管理员 130**，全局规则要**平台超管 240**；`/api/audit` 里也有一条 `admin_api:denied`） |
-| 只读端点 403 `forbidden` | 只读也有门槛（平台级信息要 240，群级要本群 120）；`/api/pending`、`/api/activities` 对够不着的群是**少返回**而不是 403 |
-| 审计 400 `bad_request` | `GET /api/audit` 非平台超管必须带 `?group=<群 ID>` |
-| 写端点 409 `conflict` | 这条入群申请已经被别人处理过（群管理后台 / 另一位管理员） |
-| 429 `rate_limited` | 兑换端点每分钟 10 次、会话每分钟上限由热改项 `adminApiRateLimitPerMinute` 控制（默认 60） |
-| 接口 503 | 连着内存模式（没有数据库），或该数据源未装配 |
-| 想立刻踢掉所有人 | 重启机器人（会话只在内存里）或换 `ADMIN_API_SESSION_SECRET` |
+| `/healthz` 连不上 | `ADMIN_API_ENABLED` 没开、端口被占用，或数据库是 `memory`。看启动日志里有没有「管理 API 监听失败」 |
+| 登录提示 `invalid_token` | 链接用过了、超过 10 分钟，或复制时漏了字符。重新发 `/admin login` |
+| 登录提示 `no_access`，或用着用着提示 `access_revoked` | 这个人在任何群里都没有权限了，或 `adminApiGroupLogin` 关着 |
+| 提示 `forbidden` | 权限不够。各接口的门槛见[权限](./ADMIN-API.md#3-权限) |
+| 提示 `csrf` | 脚本调用时没带 `X-Admin-Request: 1` |
+| 提示 `conflict` | 这条申请或申诉已经有人处理了 |
+| 提示 `rate_limited` | 操作太快。登录每分钟最多 10 次，其他操作的上限是 `adminApiRateLimitPerMinute` |
+| 提示 `unavailable` | 连到了只读巡检的端口 |
+| 想让所有人立刻下线 | 重启机器人，或换掉 `ADMIN_API_SESSION_SECRET` |
+
+重启或自动更新时后台会断开几秒，之后要重新登录。
+
+## 升级
+
+配好自动发布后，在 GitHub 发布 Release 就会更新，步骤见[自动发布](./CD.md)。没有配的话，手工更新：
+
+```bash
+git fetch --tags && git checkout v<版本>
+pnpm install --frozen-lockfile
+pnpm build
+node dist/main.js --check      # 只检查能不能启动
+sudo systemctl restart qqops
+```
+
+要用后台网页的话，构建时再执行 `pnpm web:install && pnpm web:build`。
+
+- 升级前先备份数据库。换回旧程序不会把数据改回去。
+- 每个版本要注意什么，看[变更日志](../CHANGELOG.md)。
+- 从很老的版本升级后，私信发一次 `/migrate`，看有没有要转换的旧数据。
 
 ## 备份与恢复（SQLite）
 
-默认库是 `data/qq-group-ops.db`（WAL 模式）。**备份一律首选 `VACUUM INTO`**（ADR-0071）：
-它把库内容写成一个**新的单文件**，是一致快照（含还在 WAL 里、尚未 checkpoint 的提交）——
-热库也能直接做，**不用停服务**，也不用带上 `-wal` / `-shm`。
+### 自动备份
 
-**定时备份**（ADR-0083）：默认每 24 小时一份、留最近 7 份，在库旁边的 `backups/` 目录，
-文件名形如 `qq-group-ops-auto_YYYYMMDD_HHMMSS.db`。启动约 10 分钟后第一次检查，之后每 10 分钟看一次是否到期。
+机器人默认每 24 小时备份一次，保留最近 7 份，放在 `data/backups/`，文件名形如 `qq-group-ops-auto_20260101_030000.db`（ADR-0083）。
 
-- 改间隔和份数：`/config set dbBackupIntervalHours <小时>`（`0` 关闭）、`/config set dbBackupKeep <份数>`；
-- 看有没有在备：`/status proc` 的「定时备份」一行；失败时看日志里的 `db-backup`，旧备份会保留；
-- **它和数据库在同一块盘上**，服务器重装或磁盘损坏时会一起丢。重要数据请另外拷一份到别的机器；
-- 已用 `/data` 删除或匿名化的内容，在旧备份被清掉之前仍在备份里。
-- **定时发言的图片不在备份里**：它们在 `data/announcement-images/`。换服务器时把这个目录一起拷过去，否则到点只发正文。
+- 用热改项 `dbBackupIntervalHours` 改间隔，`dbBackupKeep` 改份数。
+- 发 `/status proc`，看「定时备份」一行确认有没有在备份。
+- **备份和数据库在同一块盘上**，磁盘损坏或服务器重装时会一起丢。重要数据要另外拷到别的机器。
+- 用 `/data` 匿名化过的内容，在旧备份被清掉之前仍在备份里。
+- 定时发言的图片不在备份里，换服务器时要把 `data/announcement-images/` 一起拷走。
 
-**迁移前备份**：`/migrate` 执行前会自动做一次（同目录、命名 `{原名}_YYYYMMDD_HHMMSS{扩展名}`）。
-日志与结果卡里会写明这次是 `VACUUM INTO 一致快照`，还是兜底的 `文件拷贝（不是原子快照）`。
+执行 `/migrate` 之前也会自动备份一次，文件放在数据库旁边。
 
-**手工备份**（想自己来一份时；同样不必停服务）：
+### 手工备份
+
+不用停机器人：
 
 ```bash
+mkdir -p backup
 node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('data/qq-group-ops.db',{readOnly:true});db.exec(\"VACUUM INTO 'backup/qqops-$(date +%Y%m%d_%H%M%S).db'\");db.close()"
 ```
 
-- 目标文件**必须不存在**（`VACUUM INTO` 的硬要求），所以文件名带时间戳；
-- 源库以**只读**打开 —— 备份过程不改动线上库；
-- 老 SQLite（< 3.27）或那份文件**根本不是 SQLite** 时，程序会退回「拷 `.db` + `-wal` + `-shm`」，
-  并在 `mode` / `detail` 里**如实标注不是原子快照**（绝不假装干净）。
-  ⚠️ 那种情况下 `.db` / `-wal` / `-shm` **是一套**：只拷 `.db` 会丢掉 WAL 里尚未 checkpoint 的提交；
-- PostgreSQL 不做文件备份：迁移前自行 `pg_dump`（结果卡里也会提醒）。
+这样得到的是一个完整的单文件。目标文件不能已经存在，所以文件名带时间。
 
-**恢复**（**必须先停服务**，否则在线改文件会把库写坏）：
+> **注意**：不要在机器人运行时直接复制 `data/qq-group-ops.db`。最近的修改可能还在旁边的 `-wal` 文件里，只拷一个文件会丢数据。
+
+### 恢复
+
+> **注意**：必须先停掉机器人，否则会把数据库写坏。
 
 ```bash
-systemctl stop qqops
-# ① VACUUM INTO 的快照：一个文件就够（原来的 -wal / -shm 一并清掉）
+sudo systemctl stop qqops
+cp data/qq-group-ops.db data/qq-group-ops.db.before-restore          # 留一份现在的，以防万一
 rm -f data/qq-group-ops.db-wal data/qq-group-ops.db-shm
-cp backup/qqops-<时间戳>.db data/qq-group-ops.db
-# ② 若是「文件拷贝」那种备份：三个一起放回去（备份里没有 -wal 就删掉目标文件）
-# cp backup/<时间戳>/qq-group-ops.db-wal data/qq-group-ops.db-wal
+cp backup/qqops-<时间>.db data/qq-group-ops.db
 node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync('data/qq-group-ops.db');console.log(db.prepare('PRAGMA integrity_check').get());db.close()"
-systemctl start qqops
+sudo systemctl start qqops
 ```
 
-- `integrity_check` 要回 `ok`；再抽查关键表（`SELECT COUNT(*) FROM join_requests` 之类）与备份时刻对得上；
-- **恢复演练**（不停服务、不碰线上库）：把一份备份复制到临时目录，对副本跑上面的 `integrity_check` 和条数抽查，查完删掉副本；
-- 这套「备份 → 破坏 → 恢复 → 校验」的流程有**本机演练用例**照着跑：
-  `node node_modules/vitest/vitest.mjs run --configLoader runner test/dbBackup.test.ts test/scheduledBackup.test.ts`
-  （覆盖：真库的 `VACUUM INTO` 单文件快照、热库 + WAL 未落盘提交的恢复、兜底拷贝路径、非 SQLite 文件）。
+检查结果要是 `ok`。再看一两张表的条数，和备份时对得上。如果备份是由三个文件组成的（`.db`、`-wal`、`-shm`），要一起放回去。
+
+**平时练一次恢复**：把一份备份复制到临时目录，对副本跑上面的检查命令，看完删掉。不用停机器人，也不碰线上数据。
 
 ## 备份与恢复（PostgreSQL）
 
-机器人不替 PostgreSQL 做备份，用官方工具。下面以 compose 的 `db` 服务为例
-（库名 / 用户按 `.env` 的 `POSTGRES_DB` / `POSTGRES_USER` 改）；外部 PG 去掉 `docker compose exec -T db`，换成 `-h` / `-p`。
+机器人不备份 PostgreSQL，用官方工具。下面以 compose 里的 `db` 服务为例，用户名和库名按 `.env` 改。
+数据库在别处时，去掉 `docker compose exec -T db`，加上 `-h` 和 `-p`。
 
 ```bash
-# 备份：一致快照，不用停服务；-Fc 是压缩格式，只能用 pg_restore 恢复
+# 备份，不用停机器人
+mkdir -p backup
 docker compose exec -T db pg_dump -U qqbot -d qq_group_ops -Fc > backup/qqops-$(date +%Y%m%d_%H%M%S).dump
 
-# 恢复：先停机器人；整个恢复是一个事务，中途出错会全部回滚
+# 恢复：先停机器人，中途出错会全部撤回
 docker compose stop bot
 docker compose exec -T db pg_restore -U qqbot -d qq_group_ops \
-  --clean --if-exists --single-transaction --exit-on-error < backup/qqops-<时间戳>.dump
+  --clean --if-exists --single-transaction --exit-on-error < backup/qqops-<时间>.dump
 docker compose up -d bot
 ```
 
-恢复后抽查关键表的条数（`SELECT COUNT(*) FROM join_requests` 之类）与备份时刻对得上。
-
-## 配置搬家：`.env` → 系统配置
-
-0.29.0 起，热改项（保留期 / 各种周期 / 部署监测 / 定时发言 / 管理后台会话·令牌·限流）**不再从
-`.env` 读**：默认值在代码里、生效值存在库里的 `platform_settings` 表。升级**不需要你做任何事**
-（启动时会自动导入，见第 2 步），但想让 `.env` 变干净就按这个顺序来：
-
-1. **先备份你实际在用的那份 `.env`**（下面以放在 `data/.env` 为例；导入只写库、不碰 `.env`，但删行前留一份总没错）：
-
-   ```bash
-   cp data/.env data/.env.bak-$(date +%Y%m%d_%H%M%S)
-   ```
-
-2. **升级并正常启动一次**（不是 `--check`），然后看超管私信里的「**配置已从 .env 导入**」卡，
-   或 `logs/` 里的 `platform settings imported from env` 一行：
-
-   - 「**已导入 X 项**」= 这些键的值已经写进库，**行为与升级前完全一致**；
-   - 「**N 项与内置默认值相同**」= 没写库（值本来就一样，写进去只会多一行无意义的覆盖记录）；
-   - 「**已忽略 X 项**」= 库里本来就有覆盖值（比如你在后台改过），`.env` 里那一项**不再有任何影响**；
-   - 「⚠️ **N 项没导入**」= 值不合法（老版本会直接拒绝启动，现在降级成「按默认值跑」+ 提醒**一次**）：
-     要么改成合法值（下次启动会再导入一次），要么删掉那一行。
-
-3. **确认无误后删掉 `.env` 里那些行**（`.env.example` 末尾注释里列了全部热改项名字），再重启一次 ——
-   行为**不应有任何变化**（一切以库为准）。想回到内置默认值：私信 `/config clear <项>`。
-
-4. **以后怎么改**：私信 `/config set <项> <值>`（全局超管、只在私信），或管理后台「配置」页；
-   改完**立即生效、不用重启**；面板的「来源」列会写清是「内置默认」「`.env` 默认」还是「已覆盖」。
-
-> **`TZ` 是唯一例外**：展示时区仍然从 `.env` 读启动默认值（日志时间在连库之前就要用），
-> 同时也能被 `/config set displayTimezone` 覆盖 —— 这一项**别从 `.env` 里删**。
-
-### 想回退
-
-`.env.bak-*` 就是回退材料：把行贴回去 + `/config clear` 掉这些项（等于删掉库里的覆盖行），
-重启后老行为回来。**注意**：只要库里还有覆盖行，`.env` 里的同名键就永远不生效 ——
-排查「我改了 `.env` 怎么没用」时，先看 `/config` 面板的「来源」列。
-
-### 自检不写库
-
-`node dist/main.js --check`（部署自检）是**只读演练**（ADR-0069）：它**不执行导入**（ADR-0066），
-**也不补超管默认通知订阅行**（那笔写库排在自检早退之后）。它会读库、跑迁移检查、加载班级库，
-只写自己的 `data/startup-check.json` 与日志。
-
-所以「自检通过」不代表这次升级已经完成了那两笔启动副作用 —— 它们都发生在**正常启动**的那份进程里。
-要确认自检真的没写：自检前后对比 `platform_settings` 的行数
-与 `notification_subscriptions` 的条数。
-
-## 活动统计图片（可选）
-
-统计图片需要绘图依赖和中文字体，缺任何一个都会自动改成文字统计卡，活动本身不受影响。
-
-```bash
-pnpm add @napi-rs/canvas                                    # 绘图依赖；装不上不影响启动
-```
-
-- 字体**优先用系统自带的**（Windows 雅黑、Linux `NotoSansCJK*` / `wqy-*`、macOS 苹方），找不到才从热改项
-  `activityStatsFontUrl`（默认 Noto Sans SC 官方地址）下载，缓存到 `data/fonts/`；
-- 换成自己的字体地址：私信 `/config set activityStatsFontUrl <地址>`；值留空表示只用系统字体。
+恢复后看一两张表的条数，和备份时对得上。
 
 ## 只跑一份进程
 
-同一个应用目录**只能有一份** `node dist/main.js`。两份同时在跑的后果不是「多发一条通知」这么轻：
-各自连网关、各跑一套周期任务（定时发言会重复发言）、同时写同一个 SQLite，
-而且每次部署会各发一张「发现新版本」、各重启一次（自我维持成两份）。
+同一个程序目录**只能跑一份机器人**。两份同时跑会重复回复、重复发定时消息，还会同时改同一个数据库。
+
+启动时程序会检查 `data/bot-instance.lock`，发现已经有一份在跑就拒绝启动，日志里是 `duplicate bot instance detected`。
+检查现在有几份：
 
 ```bash
-# 只应该有**一行**输出
-ps -ef | grep "dist/main.js" | grep -v grep
+ps -ef | grep "dist/main.js" | grep -v grep     # 应该只有一行
 ```
 
-- 从 0.27.1 起，启动时会抢 `data/bot-instance.lock`：锁里的 pid 还活着且不是自己 →
-  **拒绝启动**（日志记 `duplicate bot instance detected: refusing to start`，
-  并留证 `data/duplicate-instance.json`，退出码 1）。持有者已经退出则自动接管。
-- **只留一个「拉起者」**：用 pm2 / systemd / docker `restart:always` 时不要再依赖自我重启
-  （`/restart` 仍能重载新版本，但守护进程也会拉起一份 —— 那一份会被单实例闸拒绝）。
-- 发现有两份时的处理：确认部署已完成（包已传完），然后
+有两份时，先弄清楚是谁启动的。只保留一种启动方式，例如 systemd，把另一份停掉。
 
-```bash
-cd /path/to/qq-group-ops
-pkill -f "dist/main.js"          # 两份都停
-sleep 2
-ps -ef | grep "dist/main.js" | grep -v grep     # 应无输出
-# 用你平时的启动方式拉起**一份**（例如 nohup node dist/main.js >> logs/stdout.log 2>&1 &）
-ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
-```
+## 应急：让机器人先停手
 
-## 应急：让机器人先闭嘴（`/stop`）
+机器人乱发消息、误处罚或刷屏时，先让它停手再查。全局超管私信机器人：
 
-机器人正在**乱发消息 / 误处罚 / 刷屏**时，先让它停手，再慢慢查：
-
-| 你想要的效果 | 私信发什么 | 恢复方式 |
+| 想要的效果 | 发什么 | 怎么恢复 |
 |---|---|---|
-| 先别说话，但进程还在（推荐） | `/stop 30m`（或 `2h` / `1d`） | **到点自动恢复**，或 `/start` 提前恢复 |
-| 一直别说话，直到我处理完 | `/stop forever` | `/start`（或卡片上的「立即恢复」） |
-| 彻底停掉进程 | `/stop` → 点「确认停止」（弹二次确认） | 有守护进程：拉起后保持静默，发 `/start`；没有：手动启动 |
+| 先别说话，程序继续跑（推荐） | `/stop 30m`，或 `2h`、`1d` | 到点自动恢复，或发 `/start` |
+| 一直别说话 | `/stop forever` | 发 `/start` |
+| 停掉进程 | `/stop` → 确认停止 | 被 systemd 或 Docker 拉起后保持静默，发 `/start`；没有守护程序就手动启动 |
 
-- 三条指令都**只在私信**里用（群里发会把结果私信给你、群里静默）；仅**全局超管**；都写审计
-  （`platform_silence` / `platform_stop` / `platform_resume`）。
-- 静默期间：非超管的**消息完全不处理**（不回复、不审核、不处罚、不推送）；群里一条都不发、
-  私信只回超管（超管的 `/status proc`、`/start` 照常可用）。周期任务里只有**会发消息**的几项停跑，
-  保留期清理与部署监测照跑。
-- 状态落 `data/stop-state.json`（**重启 / 部署重启都不丢**）；静默中启动时日志会写一条
-  `starting in silence mode: only super admins will be served`。
-- 「机器人怎么不理人」的第一件事：`/status proc` 看有没有「**停机 / 静默**：静默中（到 …）」这一行。
-- 停机不到 60 秒又启动，会当成被守护进程拉起：保持静默并私信停机的人，等 `/start`（ADR-0111）。要连进程一起停住，用 `systemctl stop`。
-  没有守护进程时，停机后就停在那儿（自我重启助手只服务 `/restart` 与部署）。
-  长期可用就用 systemd `Restart=always` / pm2 / docker `restart: unless-stopped` 这类守护。
+- 静默状态存在 `data/stop-state.json`，重启和更新都不会丢。
+- 要连进程一起彻底停住，用 `systemctl stop qqops`。
+- 静默期间会怎样，见[停机与静默](./COMMANDS.md#停机与静默stopstart)。
 
 ## 启动自检、降级与回滚
 
-**模块降级**：启动时按**功能域**逐个加载，某个模块（群规则 / 活动 / 通知中心 / 处罚与申诉 …）加载失败
-**不会让机器人起不来** —— 它被标成降级，该功能域的指令、按钮、事件与周期任务一律拒绝执行并回
-「功能不可用 + 原因」，其它功能照常。诊断与恢复入口（`/help`、`/menu`、`/status`、`/restart`、`/migrate`）
-不受影响；超管可在 `/status proc` 或拒绝卡上点「重试加载」，修好数据不用重启。
+### 某个功能加载失败
 
-**启动报告**：启动时有模块降级或数据迁移失败，会私信订阅了「启动报告」话题的超管（默认开、可退订）。
+启动时各功能分开加载。某一个失败时，只有它不可用，用到它的指令会回「功能不可用」和原因，其他功能照常。
+修好数据后，在 `/status proc` 或那张提示卡上点「重试加载」，不用重启。
 
-**重启 / 自动部署前的自检（`--check`）与回滚**：自检在**旧进程退出之前**跑 —— 跑不过就**不退出**，
-最坏只是「这次重启没生效」，不会变成「旧进程没了、新进程又起不来」。
+启动时有功能加载失败或数据迁移失败，会私信订阅了「启动报告」的全局超管，默认已订阅。
 
-```text
-把新版本交给服务器 → /restart 或部署监测触发重启
-  1. 旧进程先 flush 写队列，然后自己跑 `node dist/main.js --check`
-     （只做初始化：读配置 / 连库 / 建表 / 加载各模块；不接网关、不起定时器、不发重启回执）
-     → 结果写 data/startup-check.json
-  2. 自检通过 → 拉起自我重启助手 → 优雅退出 → 助手拉起新进程
-  3. 自检不过 → **不退出**：
-     · 坏构建挪进 data/dist-broken/，从 data/dist-backup/ 换回上一次能起来的构建
-     · 记下这个版本，部署监测不再重试同一版本（版本一变重新给机会）
-     · 私信一张「重启已取消」卡（手动→发起人；自动→全部全局超管），带两个按钮：
-       「再次检查」只跑自检不重启；「强制重启」跳过自检直接换版本
-  4. 手动再发 `/restart` 会**再检查一次**（不是跳过）；换版本后自检通过则自动清掉失败记录
+### 重启和更新前的检查
+
+`/restart` 和自动更新都会先检查新程序能不能启动，通过了才退出旧程序：
+
+1. 旧程序先写完数据，再运行一次 `node dist/main.js --check`。它只做初始化，不连接 QQ，不发消息，也不改业务数据；
+2. **通过**：拉起重启助手，旧程序退出，助手启动新程序；
+3. **没通过**：旧程序**继续运行**，把坏的程序文件挪到 `data/dist-broken/`，换回上一次能启动的那份，并私信「重启已取消」。
+
+- 自动更新对同一个有问题的版本只试一次。手动 `/restart` 不限次数，每次都会重新检查。
+- 每次启动成功后，会在 `data/dist-backup/` 留一份当前程序，只保留一份。
+- 回滚**不包括依赖**。新版本改了依赖时，要手工处理 `node_modules`。
+- 检查结果在 `data/startup-check.json`；新程序启动后马上又退出时，原因在 `data/restart-failed.json`。
+
+## 周期任务
+
+所有周期任务共用一个定时器，默认每 60 秒检查一次，用热改项 `scanIntervalMs` 改，`0` 全部关闭。
+
+| 任务 | 多久做一次 |
+|---|---|
+| 活动提醒、定时发言、投票截止、申诉转派、申请过期和超时提醒 | 每次检查 |
+| 检查新版本 | 每 60 秒，`deployCheckIntervalMs` |
+| 和 QQ 核对入群申请 | 每 10 分钟，`joinSyncIntervalMs` |
+| 备份 SQLite | 每 24 小时，`dbBackupIntervalHours` |
+| 清理过期数据 | 每 24 小时 |
+
+任务一个接一个执行，某个出错不影响其他任务。上次执行时间在后台「运行状态」页看。
+
+## 活动统计图片（可选）
+
+统计图片需要绘图组件和中文字体，缺任何一个都会自动改成文字，活动本身不受影响。
+
+```bash
+pnpm add @napi-rs/canvas
 ```
 
-- 快照在**每次初始化成功后**刷新（`data/dist-backup/`：`dist/` + `package.json` + `pnpm-lock.yaml` + manifest），只保留一份；
-- 自检的判据是**硬失败**（配置 / 数据库 / 建表 / 装配期抛错）；模块降级与迁移问题只写进结果文件 ——
-  它们已经由模块隔离兜住，不该拦住升级；
-- 助手侧还会**再跑一次**同样的自检后才拉起（兜「自检通过之后环境又变了」）；新进程起来 3 秒内又挂掉时，
-  助手写 `data/restart-failed.json` 留证据；
-- **边界**：`node_modules` 不参与回滚（依赖大改时仍需人工处理）；第一次部署还没有快照时，
-  自检不过是「不退出 + 私信」，没有版本可回。回滚过的机器人启动时会私信超管：当前版本 + 回滚原因。
-
-## 定时任务与自动重启
-
-**统一计时**：全项目只跑一个定时器，周期由热改项 `scanIntervalMs` 决定（默认 60 秒；`0` = 关闭所有周期任务）。
-保留清理（24 小时）、活动提醒、申诉超时轮转、待审批申请 TTL（**每轮**检查，过期申请立刻从 `/pending` 消失）、
-部署监测都注册到这个节拍上；活动提醒与申诉轮转每轮都检查（精度即扫描周期），保留清理按 24 小时节拍。
-一轮内**串行**执行，单个任务抛错不影响其它任务；上一轮没跑完时这一轮跳过（不叠加）。
-
-**部署监测（默认开；热改项 `autoRestartOnDeploy` 关）**：下面说的是手工逐文件替换产物时怎么判断「新版本已传完」；
-默认的产物包部署见「[手工救急：包化部署](#手工救急包化部署)」。手工替换时**最后再放 `package.json`（版本标记）**，
-这样「服务器上的版本号变了」严格等于「代码已经全部就位」；服务器侧再加一道
-**构建指纹**判据（`distFingerprint()`，只哈希相对路径 + 文件内容，不看 mtime）——
-版本号变了但指纹与启动时一致 → 说明这份进程已经跑着最新代码（它是在「代码已落地、
-`package.json` 还没落地」的窗口里启动的），**不再排重启**（真机报过「一次部署跳两次」）。
-
-```text
-1. 版本号变了（且 dist/ 指纹也变了）→ 私信全部全局超管：当前版本 → 新版本，计划 N 分钟后自动重启
-2. 卡片两个按钮：「取消自动重启」（同一版本不再提醒） / 「立即重启」
-3. 到点没人取消 → 走 /restart 的同一套自我重启流程（受理后同一目标版本不再排第二轮）
-4. 重启完成 → 给全部全局超管发回执（v0.20.0 → v0.21.0、本次启动时间、耗时）
-```
-
-- 宽限期默认 10 分钟（`deployRestartDelayMinutes` 设为 `0` = 检测到就重启，仍先发通知卡）；
-- **前提**：机器人的工作目录 = 部署目录（`incoming/` 在它下面），否则读不到新版本；
-- 指纹读不到（源码直跑、`dist/` 缺失）时**退回纯版本号判据**：宁可多提醒一次，也不能漏掉真部署；
-- **受理过重启的目标版本不再排第二轮**：受理 ≠ 旧进程已经退出（还有自检 + 拉起助手 + 等新进程
-  起来的几秒），不记住就会把同一次部署看两遍（真机报过「一次部署通知两次、改版两次」，间隔 5s）；
-  手动 `/restart` 排好助手后也回写这份记忆，免得与自动重启撞成两次；
-- 没被受理（`requestRestart` 返回 false，例如重启钩子没装配）时保留待重启状态、
-  延后 5 分钟重试，并私信超管说明；**受理之后**助手再出问题（起不来 / 起来就报错）→
-  拦掉同一版本的自动重试、私信超管，旧进程不退出（`data/restart-failed.json`）。
+程序先找系统自带的中文字体，找不到才从热改项 `activityStatsFontUrl` 下载，存到 `data/fonts/`。
 
 ## 手工救急：包化部署
 
-CD 每次只传**两个文件**，标记最后落地：
+自动发布会把两个文件传到服务器的 `incoming/`，由机器人校验、替换和重启，原理见[部署包里有什么、怎么生效](./CD.md#3-部署包里有什么怎么生效)。
+这一节讲自动流程用不了时怎么手工处理。
 
-| 文件 | 谁写 | 作用 |
-|---|---|---|
-| `incoming/deploy-<版本>.tgz` | CD 第一段 | 产物包：`dist/` + `web/dist/` + `scripts/` + `pnpm-lock.yaml` + `.env.example`，内含 `dist/build-info.json` |
-| `incoming/deploy-<版本>.json` | CD 第二段（**最后落地**） | 投递标记：版本 / commit / **sha256** / **dist 指纹** / 构建时间。「它到了 = 传完了」 |
+相关的文件都在程序目录下：
 
-机器人每个扫描周期扫一次 `incoming/`，看到标记才动手：
-**sha256 校验**（防半传）→ 解到 `data/incoming/<版本>/` → 用 `distFingerprint()` 与包内
-`build-info.json` **自证** → **先私信超管一张「发现新版本」卡**（含计划时刻 +「取消自动应用 /
-立即应用」两个按钮）→ 等宽限期（`deployRestartDelayMinutes`，默认 **10 分钟**）→
-**整目录替换** `dist/` `web/dist/` `scripts/`（`data/`、`.env`、`logs/` **绝不碰**）→
-走既有「自检 → respawn」重启。
-成功写 `data/deploy-state.json` 与 `data/deploy-receipt.json`，把包归档到 `data/packages/`
-（**只留最近 3 个**）。失败则坏包改名 `*.failed-<ts>` 留证 + 私信超管，
-**运行中的机器人不受影响**。
-「取消」= **放弃这份投递**：产物一个字节都不动，`incoming/` 里那两个文件改名
-`*.cancelled-<ts>` 留证（所以它不会自己生效，也不会在下次重启进程后又冒出来）—— 想上线就重新发布一次；
-也可以点「立即应用」跳过宽限期。
+| 位置 | 内容 |
+|---|---|
+| `incoming/deploy-<版本>.tgz` | 部署包 |
+| `incoming/deploy-<版本>.json` | 投递标记，写着版本、sha256 和构建指纹。它出现才说明包传完了 |
+| `incoming/*.cancelled-*` | 点了「取消」的包 |
+| `incoming/*.failed-*` | 校验没通过的包 |
+| `data/packages/` | 最近 3 个用过的包，回滚用 |
+| `data/deploy-state.json` | 当前版本和上一个版本 |
+| `data/deploy-receipt.json` | 最近一次更新的结果和失败原因 |
 
-### 首次安装，或服务器上还没有安装器的老版本
+### 首次安装，或从 0.29.0 以前的版本升级
 
-包要由带 `DeployInstaller` 的程序（0.29.0 起）来解。首次安装和 0.28 及以前的老版本先手工解包一次，之后就走自动发布：
+服务器上还没有能自己更新的程序时，第一次要手工解包：
 
 ```bash
 cd /path/to/qq-group-ops
-cp data/.env data/.env.bak-$(date +%Y%m%d_%H%M%S)               # 已有配置时先备份
-mkdir -p /tmp/new-<版本>
-tar -xzf incoming/deploy-<版本>.tgz -C /tmp/new-<版本>          # 包里是 dist/ web/dist/ scripts/ …
-rm -rf dist web/dist scripts && mv /tmp/new-<版本>/{dist,web,scripts} .   # 其余文件（.env/data/logs）不动
-node dist/main.js --check                                       # 自检通过再用平时的方式启动
+mkdir -p /tmp/new-release
+tar -xzf incoming/deploy-<版本>.tgz -C /tmp/new-release
+rm -rf dist web/dist scripts && mkdir -p web
+mv /tmp/new-release/dist /tmp/new-release/scripts .
+mv /tmp/new-release/web/dist web/
+node dist/main.js --check          # 通过后再用平时的方式启动
 ```
 
-> 手工装的版本不在 `data/packages/` 里，所以下一次自动更新后「回滚上一版」没有可退的包。
-> 更新前先备份程序目录和数据库。
+- 包里不含依赖和 `package.json`。首次安装时，从同一个版本的仓库里拷来 `package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`，执行 `pnpm install --prod`。
+- 手工装的版本不在 `data/packages/` 里，所以下一次自动更新后没有可回滚的包。更新前先备份程序目录和数据库。
 
-### 怎么手动应用一个包（CD 挂了 / 只想手工上一次）
+### 手工应用一个包
+
+1. 把 `.tgz` 和 `.json` 两个文件放进 `incoming/`，**最后放 `.json`**；
+2. 核对 sha256，两个值要一样：
+
+   ```bash
+   sha256sum incoming/deploy-<版本>.tgz
+   grep -o '"sha256":[^,]*' incoming/deploy-<版本>.json
+   ```
+
+3. 等一分钟左右，机器人会私信「发现新版本」。点「立即应用」马上更新，点「取消自动应用」放弃这个包；
+4. 看结果：
+
+   ```bash
+   cat data/deploy-receipt.json
+   ```
+
+取消之后想再用，要重新发布一次，或者把两个文件改回原来的名字。
+
+### 手工回滚
+
+**先试按钮**：`/status proc` 卡片上的「回滚上一版」，或后台「运行状态」页的同名按钮。它们会用 `data/packages/` 里的上一个包，走同样的校验。
+
+机器人已经起不来、点不了按钮时，按[首次安装](#首次安装或从-0290-以前的版本升级)的步骤，把 `data/packages/` 里上一个版本的包手工解开。
+两种办法都只换程序，不会把数据库改回去。
+
+### 确认更新真的生效
+
+版本号变了，不代表程序文件都换了。发 `/status proc`，看「构建自证」和「磁盘产物」是否一致，或者在服务器上比较：
 
 ```bash
-cd /path/to/qq-group-ops
-
-# ① 把两个文件放好（版本号换成你要上的那个；`incoming/` 与 dist/ 同级）
-ls -l incoming/deploy-<版本>.tgz incoming/deploy-<版本>.json   # 都应该有
-
-# ② 先自己校验一遍 sha256（与标记里的 sha256 对上才继续）
-sha256sum incoming/deploy-<版本>.tgz
-grep -o '"sha256":[^,]*' incoming/deploy-<版本>.json
-
-# ③ 剩下的交给机器人：下个扫描周期（scanIntervalMs，默认 1 分钟）它会校验并私信超管
-#    「发现新版本 · 计划 N 分钟后自动应用并重启」；想马上上线就点卡上的「立即应用」，
-#    想先不上就点「取消自动应用」（这份投递会被放弃，两个文件改名 *.cancelled-<ts> 留证）。
-#    想立刻看结果：
-tail -f logs/qq-group-ops.log | grep -i deploy
-cat data/deploy-receipt.json          # 最近一次部署结果（成功/失败与原话原因）
-cat data/deploy-state.json            # 当前生效 / 上一个版本
+curl -s http://127.0.0.1:8787/healthz | grep -o '"distFingerprint":"[^"]*"'    # 正在运行的
+grep -o '"distFingerprint": *"[^"]*"' dist/build-info.json                      # 磁盘上的
 ```
 
-### 怎么手动回滚
+两个指纹不一样，说明程序换了但还没重启，或者没换完整。先看 `data/deploy-receipt.json`，再重新发布一次。
 
-**首选**：机器人 `/status proc` 卡片上的「回滚上一版」按钮，或管理后台「运行状态」页的同名按钮
-（都是「重新应用 `data/packages/` 里的上一个包」，同一套校验）。手工等价操作：
+## 配置搬家：`.env` → 系统配置
 
-```bash
-cd /path/to/qq-group-ops
-cat data/deploy-state.json            # 看 previousVersion / previousSha
-ls -l data/packages/                  # 上一个包还在不在（只保留最近 3 个）
-# 把归档里的包当成新投递重新放一份（sha256 用归档包的实算值）
-cp data/packages/deploy-<上一个版本>.tgz incoming/
-sha256sum incoming/deploy-<上一个版本>.tgz
-# 按上面的「手动应用」写一份 deploy-<上一个版本>.json 放进去（sha256 用刚算的值，
-# distFingerprint 用 `node -p "require('./data/incoming/<上一个版本>/dist/build-info.json').distFingerprint"`）
-# 没有现成的 build-info 就从归档里解出来看一眼：
-tar -xzf data/packages/deploy-<上一个版本>.tgz -C /tmp/peek dist/build-info.json && cat /tmp/peek/dist/build-info.json
-```
+只有从 **0.29.0 以前**的版本升级才需要看。保留期、周期、自动更新、定时发言和后台会话这些设置，以前写在 `.env`，现在存在数据库里。
 
-> 回滚**不是**「把文件换回去就完事」：它同样要过 sha / 指纹自证，所以拿不准就点按钮 ——
-> 手工拼标记写错一个字段只会被拒绝（并私信说明原因），不会装上半个版本。
+1. 备份正在用的 `.env`；
+2. 升级并正常启动一次。程序会把 `.env` 里的旧值导入数据库，并私信全局超管一张「配置已从 .env 导入」：
+   - 「已导入」：值已经存进数据库，效果和以前一样；
+   - 「与内置默认值相同」：不需要存；
+   - 「已忽略」：数据库里已经有改过的值，以数据库为准；
+   - 「没导入」：值不合法，现在用的是默认值，要重新设置；
+3. 确认没问题后，删掉 `.env` 里的这些行。有哪些项，见[系统配置](./CONFIGURATION.md#系统配置热改项config)。
 
-### 三连 `grep -c`：确认 dist 真的是新的
+- `TZ` 要留在 `.env` 里，它决定日志的时区。
+- 导入只做一次，`--check` 不会触发导入。
+- 改了 `.env` 却没有效果时，先发 `/config`，看这一项的「来源」。
 
-「版本号变了」不代表「代码真的上来了」（0.27.3 真机事故：`package.json` 是新版、
-`dist/adminApi/backend.js` 却是旧的）。**部署后**在服务器上跑这三条，三条都必须 ≥ 1：
+## 排障速查
 
-```bash
-cd /path/to/qq-group-ops
-grep -c boundGroupIds dist/adminApi/backend/permissions.js   # 后台群列表用绑定表当权威来源
-grep -c 定时发言总开关 dist/modules/settings/settingDefinitions.js   # 定时发言总开关
-grep -c isStartupCheck dist/main.js                     # 自检进程不参与单实例锁
-```
-
-- 任何一条是 `0` → 这次上传/替换**没真的生效**；先看 `data/deploy-receipt.json` 与日志，
-  再重新发布一次。
-- 当前代码构建出来是 `2 / 1 / 5`；数字随代码变，只要三条都 ≥ 1 就算通过。
-- 另外看一眼 `dist/build-info.json` 与 `/healthz` 的 `distFingerprint` 是否一致 ——
-  不一致说明「进程跑的产物」与「磁盘上的产物」不是同一份（等重启或重新部署）。
-
-### 现场自证：跑的是哪份产物
-
-```bash
-curl -s http://127.0.0.1:8787/healthz | tee /dev/stderr | head -c 400
-# { "ok": true, "version": "...", "distFingerprint": "...", "buildInfoCommit": "...",
-#   "appliedVersion": "...", "rollbackVersion": "..." }
-```
-
-或者机器人里 `/status proc`（仅平台超管）：「构建自证」行给指纹 / commit / 构建时间，
-「磁盘产物」行告诉你指纹是否与运行中的一致。
+| 现象 | 先看 |
+|---|---|
+| 机器人不理人 | `/status proc` 有没有「停机 / 静默」；对方是不是普通成员，[成员只在私信里有回应](./COMMANDS.md#群里什么消息会被响应) |
+| 群里不带 @ 的指令没反应 | QQ 群管理员有没有在机器人资料页开启「接收所有消息」 |
+| 启动后马上退出 | 日志最后几行。常见原因：没填 QQ 凭据、已经有一份在跑、`ADMIN_API_SESSION_SECRET` 没填 |
+| 数据好像没了 | 是不是从别的目录启动的；`DATABASE_URL`、`SQLITE_PATH` 有没有改过 |
+| 改了 `.env` 没生效 | 有没有重启；这一项是不是热改项，热改项要用 `/config` 改 |
+| 收不到通知 | `/notify` 有没有订阅；用 `/notify test` 试；QQ 里有没有关掉机器人的主动消息 |
+| 撤回、禁言、踢出没成功 | 机器人是不是 QQ 群管理员；QQ 有没有给它开通这项能力。日志里有原因 |
+| Webhook 收不到消息 | [回调校验不通过](#回调校验不通过) |
+| 后台打不开或登不上 | [后台排障](#后台排障) |
+| 发布了但没更新 | [自动发布的排障](./CD.md#6-排障速查) |

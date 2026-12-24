@@ -1,355 +1,294 @@
-# 配置说明（Configuration）
+# 配置说明
 
-> 有哪些配置项、写在哪里、默认值是多少，以及数据存在哪些表里。
->
-> 指令用法见 [COMMANDS.md](./COMMANDS.md)，部署与排障见 [OPERATIONS.md](./OPERATIONS.md)。
+有哪些配置项、写在哪里、默认值是多少，以及数据存在哪些表里。
+指令用法见[指令参考](./COMMANDS.md)，部署与排障见[运维与部署](./OPERATIONS.md)。
 
 ## 目录
 
 - [配置写在哪里](#配置写在哪里)
 - [官方机器人](#官方机器人)
+- [事件通道](#事件通道)
 - [限流与重连](#限流与重连)
-- [初始超级管理员](#初始超级管理员)
+- [初始全局超管](#初始全局超管)
 - [班级库](#班级库)
 - [数据库](#数据库)
-- [日志](#日志)
-- [系统配置（热改项，/config）](#系统配置热改项config)
+- [日志与时区](#日志与时区)
+- [系统配置（热改项，`/config`）](#系统配置热改项config)
 - [管理后台与管理 API](#管理后台与管理-api)
-- [预留配置](#预留配置)
 - [安全提醒](#安全提醒)
 
 ## 配置写在哪里
 
 | | 核心项 | 热改项 |
 |---|---|---|
-| 写在哪 | `.env` 或系统环境变量 | 数据库（`platform_settings` 表） |
-| 包括 | 密钥、数据库、初始超管、事件通道与监听口、日志、本地路径 | 保留期、各种周期、部署监测、定时发言、后台会话与限流 |
-| 怎么改 | 改文件后**重启** | 私信 `/config set <项> <值>`，或管理后台「配置」页，**立即生效** |
+| 写在哪 | `.env` 或系统环境变量 | 数据库 |
+| 有哪些 | 密钥、数据库、初始全局超管、事件通道和监听口、日志、本地路径 | 保留期、各种周期、自动更新、定时发言、后台会话与限流 |
+| 怎么改 | 改文件后**重启** | 私信 `/config set <项> <值>`，或后台「配置」页，**立即生效** |
 
 ```bash
 cp .env.example .env
-# 编辑 .env：只填核心项
+# 编辑 .env，只填核心项
 ```
 
-- 程序读取**当前工作目录**下的 `.env`；系统环境变量已有同名值时，以系统环境变量为准；
-- 热改项写进 `.env` 只在升级后第一次启动时导入一次，之后改文件不再生效（ADR-0066），搬迁步骤见
-  [OPERATIONS.md](./OPERATIONS.md#配置搬家env--系统配置)；
-- `.env.example` 是模板，会进仓库、也会随发布上传到服务器，**不要往里填真实凭据或域名**。
+- 程序读取**当前工作目录**下的 `.env`。系统环境变量里已有同名项时，以系统环境变量为准。
+- 不要写行尾注释，`KEY=value # 说明` 会把说明当成值。
+- `.env.example` 是模板，会进仓库，也会上传到服务器，**不要往里填真实凭据或域名**。
+- 热改项写进 `.env` 不生效。从 0.29.0 以前的版本升级时例外，见[配置搬家](./OPERATIONS.md#配置搬家env--系统配置)。
 
 ## 官方机器人
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `QQ_BOT_APP_ID` | 是 | QQ 开放平台机器人 AppID |
-| `QQ_BOT_CLIENT_SECRET` | 是 | 机器人 Client Secret |
-| `QQ_BOT_TOKEN` | 否 | 已有人工 token；填写后不再自动获取与刷新 |
-| `QQ_BOT_SANDBOX` | 否 | 是否使用沙箱环境，默认 `false` |
-| `QQ_BOT_CACHE_FILE` | 否 | access token 与网关地址缓存文件，默认 `data/qq-bot-cache.json`；留空则只用内存缓存 |
-| `EVENT_MODE` | 否 | 事件通道：`websocket`（默认，官方长连接，无需公网入口）/ `webhook`（官方回调推送到本服务）；**二选一**，同时开会重复消费事件 |
-| `WEBHOOK_PORT` | 否 | 仅 webhook 模式：监听端口，默认 `3000`（`.env.example` 里示例写的是 `8786`，以你实际填的为准）；通常由反向代理把 443 转发到这里 |
-| `WEBHOOK_HOST` | 否 | 仅 webhook 模式：监听地址，默认 `127.0.0.1`（只让本机反代访问）；确需直接暴露才用 `0.0.0.0` |
-| `WEBHOOK_PATH` | 否 | 仅 webhook 模式：回调路径，默认 `/webhook/qq`，**必须与开放平台后台填写的一致** |
-| `WEBHOOK_SECRET` | 否 | 仅 webhook 模式：回调签名密钥（派生 Ed25519 密钥对）；**留空或写 `WEBHOOK_SECRET=` 都会回落到 `QQ_BOT_CLIENT_SECRET`**（空字符串不会「卡住」回落） |
+| `QQ_BOT_APP_ID` | 是 | QQ 开放平台的 AppID |
+| `QQ_BOT_CLIENT_SECRET` | 是 | 机器人的 Client Secret |
+| `QQ_BOT_TOKEN` | 否 | 已有的 access token。填了就不再自动获取和刷新 |
+| `QQ_BOT_SANDBOX` | 否 | 是否用沙箱环境，默认 `false` |
+| `QQ_BOT_CACHE_FILE` | 否 | access token 和网关地址的缓存文件，默认 `data/qq-bot-cache.json`；留空只缓存在内存 |
 
-## 限流与重连
+## 事件通道
 
-官方 `/gateway` 接口限频非常严格（实测约每个时间窗口 2 次），access token 与消息发送也有频控。项目内置以下保护：
+机器人用哪种方式接收 QQ 消息，二选一。怎么选、怎么切换见[事件通道](./OPERATIONS.md#事件通道websocket-还是-webhook)。
 
-**access token**
-- 内存缓存 → 磁盘缓存（`QQ_BOT_CACHE_FILE`）→ 真正请求，默认提前 60 秒视为过期才刷新；
-- 并发获取会复用同一个请求；
-- 服务端返回 401 时自动作废缓存并刷新重试一次（`QQ_BOT_TOKEN` 显式指定时不自动刷新）。
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `EVENT_MODE` | `websocket` | `websocket` 是长连接，不需要公网入口；`webhook` 由 QQ 推送到本服务 |
+| `WEBHOOK_PORT` | `3000` | 监听端口。`.env.example` 里写的是 `8786` |
+| `WEBHOOK_HOST` | `127.0.0.1` | 监听地址，默认只给本机的反向代理访问 |
+| `WEBHOOK_PATH` | `/webhook/qq` | 回调路径，**必须和开放平台后台填的一致** |
+| `WEBHOOK_SECRET` | 空 | 回调签名密钥。留空就用 `QQ_BOT_CLIENT_SECRET` |
 
-**网关地址**
-- `/gateway` 返回的地址会缓存到内存与磁盘，重连时直接复用，不再请求接口；
-- 只有在「从未成功连接且连续失败达到阈值」时才会丢弃缓存重新获取；
-- 命中限流后进入 60 秒冷却，冷却期内不再发请求。
-
-**重连**
-- 自动重连采用指数退避 + 抖动：1s 起，1.8 倍增长，上限 60s；
-- 命中限流时改用 120s 长冷却；
-- `onReconnect` 会写日志：`gateway reconnect scheduled { attempt, delayMs, reason, rateLimited }`。
-
-**出站消息**
-- 任意两条出站消息的开始时间至少隔 400ms，同时等 QQ 回应的最多 5 条；
-- 发给同一个群或同一个人的回复逐条发；主动消息（通知、定时发言等）全部排一队逐条发，不耽误回复（ADR-0109）；
-- 命中 22009（消息频率限制）后按 5 秒冷却重试，最多 3 次；
-- 被动回复配额在发送前拦截：单聊同一 `msg_id` 最多 5 次，群聊被动回复有效期 5 分钟；
-  超限时抛出 `err_code=22009` 的错误并记录 `passive reply quota exhausted` 日志，不会发出无效请求；
-- 回复发送失败（限流、配额耗尽、网络错误）只写日志，不会让事件处理链异常，也不影响后续事件；
-- 单个事件处理抛错只记录日志并触发 `onError`，WebSocket 连接保持。
-
-排查命令：
-
-```bash
-# 看是否在反复请求 /gateway（正常情况下只有首次启动出现）
-rg '"url":"https://api.bot.qq.com/gateway"' logs/qq-group-ops.log
-
-# 看限流冷却与重连调度
-rg 'cooling down|scheduling reconnect|rate limited' logs/qq-group-ops.log
-```
+后四项只在 `EVENT_MODE=webhook` 时有用。
 
 ### 不带 @ 的群消息
 
-机器人同时订阅了 `GROUP_AT_MESSAGE_CREATE` 与 `GROUP_MESSAGE_CREATE`。后者要群管理员在机器人资料页开启「接收所有消息」才会推送。
-排查时运行 `pnpm dev`，看日志有没有 `dispatch {"eventType":"GROUP_MESSAGE_CREATE",...}`，或在群里发 `/status` 看「全量消息模式」。
-群里哪些消息会得到回复见 [COMMANDS.md](./COMMANDS.md#群里什么消息会被响应)。
+QQ 群管理员在机器人资料页开启「接收所有消息」后，机器人才收得到不带 @ 的群消息。
+要确认有没有开启，在群里发 `/status` 看「全量消息模式」，或者看日志里有没有 `GROUP_MESSAGE_CREATE`。
+收到之后哪些会得到回复，见[群里什么消息会被响应](./COMMANDS.md#群里什么消息会被响应)。
 
-## 初始超级管理员
+## 限流与重连
+
+QQ 对获取网关地址、获取 access token 和发消息都有频率限制。程序内置了下面这些保护，不需要配置。
+
+| 对象 | 做法 |
+|---|---|
+| access token | 先用内存和磁盘里的缓存，提前 60 秒刷新；QQ 返回 401 时刷新并重试一次 |
+| 网关地址 | 缓存并在重连时复用；从来没连上过、又连续失败多次，才重新获取；被限流后 60 秒内不再请求 |
+| 断线重连 | 从 1 秒开始逐次拉长，最长 60 秒；被限流时等 120 秒 |
+| 发消息 | 两条之间至少隔 400 毫秒，同时等待 QQ 回应的最多 5 条 |
+| 回复与通知 | 发给同一个群或同一个人的回复逐条发；通知和定时发言单独排队，不耽误回复（ADR-0109） |
+| 发送被限频 | 等 5 秒重试，最多 3 次 |
+| 回复次数 | 私信里同一条消息最多回 5 次；群里的回复 5 分钟内有效；超出后直接记日志，不再请求 QQ |
+
+发送失败只写日志，不影响后面的消息。排查时看这两类日志：
+
+```bash
+# 是否在反复获取网关地址，正常只在首次启动时出现
+grep '"url":"https://api.bot.qq.com/gateway"' logs/qq-group-ops.log
+
+# 限流冷却和重连
+grep -E 'cooling down|reconnect scheduled|rate limited' logs/qq-group-ops.log
+```
+
+## 初始全局超管
 
 | 变量 | 必填 | 说明 |
 |---|---|---|
-| `ADMIN_USER_IDS` | 否 | 初始全局超管的 userId（官方 OpenID / member_openid），逗号分隔，**不是 QQ 号** |
+| `ADMIN_USER_IDS` | 首次启动时必填 | 初始全局超管的官方 ID，多个用逗号分隔。**不是 QQ号** |
 
-- 只在数据库里没有任何**全局**超管时写入一次，之后以数据库为准；
-- 从这里删掉某人**不会**撤销权限，要用 `/perm revoke super`；
-- 角色与授权指令见 [COMMANDS.md](./COMMANDS.md#角色与权限)。
+- 只在数据库里没有任何全局超管时写入一次，之后以数据库为准。
+- 从这里删掉某人**不会**撤销权限，要用 `/perm revoke super`。
+- 角色与授权见[角色与权限](./COMMANDS.md#角色与权限)。
 
 ## 班级库
 
-入群审核、个人资料和活动限制用到的班级、专业、学院来自班级索引。生成方法与匹配规则见 [COMMANDS.md](./COMMANDS.md#班级--专业库)。
+入群审核、个人资料和活动限制用到的班级、专业和学院，来自一份班级索引。识别规则见[班级库](./GROUP-RULES.md#班级库)。
 
-| 变量 | 必填 | 说明 |
+| 变量 | 默认 | 说明 |
 |---|---|---|
-| `CLASS_INDEX_FILE` | 否 | 班级索引文件路径，默认 `data/class-index.json` |
-| `CLASS_RAW_FILE` | 否 | 仅 `pnpm class:index` 使用：原始教务导出 JSON，默认 `data/class.json` |
-| `CLASS_INDEX_YEARS` | 否 | 仅 `pnpm class:index` 使用：保留的年级范围，默认 `2022-2026`（也接受 `22-26`） |
-| `CLASS_INDEX_SQLITE_FILE` | 否 | 仅 `pnpm class:index` 使用：SQLite 产物路径，默认 `data/class-index.sqlite`；设 `-` 跳过 |
+| `CLASS_INDEX_FILE` | `data/class-index.json` | 机器人读取的索引文件 |
+| `CLASS_RAW_FILE` | `data/class.json` | 教务导出的原始数据，只在生成索引时用 |
+| `CLASS_INDEX_YEARS` | `2022-2026` | 保留的年级范围，也可以写 `22-26`，只在生成索引时用 |
+| `CLASS_INDEX_SQLITE_FILE` | `data/class-index.sqlite` | 同时生成的 SQLite 文件，写 `-` 跳过，只在生成索引时用 |
 
 ```bash
 pnpm class:index
-# 等价于：
-CLASS_RAW_FILE=data/class.json CLASS_INDEX_FILE=data/class-index.json \
-  CLASS_INDEX_SQLITE_FILE=data/class-index.sqlite CLASS_INDEX_YEARS=22-26 \
-  node scripts/build-class-index.mjs
 ```
+
+生成新索引后要重启机器人。
 
 ## 数据库
 
-默认 **SQLite**，不需要任何额外配置：
+默认用 SQLite，不需要任何配置，数据在 `data/qq-group-ops.db`。
 
-```bash
-pnpm dev        # 直接可用，数据写入 data/qq-group-ops.db
-```
-
-| 变量 | 必填 | 说明 |
+| 变量 | 默认 | 说明 |
 |---|---|---|
-| `DATABASE_URL` | 否 | 留空 = SQLite；`postgres://…` = PostgreSQL；`sqlite:…` = 指定 SQLite 文件；`memory` / `sqlite::memory:` = 纯内存 |
-| `SQLITE_PATH` | 否 | SQLite 文件路径，默认 `data/qq-group-ops.db` |
+| `SQLITE_PATH` | `data/qq-group-ops.db` | SQLite 文件路径 |
+| `DATABASE_URL` | 空 | 设置后优先于 `SQLITE_PATH`，取值见下 |
 
-示例：
-
-```env
-# 默认：SQLite 文件
-SQLITE_PATH=data/qq-group-ops.db
-
-# 可选：切换到 PostgreSQL（本地可先执行 pnpm db:up）
-# DATABASE_URL=postgres://qqbot:change-me@localhost:5432/qq_group_ops
-# POSTGRES_PASSWORD=change-me
-
-# 可选：纯内存模式，重启即丢，仅调试
-# DATABASE_URL=memory
-```
-
-本地启动 PostgreSQL（可选）：
-
-```bash
-pnpm db:up     # docker compose --profile postgres up -d db
-```
-
-切换数据库不会自动迁移历史数据；SQLite 与 PostgreSQL 的数据文件/库需要各自备份。
-
-启动时会自动执行 `src/infra/db/schema.ts` 中的建表与升级语句，老库不用手工改表。
-
-| 表 | 内容 |
+| `DATABASE_URL` | 含义 |
 |---|---|
-| `identity_bindings` | OpenID ↔ QQ 号 / 群号 |
-| `short_codes` | 随机短码 → 内部 id |
-| `permission_grants` | 全局超管 / 本群超管 / 群管理员 / 审核员授权 |
-| `group_configs`、`group_keywords`、`group_settings` | 群规则与全局规则，见下；`group_settings` 还存各群的定时发言任务 |
-| `rule_changes` | 规则改动记录：谁、什么时候、每个字段改动前后的值 |
-| `group_message_modes` | 各群的「全量消息模式」 |
-| `join_requests` | 入群申请与审批结果 |
-| `punishment_records`、`appeal_records` | 处罚记录、申诉 |
-| `blacklist_entries` | 本群与全局黑名单 |
-| `audit_records` | 审计记录 |
-| `user_profiles`、`class_aliases` | 个人资料、班级 / 学院 / 专业别名 |
-| `activities`、`activity_details`、`activity_settings`、`activity_groups` | 活动本体、短码与限制、扩展设置、绑定群 |
-| `activity_registrations`、`activity_waitlist`、`activity_answers` | 报名、候补、附加问题的答案 |
-| `group_member_changes` | 成员进群、离群记录 |
-| `join_lists` | 入群名单：每群一份，只有姓名和班级，到期自动删除 |
-| `polls`、`poll_votes` | 群投票、选票 |
-| `collect_forms`、`collect_form_submissions` | 信息收集表、填写内容 |
-| `feedback_tickets` | 举报和意见 |
-| `activity_notifications`、`activity_subscriptions` | 活动通知去重与每日计数、旧版活动订阅 |
-| `notification_subscriptions`、`notification_deliveries` | 通知订阅、投递记录 |
-| `private_faqs` | 私信常见问答（全平台一份） |
-| `menu_deliveries` | 私信首次菜单的去重 |
-| `platform_settings` | 热改项的覆盖值 |
-| `admin_api_tokens` | 后台一次性登录令牌（只存哈希） |
+| 留空 | 用 `SQLITE_PATH` |
+| `postgres://用户:密码@主机:5432/库名` | PostgreSQL |
+| `sqlite:./data/qq-group-ops.db` | 指定 SQLite 文件 |
+| `memory` 或 `sqlite::memory:` | 只放在内存，重启就没了，仅供调试 |
 
-写入策略：
-
-- 读走内存，写操作同步更新内存并进入顺序写队列（`WriteQueue`），在**回复用户前**和**进程退出前**落库；
-- 单个写入失败只记错误日志并计数，不会中断后续写入，条数可在 `/status proc` 看到；
-- 审计记录与入群申请启动时全量载入内存，请用 `auditLogRetentionDays` 控制规模。
-
-### 群规则怎么存
-
-- 关键词、警告文案、开关、禁言时长在 `group_configs` + `group_keywords`；其余字段在 `group_settings` 键值表，新增字段不用改表结构；
-- 全局规则用 `group_id = __default__` 存在同样的表里，**只存显式设置过的字段**（ADR-0072）；
-- 生效值按字段合并：群里设过的 > 全局规则 > 内置默认。「恢复继承」就是删掉对应字段的覆盖；
-- 时段规则（字段 `schedules`）只在判断时临时换掉生效值，不改写上面这些；群里单独设置过的项不受全局时段影响；
-- 开发时新增规则字段，必须登记到 `src/modules/rules/groupConfig.ts` 的可持久化字段里，漏了 `test/groupConfig.test.ts` 会失败。
-
-### 两种数据库的取舍
+本地试 PostgreSQL 可以先跑 `pnpm db:up`，用 Docker 启动一个数据库。
 
 | | SQLite（默认） | PostgreSQL（可选） |
 |---|---|---|
-| 部署 | 零依赖，单文件 | 需要数据库服务 |
-| 适用 | 单进程、单群或中小规模 | 数据量大、已有 PostgreSQL 运维条件；**仍然只能跑一个机器人进程** |
-| 备份 | 复制 `data/` 目录（建议先停进程） | `pg_dump` |
-| 要求 | Node.js 24+（`node:sqlite`） | 任意受支持 Node.js + `pg` |
+| 部署 | 单文件，不需要别的服务 | 需要数据库服务 |
+| 适合 | 单群或中小规模 | 数据量大，或已有 PostgreSQL 运维条件 |
+| 备份 | 机器人每天自动备份 | 用 `pg_dump`，见[备份与恢复](./OPERATIONS.md#备份与恢复postgresql) |
 
-## 日志
+- 两种数据库都**只能跑一个机器人进程**，因为状态缓存在内存里。
+- 换数据库不会搬走旧数据。
+- 启动时自动建表和升级表结构，不用手工改。
 
-| 变量 | 必填 | 说明 |
+### 数据写入
+
+- 读取走内存；修改同时写内存和排队写数据库，在**回复用户前**和**退出前**写完。
+- 某一次写入失败只记日志，不影响后面的写入。失败条数在 `/status proc` 里看。
+- 审计和入群申请在启动时全部载入内存，数量由热改项 `auditLogRetentionDays` 控制。
+
+### 数据表
+
+| 表 | 内容 |
+|---|---|
+| `identity_bindings` | 官方 ID 与 QQ号、群号的对应关系 |
+| `short_codes` | 短码与官方 ID 的对应关系 |
+| `permission_grants` | 角色授权 |
+| `user_profiles`、`user_public_profiles` | 个人资料；QQ 昵称与头像地址 |
+| `class_aliases` | 班级、学院、专业别名 |
+| `group_configs`、`group_keywords`、`group_settings` | 群规则和全局规则；`group_settings` 还存定时发言任务和通知门槛 |
+| `rule_changes` | 规则改动记录 |
+| `group_message_modes` | 各群的全量消息模式 |
+| `join_requests`、`join_lists` | 入群申请；入群名单 |
+| `group_member_changes` | 成员进群、离群记录 |
+| `punishment_records`、`appeal_records` | 处罚记录、申诉 |
+| `blacklist_entries` | 本群和全局黑名单 |
+| `audit_records` | 审计记录 |
+| `activities`、`activity_details`、`activity_settings`、`activity_groups` | 活动、短码与限制、扩展设置、发布群 |
+| `activity_registrations`、`activity_waitlist`、`activity_answers` | 报名、候补、附加问题的答案 |
+| `activity_notifications`、`activity_subscriptions` | 活动通知去重与每日计数；旧版活动订阅 |
+| `polls`、`poll_votes` | 群投票、选票 |
+| `collect_forms`、`collect_form_submissions` | 信息收集表、填写内容 |
+| `feedback_tickets` | 举报和意见 |
+| `private_faqs` | 私信常见问答 |
+| `notification_subscriptions`、`notification_deliveries` | 通知订阅、投递记录 |
+| `menu_deliveries` | 首次私信菜单的发送记录 |
+| `platform_settings` | 改过的热改项 |
+| `admin_api_tokens` | 后台一次性登录令牌，只存哈希 |
+
+每类数据保留多久、匿名化时怎么处理，见[数据合规建议](./DATA-COMPLIANCE.md)。
+
+### 群规则怎么存
+
+- 关键词、警告文案、几个开关和禁言时长存在 `group_configs` 和 `group_keywords`，其余字段存在 `group_settings`。
+- 全局规则存在同样的表里，`group_id` 写成 `__default__`，**只存设置过的字段**（ADR-0072）。
+- 每个字段按「本群、全局、内置默认」的顺序取值。恢复继承就是删掉这个字段的单独设置。
+- 时段规则存在字段 `schedules`，只在判断时临时换掉生效值。全局时段不影响本群单独设置过的字段。
+
+## 日志与时区
+
+| 变量 | 默认 | 说明 |
 |---|---|---|
-| `LOG_LEVEL` | 否 | `debug` / `info` / `warn` / `error`，默认 `info` |
-| `LOG_FILE` | 否 | 日志文件路径，默认 `logs/qq-group-ops.log`；设为空字符串可关闭文件日志 |
-| `LOG_CONSOLE` | 否 | 是否输出到控制台，默认 `true` |
-| `LOG_COLOR` | 否 | `auto` / `always` / `never`，默认 `auto` |
-
-`pnpm dev` 会默认使用 `debug` 级别，便于开发调试。生产环境建议使用 `info` 或 `warn`。
-
-彩色显示规则：
-
-- `auto`：仅当标准输出是 TTY 且终端支持 ANSI 时着色；尊重 `NO_COLOR` 和 `FORCE_COLOR`
-- `always`：始终输出 ANSI 颜色
-- `never`：始终纯文本
-- 文件日志始终为 JSON Lines，不包含 ANSI 颜色
+| `LOG_LEVEL` | `info` | `debug`、`info`、`warn`、`error`；`pnpm dev` 默认 `debug` |
+| `LOG_FILE` | `logs/qq-group-ops.log` | 日志文件，每行一个 JSON；留空就不写文件 |
+| `LOG_CONSOLE` | `true` | 是否输出到控制台 |
+| `LOG_COLOR` | `auto` | `auto` 按终端判断，`always` 总是彩色，`never` 不用彩色；`auto` 遵守 `NO_COLOR` 和 `FORCE_COLOR` |
+| `TZ` | `Asia/Shanghai` | 日志和卡片显示时间用的时区，数据库里统一存 UTC |
 
 ## 系统配置（热改项，`/config`）
 
-这些项**不读 `.env`**（除了唯一的核心项 `displayTimezone`）：默认值在代码里，当前生效值存在库里的
-`platform_settings` 表。改法有两个，都**立即生效、不用重启**：
+默认值写在代码里，改过的值存在数据库。改法有两种，都**立即生效**：
 
 ```text
-（私信机器人，全局超管）
-/config                    面板：每项「当前值 + 来源（内置默认 / .env 默认 / 已覆盖）」
-/config set <项> <值>       改一项（非法值会被拒绝，不改库也不改内存）
-/config clear <项>          回落到启动默认值（`displayTimezone` 回落的是 `.env` 里的值）
-
-（管理后台 →「配置」页，同样的存储与校验）
+/config                    # 私信机器人，看每一项的当前值和来源
+/config set <项> <值>       # 改一项，值不合法会被拒绝
+/config clear <项>          # 恢复默认
 ```
 
-| 项（`/config set` 的名字） | 默认值 | 说明 |
+或者在后台「配置」页修改。两种方式都只有全局超管能用，每次改动都写审计。
+
+### 数据保留
+
+| 项 | 默认 | 说明 |
 |---|---|---|
-| `rawMessageRetentionDays` | `0` | **平台默认的**消息原文保留天数：`-1` = 永久保留、`0` = 不保存、正整数 = 天数。单个群可用 `/rules set rawMessageRetentionDays <天数>` 覆盖（群没设过才用这里的默认值，见下方说明） |
-| `auditLogRetentionDays` | `180` | 审计记录保留天数；`-1` = 永久保留、`0` = 不清理（同义，推荐用 -1） |
-| `joinRequestTtlDays` | `7` | 待审批入群申请有效期（天）；超过即标记 `expired`（不删数据，`/whois` 可追溯）；`0` / `-1` = 不自动过期 |
-| `menuFirstPush` | `persistent` | 私信首次交互主菜单的记录方式：`persistent`（入库去重）/ `memory`（只记内存；`pnpm dev` 的启动默认值） |
-| `activityNotifyDailyLimit` | `3` | **活动通知**每人每日上限；非负整数，`0` = 不限制 |
-| `activityNotifyRatePerSecond` | `5` | **活动通知**令牌桶速率（条/秒）；`0` = 不限制。桶容量按速率向上取整，桶空时**排队等待**下一个令牌（不丢通知） |
-| `activityStatsFontUrl` | Noto Sans SC 官方地址 | 统计图片的中文字体下载地址（系统字体都没有时才用）；留空 = 只用系统字体 |
-| `appealHoldMinutes` | `15` | **申诉值班**单人持有时间（分钟）；`0` = 不自动转派。申诉默认通知**所有管理员**（群管理员 / 本群超管 / 全局超管），**审核员之间轮单**（一次只通知一位），超时未处理转给下一位 |
-| `scanIntervalMs` | `60000` | **统一扫描周期**（毫秒）。全项目只跑一个定时器：保留清理 / 活动提醒 / 申诉轮转 / 待审批 TTL / 部署监测都由它驱动；保留清理仍按 24 小时节拍。`0` = **关闭所有周期任务**（统一总开关） |
-| `autoRestartOnDeploy` | 开 | 发现新版本后，到点**是否自动应用并重启**。关掉后仍会私信超管「发现新版本」，只是不自动动手：包会留在 `incoming/` 等着，可以点卡片上的「立即应用」，或重新打开开关。要彻底关闭监测请把 `deployCheckIntervalMs` 设为 `0`。流程见 [OPERATIONS.md](./OPERATIONS.md) |
-| `deployRestartDelayMinutes` | `10` | **部署宽限期**（分钟），两条部署路径共用：包模式 = 产物包校验通过、先提醒超管，等这么久才**替换产物 + 重启**（ADR-0065 后续修正）；逐文件模式 = 发现磁盘版本变了、先提醒，等这么久才重启。`0` = 通知卡发出后当轮就动手（**仍会先发卡**） |
-| `deployCheckIntervalMs` | `60000` | 部署监测的扫描间隔（毫秒）；`0` = 关闭监测。包安装器（`DeployInstaller`，扫 `incoming/`）也挂在这条节拍上。**要求机器人的工作目录 = 部署目录**（`incoming/` 在它下面），否则读不到新版本 |
-| `joinSyncIntervalMs` | `600000` | 入群申请**对账**周期（毫秒，默认 10 分钟）；`0` = 关闭（只在 `/sync` 时对账） |
-| `scheduledAnnounceEnabled` | 关 | 定时发言**总开关**（见 `/announce` 一节） |
-| `scheduledAnnounceHourlyLimit` | `6` | 定时发言**每群每小时上限**；`0` = 不限制 |
-| `mentionEveryoneEnabled` | 关 | 活动和定时发言能不能 **@全体成员**。先用 `/testat all` 在群里试通再开；开了之后仍要在每个活动、每条定时发言里单独打开，每群每天 1 次 |
-| `dbBackupIntervalHours` | `24` | SQLite **定时备份**的间隔（小时，最大 720）；`0` = 关闭。PostgreSQL 不由机器人备份。见 [OPERATIONS.md](./OPERATIONS.md)「备份与恢复（SQLite）」 |
-| `dbBackupKeep` | `7` | 定时备份保留最近几份（1–365） |
+| `rawMessageRetentionDays` | `0` | 触发处罚的消息原文保留几天，`0` 不保存，`-1` 一直保留。单个群可以用 `/rules set rawMessageRetentionDays` 另设 |
+| `auditLogRetentionDays` | `180` | 审计、处罚、已处理的入群申请等记录保留几天，`-1` 或 `0` 一直保留 |
+| `joinRequestTtlDays` | `7` | 入群申请几天没处理就标成过期，`0` 不过期 |
+| `dbBackupIntervalHours` | `24` | 每隔几小时备份一次 SQLite，最大 720，`0` 关闭。PostgreSQL 不备份 |
+| `dbBackupKeep` | `7` | 保留最近几份备份，1–365 |
+
+机器人启动时和之后每 24 小时清理一次过期数据。待审批的申请不会被清理，只会标成过期。
+消息原文到期后只清原文，处罚记录按 `auditLogRetentionDays` 保留。
+
+### 消息与通知
+
+| 项 | 默认 | 说明 |
+|---|---|---|
+| `menuFirstPush` | `persistent` | 首次私信发常用菜单时，`persistent` 每人只发一次，`memory` 每次重启后重新计；`pnpm dev` 第一次启动时用 `memory` |
 | `newcomerGuideEnabled` | 关 | 有人加机器人好友、把机器人拉进群时，私信对方接下来怎么用（ADR-0110） |
-| `digestHour` | `9` | 每日 / 每周小结几点发（0–23，按 `displayTimezone`）。谁收由各人在 `/notify` 里订阅 |
-| `adminApiSessionTtlMinutes` | `720` | 管理后台会话滑动过期（分钟） |
-| `adminApiTokenTtlMinutes` | `10` | 管理后台一次性登录令牌有效期（分钟） |
-| `adminApiRateLimitPerMinute` | `60` | 管理后台每会话每分钟请求上限；`0` = 不限 |
-| `adminApiGroupLogin` | 开 | 本群超管、群管理员、审核员能不能登录管理后台。他们只能看到和处理自己的群；关掉后只剩全局超管，已登录的人立即失效 |
-| `displayTimezone` | `Asia/Shanghai` | 展示时区。**唯一还从 `.env` 读启动默认值的项**（`TZ`：日志时间在连库之前就要用）；`/config clear` 回落的是 `.env` 里的值 |
+| `digestHour` | `9` | 每日、每周小结几点发，0–23 |
+| `activityNotifyDailyLimit` | `3` | 活动通知每人每天最多几条，`0` 不限 |
+| `activityNotifyRatePerSecond` | `5` | 活动通知每秒最多发几条，超出的排队等待，`0` 不限 |
+| `appealHoldMinutes` | `15` | 一位审核员几分钟没处理申诉，就转给下一位，`0` 不转 |
+| `scheduledAnnounceEnabled` | 关 | 定时发言总开关 |
+| `scheduledAnnounceHourlyLimit` | `6` | 定时发言每个群每小时最多几条，`0` 不限 |
+| `mentionEveryoneEnabled` | 关 | 活动和定时发言能不能 @全体成员。先用 `/testat all` 试通再打开；打开后每个活动、每条任务还要单独设置 |
 
-### 权限、来源与限制
+QQ 对机器人主动发的消息有限额，活动通知的两项限制是为了不把额度用完。调大之前先了解[官方的频率规定](https://bot.q.qq.com/wiki/develop/api-v2/)。
 
-- **权限**：仅**全局超管**、只在**私信**里（群里发会被拒，避免当众改全局配置）；
-  每次改动写审计（平台级动作，`groupId` 为空，action `platform_config_set` / `platform_config_clear`）；
-- **来源**有三种（页面「来源」列直接写出来）：**内置默认**（代码里的默认值）/
-  **`.env` 默认**（只有 `displayTimezone` 这一项）/ **后台 / `/config` 覆盖**（已经存在库里）；
-- **覆盖面**：库里的覆盖值读不出来（手改坏 / 老版本写坏）时**只退回内置默认**，并在面板上列出来 ——
-  配置读不出来不该拦住启动；
-- **`.env` 的旧值**：升级到 0.29.0 后的第一次启动会导入一次并私信超管（哪几项被导入 / 哪几项与
-  默认值相同 / 哪几项被跳过），导入后这些键在 `.env` 里就**没有作用了**。搬迁与备份见
-  [OPERATIONS.md](./OPERATIONS.md)「配置搬家」；
-- **只能改 `.env` 并重启（核心项）**：QQ 凭据 / `EVENT_MODE` / `WEBHOOK_*` /
-  `DATABASE_URL` / `SQLITE_PATH` / `LOG_*` / `CLASS_INDEX_FILE` / `QQ_BOT_CACHE_FILE` /
-  `ADMIN_USER_IDS` / `ADMIN_API_*`（开关 · 监听口 · 密钥 · 公开地址 · 白名单 · 机器令牌）。
+### 周期与自动更新
 
-> **申诉派发口径**：管理员全部通知是为了"必须有人知道"；审核员轮单是为了不打扰所有人。
-> 处理完成后，`ModerationNotifier.notifyAppealHandled` 会把结果同步给其余订阅者（脚本同步卡），
-> 并且申诉人本人会收到通过 / 驳回的结果私信。值班记录是内存态：进程重启后会从第一位审核员重新开始，
-> 投递去重键带 `attempt`，所以不会把同一张卡重复推给同一个人。
+| 项 | 默认 | 说明 |
+|---|---|---|
+| `scanIntervalMs` | `60000` | 周期任务多久检查一次，单位毫秒。`0` **关闭所有周期任务**，包括清理、提醒和自动更新 |
+| `joinSyncIntervalMs` | `600000` | 多久和 QQ 核对一次入群申请，单位毫秒。`0` 只在发 `/sync` 时核对 |
+| `deployCheckIntervalMs` | `60000` | 多久检查一次有没有新版本，单位毫秒。`0` 不检查 |
+| `deployRestartDelayMinutes` | `10` | 发现新版本后等几分钟再替换并重启。`0` 提醒之后马上更新 |
+| `autoRestartOnDeploy` | 开 | 到点后是否自动更新。关掉后仍会提醒，要点「立即应用」才更新 |
 
-`activityNotifyDailyLimit` 的用途：活动发布 / 变更 / 取消 / 递补的通知走**主动私信**，
-而官方对主动消息有限额（单用户每天 1000 条、单关系 20 qpm、未认证机器人 5 qps & 30 qpm），
-用户还可以在 QQ 客户端关闭「允许主动发送」。因此活动通知在 `activity_notifications` 里
-按 `(活动, 用户, 类型)` **去重**，并用这个变量做**每人每天封顶**；超过上限只记 warn 日志、不再发送
-（活动本身的状态不受影响）。
+自动更新的流程见[自动发布](./CD.md#3-部署包里有什么怎么生效)。
 
-`activityNotifyRatePerSecond` 是**平滑发送速率**的令牌桶：一次活动变更可能有几十个接收人，
-逐条串行发送时用它限速，避免瞬间打满官方 qps；桶空时该条通知会等待（`waitedMs` 记 debug 日志），
-而不是被丢掉。它只作用于活动通知，入群申请推送不受影响。
+### 管理后台
 
-清理行为（`RetentionService`）：
+| 项 | 默认 | 说明 |
+|---|---|---|
+| `adminApiGroupLogin` | 开 | 本群超管、群管理员、审核员能不能登录后台。关掉后已登录的人立即失效 |
+| `adminApiSessionTtlMinutes` | `720` | 多少分钟没操作就要重新登录 |
+| `adminApiTokenTtlMinutes` | `10` | 登录链接多少分钟内有效 |
+| `adminApiRateLimitPerMinute` | `60` | 每个登录每分钟最多请求几次，`0` 不限 |
 
-- 启动时执行一次，之后每 24 小时执行一次；
-- 删除早于 `auditLogRetentionDays` 的审计记录；
-- 删除早于同一保留期、且**已审批**的入群申请；未过期的待审批申请不清理；
-- `/sync` 会与官方列表对账：官方已不再返回、且已存在超过 1 小时的本地待审批也标记为过期；
-- 待审批申请的过期检查不按 24 小时，而是每轮扫描和每次查询 `/pending` 时都做；
-- 清理同时作用于内存缓存与数据库，避免启动全量载入导致内存无限增长。
+### 显示
 
-`rawMessageRetentionDays` 是**平台默认的**原文保留期（`/config` 里可热改）：`-1` = 永久保留、
-默认 `0` 表示不落库（隐私优先，只保存审核结果与规则命中信息）；设为 `3–7` 后，关键词 / 正则命中的消息会以
-**单行 + 截断 ≤200 字**存进 `punishment_records.message_excerpt`，只用于审核员与当事人本人的**私信卡片**
-（群里那张「处罚通知」不带原文、也不写命中的具体规则）。
+| 项 | 默认 | 说明 |
+|---|---|---|
+| `displayTimezone` | `Asia/Shanghai` | 卡片显示时间用的时区。默认值取自 `.env` 的 `TZ`，恢复默认时也回到那里 |
+| `activityStatsFontUrl` | Noto Sans SC 官方地址 | 活动统计图片的中文字体，系统里没有中文字体时才下载；留空只用系统字体 |
 
-保留期是**按群生效**的：某群 `/rules set rawMessageRetentionDays 7`（或全局默认规则
-`/rules set all rawMessageRetentionDays 7`）之后，该群按自己的天数清；**没设过的群才用这个平台默认值**。
-到期由 `RetentionService` **按群分别只清原文**，处罚记录本身仍按 `auditLogRetentionDays` 保留
-（`0` / `-1` 的群不清）。
+### 来源与限制
 
-`activityStatsFontUrl` 只影响活动统计图片：系统已有中文字体（Windows 雅黑 / Linux Noto CJK 等）时
-根本不会请求它；下载成功的字体会缓存到 `data/fonts/activity-stats.otf`（`data/` 已 gitignore，
-**不随包提交**），重启后直接复用。字体与 `@napi-rs/canvas` 都拿不到时统计图降级为文字统计卡，
-**不会影响启动或活动本身**（清理行为同样不碰字体缓存）。
-
-合规建议见 [DATA-COMPLIANCE.md](DATA-COMPLIANCE.md)。
+- 「来源」有三种：**内置默认**、**`.env` 默认**（只有 `displayTimezone`）、**已覆盖**。
+- 数据库里的值读不出来时，用内置默认值启动，并在 `/config` 里标出来。
+- 密钥、端口、数据库、日志、路径这些核心项只能改 `.env` 并重启，`/config` 和后台都改不了。
 
 ## 管理后台与管理 API
 
-默认关闭；开启后是**机器人进程内的第二个回环监听口**（默认 `127.0.0.1:8787`，不占 webhook 端口，
-也不需要第二个进程单元）。认证是「机器人私信一次性令牌 + 会话 cookie」，监听口与密钥只用 `.env` 配置、
-**不进 `/config` 热改**（核心安全项）。`pnpm admin:api` 是只读巡检入口（写端点回 503）。
-设计见 [ADMIN-API.md](./ADMIN-API.md)，部署与排障见 [OPERATIONS.md](./OPERATIONS.md)。
+默认关闭。打开后，机器人进程会多监听一个本机端口，和 Webhook 端口分开。
+这些都是核心项，只能写在 `.env`。怎么打开、怎么配反向代理见[管理后台](./OPERATIONS.md#管理后台)，接口见[管理 API](./ADMIN-API.md)。
 
-| 变量 | 必填 | 说明 |
+| 变量 | 默认 | 说明 |
 |---|---|---|
-| `ADMIN_API_ENABLED` | 否 | 默认 `false`：不监听任何端口。设 `true` 才启动 |
-| `ADMIN_API_HOST` | 否 | 监听地址，默认 `127.0.0.1`（**只给本机反代**）；要对外必须显式改并挂 TLS |
-| `ADMIN_API_PORT` | 否 | 监听端口，默认 `8787` |
-| `ADMIN_API_SESSION_SECRET` | 开启时必填 | 会话 cookie 的 HMAC 密钥，**≥32 字符**；缺了直接拒绝启动（fail-closed） |
-| `ADMIN_API_COOKIE_SECURE` | 否 | 反代终止 TLS 时设 `true`（cookie 加 `Secure`） |
-| `ADMIN_API_PUBLIC_BASE_URL` | 否 | 浏览器能访问到的地址，用于拼登录链接；留空则 `/admin login` 只给令牌、需手工粘贴 |
-| `ADMIN_API_ALLOWED_OPENIDS` | 否 | 额外白名单（逗号分隔）；留空 = 有权限的人都能签发令牌（全局超管；`adminApiGroupLogin` 开着时还有各群审核员及以上） |
-| `ADMIN_API_TOKENS` | 否 | **机器调用令牌**（与一次性登录令牌分开）：`token:scope1\|scope2[@到期ISO时间]`，多个用逗号分隔；`scope` 可以是 `read` / `write` / `*`，也可以按域写（如 `read:audit`），完整列表见 [ADMIN-API.md](./ADMIN-API.md)；请求带 `Authorization: Bearer <token>`，按方法校验 scope，**不需要 CSRF 头**（不涉及 cookie） |
-| `ADMIN_API_WEB_DIR` | 否 | 管理后台网页静态资源目录，默认 `web/dist`：**由管理 API 自己托管**（`/`、`/login` 等页面 + SPA 回退），于是「整个域名反代到 8787」就够了；目录不存在时自动跳过（接口不受影响）。想改由 nginx 托管就设成空值 |
-
-**会话有效期 / 令牌有效期 / 每会话限流 / 群管理员能否登录**这四项**不在上表**：它们是热改项
-（`adminApiSessionTtlMinutes` / `adminApiTokenTtlMinutes` / `adminApiRateLimitPerMinute` /
-`adminApiGroupLogin`，见「系统配置（热改项）」一节）—— 改完**立即生效**（会话按新的 TTL 判定、限流按新上限算），
-`.env` 里的旧键（`ADMIN_API_SESSION_TTL_MINUTES` 等）只在升级后的第一次启动被导入一次。
+| `ADMIN_API_ENABLED` | `false` | 设为 `true` 才启动 |
+| `ADMIN_API_HOST` | `127.0.0.1` | 监听地址，只给本机的反向代理访问 |
+| `ADMIN_API_PORT` | `8787` | 监听端口 |
+| `ADMIN_API_SESSION_SECRET` | 无 | 打开时**必填**，至少 32 个字符，用来签名登录状态。换掉它，所有人都要重新登录 |
+| `ADMIN_API_COOKIE_SECURE` | `false` | 用 HTTPS 访问时设为 `true` |
+| `ADMIN_API_PUBLIC_BASE_URL` | 空 | 浏览器访问后台的地址，用来生成登录链接；留空时要手工粘贴令牌 |
+| `ADMIN_API_ALLOWED_OPENIDS` | 空 | 只允许这些官方 ID 拿登录链接，逗号分隔；留空表示审核员及以上都可以 |
+| `ADMIN_API_TOKENS` | 空 | 给脚本用的长期令牌，写法见[机器令牌](./ADMIN-API.md#机器令牌e1-e) |
+| `ADMIN_API_WEB_DIR` | `web/dist` | 后台网页的文件目录，由机器人直接提供；想用 nginx 提供就设成空值 |
 
 生成会话密钥：
 
@@ -357,22 +296,8 @@ pnpm db:up     # docker compose --profile postgres up -d db
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-登录链路：管理员私信机器人 `/admin login`（或服务器上 `pnpm admin:token`）→ 拿到一次性令牌 →
-浏览器打开 `<PUBLIC_BASE_URL>/login?token=…` → 兑换后种 `HttpOnly + SameSite=Strict` 会话 cookie。
-令牌**只存 `sha256`**、一次性、过期即失效；写操作还要带 `X-Admin-Request: 1`（CSRF）。
-
-## 预留配置
-
-以下变量尚未被当前代码读取，仅作为后续阶段参考：
-
-- 内容安全 API：`CONTENT_MODERATION_PROVIDER`、`CONTENT_MODERATION_API_KEY`
-- AI 辅助：`LLM_PROVIDER`、`LLM_API_KEY`、`LLM_MODEL`
-
 ## 安全提醒
 
-- 不要提交 `.env`。
-- 不要把 AppID、Client Secret、Token、数据库密码发到 Issue 或日志中。
-- 生产环境建议使用 Docker secrets 或部署平台的密钥管理。
-- 热改项存在数据库里，**不包含任何凭据**：能改配置（`/config`、后台「配置」页、`write:settings`
-  机器令牌）不等于能拿到密钥 —— 密钥类永远只在 `.env` 里、也永不通过接口回传（见
-  [ADMIN-API.md](./ADMIN-API.md)）。
+- 不要提交 `.env`，不要把 Client Secret、令牌和数据库密码发到 Issue 或日志里。
+- 生产环境建议用 Docker secrets 或部署平台的密钥管理。
+- 热改项里没有任何凭据。能改配置不等于能看到密钥，接口和页面只显示密钥有没有配置。
