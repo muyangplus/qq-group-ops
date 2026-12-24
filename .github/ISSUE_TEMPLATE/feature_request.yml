@@ -1,0 +1,37 @@
+name: 功能建议
+description: 想要新功能，或觉得现有做法不方便 (Feature request; English is fine)
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        本项目只使用 QQ 官方开放平台 API，依赖个人号协议端的功能不会做。
+        Issue 是公开的，不要贴密钥、真实的 QQ号和群号、聊天原文。
+  - type: textarea
+    id: background
+    attributes:
+      label: 需求背景
+      description: 实际遇到的场景是什么，现在为什么不方便。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的能力
+    validations:
+      required: true
+  - type: textarea
+    id: official
+    attributes:
+      label: 官方能力核对
+      description: 知道的话，贴出相关的 QQ 官方接口或说明，写明是否要申请权限、是否要 QQ 群主开启。不清楚可以不填。
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案
+      description: 想过或试过的其他做法。
+  - type: textarea
+    id: extra
+    attributes:
+      label: 补充信息
