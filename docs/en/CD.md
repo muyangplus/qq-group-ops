@@ -21,8 +21,19 @@ Workflow files: [`cd-ssh.yml`](../../.github/workflows/cd-ssh.yml), [`ci.yml`](.
 
 1. Update the version in `package.json` and `CHANGELOG.md`, merge to `main` and wait for CI to pass.
 2. Create a tag (`vX.Y.Z`) on GitHub and **publish a Release**. Pushing a tag without publishing a Release does nothing.
+   The title is the version number only (`X.Y.Z`) and the body lists the changes; see [Release notes](#release-notes).
 3. The workflow builds and uploads. After verifying the package, the bot on the server sends global super admins a 「发现新版本」 (new version found) card.
 4. By default it replaces itself and restarts after 10 minutes. You can also press 「立即应用」 (apply now) or 「取消」 (cancel) on the card.
+
+### Release notes
+
+Every Release must describe its changes. Do not leave the body empty or write only "see the changelog".
+
+- Copy this version's section from `CHANGELOG.md` (Chinese), without the version heading. Keep the 「新增」 (added), 「变更」 (changed) and 「修复」 (fixed) groups.
+- If upgrading needs a backup, a configuration change or a manual step, put that first.
+- After publishing, open the Release page and check that the body is complete. If something is missing, edit the body; this does not deploy again.
+
+### Starting by hand
 
 You can also start it by hand: Actions → `CD · SSH 发布` → Run workflow.
 
