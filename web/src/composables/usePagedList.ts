@@ -56,11 +56,16 @@ export function usePagedList<T>(options: PagedListOptions<T>): PagedList<T> {
       return;
     }
     await task.run(async () => {
-      const result = await options.fetch({
-        page: page.value,
-        pageSize: options.pageSize,
-      });
-      if (current !== latest) {
+      const result = await options
+        .fetch({ page: page.value, pageSize: options.pageSize })
+        .catch((cause: unknown) => {
+          // 旧请求失败了也不管：别把新结果盖上一句错误
+          if (current !== latest) {
+            return undefined;
+          }
+          throw cause;
+        });
+      if (result === undefined || current !== latest) {
         return;
       }
       const lastPage = Math.max(1, Math.ceil(result.total / options.pageSize));
