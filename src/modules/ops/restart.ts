@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { PreflightResult } from "./restartPreflight.js";
 
@@ -56,7 +57,7 @@ export function createRestartHook(
         // 钩子同步失败（例如自我重启助手没拉起来）→ 报告「未受理」，
         // 命令层会回「重启失败」，而**不是**让回调抛异常或让进程半死不活。
         getLogger("restart").error("restart request rejected", {
-          error: error instanceof Error ? error.message : String(error),
+          error: formatError(error),
         });
         return false;
       }
@@ -69,7 +70,7 @@ export function createRestartHook(
         return preflight();
       } catch (error) {
         getLogger("restart").error("restart preflight failed to run", {
-          error: error instanceof Error ? error.message : String(error),
+          error: formatError(error),
         });
         return undefined;
       }

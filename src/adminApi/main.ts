@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { formatError } from "../kernel/errors.js";
 import { closeLogging, configureLogging, getLogger } from "../kernel/logger.js";
 import { AuditStatus } from "../kernel/enums.js";
 import { loadSettings } from "../kernel/config.js";
@@ -135,7 +136,7 @@ async function main(): Promise<void> {
     await server.app.listen({ host: config.host, port: config.port });
   } catch (error) {
     log.error("管理 API 监听失败，已退出", {
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
       hint: describeListenFailure({
         error,
         host: config.host,
@@ -172,7 +173,7 @@ async function main(): Promise<void> {
 
 main().catch(async (error: unknown) => {
   getLogger("admin-api").error("admin api failed to start", {
-    error: error instanceof Error ? error.message : String(error),
+    error: formatError(error),
   });
   await closeLogging().catch(() => undefined);
   process.exitCode = 1;

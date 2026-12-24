@@ -1,5 +1,6 @@
 import type { EventGateway } from "../infra/qq/eventGateway.js";
 import { isRateLimitedError } from "../infra/qq/qqOfficial.js";
+import { formatError } from "../kernel/errors.js";
 import { PlatformLevel } from "../kernel/enums.js";
 import { getLogger } from "../kernel/logger.js";
 import type { Runtime } from "./runtimeTypes.js";
@@ -210,7 +211,7 @@ async function sendReply(
     log.error("failed to send reply", {
       type: event.type,
       rateLimited: isRateLimitedError(error),
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
     });
   }
 }
@@ -231,7 +232,7 @@ async function pushMainMenu(runtime: Runtime, userId: string): Promise<void> {
   } catch (error) {
     log.error("failed to push first private menu", {
       userId,
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
     });
   }
 }

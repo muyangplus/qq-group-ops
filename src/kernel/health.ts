@@ -1,3 +1,4 @@
+import { formatError } from "./errors.js";
 import { getLogger } from "./logger.js";
 
 const log = getLogger("health");
@@ -195,7 +196,7 @@ export class HealthRegistry {
     } catch (error) {
       const status = this.setState(key, {
         state: "degraded",
-        error: describeError(error),
+        error: formatError(error),
       });
       log.error("module degraded", { module: key, error: status.error });
       return status;
@@ -217,8 +218,4 @@ export class HealthRegistry {
     this.statuses.set(key, status);
     return { ...status };
   }
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

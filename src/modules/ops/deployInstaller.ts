@@ -259,7 +259,7 @@ export class DeployInstaller implements DeployControl, InstallerControl {
     return undefined;
   }
 
-  /** 待应用的投递（供 `/deploy cancel`、`/deploy now`、管理 API 的「状态」页）。 */
+  /** 待应用的投递（供卡片按钮、管理 API 的「状态」页）。 */
   public pending(): DeployPending | undefined {
     const waiting = this.waiting;
     if (!waiting) {
@@ -275,7 +275,7 @@ export class DeployInstaller implements DeployControl, InstallerControl {
   }
 
   /**
-   * 取消这次自动应用（`/deploy cancel` 与卡片按钮）。
+   * 取消这次自动应用（卡片按钮与后台）。
    *
    * **语义 = 放弃这份投递**：产物一个字节都不动，`incoming/` 里那两个文件改名
    * `*.cancelled-<ts>` 留证 —— 所以它不会「下次重启进程后又自己冒出来应用」，想上线就重新发布一次

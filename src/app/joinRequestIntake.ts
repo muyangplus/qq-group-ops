@@ -17,8 +17,8 @@ const DECISIONS: Record<JoinRuleOutcome["action"], JoinRequestDecision> = {
 };
 
 export interface JoinRequestIntakeOptions {
-  /** 申请来自官方列表而不是事件：没取到回答时不按规则自动拒绝。 */
-  fromSync?: boolean;
+  /** 没有回答不等于答错（对账没取到、被邀请进群没人问）：此时不按规则自动拒绝。 */
+  answerMayBeMissing?: boolean;
 }
 
 /**
@@ -34,7 +34,7 @@ export async function processJoinRequest(
 ): Promise<JoinRuleOutcome["action"]> {
   const { groupId, requestId } = push;
   const outcome = await joinApproval?.applyJoinRules(groupId, requestId, {
-    answerUnknown: options.fromSync === true && push.reason.length === 0,
+    answerUnknown: options.answerMayBeMissing === true && push.reason.length === 0,
   });
   const action = outcome?.action ?? "manual";
   // 需要人工处理的一定推送；自动处理的结果只在 notifyAutoApproved 开启时通知

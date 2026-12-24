@@ -128,18 +128,6 @@ export function cardFromText(
   return { ok: true, text: rich.text, rich };
 }
 
-export function indentBlock(text: string, prefix: string): string {
-  return text
-    .split("\n")
-    .map((line) => `${prefix}${line}`)
-    .join("\n");
-}
-
-export function formatList(values: readonly string[]): string {
-  return values.length > 0 ? values.join(", ") : "（空）";
-}
-
-
 /**
  * 定制卡包装：用指定标题、按钮与页脚包装已有指令结果。
  *
@@ -257,17 +245,6 @@ export function parseMentionTarget(text: string): string | undefined {
   return value && value.length > 0 ? value : undefined;
 }
 
-/** 把 markdown 卡片正文压成纯文本降级文案（按钮不可用时的兜底）。 */
-export function stripMarkdownForText(markdown: string): string {
-  return markdown
-    .replace(/\*\*/gu, "")
-    .replace(/`/gu, "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join("\n");
-}
-
 export function bindingFailureText(): string {
   return "绑定失败：数据库写入异常，请查看服务端日志后重试。";
 }
@@ -289,15 +266,6 @@ export const TOGGLE_ON = new Set(["on", "true", "1", "yes", "y", "开", "开启"
 export const TOGGLE_OFF = new Set(["off", "false", "0", "no", "n", "关", "关闭", "停用", "禁用", "否"]);
 
 export const CLEAR_WORDS = new Set(["clear", "清空", "默认", "reset"]);
-
-export function isToggleValue(value: string | undefined): value is string {
-  const normalized = normalize(value);
-  return TOGGLE_ON.has(normalized) || TOGGLE_OFF.has(normalized);
-}
-
-export function isToggleOn(value: string): boolean {
-  return TOGGLE_ON.has(normalize(value));
-}
 
 /** 逗号/顿号/空格分隔的列表。 */
 export function parseList(value: string): string[] {

@@ -31,8 +31,8 @@ import {
   join,
 } from "node:path";
 
-export { STATS_FONT_CACHE_DIR, STATS_FONT_CACHE_FILE, STATS_FONT_DOWNLOAD_TIMEOUT_MS, STATS_IMAGE_WIDTH, STATS_PADDING, SYSTEM_FONT_PATHS, buildStatsLayout, distributionOf, renderStatsImage, truncateText } from "./activityStatsCore.js";
-export type { ActivityStatsRenderInput, ActivityStatsServiceOptions, CanvasModule, DistributionEntry, PixelCanvas, PixelContext, ResolvedStatsFont, StatsImageApi, StatsLayout } from "./activityStatsCore.js";
+export { STATS_FONT_CACHE_FILE, STATS_IMAGE_WIDTH, SYSTEM_FONT_PATHS, buildStatsLayout, distributionOf, renderStatsImage, truncateText } from "./activityStatsCore.js";
+export type { ActivityStatsRenderInput, ActivityStatsServiceOptions, CanvasModule, PixelCanvas, PixelContext, ResolvedStatsFont, StatsImageApi } from "./activityStatsCore.js";
 
 /**
  * activityStats 服务主体（类型、常量与纯函数见 activityStatsCore.ts）。

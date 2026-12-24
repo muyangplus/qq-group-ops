@@ -1,5 +1,6 @@
 import { createWriteStream, mkdirSync, type WriteStream } from "node:fs";
 import { dirname } from "node:path";
+import { formatError } from "./errors.js";
 import { formatLogTime } from "./timeFormat.js";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -64,21 +65,25 @@ export class FileTransport implements LogTransport {
   public constructor(path: string) {
     mkdirSync(dirname(path), { recursive: true });
     this.stream = createWriteStream(path, { flags: "a" });
+    // 没人接的 error 事件会让整个进程退出：磁盘满了宁可不写日志
+    this.stream.on("error", (error) => {
+      console.error(`日志文件写不进去，之后只输出到终端：${path}：${formatError(error)}`);
+    });
   }
 
   public write(entry: LogEntry): void {
-    this.stream.write(`${JSON.stringify(entry)}\n`);
+    // 出错后流已经关掉，再写只会重复报错
+    if (this.stream.writable) {
+      this.stream.write(`${JSON.stringify(entry)}\n`);
+    }
   }
 
   public async close(): Promise<void> {
-    await new Promise<void>((resolve, reject) => {
-      this.stream.end((error?: Error | null) => {
-        if (error) {
-          reject(error);
-          return;
-        }
-        resolve();
-      });
+    if (!this.stream.writable) {
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      this.stream.end(() => resolve());
     });
   }
 }

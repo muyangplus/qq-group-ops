@@ -308,8 +308,6 @@ export interface GetJoinRequestsOptions {
 }
 /** 官方富媒体类型：1=图片（png/jpg）。 */
 export const GROUP_FILE_TYPE_IMAGE = 1;
-/** `upload_prepare` 未给出 `block_size` 时的兜底分片大小（4MB）。 */
-export const DEFAULT_UPLOAD_BLOCK_SIZE = 4 * 1024 * 1024;
 /** 分片上传允许的最大片数，避免异常响应导致死循环。 */
 export const MAX_UPLOAD_BLOCKS = 1_000;
 

@@ -30,7 +30,7 @@ import {
   type ScheduledRules,
 } from "./ruleSchedules.js";
 
-export { DEFAULT_GROUP_ID, PERSISTED_CONFIG_FIELDS, SETTING_FIELDS } from "./groupConfigCore.js";
+export { DEFAULT_GROUP_ID, PERSISTED_CONFIG_FIELDS } from "./groupConfigCore.js";
 export type { EffectiveGroupConfig, GroupConfig, GroupConfigOverride, GroupSettingKey, PersistedConfigField } from "./groupConfigCore.js";
 
 type ConfigField = keyof GroupConfigOverride;

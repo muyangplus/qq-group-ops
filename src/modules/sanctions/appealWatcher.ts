@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { AppealService } from "./appeals.js";
 import type { ModerationNotifier } from "./moderationNotifier.js";
@@ -38,7 +39,7 @@ export class AppealWatcher {
       } catch (error) {
         log.warn("appeal forward failed", {
           appealId: appeal.appealId,
-          error: error instanceof Error ? error.message : String(error),
+          error: formatError(error),
         });
       }
     }

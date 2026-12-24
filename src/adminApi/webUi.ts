@@ -6,6 +6,7 @@ import { gzip } from "node:zlib";
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
+import { formatError } from "../kernel/errors.js";
 import { getLogger, type Logger } from "../kernel/logger.js";
 
 /**
@@ -236,7 +237,7 @@ async function sendFile(
   } catch (error) {
     log.warn("admin web ui read failed", {
       file,
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
     });
     return reply.callNotFound();
   }

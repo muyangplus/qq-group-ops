@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import { startAdminApiHost, type AdminApiHost } from "../../adminApi/host.js";
 import { describeListenFailure } from "../../adminApi/listenFailure.js";
@@ -52,7 +53,7 @@ export async function startAdminApiIfEnabled(
     });
   } catch (error) {
     log.error("管理 API 监听失败（机器人继续运行）", {
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
       hint: describeListenFailure({
         error,
         host: source.config.host,

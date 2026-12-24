@@ -1,4 +1,5 @@
 import type { QQOfficialAPI } from "../infra/qq/qqOfficial.js";
+import { formatError } from "../kernel/errors.js";
 import { getLogger } from "../kernel/logger.js";
 import type { CallbackDecision, InteractionCode } from "./botModule.js";
 import { parseCallback, type ParsedCallback } from "./callbackData.js";
@@ -141,7 +142,7 @@ export class CallbackRouter implements InteractionHandler {
     } catch (error) {
       log.warn("interaction ack failed", {
         interactionId,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
       return false;
     }

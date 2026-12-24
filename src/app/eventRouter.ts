@@ -1,4 +1,5 @@
 import type { RichMessage } from "../bot/richMessages.js";
+import { formatError } from "../kernel/errors.js";
 import { ModerationAction, PermissionLevel } from "../kernel/enums.js";
 import type {
   GroupMessageEvent,
@@ -212,6 +213,7 @@ export class EventRouter {
               applicantName: event.applicantName,
               questions: event.questions,
             },
+            { answerMayBeMissing: event.applySource === "invited" },
           );
           return {
             kind: "join_request",
@@ -295,7 +297,7 @@ export class EventRouter {
         } catch (error) {
           log.warn("interaction handler failed", {
             interactionType: event.interactionType,
-            error: error instanceof Error ? error.message : String(error),
+            error: formatError(error),
           });
           return { kind: "interaction", ok: false, detail: String(error) };
         }

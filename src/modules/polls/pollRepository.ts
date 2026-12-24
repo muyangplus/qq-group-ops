@@ -1,4 +1,5 @@
 import type { Queryable } from "../../infra/db/queryable.js";
+import { mapReadableRows } from "../../infra/db/rows.js";
 import type { Poll, PollVote } from "./poll.js";
 
 export interface PollRepository {
@@ -62,7 +63,7 @@ export class SqlPollRepository implements PollRepository {
 
   public async findPolls(): Promise<Poll[]> {
     const { rows } = await this.db.query<PollRow>(SELECT_POLLS_SQL);
-    return rows.map((row) => ({
+    return mapReadableRows("polls", rows, (row) => ({
       code: row.code,
       groupId: row.group_id,
       title: row.title,

@@ -1,4 +1,5 @@
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { IncomingMessage } from "../../kernel/models.js";
 import type { BlacklistService } from "../blacklist/blacklist.js";
@@ -118,7 +119,7 @@ async function attempt(
   } catch (error) {
     log.warn("moderation action failed", {
       action: label,
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
     });
     return `${label}${FAILED_SUFFIX}`;
   }

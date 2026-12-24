@@ -56,13 +56,9 @@ export type * from "./sanctions.js";
 export type * from "./settings.js";
 export type * from "./tokens.js";
 export type {
-  AdminApiReportActivityRow,
-  AdminApiReportDailyPoint,
-  AdminApiReportGroupRow,
-  AdminApiReportTotals,
   AdminApiReportsView,
 } from "../reports.js";
-export type { AdminApiSettingItem, AdminApiSettingsView } from "../settings.js";
+export type { AdminApiSettingsView } from "../settings.js";
 
 /**
  * 读端点的数据源。

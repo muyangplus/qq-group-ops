@@ -1,3 +1,5 @@
+import { formatError } from "../kernel/errors.js";
+
 /**
  * 监听失败时的可操作提示（E1-d 的收尾）。
  *
@@ -20,7 +22,7 @@ export function isAddressInUse(error: unknown): boolean {
   if (code === "EADDRINUSE") {
     return true;
   }
-  const message = error instanceof Error ? error.message : String(error);
+  const message = formatError(error);
   return /EADDRINUSE|address already in use/i.test(message);
 }
 
@@ -34,7 +36,7 @@ export interface ListenFailureInput {
 
 /** 生成一行给人看的处理建议（会进日志，也会作为启动失败的说明）。 */
 export function describeListenFailure(input: ListenFailureInput): string {
-  const message = input.error instanceof Error ? input.error.message : String(input.error);
+  const message = formatError(input.error);
   const address = `${input.host}:${input.port}`;
   if (!isAddressInUse(input.error)) {
     return (

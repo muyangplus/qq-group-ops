@@ -6,6 +6,7 @@ import {
   parseListItems,
   parseToggle,
 } from "../../bot/commandKit.js";
+import { formatError } from "../../kernel/errors.js";
 import { JoinDecisionMode } from "../../kernel/enums.js";
 import type { GroupConfigStore } from "./groupConfig.js";
 import {
@@ -491,7 +492,7 @@ export function requireValidRegex(
   try {
     new RegExp(value, "iu");
   } catch (error) {
-    const raw = (error instanceof Error ? error.message : String(error)).replace(
+    const raw = formatError(error).replace(
       `/${value}/iu: `,
       () => "",
     );

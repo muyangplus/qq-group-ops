@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 
 const log = getLogger("member-roster");
@@ -57,7 +58,7 @@ export class MemberRoster {
     } catch (error) {
       log.error("班级索引解析失败", {
         file: filePath,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
       return undefined;
     }

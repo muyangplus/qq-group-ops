@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 
 const log = getLogger("respawn");
@@ -79,7 +80,7 @@ export function spawnRespawnHelper(
   } catch (error) {
     return {
       ok: false,
-      detail: error instanceof Error ? error.message : String(error),
+      detail: formatError(error),
       failed: () => true,
     };
   }

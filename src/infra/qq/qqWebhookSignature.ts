@@ -1,4 +1,5 @@
 import { createPrivateKey, createPublicKey, verify, sign, type KeyObject } from "node:crypto";
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 
 const log = getLogger("qq-webhook-signature");
@@ -117,7 +118,7 @@ export function verifyWebhookSignature(input: {
     return verify(null, message, input.publicKey, signatureBytes);
   } catch (error) {
     log.warn("webhook signature verify failed", {
-      error: error instanceof Error ? error.message : String(error),
+      error: formatError(error),
     });
     return false;
   }

@@ -7,9 +7,6 @@ import type { RichMessage } from "../../bot/richMessages.js";
 
 const log = getLogger("activity-reminder");
 
-/** 默认扫描间隔：1 分钟（精度即轮询间隔，活动提醒不需要秒级精度）。 */
-export const DEFAULT_ACTIVITY_REMIND_INTERVAL_MS = 60_000;
-
 /**
  * 活动定时提醒（C3）。
  *

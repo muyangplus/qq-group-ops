@@ -1,3 +1,4 @@
+import { formatError } from "../../kernel/errors.js";
 import { ActivityStatus } from "../../kernel/enums.js";
 import { getLogger } from "../../kernel/logger.js";
 import { escapeCardText, renderCard } from "../../bot/cardTemplate.js";
@@ -46,7 +47,7 @@ export class ActivityStartReminderService {
         .catch((error: unknown) => {
           log.warn("activity start reminder failed", {
             activityId,
-            error: error instanceof Error ? error.message : String(error),
+            error: formatError(error),
           });
         })
         .finally(() => this.running.delete(activityId));

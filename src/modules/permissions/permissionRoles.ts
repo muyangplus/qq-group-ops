@@ -24,13 +24,6 @@ export const PERMISSION_ROLE_LABELS: Record<PermissionRole, string> = {
   moderator: "审核员",
 };
 
-/** 规范角色名 → 中文名；不认识的返回 `undefined`（调用方给「未知角色」）。 */
-export function permissionRoleLabel(role: string): string | undefined {
-  return PERMISSION_ROLES.includes(role as PermissionRole)
-    ? PERMISSION_ROLE_LABELS[role as PermissionRole]
-    : undefined;
-}
-
 /** 全局角色（`super`）不需要群；其余三个都必须带群。 */
 export function isGlobalPermissionRole(role: PermissionRole): boolean {
   return role === "super";

@@ -1,3 +1,4 @@
+import { formatError } from "./errors.js";
 import { getLogger } from "./logger.js";
 
 const log = getLogger("retry");
@@ -65,7 +66,7 @@ export async function retryWithBackoff<T>(
         label: options.label,
         attempt,
         delayMs: delay,
-        error: error instanceof Error ? error.message : String(error),
+        error: formatError(error),
       });
       await sleep(delay);
     }

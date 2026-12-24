@@ -14,7 +14,7 @@ import {
   type ReportHandlersInput,
 } from "./reportHandlers.js";
 
-export type { AdminApiReportHandlers, AdminApiReportHandlerRow } from "./reportHandlers.js";
+export type { AdminApiReportHandlers } from "./reportHandlers.js";
 export { buildReportsCsv } from "./reportsCsv.js";
 
 /**
@@ -251,16 +251,21 @@ export function buildAdminApiReports(
 function reportWindow(input: AdminApiReportsInput): ReportWindow {
   const days = normalizeReportDays(input.days);
   const to = input.now;
-  const from = startOfLocalDay(
-    new Date(to.getTime() - (days - 1) * 24 * 60 * 60 * 1000),
-  );
+  const from = startOfLocalDay(to);
+  // 按日历退，不按 24 小时退：夏令时切换那天不是 24 小时
+  from.setDate(from.getDate() - (days - 1));
   const scope = input.groupId;
+  // 每条记录都要比一次，先换成数字：直接比 `Date` 慢好几倍
+  const [fromMs, toMs] = [from.getTime(), to.getTime()];
   return {
     days,
     from,
     to,
     inScope: (groupId) => scope === undefined || groupId === scope,
-    inRange: (at) => at >= from && at <= to,
+    inRange: (at) => {
+      const ms = at.getTime();
+      return ms >= fromMs && ms <= toMs;
+    },
   };
 }
 
@@ -271,12 +276,14 @@ function collectBuckets(
 ): ReportBuckets {
   const daily = new Map<string, Bucket>();
   for (let offset = 0; offset < window.days; offset += 1) {
-    const day = new Date(window.from.getTime() + offset * 24 * 60 * 60 * 1000);
+    const day = new Date(window.from);
+    day.setDate(day.getDate() + offset);
     daily.set(localDateKey(day), emptyBucket());
   }
+  const dayOf = dayBucketFinder(daily);
   const perGroup = new Map<string, Bucket>();
   const add = (at: Date, groupId: string, field: keyof Bucket): void => {
-    const day = daily.get(localDateKey(at));
+    const day = dayOf(at);
     if (day) {
       day[field] += 1;
     }
@@ -318,6 +325,25 @@ function collectBuckets(
     }
   }
   return { daily, perGroup };
+}
+
+/** 记录大多按时间排，同一天的接着用上一条的格子，不必每条都拼一次日期。 */
+function dayBucketFinder(
+  daily: ReadonlyMap<string, Bucket>,
+): (at: Date) => Bucket | undefined {
+  let start = 0;
+  let end = 0;
+  let bucket: Bucket | undefined;
+  return (at) => {
+    const ms = at.getTime();
+    if (ms < start || ms >= end) {
+      const day = startOfLocalDay(at);
+      start = day.getTime();
+      end = day.setDate(day.getDate() + 1);
+      bucket = daily.get(localDateKey(at));
+    }
+    return bucket;
+  };
 }
 
 function dailyPointsOf(daily: Map<string, Bucket>): AdminApiReportDailyPoint[] {

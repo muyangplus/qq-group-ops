@@ -22,7 +22,6 @@ import {
 } from "./activityMemberCards.js";
 
 export {
-  BIND_GROUP_PAGE_SIZE,
   COLLEGE_PAGE_SIZE,
   SIGNUP_PAGE_SIZE,
   code,

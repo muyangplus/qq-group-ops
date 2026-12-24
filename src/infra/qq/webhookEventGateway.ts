@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from "fastify";
+import { formatError } from "../../kernel/errors.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { OfficialEventMapper } from "./qqOfficialEventMapper.js";
 import type { QQEvent } from "../../kernel/events.js";
@@ -120,7 +121,7 @@ export class WebhookEventGateway implements EventGateway {
           );
       let payload: WebhookBody;
       try {
-        payload = JSON.parse(rawBody.toString("utf8")) as WebhookBody;
+        payload = parseBody(rawBody.toString("utf8"));
       } catch {
         log.warn("webhook body is not valid json", { path: this.path });
         return reply.code(400).send({ error: "invalid json" });
@@ -218,8 +219,17 @@ export class WebhookEventGateway implements EventGateway {
       .catch((error: unknown) => {
         log.error("webhook event handling failed", {
           type: event.type,
-          error: error instanceof Error ? error.message : String(error),
+          error: formatError(error),
         });
       });
   }
+}
+
+/** 回调体必须是 JSON 对象：公网谁都能发，`null` 这类合法 JSON 也要挡掉。 */
+function parseBody(text: string): WebhookBody {
+  const body = JSON.parse(text) as unknown;
+  if (typeof body !== "object" || body === null) {
+    throw new Error("webhook body is not an object");
+  }
+  return body;
 }

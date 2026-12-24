@@ -10,6 +10,7 @@ import type { AdminApiRange, AdminApiSlice } from "../contract/index.js";
 import { createAdminApiEntities, type AdminApiEntities } from "../entityRef.js";
 import { badRequest, forbidden, unavailable } from "../errors.js";
 import type { AdminApiBackendDeps } from "./types.js";
+import { formatError } from "../../kernel/errors.js";
 
 /** 一条管理面审计。 */
 export interface AdminApiAuditEntry {
@@ -145,7 +146,7 @@ export function orBadRequest<T>(run: () => T): T {
   try {
     return run();
   } catch (error) {
-    throw badRequest(error instanceof Error ? error.message : String(error));
+    throw badRequest(formatError(error));
   }
 }
 
