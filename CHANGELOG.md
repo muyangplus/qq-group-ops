@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.6.0] - 2026-12-24
+
 ### 新增
 
 - **数据存不进去会私信超管**（ADR-0112）：磁盘满了或数据库写不进去时，机器人照常回复，但改动重启后会丢。
@@ -2048,7 +2052,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.2.1...v1.3.0
