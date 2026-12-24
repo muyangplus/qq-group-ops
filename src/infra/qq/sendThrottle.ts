@@ -1,4 +1,5 @@
 import { defaultSleep, retryWithBackoff, type SleepFn } from "../../kernel/retry.js";
+import { KeyedQueue } from "../../kernel/keyedQueue.js";
 import { isRateLimitedError, isUnknownOutcomeError } from "./qqOfficialError.js";
 
 export interface SendThrottleOptions {
@@ -19,17 +20,22 @@ export interface SendThrottleOptions {
 
 export const DEFAULT_SEND_MIN_INTERVAL_MS = 400;
 export const DEFAULT_SEND_RATE_LIMIT_DELAY_MS = 5_000;
+/** 同时等 QQ 回应的发送数上限。 */
+const MAX_IN_FLIGHT = 5;
 
 /**
  * 出站消息节流器。
  *
  * 官方对被动的群聊/单聊回复有频控（单聊同一 msg_id 最多回复 5 次，群聊有效期 5 分钟，
- * 超频返回 22009）。这里把所有出站消息串行化并强制最小间隔，命中限流后再退避重试，
+ * 超频返回 22009）。这里给所有出站消息强制最小间隔，命中限流后再退避重试，
  * 避免业务侧无意中的连发把配额打满。
+ *
+ * 同一队（`lane`）里的逐条发，前一条有结果才发下一条；不同队的只错开开始时间，不互相等。
  */
 export class SendThrottle {
-  private chain: Promise<void> = Promise.resolve();
-  private lastStartedAt = Number.NEGATIVE_INFINITY;
+  private readonly lanes = new KeyedQueue(MAX_IN_FLIGHT);
+  /** 下一条最早什么时候能开始。 */
+  private nextStartAt = Number.NEGATIVE_INFINITY;
   private readonly minIntervalMs: number;
   private readonly maxAttempts: number;
   private readonly initialRetryDelayMs: number;
@@ -57,23 +63,19 @@ export class SendThrottle {
     this.now = options.now ?? Date.now;
   }
 
-  /** 串行执行一次发送；同一时刻只有一个发送在途。 */
-  public run<T>(label: string, task: () => Promise<T>): Promise<T> {
-    const result = this.chain.then(() => this.execute(label, task));
-    // 保证单个任务失败不会阻断后续任务。
-    this.chain = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
+  /** 排队执行一次发送；不给 `lane` 时按 `label` 分队。 */
+  public run<T>(label: string, task: () => Promise<T>, lane = label): Promise<T> {
+    return this.lanes.run(lane, () => this.execute(label, task));
   }
 
   private async execute<T>(label: string, task: () => Promise<T>): Promise<T> {
-    const gap = this.minIntervalMs - (this.now() - this.lastStartedAt);
-    if (gap > 0) {
-      await this.sleep(gap);
+    const now = this.now();
+    const startAt = Math.max(now, this.nextStartAt);
+    // 先占住时间再等：同时来的几条各排各的，不会挤在一起
+    this.nextStartAt = startAt + this.minIntervalMs;
+    if (startAt > now) {
+      await this.sleep(startAt - now);
     }
-    this.lastStartedAt = this.now();
     return retryWithBackoff(task, {
       maxAttempts: this.maxAttempts,
       initialDelayMs: this.initialRetryDelayMs,

@@ -726,6 +726,43 @@ describe("QQOfficialClient caching and rate limiting", () => {
     expect(sleeps).toEqual([3_000]);
   });
 
+  it("replies do not wait for a slow proactive message, proactive ones go one by one", async () => {
+    const store = new MemoryBotCacheStore();
+    await store.save({
+      appId: "app",
+      accessToken: "tok",
+      accessTokenExpiresAt: Date.now() + 3_600_000,
+    });
+    const started: string[] = [];
+    let release: () => void = () => undefined;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const client = new QQOfficialClient("app", "secret", {
+      transport: {
+        request: async (_method, url) => {
+          started.push(url.split("/").at(-2)!);
+          if (url.includes("/slow/")) {
+            await blocked;
+          }
+          return { statusCode: 200, jsonData: { id: "mid" }, text: "" };
+        },
+        aclose: async () => undefined,
+      },
+      cacheStore: store,
+      sendThrottle: new SendThrottle({ minIntervalMs: 0 }),
+    });
+
+    const slow = client.sendPrivateMessage("slow", "通知");
+    const next = client.sendPrivateMessage("next", "通知");
+    await client.sendGroupMessage("g1", "回复", "m1");
+    expect(started).toEqual(["slow", "g1"]);
+
+    release();
+    await Promise.all([slow, next]);
+    expect(started).toEqual(["slow", "g1", "next"]);
+  });
+
   it("survives a process restart without refetching the token or gateway url", async () => {
     const dir = mkdtempSync(join(tmpdir(), "qq-bot-cache-"));
     try {
