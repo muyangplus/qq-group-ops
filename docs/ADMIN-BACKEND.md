@@ -1,5 +1,7 @@
 # 管理后台功能对照
 
+中文 | [English](./en/ADMIN-BACKEND.md)
+
 机器人里的每个功能在管理后台对应哪一页、需要什么权限，以及哪些功能有意不放进后台。
 接口细节见 [ADMIN-API.md](./ADMIN-API.md)，部署与登录见 [OPERATIONS.md](./OPERATIONS.md) 的「管理后台」，指令用法见[指令参考](./COMMANDS.md)，规则每一项的含义见[群规则](./GROUP-RULES.md)。
 

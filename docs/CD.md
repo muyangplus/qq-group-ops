@@ -1,5 +1,7 @@
 # 自动发布（CD）
 
+中文 | [English](./en/CD.md)
+
 在 GitHub 发布 Release 后，工作流会构建产物并通过 SSH（SFTP）传到服务器，机器人自己完成替换和重启。
 服务器的首次安装与日常运维见 [OPERATIONS.md](./OPERATIONS.md)。
 

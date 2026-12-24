@@ -1,5 +1,7 @@
 # 指令参考
 
+中文 | [English](./en/COMMANDS.md)
+
 机器人全部指令的用法、权限和行为。在 QQ 里发 `/help` 或 `/help <指令>`，可以看到按你的权限裁剪过的版本。
 
 群规则的内容较多，单独写在[群规则](./GROUP-RULES.md)。部署、备份和排障见[运维与部署](./OPERATIONS.md)，配置项见[配置说明](./CONFIGURATION.md)。

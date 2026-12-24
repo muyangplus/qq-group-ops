@@ -1,5 +1,7 @@
 # 贡献指南
 
+中文 | [English](CONTRIBUTING.en.md)
+
 感谢参与 QQ Group Ops。本文讲怎么准备环境、提交前要过哪些检查，以及代码、文档和提交的约定。
 代码结构、怎么加指令和模块见[开发指南](docs/DEVELOPMENT.md)。
 
@@ -47,7 +49,7 @@ pnpm web:test
 pnpm web:build
 ```
 
-只改文档时，跑文档守卫就行，见[文档规范](docs/STYLE.md#8-提交前检查)。
+只改文档时，跑文档守卫就行，见[文档规范](docs/STYLE.md#9-提交前检查)。
 
 ## 代码约定
 
@@ -67,6 +69,8 @@ pnpm web:build
 | 配置项 | [配置说明](docs/CONFIGURATION.md)；核心项还要改 `.env.example` |
 | 重要的设计取舍 | [关键决策记录](docs/DECISIONS.md)，追加一条 ADR |
 | 要在真实群里确认的行为 | [真实环境验收清单](docs/ACCEPTANCE.md) |
+
+改的文档有英文版时，在同一个 PR 里一起更新。中英文只写得了一种的话，在 PR 里说明。
 
 ## 行文：不写自证式声明
 

@@ -1,5 +1,7 @@
 # 配置说明
 
+中文 | [English](./en/CONFIGURATION.md)
+
 有哪些配置项、写在哪里、默认值是多少，以及数据存在哪些表里。
 指令用法见[指令参考](./COMMANDS.md)，部署与排障见[运维与部署](./OPERATIONS.md)。
 
