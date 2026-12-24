@@ -1,5 +1,7 @@
 # 漏洞报告方式
 
+中文 | [English](SECURITY.en.md)
+
 发现安全漏洞时看这里。日常的漏洞审计和依赖升级见[安全与依赖审计](docs/SECURITY.md)。
 
 ## 怎么报告

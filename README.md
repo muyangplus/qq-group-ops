@@ -1,5 +1,7 @@
 # QQ Group Ops
 
+中文 | [English](README.en.md)
+
 > 基于 QQ 官方开放平台 API 的开源 QQ 群管理与运营平台：入群审批、内容审核、活动报名、管理后台。
 
 只使用 QQ 官方开放平台 API，不使用 OneBot、NapCat、Lagrange 等个人号协议端。

@@ -1,5 +1,7 @@
 # 运维与部署
 
+中文 | [English](./en/OPERATIONS.md)
+
 怎么安装、启动、升级和备份，以及出问题时怎么查。
 配置项逐项说明见[配置说明](./CONFIGURATION.md)，自动发布见[自动发布](./CD.md)，上线后的验收步骤见[真实环境验收清单](./ACCEPTANCE.md)。
 
@@ -126,9 +128,12 @@ docker compose logs -f bot
    ```bash
    EVENT_MODE=webhook
    WEBHOOK_PORT=8786
-   WEBHOOK_HOST=127.0.0.1     # 只让本机的反向代理访问
-   WEBHOOK_PATH=/webhook/qq   # 必须和开放平台后台填的一致
-   WEBHOOK_SECRET=            # 留空就用 QQ_BOT_CLIENT_SECRET
+   # 只让本机的反向代理访问
+   WEBHOOK_HOST=127.0.0.1
+   # 必须和开放平台后台填的一致
+   WEBHOOK_PATH=/webhook/qq
+   # 留空就用 QQ_BOT_CLIENT_SECRET
+   WEBHOOK_SECRET=
    ```
 
 2. 让反向代理把 `https://<你的域名>/webhook/qq` 转发到 `127.0.0.1:8786`，**请求头和请求体都要原样转发**；
