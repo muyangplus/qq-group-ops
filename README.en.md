@@ -2,6 +2,11 @@
 
 [中文](README.md) | English
 
+[![CI status](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/muyangplus/qq-group-ops?label=release)](https://github.com/muyangplus/qq-group-ops/releases/latest)
+[![License](https://img.shields.io/github/license/muyangplus/qq-group-ops?label=license)](LICENSE)
+[![Node.js 24+](https://img.shields.io/badge/Node.js-24%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+
 > An open-source platform for managing and running QQ groups, built on the official QQ Open Platform API: join approval, moderation, event sign-up and an admin console.
 
 It uses only the official QQ Open Platform API. It does not use personal-account protocol clients such as OneBot, NapCat or Lagrange.
