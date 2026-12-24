@@ -30,6 +30,12 @@ export interface StopState {
   reason?: string;
 }
 
+/**
+ * 停机后多久之内又启动，算是被守护进程拉起的（systemd 约 5 秒，docker、pm2 更快）。
+ * 人手动启动通常比这晚；真赶上了也只是保持静默，发 `/start` 就恢复。
+ */
+export const SUPERVISOR_RELAUNCH_MS = 60_000;
+
 /** 静默时长上限（分钟）：更长就请用 `forever` + `/start`（避免"设了 3 年静默"这种手滑）。 */
 export const STOP_MAX_MINUTES = 60 * 24 * 30;
 
@@ -123,7 +129,10 @@ function readStopState(file: string): StopState | undefined {
           : undefined;
     return {
       kind,
-      ...(kind === "silence" ? { until: until ?? new Date(setAt).toISOString() } : {}),
+      // `null` 是永久，要原样留住；只有缺了这一项才当已到点
+      ...(kind === "silence"
+        ? { until: until === undefined ? new Date(setAt).toISOString() : until }
+        : {}),
       setAt,
       setBy,
       ...(typeof record.reason === "string" && record.reason.length > 0
@@ -145,10 +154,10 @@ function readStopState(file: string): StopState | undefined {
  * 语义：
  * - `silence`：**不许出站**（群聊一律不发、私信只发给平台超管），并且**非超管的事件一律不处理**；
  *   定时任务里会发消息的几项也停掉。到点自动恢复（只读判断，不需要定时器）；
- * - `stopped`：只是「上次是被 `/stop` 停的」留痕，供下次启动时诊断（启动时清掉）。
+ * - `stopped`：只是「上次是被 `/stop` 停的」留痕，下次启动时处理（见 `settleStoppedMarker`）。
  *
  * ⚠️ `load()` **只读**（ADR-0069）：自检也会跑 `load()`，它不该写盘 ——
- * 「到点」由 `current()` 现算，「清留痕」由 `main.ts` 在自检早退之后调 `clearStoppedMarker()`。
+ * 「到点」由 `current()` 现算，「清留痕」由 `main.ts` 在自检早退之后调 `settleStoppedMarker()`。
  */
 export class StopService {
   private state: StopState | undefined;
@@ -243,15 +252,31 @@ export class StopService {
     return state;
   }
 
-  /** 启动时把上次的 `stopped` 留痕清掉；返回它（调用方据此记一条日志）。 */
-  public clearStoppedMarker(): StopState | undefined {
+  /**
+   * 启动时处理上次的 `stopped` 留痕；没有留痕返回 `undefined`。
+   *
+   * 刚停就又启动，说明是被守护进程拉起的：按停机的本意转成永久静默，等 `/start`（ADR-0111）。
+   * 否则是人启动的，清掉留痕、正常服务。
+   */
+  public settleStoppedMarker():
+    | { state: StopState; keptSilent: boolean }
+    | undefined {
     const state = this.state;
     if (state?.kind !== "stopped") {
       return undefined;
     }
+    const elapsed = this.clock() - Date.parse(state.setAt);
+    if (elapsed >= 0 && elapsed < SUPERVISOR_RELAUNCH_MS) {
+      this.silence({
+        untilMs: null,
+        by: state.setBy,
+        reason: "停机后被守护进程拉起",
+      });
+      return { state, keptSilent: true };
+    }
     this.state = undefined;
     this.removeFile();
-    return state;
+    return { state, keptSilent: false };
   }
 
   private persist(state: StopState): void {

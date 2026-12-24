@@ -453,7 +453,7 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 |---|---|---|
 | 先别说话，但进程还在（推荐） | `/stop 30m`（或 `2h` / `1d`） | **到点自动恢复**，或 `/start` 提前恢复 |
 | 一直别说话，直到我处理完 | `/stop forever` | `/start`（或卡片上的「立即恢复」） |
-| 彻底停掉进程 | `/stop` → 点「确认停止」（弹二次确认） | **不会自启**：手动启动，或你自己的守护进程拉起 |
+| 彻底停掉进程 | `/stop` → 点「确认停止」（弹二次确认） | 有守护进程：拉起后保持静默，发 `/start`；没有：手动启动 |
 
 - 三条指令都**只在私信**里用（群里发会把结果私信给你、群里静默）；仅**全局超管**；都写审计
   （`platform_silence` / `platform_stop` / `platform_resume`）。
@@ -463,7 +463,8 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应只有一行
 - 状态落 `data/stop-state.json`（**重启 / 部署重启都不丢**）；静默中启动时日志会写一条
   `starting in silence mode: only super admins will be served`。
 - 「机器人怎么不理人」的第一件事：`/status proc` 看有没有「**停机 / 静默**：静默中（到 …）」这一行。
-- 停机那档之后进程就停在那儿了 —— **没有任何自动拉起**（自我重启助手只服务 `/restart` 与部署）。
+- 停机不到 60 秒又启动，会当成被守护进程拉起：保持静默并私信停机的人，等 `/start`（ADR-0111）。要连进程一起停住，用 `systemctl stop`。
+  没有守护进程时，停机后就停在那儿（自我重启助手只服务 `/restart` 与部署）。
   长期可用就用 systemd `Restart=always` / pm2 / docker `restart: unless-stopped` 这类守护。
 
 ## 启动自检、降级与回滚

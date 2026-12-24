@@ -9,7 +9,11 @@ import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { loadSettings } from "../src/kernel/config.js";
 import { attachGateway } from "../src/app/gatewayRunner.js";
 import { createRuntime } from "../src/app/runtime.js";
-import { StopService, parseStopDuration } from "../src/modules/ops/stop.js";
+import {
+  SUPERVISOR_RELAUNCH_MS,
+  StopService,
+  parseStopDuration,
+} from "../src/modules/ops/stop.js";
 
 /**
  * 停机 / 静默（ADR-0070，用户 2026-10-12 提出）。
@@ -87,17 +91,34 @@ describe("StopService（停机 / 静默状态）", () => {
     expect(readFileSync(file, "utf8")).toBe(before);
   });
 
-  it("停机留痕：`markStopped` 写入、`clearStoppedMarker` 清掉（启动时用）", () => {
-    const state = stop.markStopped({ by: "root", reason: "manual" });
-    expect(state.kind).toBe("stopped");
+  it("停机后很快又启动 = 被守护进程拉起：保持静默，`/start` 才恢复（ADR-0111）", () => {
+    stop.markStopped({ by: "root", reason: "manual" });
     expect(stop.silenced()).toBe(false); // 留痕不是静默
 
-    const restarted = new StopService(file, () => now);
-    restarted.load();
-    const cleared = restarted.clearStoppedMarker();
-    expect(cleared?.setBy).toBe("root");
+    const relaunched = new StopService(file, () => now + 5_000);
+    relaunched.load();
+    expect(relaunched.settleStoppedMarker()).toMatchObject({
+      state: { setBy: "root" },
+      keptSilent: true,
+    });
+    expect(relaunched.silenced()).toBe(true);
+    expect(relaunched.settleStoppedMarker()).toBeUndefined();
+
+    // 静默落了盘：之后再重启、再部署都还在
+    const later = new StopService(file, () => now + 86_400_000);
+    later.load();
+    expect(later.silenced()).toBe(true);
+    later.resume("root");
     expect(existsSync(file)).toBe(false);
-    expect(restarted.clearStoppedMarker()).toBeUndefined();
+  });
+
+  it("停机后过了一阵才启动 = 人启动的：清掉留痕，正常服务", () => {
+    stop.markStopped({ by: "root" });
+    const started = new StopService(file, () => now + SUPERVISOR_RELAUNCH_MS);
+    started.load();
+    expect(started.settleStoppedMarker()?.keptSilent).toBe(false);
+    expect(started.silenced()).toBe(false);
+    expect(existsSync(file)).toBe(false);
   });
 
   it("状态文件坏了：当正常运行，不抛（诊断信息不能拦住启动）", () => {
