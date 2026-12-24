@@ -4,7 +4,7 @@ import { describePermissions } from "../src/adminApi/permissions.js";
 import { PermissionService } from "../src/modules/permissions/permissions.js";
 import { loadAdminApiConfig } from "../src/adminApi/config.js";
 import { buildAdminApiServer } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
+import { memoryTokens } from "./helpers/memoryTokens.js";
 
 /**
  * 权限画像（E2-d）：与机器人共用两轴模型，前端据此隐藏入口（服务端仍强校验）。
@@ -29,26 +29,6 @@ function groupRef(groupId: string): {
   return { kind: "group", officialId: groupId, label: groupId };
 }
 
-function memoryTokens(): AdminTokenRepository {
-  let issued = 0;
-  return {
-    async issue({ now }) {
-      issued += 1;
-      return {
-        token: `tok-${issued}`,
-        expiresAt: new Date((now?.getTime() ?? Date.now()) + 60_000),
-      };
-    },
-    async redeem(token) {
-      return token === "tok-1" ? "op1" : undefined;
-    },
-    async pruneExpired() {},
-    async countActive() {
-      return 0;
-    },
-  };
-}
-
 describe("describePermissions", () => {
   it("平台超管：平台档 240，群内档按折算生效", () => {
     const permissions = new PermissionService({
@@ -67,7 +47,7 @@ describe("describePermissions", () => {
 
   it("群管理员：平台档 0，只有自己那个群有权", () => {
     const permissions = new PermissionService({
-      groupAdminIds: new Map([["g1", ["admin"]]]),
+      groupAdminIds: new Map([["g1", new Set(["admin"])]]),
     });
 
     const view = describePermissions(permissions, "admin", ["g1", "g2"]);
@@ -80,7 +60,7 @@ describe("describePermissions", () => {
 
   it("普通成员：没有任何权限", () => {
     const permissions = new PermissionService({
-      groupAdminIds: new Map([["g1", ["admin"]]]),
+      groupAdminIds: new Map([["g1", new Set(["admin"])]]),
     });
 
     expect(describePermissions(permissions, "member", ["g1"])).toEqual({
@@ -100,7 +80,7 @@ describe("/auth/me 附带权限画像", () => {
       permissionsOf: async (userId: string) => ({
         platformLevel: userId === "op1" ? 240 : 0,
         groups: [{ groupId: "g1", level: 130 }],
-      }),
+      }) as never,
     }).app;
 
     const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });
@@ -143,14 +123,13 @@ describe("/auth/me 附带权限画像", () => {
       }),
     }).app;
 
-    const { token } = await tokens.issue({ userId: "u-openid", ttlMs: 60_000 });
+    const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });
     const login = await app.inject({
       method: "POST",
       url: "/auth/token",
       headers: { "x-admin-request": "1" },
       payload: { token },
     });
-    // 这个假令牌库固定把 tok-1 映射成 op1（见上面的 memoryTokens）
     const cookie = String(login.headers["set-cookie"]);
     const me = await app.inject({
       method: "GET",

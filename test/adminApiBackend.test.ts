@@ -36,6 +36,7 @@ function harness(options: {
   api: FakeQQOfficialAPI;
   auditLog: AuditLogStore;
   joinAudit: JoinAuditService;
+  memberChanges: MemberChangeService;
   configStore: GroupConfigStore;
   activity: ActivityService;
   permissions: PermissionService;
@@ -806,7 +807,7 @@ describe("createAdminApiBackend：部署回滚", () => {
 
   it("health 视图带上部署状态（当前生效 + 可回滚版本）", async () => {
     const h = installerHarness({ version: "0.28.0", current: "0.28.1" });
-    const view = await h.backend.health();
+    const view = await h.backend.health!();
     expect(view.deploy).toEqual({
       appliedVersion: "0.28.1",
       rollbackVersion: "0.28.0",
@@ -814,6 +815,6 @@ describe("createAdminApiBackend：部署回滚", () => {
 
     // 没得回滚时只给当前版本（界面据此隐藏按钮）
     const none = installerHarness({ current: "0.28.1" });
-    expect((await none.backend.health()).deploy).toEqual({ appliedVersion: "0.28.1" });
+    expect((await none.backend.health!()).deploy).toEqual({ appliedVersion: "0.28.1" });
   });
 });

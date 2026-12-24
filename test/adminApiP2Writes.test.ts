@@ -37,6 +37,7 @@ interface Harness {
   backend: AdminApiBackend;
   api: FakeQQOfficialAPI;
   auditLog: AuditLogStore;
+  joinAudit: JoinAuditService;
   punishments: PunishmentService;
   blacklist: BlacklistService;
   appeals: AppealService;
@@ -136,6 +137,7 @@ function harness(
     backend,
     api,
     auditLog,
+    joinAudit,
     punishments,
     blacklist,
     appeals,

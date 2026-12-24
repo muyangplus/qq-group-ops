@@ -35,6 +35,8 @@ function build() {
       redeem: async (token) => issued.get(token),
       pruneExpired: async () => undefined,
       countActive: async () => 0,
+      listActive: async () => [],
+      revokeActiveForUser: async () => 0,
     },
     version: "test",
     readers: backend,

@@ -40,7 +40,13 @@ async function harness(now: Date) {
     const record = await runtime.punishments.create({
       groupId,
       userId: "member",
-      actions: { recall: true, muteSeconds: 0, warn: false, kick: false, blacklist: "" },
+      actions: {
+        recalled: true,
+        muted: false,
+        muteDurationSeconds: 0,
+        kicked: false,
+        blacklist: "",
+      },
     });
     // 服务给的是内存里的记录：直接改成要测的时间
     runtime.punishments.get(record.recordId)!.createdAt = createdAt;

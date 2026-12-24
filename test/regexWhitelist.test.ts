@@ -3,7 +3,7 @@ import { clearRuleListCard } from "../src/modules/rules/ruleCommands.js";
 import { rulesPanelCard } from "../src/modules/rules/ruleCommands.js";
 import { describe, expect, it } from "vitest";
 
-import { KeywordPunish, ModerationAction } from "../src/kernel/enums.js";
+import { ModerationAction } from "../src/kernel/enums.js";
 import { RichMessageSender } from "../src/bot/richMessages.js";
 import { newIncomingMessage } from "../src/kernel/models.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";

@@ -28,7 +28,7 @@ describe("ExportService", () => {
       description: "",
       status: "draft",
       createdAt: utcNow(),
-    };
+    } as never;
     registrations = [
       {
         registrationId: "r1",

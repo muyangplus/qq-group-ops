@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
 import type { ActivitySettingsRepository } from "../src/modules/activity/activitySettingsRepository.js";
 import { SqlActivitySettingsRepository } from "../src/modules/activity/activitySettingsRepository.js";

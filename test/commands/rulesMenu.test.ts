@@ -19,6 +19,8 @@ import { JoinAuditService } from "../../src/modules/join/joinAudit.js";
 import { JoinRequestSyncService } from "../../src/modules/join/joinAuditSync.js";
 import { MemberRoster } from "../../src/modules/profile/memberRoster.js";
 import { PermissionService } from "../../src/modules/permissions/permissions.js";
+import type { CommandResult } from "../../src/bot/commandKit.js";
+import type { KeyboardButton } from "../../src/infra/qq/qqOfficialTypes.js";
 import { RichMessageSender } from "../../src/bot/richMessages.js";
 import {
   describe,
@@ -41,7 +43,7 @@ describe("rule menu refactor (§C)", async () => {
   let service: CommandService;
   let roster: MemberRoster;
 
-  function buttonsOf(card: { rich?: { keyboard?: { content: { rows: Array<{ buttons: Array<{ id: string; label: string; action: { type: number; data: string } }> }> } } } }): Array<{ id: string; label: string; action: { type: number; data: string } }> {
+  function buttonsOf(card: CommandResult): KeyboardButton[] {
     return (card.rich?.keyboard?.content.rows ?? []).flatMap(
       (row) => row.buttons,
     );
@@ -49,8 +51,8 @@ describe("rule menu refactor (§C)", async () => {
 
   /** 所有示例卡片都必须满足卡片标准（≤5 行、每行 ≤12 字、单按钮 ≤10 字）。 */
   function expectWithinCardLimits(
-    card: { rich?: { keyboard?: { content: { rows: Array<{ buttons: Array<{ label: string }> }> } } } },
-    label: string,
+    card: CommandResult,
+    label = "card",
   ): void {
     const rows = card.rich?.keyboard?.content.rows ?? [];
     expect(rows.length, label).toBeLessThanOrEqual(5);
@@ -500,7 +502,7 @@ describe("rule menu refactor (§C)", async () => {
       type: 1,
       data: "cb:rules:panel:__default__:toggle",
     });
-    expect(global.rich.markdown).toContain("只影响未单独覆盖该字段的群");
+    expect(global.rich!.markdown).toContain("只影响未单独覆盖该字段的群");
 
     // 全局子卡与群子卡同构：目标群是 __default__
     const globalPanel = rulesPanelCard(service.context, "toggle", "__default__", "root");

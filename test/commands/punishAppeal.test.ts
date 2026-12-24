@@ -2,7 +2,6 @@ import { appealCallbackCard } from "../../src/modules/sanctions/appealCommands.j
 import { punishCallbackCard } from "../../src/modules/sanctions/punishCommands.js";
 import { describe, expect, it } from "vitest";
 
-import { KeywordPunish } from "../../src/kernel/enums.js";
 import { newIncomingMessage } from "../../src/kernel/models.js";
 import {
   MessageGuardService,

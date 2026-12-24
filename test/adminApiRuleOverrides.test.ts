@@ -60,7 +60,7 @@ describe("管理 API 规则覆盖率总览（只读，240）", () => {
     // 全局默认（`__default__`）是基线，不是「某个群的覆盖」——它不该出现在这份列表里
     h.configStore.setOverride({ groupId: DEFAULT_GROUP_ID, warningMessage: "全局" });
 
-    const view = await h.backend.ruleOverrides();
+    const view = await h.backend.ruleOverrides!();
 
     expect(view.totalGroups).toBe(2);
     expect(view.totalFields).toBe(2);

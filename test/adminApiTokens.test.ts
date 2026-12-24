@@ -139,7 +139,7 @@ describe("管理 API 登录令牌：只读列表（按成员聚合，不回传�
   it("按成员聚合张数与时间范围，按最晚到期升序", async () => {
     const h = harness();
 
-    const view = await h.backend.tokens();
+    const view = await h.backend.tokens!();
 
     expect(view.total).toBe(3);
     expect(view.items).toHaveLength(2);
@@ -166,7 +166,7 @@ describe("管理 API 登录令牌：只读列表（按成员聚合，不回传�
     const bare = harness({ withTokens: false });
 
     const error = await bare.backend
-      .tokens()
+      .tokens!()
       .catch((thrown: unknown) => thrown);
 
     expect(error).toBeInstanceOf(AdminApiRequestError);
@@ -187,7 +187,7 @@ describe("管理 API 登录令牌：立即吊销（240）", () => {
     expect(result.message).toContain("2 张");
     expect(result.message).toContain("会话不受影响");
     // 只作废目标那两张：u2 的还在
-    expect((await h.backend.tokens()).items.map((item) => item.userId)).toEqual([
+    expect((await h.backend.tokens!()).items.map((item) => item.userId)).toEqual([
       "u2",
     ]);
     const audit = audits(h.auditLog, "admin_api:token_revoke");
@@ -219,7 +219,7 @@ describe("管理 API 登录令牌：立即吊销（240）", () => {
     expect((denied as AdminApiRequestError).statusCode).toBe(403);
     expect(audits(h.auditLog, "admin_api:denied")).toHaveLength(1);
     // 被拒时**不能**真去吊销
-    expect((await h.backend.tokens()).total).toBe(3);
+    expect((await h.backend.tokens!()).total).toBe(3);
 
     const bare = harness({ withTokens: false });
     const unavailable = await bare.backend

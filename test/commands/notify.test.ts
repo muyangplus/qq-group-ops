@@ -1,3 +1,4 @@
+import type { CardCallbackDefinition } from "../../src/bot/botModule.js";
 import { notificationsCallbacks } from "../../src/modules/notifications/callbacks.js";
 import { notifyCard } from "../../src/modules/notifications/notifyCommands.js";
 import { notifyResetLevelsCard } from "../../src/modules/notifications/notifyCommands.js";
@@ -22,12 +23,12 @@ describe("CommandService · notify", () => {
     const result = await service.handle("g1", "admin", "/notify");
 
     expect(result.ok).toBe(true);
-    expect(result.rich.markdown).toContain("**入群申请**");
-    expect(result.rich.markdown).toContain("**处罚与申诉**");
-    expect(result.rich.markdown).toContain("**活动通知**");
+    expect(result.rich!.markdown).toContain("**入群申请**");
+    expect(result.rich!.markdown).toContain("**处罚与申诉**");
+    expect(result.rich!.markdown).toContain("**活动通知**");
 
     // 群内：每个频道一行「本群 / 全部 / 测试」
-    const keyboard = JSON.stringify(result.rich.keyboard);
+    const keyboard = JSON.stringify(result.rich!.keyboard);
     expect(keyboard).toContain("cb:notify:set:join:g1:on");
     expect(keyboard).toContain("cb:notify:set:punish:g1:on");
     expect(keyboard).toContain("cb:notify:set:activity:g1:on");
@@ -123,11 +124,11 @@ describe("CommandService · notify", () => {
 
   it("通知中心分页：超管看到全部 10 个话题", async () => {
     const first = await service.handle("g1", "root", "/notify");
-    expect(first.rich.markdown).toContain("通知中心（1/3）");
-    expect(first.rich.markdown).toContain("**入群申请**");
-    expect(first.rich.markdown).toContain("**机器人入群**");
-    expect(first.rich.markdown).not.toContain("**未定义事件**");
-    const keyboard = JSON.stringify(first.rich.keyboard);
+    expect(first.rich!.markdown).toContain("通知中心（1/3）");
+    expect(first.rich!.markdown).toContain("**入群申请**");
+    expect(first.rich!.markdown).toContain("**机器人入群**");
+    expect(first.rich!.markdown).not.toContain("**未定义事件**");
+    const keyboard = JSON.stringify(first.rich!.keyboard);
     expect(keyboard).toContain("cb:notify:view:2");
 
     const second = notifyCard(service.context, undefined, "root", undefined, 2);
@@ -147,10 +148,10 @@ describe("CommandService · notify", () => {
   it("超管专属话题不对普通群管理员显示", async () => {
     const result = await service.handle("g1", "admin", "/notify");
 
-    expect(result.rich.markdown).toContain("通知中心（1/2）");
-    expect(result.rich.markdown).not.toContain("机器人入群");
-    expect(result.rich.markdown).not.toContain("未定义事件");
-    const keyboard = JSON.stringify(result.rich.keyboard);
+    expect(result.rich!.markdown).toContain("通知中心（1/2）");
+    expect(result.rich!.markdown).not.toContain("机器人入群");
+    expect(result.rich!.markdown).not.toContain("未定义事件");
+    const keyboard = JSON.stringify(result.rich!.keyboard);
     expect(keyboard).toContain("cb:notify:set:join:g1:on");
     expect(keyboard).toContain("cb:notify:test:activity");
 
@@ -184,27 +185,27 @@ describe("CommandService · notify", () => {
 
     // 旧卡片上的按钮谁都能点，回调里同样要查权限
     const [callback] = notificationsCallbacks(service.context);
-    const clicked = await callback?.render({
+    const clicked = await (callback as CardCallbackDefinition).render({
       action: "level",
       args: [],
       userId: "admin",
       groupId: "g1",
-    });
+    } as never);
     expect(clicked?.markdown).toContain("权限不足");
 
     const card = await service.handle("g1", "root", "/notify level");
     expect(card.ok).toBe(true);
-    expect(card.rich.markdown).toContain("话题门槛");
-    expect(card.rich.markdown).toContain("入群申请");
-    expect(card.rich.markdown).toContain("不限"); // 活动通知默认 -1
-    const keyboard = JSON.stringify(card.rich.keyboard);
+    expect(card.rich!.markdown).toContain("话题门槛");
+    expect(card.rich!.markdown).toContain("入群申请");
+    expect(card.rich!.markdown).toContain("不限"); // 活动通知默认 -1
+    const keyboard = JSON.stringify(card.rich!.keyboard);
     expect(keyboard).toContain("/notify level join");
     expect(keyboard).toContain("cb:notify:levelReset");
 
     const changed = await service.handle("g1", "root", "/notify level join 240");
     expect(changed.ok, changed.text).toBe(true);
     expect(notifications.topicLevel("join")).toBe(240);
-    expect(changed.rich.markdown).toContain("已把「入群申请」的门槛改为");
+    expect(changed.rich!.markdown).toContain("已把「入群申请」的门槛改为");
     // 门槛立刻生效：群管理员不再满足入群推送的资格
     expect(notifications.checkTopicReach("admin", "join", "g1").ok).toBe(false);
 
@@ -219,9 +220,9 @@ describe("CommandService · notify", () => {
 
   it("通知中心：超管能看到「门槛」入口，普通管理员看不到", async () => {
     const root = await service.handle("g1", "root", "/notify");
-    expect(JSON.stringify(root.rich.keyboard)).toContain("cb:notify:level");
+    expect(JSON.stringify(root.rich!.keyboard)).toContain("cb:notify:level");
 
     const admin = await service.handle("g1", "admin", "/notify");
-    expect(JSON.stringify(admin.rich.keyboard)).not.toContain("cb:notify:level");
+    expect(JSON.stringify(admin.rich!.keyboard)).not.toContain("cb:notify:level");
   });
 });

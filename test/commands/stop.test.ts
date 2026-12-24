@@ -43,7 +43,7 @@ describe("CommandService · /stop 与 /start", () => {
     const result = await service.handle(undefined, "root", "/stop");
 
     expect(result.ok, result.text).toBe(true);
-    const keyboard = JSON.stringify(result.rich.keyboard);
+    const keyboard = JSON.stringify(result.rich!.keyboard);
     expect(keyboard).toContain("cb:stop:go");
     expect(keyboard).toContain("cb:stop:silence:1h");
     expect(keyboard).toContain("cb:stop:silence:forever");
@@ -129,9 +129,9 @@ describe("CommandService · /stop 与 /start", () => {
 
     const status = await service.handle(undefined, "root", "/status proc");
 
-    expect(status.rich.markdown).toContain("静默中");
-    expect(status.rich.markdown).toContain("非超管的消息一律不处理");
-    expect(status.rich.markdown).toContain("/start");
+    expect(status.rich!.markdown).toContain("静默中");
+    expect(status.rich!.markdown).toContain("非超管的消息一律不处理");
+    expect(status.rich!.markdown).toContain("/start");
   });
 
   it("没装配停机状态时明确拒绝", async () => {
@@ -164,9 +164,9 @@ describe("CommandService · /stop 与 /start", () => {
 
     const result = await bare.handle(undefined, "root", "/stop");
     expect(result.ok).toBe(true);
-    expect(JSON.stringify(result.rich.keyboard)).not.toContain("cb:stop:go");
+    expect(JSON.stringify(result.rich!.keyboard)).not.toContain("cb:stop:go");
     expect(result.text).toContain("没有装配停机钩子");
     // 静默按钮仍然在（静默不依赖进程管理器）
-    expect(JSON.stringify(result.rich.keyboard)).toContain("cb:stop:silence:1h");
+    expect(JSON.stringify(result.rich!.keyboard)).toContain("cb:stop:silence:1h");
   });
 });

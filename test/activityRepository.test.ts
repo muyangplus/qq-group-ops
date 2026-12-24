@@ -26,7 +26,7 @@ describe("SqlActivityRepository", () => {
       denyYears: [],
       status: "draft",
       createdAt,
-    });
+    } as never);
 
     expect(db.calls[0]?.text).toContain("INSERT INTO activities");
     expect(db.calls[0]?.text).toContain("ON CONFLICT (activity_id)");

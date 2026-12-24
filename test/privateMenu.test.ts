@@ -49,7 +49,7 @@ describe("私信菜单的内容", () => {
   it("每条指令普通成员在私信里都有回应，不是未知指令", async () => {
     const runtime = createRuntime(loadSettings({ DATABASE_URL: "memory" }));
     runtime.identityMap.bindUser("member", "10001");
-    const commands = PRIVATE_MENU.flatMap((item) => item.sub_menu_items ?? [item]).map(
+    const commands = PRIVATE_MENU.flatMap((item) => item.sub_menu_items ?? [item] as never).map(
       (item) => (item.send_message ?? "").trim(),
     );
     for (const command of commands) {

@@ -6,7 +6,7 @@ import {
   buildAdminApiServer,
   type AdminApiWriters,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
+import { memoryTokens } from "./helpers/memoryTokens.js";
 
 /**
  * 管理 API 的写端点（E1-d，HTTP 层）。
@@ -20,38 +20,6 @@ const CONFIG = loadAdminApiConfig({
   ADMIN_API_SESSION_SECRET: "y".repeat(40),
   ADMIN_API_PUBLIC_BASE_URL: "https://ops.example.com",
 });
-
-/** 内存版一次性令牌仓储（SQL 版由 test/adminTokenRepository.test.ts 覆盖）。 */
-function memoryTokens(): AdminTokenRepository {
-  const rows = new Map<
-    string,
-    { userId: string; expiresAt: number; used: boolean }
-  >();
-  return {
-    async issue({ userId }) {
-      const token = `tok-${rows.size + 1}`;
-      const expiresAt = new Date(Date.now() + 60_000);
-      rows.set(token, { userId, expiresAt: expiresAt.getTime(), used: false });
-      return { token, expiresAt };
-    },
-    async redeem(token) {
-      const row = rows.get(token.trim());
-      if (!row || row.used || row.expiresAt <= Date.now()) {
-        return undefined;
-      }
-      row.used = true;
-      return row.userId;
-    },
-    async pruneExpired() {
-      // 内存版无需清理
-    },
-    async countActive() {
-      return [...rows.values()].filter(
-        (row) => !row.used && row.expiresAt > Date.now(),
-      ).length;
-    },
-  };
-}
 
 /** 记录调用的桩 writers：默认全部成功，单个方法可以用 `overrides` 换掉。 */
 function stubWriters(
@@ -137,7 +105,7 @@ function stubWriters(
         toVersion: "0.28.0",
         message: "已回滚到 v0.28.0（v0.28.1 → v0.28.0），重启后生效。",
       }),
-  };
+  } as never;
 }
 
 async function loggedIn(

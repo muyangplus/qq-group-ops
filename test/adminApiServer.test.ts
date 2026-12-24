@@ -9,7 +9,8 @@ import {
   readCookie,
   sessionCookie,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
+import type { AdminApiReaders, AdminApiWriters } from "../src/adminApi/server.js";
+import { memoryTokens } from "./helpers/memoryTokens.js";
 
 /**
  * 管理 API 的 HTTP 层（E1-a，认证方案 B2）。
@@ -40,45 +41,6 @@ const CONFIG = loadAdminApiConfig({
   ADMIN_API_SESSION_SECRET: "y".repeat(40),
   ADMIN_API_PUBLIC_BASE_URL: "https://ops.example.com",
 });
-
-/** 内存版令牌仓储：一次性 + TTL（SQL 版由 test/adminTokenRepository.test.ts 覆盖）。 */
-function memoryTokens(ttlMs = 60_000): AdminTokenRepository {
-  const rows = new Map<
-    string,
-    { userId: string; expiresAt: number; used: boolean }
-  >();
-  return {
-    async issue({ userId, now }) {
-      const token = `tok-${rows.size + 1}`;
-      const expiresAt = new Date((now?.getTime() ?? Date.now()) + ttlMs);
-      rows.set(token, { userId, expiresAt: expiresAt.getTime(), used: false });
-      return { token, expiresAt };
-    },
-    async redeem(token, now) {
-      const row = rows.get(token.trim());
-      if (!row || row.used) {
-        return undefined;
-      }
-      if (row.expiresAt <= (now?.getTime() ?? Date.now())) {
-        return undefined;
-      }
-      row.used = true;
-      return row.userId;
-    },
-    async pruneExpired() {
-      // 内存版无需清理
-    },
-    async countActive() {
-      let count = 0;
-      for (const row of rows.values()) {
-        if (!row.used && row.expiresAt > Date.now()) {
-          count += 1;
-        }
-      }
-      return count;
-    },
-  };
-}
 
 function build(options: { limitPerMinute?: number } = {}) {
   const tokens = memoryTokens();
@@ -452,7 +414,7 @@ describe("管理 API HTTP 层", () => {
           modules: [],
           restart: { brokenBuild: false },
         }),
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
       readAccessOf: async (userId) => ({
         platformLevel: userId === "boss" ? 240 : 0,
         groups: [{ groupId: "g1", level: 120 }],
@@ -529,7 +491,7 @@ describe("管理 API HTTP 层", () => {
             full: options.full,
           };
         },
-      },
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
     const { token } = await tokens.issue({ userId: "admin", ttlMs: 60_000 });
     const login = await app.inject({
@@ -643,7 +605,7 @@ describe("管理 API HTTP 层", () => {
           decision: input.decision,
           message: "已通过申诉",
         }),
-      },
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
     const { token } = await tokens.issue({ userId: "mod", ttlMs: 60_000 });
     const login = await app.inject({
@@ -797,7 +759,7 @@ describe("管理 API HTTP 层", () => {
           calls.push({ kind: "test", ...input });
           return { ok: true, message: "已把测试卡私信发给你。" };
         },
-      },
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
     const { token } = await tokens.issue({ userId: "mod", ttlMs: 60_000 });
     const login = await app.inject({
@@ -859,7 +821,7 @@ describe("管理 API HTTP 层", () => {
       tokens,
       readers: {
         aliases: async () => aliases,
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
       writers: {
         addRuleKeywords: async (input) => {
           calls.push({ kind: "kw-add", ...input });
@@ -909,7 +871,7 @@ describe("管理 API HTTP 层", () => {
           calls.push({ kind: "alias-remove", ...input });
           return { ok: true, message: "已删除别名。", aliases: [] };
         },
-      },
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
     const { token } = await tokens.issue({ userId: "admin", ttlMs: 60_000 });
     const login = await app.inject({
@@ -1236,7 +1198,7 @@ describe("管理 API HTTP 层", () => {
           override: null,
           settings: [],
         }),
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
 
     const unauth = await app.inject({ method: "GET", url: "/api/pending" });
@@ -1282,8 +1244,8 @@ describe("管理 API HTTP 层", () => {
           groupId,
           override: { groupId, warningMessage: "本群文案" },
           settings: [{ key: "punishActions", value: "{}" }],
-        }),
-      },
+        }) as never,
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
     const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });
     const login = await app.inject({
@@ -1345,7 +1307,7 @@ describe("管理 API HTTP 层", () => {
       }),
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
         ruleOverrides: async () => ({
           items: [
@@ -1360,7 +1322,7 @@ describe("管理 API HTTP 层", () => {
           totalGroups: 1,
           totalFields: 1,
         }),
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
     const modToken = await tokens.issue({ userId: "admin", ttlMs: 60_000 });
     const modLogin = await app.inject({
@@ -1406,9 +1368,9 @@ describe("管理 API HTTP 层", () => {
       readAccessOf: async () => ({ platformLevel: 240, groups: [] }),
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
     const issued = await bareTokens.issue({ userId: "boss", ttlMs: 60_000 });
     const bareLogin = await bareApp.inject({
@@ -1435,7 +1397,7 @@ describe("管理 API HTTP 层", () => {
         { topic: "join", label: "入群申请", defaultLevel: 130, allScope: 2, groupScopes: 5 },
       ],
     };
-    const app = buildAdminApiServer({ config: CONFIG, tokens, version: "test", readers }).app;
+    const app = buildAdminApiServer({ config: CONFIG, tokens, version: "test", readers: readers as never }).app;
     const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });
     const login = await app.inject({
       method: "POST",
@@ -1514,7 +1476,7 @@ describe("管理 API HTTP 层", () => {
       }),
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
         notifySubscriptions: async (options) => {
           calls.push(options as Record<string, unknown>);
@@ -1534,7 +1496,7 @@ describe("管理 API HTTP 层", () => {
             ],
           };
         },
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
     const modToken = await tokens.issue({ userId: "mod", ttlMs: 60_000 });
     const modLogin = await app.inject({
@@ -1584,9 +1546,9 @@ describe("管理 API HTTP 层", () => {
       readAccessOf: async () => ({ platformLevel: 240, groups: [] }),
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
     const issued = await bareTokens.issue({ userId: "boss", ttlMs: 60_000 });
     const bareLogin = await bareApp.inject({
@@ -1625,7 +1587,7 @@ describe("管理 API HTTP 层", () => {
       }),
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
         tokens: async () => ({
           total: 1,
@@ -1639,7 +1601,7 @@ describe("管理 API HTTP 层", () => {
             },
           ],
         }),
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
       writers: {
         revokeTokens: async (input) => {
           revokes.push(input);
@@ -1650,7 +1612,7 @@ describe("管理 API HTTP 层", () => {
             message: "已作废 1 张未用的登录令牌（已建立的会话不受影响）。",
           };
         },
-      },
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
 
     const modToken = await tokens.issue({ userId: "mod", ttlMs: 60_000 });
@@ -1779,7 +1741,7 @@ describe("管理 API HTTP 层", () => {
         },
       ],
     };
-    const app = buildAdminApiServer({ config: CONFIG, tokens, version: "test", readers }).app;
+    const app = buildAdminApiServer({ config: CONFIG, tokens, version: "test", readers: readers as never }).app;
 
     const unauth = await app.inject({ method: "GET", url: "/api/activities" });
     expect(unauth.statusCode).toBe(401);
@@ -1827,7 +1789,7 @@ describe("管理 API HTTP 层", () => {
       tokens,
       version: "test",
       writers: {
-        updateActivity: async (input) => {
+        updateActivity: (async (input: { code: string; field: string; value: string; actorId: string }) => {
           calls.push(input);
           return {
             activity: {
@@ -1847,8 +1809,8 @@ describe("管理 API HTTP 层", () => {
             after: input.value,
             message: "**结果**：已更新 capacity。",
           };
-        },
-      },
+        }) as never,
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
 
     const unauth = await app.inject({
@@ -1986,14 +1948,14 @@ describe("管理 API HTTP 层", () => {
           : { platformLevel: 0, groups: [{ groupId: "g1", level: userId === "mod" ? 120 : 130 }] },
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
         activities: async () => [],
-        reports: async (options) => {
+        reports: (async (options: { group?: string; days: number }) => {
           calls.push(options);
           return REPORTS_VIEW;
-        },
-      },
+        }) as never,
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
 
     const login = async (userId: string): Promise<string> => {
@@ -2091,7 +2053,7 @@ describe("管理 API HTTP 层", () => {
             full: options.full,
           };
         },
-      },
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
     const { token } = await tokens.issue({ userId: "admin", ttlMs: 60_000 });
     const login = await app.inject({
@@ -2158,14 +2120,14 @@ describe("管理 API HTTP 层", () => {
           : { platformLevel: 0, groups: [{ groupId: "g1", level: 140 }] },
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
         activities: async () => [],
         permissions: async (options) => {
           reads.push(options);
           return GRANTS_VIEW;
         },
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
       writers: {
         setPermission: async (input) => {
           writes.push({ ...input });
@@ -2184,7 +2146,7 @@ describe("管理 API HTTP 层", () => {
             message: "已授予。",
           };
         },
-      },
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
 
     const login = async (userId: string): Promise<string> => {
@@ -2305,7 +2267,7 @@ describe("管理 API HTTP 层", () => {
           : { platformLevel: 0, groups: [{ groupId: "g1", level: 140 }] },
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
         activities: async () => [],
         identities: async () => ({
@@ -2319,7 +2281,7 @@ describe("管理 API HTTP 层", () => {
           ],
           groups: [{ officialId: "g1", entity: groupRef("g1"), externalId: "50001" }],
         }),
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
     }).app;
 
     const login = async (userId: string): Promise<string> => {
@@ -2446,10 +2408,10 @@ describe("管理 API HTTP 层", () => {
       version: "test",
       readers: {
         pending: async () => [],
-        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }),
+        rules: async (groupId: string) => ({ groupId, override: null, settings: [] }) as never,
         notifyTopics: async () => [],
         activities: async () => [],
-      },
+      } as Partial<AdminApiReaders> as AdminApiReaders,
       writers: {
         exportAuditCsv: async () => ({
           filename: "audit-all.csv",
@@ -2457,7 +2419,7 @@ describe("管理 API HTTP 层", () => {
           rows: 0,
           full: false,
         }),
-        createActivity: async (input) => {
+        createActivity: (async (input: { groupId: string; title: string }) => {
           calls.push(`create:${input.groupId}`);
           return {
             activity: {
@@ -2474,8 +2436,8 @@ describe("管理 API HTTP 层", () => {
             boundGroups: [groupRef(input.groupId)],
             message: "已新建活动草稿。",
           };
-        },
-      },
+        }) as never,
+      } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
 
     const pendingToken = { authorization: "Bearer pending-only-token-12" };

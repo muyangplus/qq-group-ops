@@ -243,7 +243,7 @@ describe("QQOfficialEventMapper", () => {
     expect(shape.isCommand).toBe(true);
     expect(shape.hasAngleMention).toBe(true);
     expect(shape.invisibleCodePoints).toEqual(["U+200B"]);
-    expect(shape.rawLength).toBeGreaterThan(shape.cleanedLength);
+    expect(shape.rawLength).toBeGreaterThan(Number(shape.cleanedLength));
 
     const unparsed = describeContentShape("@张三 /menu", "@张三 /menu");
     expect(unparsed.stripped).toBe(false);

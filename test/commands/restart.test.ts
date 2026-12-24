@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import type { AdminCommandContext } from "../../src/bot/context.js";
+import type { OpsContext } from "../../src/modules/ops/context.js";
 import {
   restartCard,
   restartCheckCard,
@@ -37,13 +37,13 @@ describe("CommandService · /restart", () => {
   it("`/restart` 只出确认卡，不直接重启", async () => {
     const card = await service.handle("g1", "root", "/restart");
     expect(card.ok).toBe(true);
-    expect(card.rich.markdown).toContain("重启机器人");
-    expect(card.rich.markdown).toContain("当前版本");
-    expect(card.rich.markdown).toContain("大约 5 秒不能响应");
-    expect(card.rich.markdown).toContain("**不会**关掉机器人");
+    expect(card.rich!.markdown).toContain("重启机器人");
+    expect(card.rich!.markdown).toContain("当前版本");
+    expect(card.rich!.markdown).toContain("大约 5 秒不能响应");
+    expect(card.rich!.markdown).toContain("**不会**关掉机器人");
     // 手动重试不受「同一版本只试一次」的限制（那是部署监测自动重试的规则）
-    expect(card.rich.markdown).toContain("手动重启不限次数");
-    const keyboard = JSON.stringify(card.rich.keyboard);
+    expect(card.rich!.markdown).toContain("手动重启不限次数");
+    const keyboard = JSON.stringify(card.rich!.keyboard);
     expect(keyboard).toContain("cb:restart:go");
     expect(keyboard).toContain("确认重启");
     // 二次确认弹窗（官方 modal）也要带上
@@ -69,7 +69,7 @@ describe("CommandService · /restart", () => {
         superAdminIds: new Set(["root"]),
       }),
       restart: undefined,
-    } as unknown as AdminCommandContext;
+    } as unknown as OpsContext;
 
     const card = restartCard(ctx, "root");
     expect(card.ok).toBe(false);
@@ -104,7 +104,7 @@ describe("CommandService · /restart", () => {
           reason: "自检退出码 1：database is not open",
         }),
       },
-    } as unknown as AdminCommandContext;
+    } as unknown as OpsContext;
 
     const card = restartCheckCard(ctx, "root");
     const keyboard = JSON.stringify(card.rich.keyboard);

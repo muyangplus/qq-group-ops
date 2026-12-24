@@ -43,7 +43,7 @@ describe("CommandService · perm", () => {
     expect(grant.ok).toBe(true);
     expect(grant.text).toContain("已更新权限：mod 10005");
 
-    const memberPermission = await service.handle("g1", "u3", "/myperm");
+    await service.handle("g1", "u3", "/myperm");
     expect(privateText("u3")).toContain("权限等级：审核员");
 
     const revoke = await service.handle("g1", "root", "/perm revoke mod u3");

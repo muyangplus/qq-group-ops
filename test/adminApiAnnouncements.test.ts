@@ -7,7 +7,6 @@ import {
   buildAdminApiServer,
   type AdminApiWriters,
 } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
 import { WriteQueue } from "../src/infra/db/writeQueue.js";
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { FakeGroupSettingsRepository } from "./helpers/fakeGroupConfigRepositories.js";
@@ -25,6 +24,7 @@ import {
   ScheduledAnnouncementStore,
 } from "../src/modules/announcements/scheduledAnnouncements.js";
 import { loadSettings } from "../src/kernel/config.js";
+import { memoryTokens } from "./helpers/memoryTokens.js";
 
 /**
  * 管理 API 的定时发言面（本群群管 130 自治）。
@@ -106,7 +106,7 @@ describe("定时发言：管理 API 后端（本群 130）", () => {
     expect(audits(h.auditLog, "announce_create")[0]?.groupId).toBe("g1");
 
     // 别的群看不到这一条
-    expect((await h.backend.scheduledAnnouncements("g2")).total).toBe(0);
+    expect((await h.backend.scheduledAnnouncements!("g2")).total).toBe(0);
   });
 
   it("新建：cron 不合法 / 纯文本带按钮都 400（不落库）", async () => {
@@ -134,7 +134,7 @@ describe("定时发言：管理 API 后端（本群 130）", () => {
       }),
     ).rejects.toThrow(/卡片形态/u);
 
-    expect((await h.backend.scheduledAnnouncements("g1")).total).toBe(0);
+    expect((await h.backend.scheduledAnnouncements!("g1")).total).toBe(0);
   });
 
   it("门槛：不是本群群管就 403，并写一条 denied 审计", async () => {
@@ -268,7 +268,7 @@ describe("定时发言：管理 API 后端（本群 130）", () => {
       scheduledAnnouncements: h.service,
       mode: "fake",
     });
-    const view = await off.scheduledAnnouncements("g1");
+    const view = await off.scheduledAnnouncements!("g1");
     expect(view.total).toBe(1);
     expect(view.enabled).toBe(false);
   });
@@ -284,42 +284,10 @@ const CONFIG = loadAdminApiConfig({
   ADMIN_API_PUBLIC_BASE_URL: "https://ops.example.com",
 });
 
-function memoryTokens(): AdminTokenRepository {
-  const rows = new Map<
-    string,
-    { userId: string; expiresAt: number; used: boolean }
-  >();
-  return {
-    async issue({ userId }) {
-      const token = `tok-${rows.size + 1}`;
-      const expiresAt = new Date(Date.now() + 60_000);
-      rows.set(token, { userId, expiresAt: expiresAt.getTime(), used: false });
-      return { token, expiresAt };
-    },
-    async redeem(token) {
-      const row = rows.get(token.trim());
-      if (!row || row.used || row.expiresAt <= Date.now()) {
-        return undefined;
-      }
-      row.used = true;
-      return row.userId;
-    },
-    async pruneExpired() {},
-    async countActive() {
-      return [...rows.values()].filter(
-        (row) => !row.used && row.expiresAt > Date.now(),
-      ).length;
-    },
-  };
-}
-
 const EMPTY_VIEW = { items: [], total: 0, enabled: true, hourlyLimit: 6 };
 
 /**
  * 桩 writers：只桩这一块用到的 4 个方法（其余方法这些用例不会走到）。
- *
- * 与 `test/adminApiWriteEndpoints.test.ts` 同一套写法：测试文件不在 `tsc` 的 include 里，
- * 所以「只桩用到的部分」不会挡住别的用例。
  */
 function stubWriters(
   overrides: Partial<AdminApiWriters> = {},
@@ -419,7 +387,7 @@ describe("定时发言：HTTP 层", () => {
       writers: stubWriters(),
       readers: {
         pending: async () => [],
-        rules: async () => ({ groupId: "g1", group: {} as never, override: null }),
+        rules: async () => ({ groupId: "g1", group: {} as never, override: null }) as never,
         notifyTopics: async () => [],
         activities: async () => [],
         scheduledAnnouncements: async (groupId: string) => ({
@@ -444,7 +412,7 @@ describe("定时发言：HTTP 层", () => {
           total: 1,
           enabled: true,
           hourlyLimit: 6,
-        }),
+        }) as never,
       },
     });
     const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });

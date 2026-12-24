@@ -1,10 +1,9 @@
+import type { ActivityDetails } from "../src/modules/activity/activityCore.js";
+import type { ActivityRepository } from "../src/modules/activity/activityRepository.js";
 import { describe, expect, it, beforeEach } from "vitest";
 
 import { ActivityStatus } from "../src/kernel/enums.js";
-import type {
-  ActivityDetails,
-  ActivityDetailsRepository,
-} from "../src/modules/activity/activityDetailsRepository.js";
+import type { ActivityDetailsRepository } from "../src/modules/activity/activityDetailsRepository.js";
 import type {
   ActivitySettingEntry,
   ActivitySettingsRepository,
@@ -20,7 +19,6 @@ import type {
 import type {
   Activity,
   ActivityRegistration,
-  ActivityRepository,
 } from "../src/modules/activity/activity.js";
 import { ActivityService } from "../src/modules/activity/activity.js";
 
@@ -500,7 +498,7 @@ describe("ActivityService", () => {
   });
 
   it("rejects registrations after the close-at time (lazy check)", () => {
-    const activity = service.createActivity({
+    service.createActivity({
       groupId: "g1",
       title: "限时活动",
       createdBy: "admin",

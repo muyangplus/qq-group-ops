@@ -53,6 +53,31 @@ describe("对账补进来的入群申请", () => {
     expect(api.sentPrivateMessages).toHaveLength(1);
   });
 
+  it("被邀请进群的没有回答：转人工，不按答错拒绝", async () => {
+    runtime.configStore.setOverride({
+      groupId: "g1",
+      joinDecision: "reject_on_mismatch",
+      joinAnswerPattern: "暗号",
+    });
+    const request = { type: "join_request", groupId: "g1", reason: "" } as const;
+
+    await runtime.router.handle({
+      ...request,
+      userId: "u1",
+      requestId: "invited",
+      applySource: "invited",
+    });
+    await runtime.router.handle({
+      ...request,
+      userId: "u2",
+      requestId: "self",
+      applySource: "self_apply",
+    });
+
+    expect(runtime.joinAudit.get("invited").status).toBe(JoinRequestStatus.Pending);
+    expect(runtime.joinAudit.get("self").status).toBe(JoinRequestStatus.Rejected);
+  });
+
   it("黑名单里的人：没有回答也直接拒绝", async () => {
     await runtime.blacklist.add({
       scope: "group",

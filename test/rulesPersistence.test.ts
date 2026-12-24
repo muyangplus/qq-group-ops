@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from "vitest";
 
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
-import { JoinDecisionMode, KeywordPunish } from "../src/kernel/enums.js";
+import { JoinDecisionMode } from "../src/kernel/enums.js";
 import { CommandService } from "../src/app/commandService.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
 import {

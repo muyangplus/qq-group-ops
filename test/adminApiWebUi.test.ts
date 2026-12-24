@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { loadAdminApiConfig } from "../src/adminApi/config.js";
 import { buildAdminApiServer } from "../src/adminApi/server.js";
-import type { AdminTokenRepository } from "../src/adminApi/adminTokenRepository.js";
+import { memoryTokens } from "./helpers/memoryTokens.js";
 
 /**
  * 管理前台静态托管（E2-e 补充）。
@@ -25,23 +25,6 @@ const CONFIG = loadAdminApiConfig({
 });
 
 const BIG_SCRIPT = `// 中文注释\n${"console.log(1);\n".repeat(500)}`;
-
-function memoryTokens(): AdminTokenRepository {
-  return {
-    async issue() {
-      return { token: "t", expiresAt: new Date(Date.now() + 60_000) };
-    },
-    async redeem() {
-      return undefined;
-    },
-    async pruneExpired() {
-      // 不涉及
-    },
-    async countActive() {
-      return 0;
-    },
-  };
-}
 
 describe("管理前台静态托管", () => {
   let dir = "";

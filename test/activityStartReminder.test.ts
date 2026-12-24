@@ -65,8 +65,8 @@ function harness() {
       await service.settled();
       return api.sentPrivateMessages
         .slice(before)
-        .filter((message) => (message.markdown ?? "").includes("活动快开始了"))
-        .map((message) => message.userOpenid);
+        .filter((message) => String(message.markdown ?? "").includes("活动快开始了"))
+        .map((message) => String(message.userOpenid));
     },
   };
 }

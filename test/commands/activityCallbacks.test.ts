@@ -1,3 +1,4 @@
+import type { Activity } from "../../src/modules/activity/activity.js";
 import { activityCallbackCard } from "../../src/modules/activity/activityCommands.js";
 import { stubCanvasModule } from "../helpers/canvasStub.js";
 import { FakeActivityNotificationRepository } from "../helpers/fakeActivityNotificationRepository.js";
@@ -187,9 +188,9 @@ describe("activity card callbacks (§B2)", async () => {
     const { svc } = withActivity();
     await svc.handle("g1", "admin", "/activity create 迎新晚会");
     const config = await activityCallbackCard(svc.context, "config", ["#ACT001"], "admin", "g1");
-    expect(config.ok).toBe(true);
+    expect(config!.ok).toBe(true);
     const buttons = (
-      config.rich.keyboard as {
+      config!.rich.keyboard as {
         content: {
           rows: Array<{
             buttons: Array<{
@@ -225,15 +226,15 @@ describe("activity card callbacks (§B2)", async () => {
 
     // 越权：普通成员调用配置回调 → 权限不足卡
     const denied = await activityCallbackCard(svc.context, "config", ["#ACT001"], "member", "g1");
-    expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("权限不足");
+    expect(denied!.ok).toBe(false);
+    expect(denied!.text).toContain("权限不足");
   });
 
   it("returns an 'activity not found' card for a bad short code", async () => {
     const { svc } = withActivity();
     const missing = await activityCallbackCard(svc.context, "info", ["#NOPE00"], "admin", "g1");
-    expect(missing.ok).toBe(false);
-    expect(missing.text).toContain("活动不存在");
+    expect(missing!.ok).toBe(false);
+    expect(missing!.text).toContain("活动不存在");
   });
 
   it("绑定群超过一页时，翻页按钮打开的是列表", async () => {
@@ -244,10 +245,10 @@ describe("activity card callbacks (§B2)", async () => {
       activity.bindGroup(activityId, `gx${index}`);
     }
     const card = await activityCallbackCard(svc.context, "bindings", ["#ACT001"], "admin", "g1");
-    const next = JSON.stringify(card.rich.keyboard).match(/cb:activity:bindings:#ACT001:2/u);
+    const next = JSON.stringify(card!.rich.keyboard).match(/cb:activity:bindings:#ACT001:2/u);
     expect(next).not.toBeNull();
     const second = await activityCallbackCard(svc.context, "bindings", ["#ACT001", "2"], "admin", "g1");
-    expect(second.text).toContain("第 2 /");
+    expect(second!.text).toContain("第 2 /");
   });
 
   it("卡片上点「不限截止」也通知已报名的人", async () => {
@@ -392,11 +393,7 @@ describe("activity card callbacks (§B2)", async () => {
     // 管理卡出现「释放名额」按钮
     const manage = await activityCallbackCard(svc.context, "manage", ["#ACT001"], "admin", "g1");
     expect(manage?.text).toContain("**待释放名额**：1");
-    const manageButtons = (
-      manage?.rich.keyboard as {
-        content: { rows: Array<{ buttons: Array<{ id: string }> }> };
-      }
-    ).content.rows.flatMap((row) => row.buttons);
+    const manageButtons = manage!.rich.keyboard!.content.rows.flatMap((row) => row.buttons);
     expect(manageButtons.some((button) => button.id === "release")).toBe(true);
 
     const released = await activityCallbackCard(svc.context, "release", ["#ACT001"], "admin", "g1");
@@ -454,42 +451,38 @@ describe("activity card callbacks (§B2)", async () => {
     await activityCallbackCard(svc.context, "join", ["#ACT001"], "u3", "g1");
 
     const page1 = await activityCallbackCard(svc.context, "signups", ["#ACT001", "1"], "admin", "g1");
-    expect(page1.ok).toBe(true);
-    expect(page1.text).toContain("同学甲（材化2211）");
-    expect(page1.text).not.toContain("22123456789");
-    expect(page1.text).toContain("默认（不含学号 / 学院）");
+    expect(page1!.ok).toBe(true);
+    expect(page1!.text).toContain("同学甲（材化2211）");
+    expect(page1!.text).not.toContain("22123456789");
+    expect(page1!.text).toContain("默认（不含学号 / 学院）");
 
     const full = await activityCallbackCard(svc.context, "signups",
       ["#ACT001", "1", "full"],
       "admin",
       "g1",
     );
-    expect(full.ok).toBe(true);
-    expect(full.text).toContain("22123456789");
-    expect(full.text).toContain("完整信息（含学号 / 学院）");
+    expect(full!.ok).toBe(true);
+    expect(full!.text).toContain("22123456789");
+    expect(full!.text).toContain("完整信息（含学号 / 学院）");
 
     // 非管理者看到「权限不足」，即使拿到了按钮
     const denied = await activityCallbackCard(svc.context, "signups", ["#ACT001", "1"], "member", "g1");
-    expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("权限不足");
+    expect(denied!.ok).toBe(false);
+    expect(denied!.text).toContain("权限不足");
   });
 
   it("toggles the per-group subscription from the callback", async () => {
     const { svc } = withActivity();
     const on = await activityCallbackCard(svc.context, "subscribe", ["g1", "on"], "member", "g1");
-    expect(on.ok).toBe(true);
-    expect(on.text).toContain("订阅状态");
+    expect(on!.ok).toBe(true);
+    expect(on!.text).toContain("订阅状态");
     expect(activityNotifications.isSubscribed("g1", "member")).toBe(true);
     // 按钮标签只在富消息里（纯文本降级不给回调按钮文案）
-    const toggle = (
-      on.rich.keyboard as {
-        content: { rows: Array<{ buttons: Array<{ id: string; label: string }> }> };
-      }
-    ).content.rows.flatMap((row) => row.buttons).find((button) => button.id === "toggle");
+    const toggle = on!.rich.keyboard!.content.rows.flatMap((row) => row.buttons).find((button) => button.id === "toggle");
     expect(toggle?.label).toBe("订阅 开");
 
     const off = await activityCallbackCard(svc.context, "subscribe", ["g1", "off"], "member", "g1");
-    expect(off.ok).toBe(true);
+    expect(off!.ok).toBe(true);
     expect(activityNotifications.isSubscribed("g1", "member")).toBe(false);
   });
 
@@ -564,7 +557,7 @@ describe("activity card callbacks (§B2)", async () => {
     await svc.handle("g1", "admin", "/activity close #ACT001");
     await svc.handle("g1", "admin", "/activity set #ACT001 mentionAll on");
     const { activityId } = activity.listActivities("g1")[0]!;
-    activity.bindGroup(activityId, "g9", "admin");
+    activity.bindGroup(activityId, "g9");
     await svc.handle("g1", "admin", "/activity open #ACT001");
     expect(everyoneMessages().map((item) => item.groupId)).toEqual(["g1"]);
     expect(receiptOf("admin")).toContain("你不是这个群的群管理员");
@@ -583,7 +576,7 @@ describe("activity card callbacks (§B2)", async () => {
       "admin",
       "g1",
     );
-    expect(updated.ok).toBe(true);
+    expect(updated!.ok).toBe(true);
     const dm = api.sentPrivateMessages.filter((item) => item.userOpenid === "member");
     const changed = dm.filter((item) => String(item.markdown ?? "").includes("有变更"));
     expect(changed.length).toBeGreaterThanOrEqual(1);
@@ -598,8 +591,8 @@ describe("activity card callbacks (§B2)", async () => {
     await activityCallbackCard(svc.context, "join", ["#ACT001"], "member", "g1");
 
     const cancelled = await activityCallbackCard(svc.context, "cancel", ["#ACT001"], "admin", "g1");
-    expect(cancelled.ok).toBe(true);
-    expect(cancelled.text).toContain("已取消活动");
+    expect(cancelled!.ok).toBe(true);
+    expect(cancelled!.text).toContain("已取消活动");
     const dm = api.sentPrivateMessages.filter((item) => item.userOpenid === "member");
     expect(
       dm.some((item) => String(item.markdown ?? "").includes("已取消")),
@@ -611,8 +604,8 @@ describe("activity card callbacks (§B2)", async () => {
     await svc.handle("g1", "admin", "/activity create 迎新晚会");
     for (const action of ["manage", "resend", "stats", "export", "release"]) {
       const denied = await activityCallbackCard(svc.context, action, ["#ACT001"], "member", "g1");
-      expect(denied.ok).toBe(false);
-      expect(denied.text).toContain("权限不足");
+      expect(denied!.ok).toBe(false);
+      expect(denied!.text).toContain("权限不足");
     }
   });
 
@@ -631,12 +624,12 @@ describe("activity card callbacks (§B2)", async () => {
     });
 
     const denied = await activityCallbackCard(svc.context, "stats", ["#ACT001"], "member", "g1");
-    expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("权限不足");
+    expect(denied!.ok).toBe(false);
+    expect(denied!.text).toContain("权限不足");
 
     const stats = await activityCallbackCard(svc.context, "stats", ["#ACT001"], "admin", "g1");
-    expect(stats.ok).toBe(true);
-    expect(stats.text).toContain("文字统计");
+    expect(stats!.ok).toBe(true);
+    expect(stats!.text).toContain("文字统计");
     expect(api.uploadedGroupImages).toEqual([]);
   });
 
@@ -652,18 +645,14 @@ describe("activity card callbacks (§B2)", async () => {
     });
 
     const manage = await activityCallbackCard(svc.context, "manage", ["#ACT001"], "admin", "g1");
-    const buttons = (
-      manage.rich.keyboard as {
-        content: { rows: Array<{ buttons: Array<{ id: string; action: { data: string } }> }> };
-      }
-    ).content.rows.flatMap((row) => row.buttons);
+    const buttons = manage!.rich.keyboard!.content.rows.flatMap((row) => row.buttons);
     expect(buttons.find((button) => button.id === "stats")?.action.data).toBe(
       "cb:activity:stats:#ACT001",
     );
 
     const stats = await activityCallbackCard(svc.context, "stats", ["#ACT001"], "admin", "g1");
-    expect(stats.ok).toBe(true);
-    expect(stats.text).toContain("已发送统计图片");
+    expect(stats!.ok).toBe(true);
+    expect(stats!.text).toContain("已发送统计图片");
     expect(api.uploadedGroupImages).toHaveLength(1);
     expect(api.uploadedGroupImages[0]?.[0]).toBe("g1");
     expect(api.uploadedGroupImages[0]?.[1]).toBe("activity-ACT001.png");
@@ -683,8 +672,8 @@ describe("activity card callbacks (§B2)", async () => {
     api.failGroupImages = true;
 
     const stats = await activityCallbackCard(svc.context, "stats", ["#ACT001"], "admin", "g1");
-    expect(stats.ok).toBe(true);
-    expect(stats.text).toContain("文字统计");
+    expect(stats!.ok).toBe(true);
+    expect(stats!.text).toContain("文字统计");
     expect(api.sentGroupImages).toEqual([]);
   });
 
@@ -705,18 +694,14 @@ describe("activity card callbacks (§B2)", async () => {
     });
 
     const signups = await activityCallbackCard(svc.context, "signups", ["#ACT001", "1"], "admin", "g1");
-    const buttons = (
-      signups.rich.keyboard as {
-        content: { rows: Array<{ buttons: Array<{ id: string; action: { data: string } }> }> };
-      }
-    ).content.rows.flatMap((row) => row.buttons);
+    const buttons = signups!.rich.keyboard!.content.rows.flatMap((row) => row.buttons);
     expect(buttons.find((button) => button.id === "export")?.action.data).toBe(
       "cb:activity:export:#ACT001",
     );
 
     const exported = await activityCallbackCard(svc.context, "export", ["#ACT001"], "admin", "g1");
-    expect(exported.ok).toBe(true);
-    expect(exported.text).toContain("已私信导出");
+    expect(exported!.ok).toBe(true);
+    expect(exported!.text).toContain("已私信导出");
     const dm = api.sentPrivateMessages.at(-1);
     expect(dm?.userOpenid).toBe("admin");
     // 学号 / 班级只走私信，且 CSV 列符合规格；候补行带「候补」标记
@@ -727,8 +712,8 @@ describe("activity card callbacks (§B2)", async () => {
     expect(content).toContain(",候补");
     // 拒绝：普通成员调用导出回调
     const denied = await activityCallbackCard(svc.context, "export", ["#ACT001"], "member", "g1");
-    expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("权限不足");
+    expect(denied!.ok).toBe(false);
+    expect(denied!.text).toContain("权限不足");
   });
 
   it("asks the operator to use the admin console when the CSV exceeds one message", async () => {
@@ -748,7 +733,7 @@ describe("activity card callbacks (§B2)", async () => {
     });
 
     const exported = await activityCallbackCard(svc.context, "export", ["#ACT001"], "admin", "g1");
-    expect(exported.ok).toBe(true);
+    expect(exported!.ok).toBe(true);
     const content = String(api.sentPrivateMessages.at(-1)?.content ?? "");
     expect(content).toContain("管理后台「活动」页导出");
     expect(content).not.toContain("序号,姓名");
@@ -758,16 +743,12 @@ describe("activity card callbacks (§B2)", async () => {
     const { svc } = withActivity();
     await svc.handle("g1", "admin", "/activity create 迎新晚会");
     const manage = await activityCallbackCard(svc.context, "manage", ["#ACT001"], "admin", "g1");
-    const buttons = (
-      manage.rich.keyboard as {
-        content: { rows: Array<{ buttons: Array<{ id: string }> }> };
-      }
-    ).content.rows.flatMap((row) => row.buttons);
+    const buttons = manage!.rich.keyboard!.content.rows.flatMap((row) => row.buttons);
     // 未装配统计服务 → 不生成「统计图片」按钮
     expect(buttons.some((button) => button.id === "stats")).toBe(false);
     const stats = await activityCallbackCard(svc.context, "stats", ["#ACT001"], "admin", "g1");
-    expect(stats.ok).toBe(true);
-    expect(stats.text).toContain("文字统计");
+    expect(stats!.ok).toBe(true);
+    expect(stats!.text).toContain("文字统计");
   });
 
   it("keeps the subscription toggle on the card callback, with the command removed", async () => {
@@ -779,10 +760,10 @@ describe("activity card callbacks (§B2)", async () => {
 
     // 订阅开关仍然在活动卡的回调按钮上：cb:activity:subscribe:<群>:<on|off>
     const on = await activityCallbackCard(svc.context, "subscribe", ["g1", "on"], "member", "g1");
-    expect(on.ok).toBe(true);
+    expect(on!.ok).toBe(true);
     expect(activityNotifications.isSubscribed("g1", "member")).toBe(true);
     const off = await activityCallbackCard(svc.context, "subscribe", ["g1", "off"], "member", "g1");
-    expect(off.ok).toBe(true);
+    expect(off!.ok).toBe(true);
     expect(activityNotifications.isSubscribed("g1", "member")).toBe(false);
   });
 

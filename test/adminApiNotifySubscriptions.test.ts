@@ -65,7 +65,7 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
   it("列出全部订阅行（排序稳定），资格与推送同一份判据", async () => {
     const h = harness();
 
-    const view = await h.backend.notifySubscriptions({});
+    const view = await h.backend.notifySubscriptions!({});
 
     expect(view.total).toBe(4);
     // 排序：话题 → 用户 → 范围（分页不会跳）
@@ -115,19 +115,19 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
   it("筛选：话题 / 范围 / 成员 / 只看收不到的（计数不受筛选影响）", async () => {
     const h = harness();
 
-    expect((await h.backend.notifySubscriptions({ topic: "join" })).total).toBe(2);
+    expect((await h.backend.notifySubscriptions!({ topic: "join" })).total).toBe(2);
     expect(
-      (await h.backend.notifySubscriptions({ group: NOTIFY_SCOPE_ALL })).total,
+      (await h.backend.notifySubscriptions!({ group: NOTIFY_SCOPE_ALL })).total,
     ).toBe(2);
-    expect((await h.backend.notifySubscriptions({ userId: "u1" })).total).toBe(2);
+    expect((await h.backend.notifySubscriptions!({ userId: "u1" })).total).toBe(2);
 
-    const ineligible = await h.backend.notifySubscriptions({
+    const ineligible = await h.backend.notifySubscriptions!({
       ineligibleOnly: true,
     });
     expect(ineligible.total).toBe(2);
     expect(ineligible.items.every((item) => !item.eligible)).toBe(true);
 
-    const both = await h.backend.notifySubscriptions({
+    const both = await h.backend.notifySubscriptions!({
       topic: "join",
       ineligibleOnly: true,
     });
@@ -143,7 +143,7 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
     const h = harness();
 
     const unknown = await h.backend
-      .notifySubscriptions({ topic: "nope" })
+      .notifySubscriptions!({ topic: "nope" })
       .catch((thrown: unknown) => thrown);
     expect(unknown).toBeInstanceOf(AdminApiRequestError);
     expect((unknown as AdminApiRequestError).statusCode).toBe(400);
@@ -151,7 +151,7 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
 
     const bare = harness({ withNotifications: false });
     const unavailable = await bare.backend
-      .notifySubscriptions({})
+      .notifySubscriptions!({})
       .catch((thrown: unknown) => thrown);
     expect((unavailable as AdminApiRequestError).statusCode).toBe(503);
     expect((unavailable as AdminApiRequestError).errorCode).toBe("unavailable");

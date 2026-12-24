@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { AdminApiLinkService } from "../../src/adminApi/loginLink.js";
 import { loadAdminApiConfig } from "../../src/adminApi/config.js";
 import { CommandService } from "../../src/app/commandService.js";
-import type { AdminTokenRepository } from "../../src/adminApi/adminTokenRepository.js";
 import {
   appeals,
   auditLog,
@@ -18,6 +17,7 @@ import {
   permissions,
   punishments,
 } from "../helpers/commandHarness.js";
+import { memoryTokens } from "../helpers/memoryTokens.js";
 
 /**
  * `/admin login`（E1-b）：只在私信、只有平台超管；签出一次性令牌与登录链接。
@@ -30,22 +30,6 @@ const ENABLED_CONFIG = loadAdminApiConfig({
 });
 
 const DISABLED_CONFIG = loadAdminApiConfig({});
-
-function memoryTokens(): AdminTokenRepository {
-  let issued = 0;
-  return {
-    async issue({ userId, now }) {
-      issued += 1;
-      const token = `tok-${issued}`;
-      const expiresAt = new Date((now?.getTime() ?? Date.now()) + 60_000);
-      return { token, expiresAt };
-    },
-    async redeem() {
-      return undefined;
-    },
-    async pruneExpired() {},
-  };
-}
 
 function build(config = ENABLED_CONFIG, groupLogin = true) {
   return new CommandService({

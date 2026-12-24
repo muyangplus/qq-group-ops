@@ -53,7 +53,7 @@ describe("CommandService · 模块闸门", () => {
     expect(result.text).toContain("活动");
     expect(result.text).toContain("活动表读取失败");
     // 超管能拿到「重试加载」
-    expect(JSON.stringify(result.rich.keyboard)).toContain("cb:health:retry:activity");
+    expect(JSON.stringify(result.rich!.keyboard)).toContain("cb:health:retry:activity");
   });
 
   it("不拦其它功能域，也不拦诊断入口", async () => {
