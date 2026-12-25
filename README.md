@@ -1,6 +1,6 @@
 # QQ Group Ops
 
-中文 | [English](README.en.md)
+中文 | [English](README.en.md) | [项目主页](https://www.muyangplus.top/projects/qq-group-ops/)
 
 [![CI 状态](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/muyangplus/qq-group-ops/actions/workflows/ci.yml)
 [![最新版本](https://img.shields.io/github/v/release/muyangplus/qq-group-ops?label=%E7%89%88%E6%9C%AC)](https://github.com/muyangplus/qq-group-ops/releases/latest)
