@@ -33,6 +33,7 @@ The bot and the admin console are in Chinese only. These documents quote names f
 | [Style guide](../STYLE.md) | Structure, wording and punctuation of the docs |
 | [Acceptance checklist](../ACCEPTANCE.md), [test run handbook](../REAL-MACHINE-RUN.md), [test run checklist](../REAL-MACHINE-CHECKLIST.md) | Verification in a real QQ group |
 | [Data compliance](../DATA-COMPLIANCE.md) | What data is stored, for how long, how to delete and export it |
+| [Screenshots](../images/README.md) | Main console pages, with made-up data |
 | [Security and dependency audits](../SECURITY.md) | Audits, upgrades, secrets |
 | [TODO](../../TODO.md), [roadmap](../ROADMAP.md), [changelog](../../CHANGELOG.md) | Open work, plans, every change |
 
