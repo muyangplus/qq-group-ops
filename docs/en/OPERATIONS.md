@@ -142,6 +142,14 @@ See the [admin console guide](./ADMIN-BACKEND.md) for what it can do and [Admin 
 
 ### Turn it on
 
+If you installed from source as described in the README, build the web pages once; the output is in `web/dist`. Release packages from automatic deployment already include them:
+
+```bash
+pnpm web:install && pnpm web:build
+```
+
+Then:
+
 1. Add to `.env`:
 
    ```bash
@@ -210,7 +218,7 @@ To let nginx serve the pages itself, set `ADMIN_API_WEB_DIR` to an empty value a
 
 The pages and the API **must share one domain**, or the session cannot be kept.
 
-The web files are uploaded with each release package, so nothing is built on the server. To build them yourself, run `pnpm web:install && pnpm web:build` locally and copy `web/dist` to the same place in the program directory.
+With automatic deployment, the web files are uploaded with each release package, so nothing is built on the server. If you prefer not to build on the server, build locally and copy `web/dist` to the same place in the program directory.
 
 ### Read-only inspection
 
@@ -390,6 +398,7 @@ pnpm add @napi-rs/canvas
 ```
 
 The program looks for a Chinese font on the system first. If there is none, it downloads one from the hot setting `activityStatsFontUrl` into `data/fonts/`.
+After a failed download, it does not try again until the bot restarts.
 
 ## Manual recovery of package deployments
 

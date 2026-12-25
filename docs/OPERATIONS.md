@@ -142,6 +142,14 @@ ADMIN_USER_IDS=10001 node /path/to/qq-group-ops/dist/main.js; echo "退出码 $?
 
 ### 打开后台
 
+按 README 从源码安装的，先构建一次网页，产物在 `web/dist`；自动发布的部署包已经带了，不用做：
+
+```bash
+pnpm web:install && pnpm web:build
+```
+
+然后：
+
 1. 在 `.env` 里加上：
 
    ```bash
@@ -210,7 +218,7 @@ server {
 
 网页和接口**必须用同一个域名**，否则登录状态保存不下来。
 
-网页文件随发布包一起上传，服务器上不用构建。要自己构建时，在本机执行 `pnpm web:install && pnpm web:build`，把 `web/dist` 传到程序目录的同一位置。
+用自动发布时，网页文件随部署包一起上传，服务器上不用构建。不想在服务器上构建时，也可以在本机构建，再把 `web/dist` 传到程序目录的同一位置。
 
 ### 只读巡检
 
@@ -390,6 +398,7 @@ pnpm add @napi-rs/canvas
 ```
 
 程序先找系统自带的中文字体，找不到才从热改项 `activityStatsFontUrl` 下载，存到 `data/fonts/`。
+下载失败后，要重启机器人才会再试。
 
 ## 手工救急：包化部署
 
