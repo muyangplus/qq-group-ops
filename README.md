@@ -33,6 +33,26 @@
 
 不少功能还没有在真实群里逐项验证，进度和已知限制见[待办与已知限制](TODO.md)。
 
+## 界面
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img src="docs/images/dashboard-light.png" alt="管理后台的工作台，列出待处理的入群申请、申诉和报名中的活动">
+</picture>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/pending-dark.png">
+    <img src="docs/images/pending-light.png" alt="入群审批页，列出每位申请人的回答和资料" width="49%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/rule-try-dark.png">
+    <img src="docs/images/rule-try-light.png" alt="规则试一试，显示一句话会被怎么处理、为什么" width="49%">
+  </picture>
+</p>
+
+图里都是模拟数据。更多页面和手机上的样子见[界面截图](docs/images/README.md)。
+
 ## 安装
 
 ### 环境要求

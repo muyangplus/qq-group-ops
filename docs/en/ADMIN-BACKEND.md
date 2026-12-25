@@ -65,6 +65,23 @@ The sidebar groups pages by purpose. On a phone, the first group is at the botto
 - Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) or 「搜页面或查人」, and type what you want to do or a QQ number to go straight there.
 - Filters and page numbers are part of the address, so going back, refreshing and bookmarks keep your place.
 
+Dashboard, join approval and reports on a phone, with made-up data. For the desktop pages, see [Screenshots](../images/README.md) (Chinese).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../images/phone-dashboard-dark.png">
+    <img src="../images/phone-dashboard-light.png" alt="Dashboard on a phone" width="32%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../images/phone-pending-dark.png">
+    <img src="../images/phone-pending-light.png" alt="Join approval on a phone" width="32%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../images/phone-reports-dark.png">
+    <img src="../images/phone-reports-light.png" alt="Reports on a phone" width="32%">
+  </picture>
+</p>
+
 ## Features
 
 | Feature | Command | Permission | Console |

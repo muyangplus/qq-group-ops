@@ -35,6 +35,26 @@ In a group, the bot **only responds to commands from moderators and above**. Ord
 
 Many features have not yet been verified one by one in a real group. Progress and known limits are in [TODO](TODO.md) (Chinese).
 
+## Screenshots
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
+  <img src="docs/images/dashboard-light.png" alt="Console dashboard with join requests, appeals and open events">
+</picture>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/pending-dark.png">
+    <img src="docs/images/pending-light.png" alt="Join approval page with the answer and profile of each applicant" width="49%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/rule-try-dark.png">
+    <img src="docs/images/rule-try-light.png" alt="Trying a rule: what would happen to a message, and why" width="49%">
+  </picture>
+</p>
+
+All data shown is made up. More pages, and how they look on a phone, are in [Screenshots](docs/images/README.md) (Chinese).
+
 ## Installation
 
 ### Requirements
