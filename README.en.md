@@ -124,3 +124,5 @@ The rest is in the [documentation index](docs/en/README.md). The Chinese documen
 ## License
 
 [Apache-2.0](LICENSE)
+
+If this project helps you, a star is welcome.

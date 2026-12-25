@@ -122,3 +122,5 @@ docker compose logs -f bot
 ## 许可证
 
 [Apache-2.0](LICENSE)
+
+用着顺手的话，欢迎点个 Star。
