@@ -363,6 +363,11 @@ To confirm it works:
 
 If you would rather not test in the group, use 「试一试」 (Try it) on the console's 「群规则」 page. Enter a message or a join answer to see the decision without anything happening.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/rule-try-dark.png">
+  <img src="../images/rule-try-light.png" alt="Result of a try: recall and a one-day mute, with the matching rules listed">
+</picture>
+
 ## Field reference
 
 Field names in `/rules set` ignore case. Every field also has a Chinese alias, listed in the [Chinese version](../GROUP-RULES.md#字段速查).

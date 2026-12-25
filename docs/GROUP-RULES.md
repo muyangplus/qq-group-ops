@@ -362,6 +362,11 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 
 不想在群里试，可以用后台「群规则」的「试一试」：填一句话或一份入群回答，只看判断结果，不会真的处理。
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/rule-try-dark.png">
+  <img src="./images/rule-try-light.png" alt="试一试的结果：撤回消息并禁言 1 天，下面列出命中的规则">
+</picture>
+
 ## 字段速查
 
 `/rules set` 的字段名不分大小写。

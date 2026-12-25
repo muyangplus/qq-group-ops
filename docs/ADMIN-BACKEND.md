@@ -63,6 +63,23 @@
 - 按 <kbd>Ctrl</kbd> <kbd>K</kbd>（苹果电脑 <kbd>⌘</kbd> <kbd>K</kbd>）或点「搜页面或查人」，写要做的事或 QQ号就能直接过去；
 - 筛选和页码写在地址里：点进一个人再返回还在原处，刷新和收藏也留得住。
 
+手机上的工作台、入群审批和报表（模拟数据），电脑上的样子见[界面截图](./images/README.md)：
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./images/phone-dashboard-dark.png">
+    <img src="./images/phone-dashboard-light.png" alt="手机上的工作台" width="32%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./images/phone-pending-dark.png">
+    <img src="./images/phone-pending-light.png" alt="手机上的入群审批" width="32%">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./images/phone-reports-dark.png">
+    <img src="./images/phone-reports-light.png" alt="手机上的报表" width="32%">
+  </picture>
+</p>
+
 ## 功能对照
 
 | 功能 | 指令 | 权限 | 后台 |
