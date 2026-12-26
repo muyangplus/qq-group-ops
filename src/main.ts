@@ -103,8 +103,8 @@ async function main(): Promise<void> {
   let restartFlow: RestartFlow | undefined;
   let scheduler: TickScheduler | undefined;
   // 部署监测与包安装器反过来先于 `runtime` 创建（`runtime` 需要它们的控制面）
-  const { watcher: deployWatcher, installer: deployInstaller } =
-    createDeployment(() => runtime, bootFingerprint);
+  const deployment = createDeployment(() => runtime, bootFingerprint);
+  const { watcher: deployWatcher, installer: deployInstaller } = deployment;
 
   const runtime = createRuntime(settings, {
     onRestartRequested: (info) => restartFlow?.restart(info),
@@ -221,7 +221,6 @@ async function main(): Promise<void> {
     return;
   }
 
-  const deployment = { watcher: deployWatcher, installer: deployInstaller };
   const tasks = createPeriodicTasks(runtime, deployment, settings.databaseTarget);
   scheduler = tasks;
 

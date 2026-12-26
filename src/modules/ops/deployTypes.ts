@@ -128,6 +128,7 @@ export interface InstallNotice {
     | "self-check-failed"
     | "replace-failed"
     | "rollback"
+    | "download-failed"
     | "new-version";
   version: string;
   /** 只有 `new-version` 带：卡片据此渲染「取消自动应用 / 立即应用并重启」两个按钮。 */

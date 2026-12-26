@@ -6,17 +6,24 @@ import {
   DeployInstaller,
   type InstallNotice,
 } from "../../modules/ops/deployInstaller.js";
+import { ReleasePuller } from "../../modules/ops/releasePuller.js";
+import { LineListStore } from "../../infra/download/lineList.js";
 import {
   distFingerprint,
   onDiskVersion,
   runningVersionOf,
 } from "../../kernel/buildInfo.js";
 import { encodeCallback } from "../../bot/callbackData.js";
+import { formatError } from "../../kernel/errors.js";
+import { getLogger } from "../../kernel/logger.js";
 
-/** 部署相关的两条「新版本」来源：逐文件监测 + 包安装器。 */
+const log = getLogger("release-puller");
+
+/** 部署相关：逐文件监测、包安装器，以及把包下载到投递箱的那一个。 */
 export interface Deployment {
   watcher: DeployWatcher;
   installer: DeployInstaller;
+  puller: ReleasePuller;
 }
 
 /**
@@ -77,7 +84,22 @@ export function createDeployment(
     },
     recipients: () => runtime().permissions.listSuperAdmins(),
   });
-  return { watcher: deployWatcher, installer: deployInstaller };
+  const releasePuller = new ReleasePuller({
+    runningVersion: runningVersionOf,
+    pendingVersion: () => deployInstaller.pending()?.targetVersion,
+    mirror: () => runtime().platform.get("downloadMirror"),
+    lineLists: new LineListStore(),
+    notify: async (notice) => {
+      for (const userId of runtime().permissions.listSuperAdmins()) {
+        try {
+          await runtime().notifications.sendPrivateCard(userId, deployNoticeCard(notice));
+        } catch (error) {
+          log.warn("release notice not delivered", { userId, error: formatError(error) });
+        }
+      }
+    },
+  });
+  return { watcher: deployWatcher, installer: deployInstaller, puller: releasePuller };
 }
 
 /**

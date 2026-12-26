@@ -18,6 +18,7 @@ import {
   BACKUP_CHECK_INTERVAL_MS,
   ScheduledBackupService,
 } from "../../modules/ops/scheduledBackup.js";
+import { RELEASE_CHECK_INTERVAL_MS } from "../../modules/ops/releasePuller.js";
 import { DigestService } from "../../modules/digest/digest.js";
 import { deliverCard } from "./deliverCard.js";
 import { removeExpiredPermissions } from "./permissionExpiry.js";
@@ -188,6 +189,17 @@ export function createPeriodicTasks(
     minIntervalMs: () => runtime.platform.get("deployCheckIntervalMs"),
     run: async () => {
       await deployment.installer.runOnce();
+    },
+  });
+  // 自己下载新版本（ADR-0114）：下载可能要几分钟，不等它，免得挡住同一轮里后面的任务
+  scheduler.register({
+    name: "release-puller",
+    minIntervalMs: RELEASE_CHECK_INTERVAL_MS,
+    enabled: () => runtime.platform.get("pullReleases"),
+    run: () => {
+      void deployment.puller.runOnce().catch((error: unknown) => {
+        log.warn("release check failed", { error: formatError(error) });
+      });
     },
   });
   // 数据库定时备份（ADR-0083，仅 SQLite）：是否到期由服务按磁盘上最新一份判断
