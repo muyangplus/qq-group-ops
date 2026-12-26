@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.7.0] - 2026-12-26
+
 ### 新增
 
 - **下载镜像**（ADR-0113）：活动统计图的中文字体从 GitHub 下载时，默认自动挑最快的线路，也可以在后台「配置」页或
@@ -2062,7 +2066,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.3.0...v1.4.0
