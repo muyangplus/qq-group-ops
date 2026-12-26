@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.7.0] - 2026-12-26
+
 ### 新增
 
 - **机器人可以自己下载新版本**（ADR-0114）：发布 Release 时会附上安装包。在 `/config` 或后台「配置」页打开 `pullReleases` 后，
@@ -2064,7 +2068,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.3.0...v1.4.0
