@@ -257,6 +257,7 @@ QQ limits how many messages a bot can send on its own initiative. The two event 
 | `deployCheckIntervalMs` | `60000` | How often to look for a new version, in milliseconds. `0` does not look |
 | `deployRestartDelayMinutes` | `10` | Minutes between finding a new version and replacing and restarting. `0` updates right after the notice |
 | `autoRestartOnDeploy` | on | Whether to update automatically when the wait is over. When off, you are still told, but have to press 「立即应用」 (Apply now) |
+| `pullReleases` | off | Download new versions from the GitHub Release instead of relying on SSH uploads, see [Let the bot download it](./CD.md#let-the-bot-download-it) |
 
 The update process is described in [Automatic releases](./CD.md#3-what-is-in-the-package-and-how-it-takes-effect).
 
@@ -275,7 +276,7 @@ The update process is described in [Automatic releases](./CD.md#3-what-is-in-the
 |---|---|---|
 | `displayTimezone` | `Asia/Shanghai` | Time zone for times on cards. Its default comes from `TZ` in `.env`, and restoring the default returns to it |
 | `activityStatsFontUrl` | official Noto Sans SC address | Chinese font for event statistics images, downloaded only if the system has none. Leave it empty to use system fonts only. With any other address, only that address is used and `downloadMirror` is ignored |
-| `downloadMirror` | `auto` | Which route to use when downloading the font from GitHub. `auto` measures the routes and picks the fastest, `direct` connects directly. You can also choose one mirror; then only that mirror is used, and an unreachable mirror is an error |
+| `downloadMirror` | `auto` | Which route to use when downloading the font and new versions from GitHub. `auto` measures the routes and picks the fastest, `direct` connects directly. You can also choose one mirror; then only that mirror is used, and an unreachable mirror is an error |
 
 ### Sources and limits
 

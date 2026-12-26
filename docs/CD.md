@@ -3,6 +3,7 @@
 中文 | [English](./en/CD.md)
 
 在 GitHub 发布 Release 后，工作流会构建产物并通过 SSH（SFTP）传到服务器，机器人自己完成替换和重启。
+也可以不用 SSH，让机器人自己从 Release 下载，见[让机器人自己下载](#让机器人自己下载)。
 服务器的首次安装与日常运维见 [OPERATIONS.md](./OPERATIONS.md)。
 
 工作流文件：[`cd-ssh.yml`](../.github/workflows/cd-ssh.yml)、[`ci.yml`](../.github/workflows/ci.yml)、[`docs-guard.yml`](../.github/workflows/docs-guard.yml)、[`security-audit.yml`](../.github/workflows/security-audit.yml)。
@@ -55,6 +56,7 @@
 | `SSH_PRIVATE_KEY` | Secret | ✅ | 发版专用私钥，完整粘贴，含首尾两行 |
 | `SSH_KNOWN_HOSTS` | Secret | ✅ | 服务器主机指纹，格式同 `known_hosts`：`<主机> ssh-ed25519 …` |
 | `SSH_PORT` | Variable | | 默认 `22`；不是 22 时，指纹里的主机要写成 `[<主机>]:<端口>` |
+| `SSH_UPLOAD` | Variable | | 写 `off` 后，发布 Release 时不再经 SSH 上传 |
 
 四个 Secret 放在 `production` 这个 Environment 里（Settings → Environments），只有部署任务能读到。需要人工放行时，在同一页给它配审批人。
 
@@ -83,6 +85,25 @@ Match all
 
 指纹要在服务器上直接读 `/etc/ssh/ssh_host_ed25519_key.pub`，不要只信 `ssh-keyscan` 的结果。
 配好后手动运行一次工作流并勾选 `dry_run`，确认能连上。
+
+### 让机器人自己下载
+
+每次发布 Release，工作流都会把安装包 `deploy-<版本>.tgz` 附在 Release 上。打开热改项 `pullReleases` 后，机器人每 10 分钟查一次最新的 Release：
+
+- 版本比正在运行的新，就下载到 `incoming/`，之后的校验、提醒、等待和 SSH 上传时一样；
+- 下载走 `downloadMirror` 选的线路。版本号、大小和 SHA-256 只从 GitHub 官方接口取，镜像给的文件对不上就不用；
+- 同一个安装包只处理一次。取消或回滚之后不会再拉回来，重新运行发布工作流才会；
+- 连着 3 次没下成会私信超管，之后继续每 10 分钟试一次。
+
+从 SSH 上传换过来：
+
+1. 确认服务器能访问 `https://api.github.com/`；
+2. 私信机器人 `/config set pullReleases on`；
+3. 下一次发布走通以后，在仓库 Settings → Secrets and variables → Actions → Variables 里加 `SSH_UPLOAD`，值写 `off`。
+
+设成 `off` 以后，发布 Release 不再经 SSH 上传，手动触发仍会上传，可以在 GitHub 连不上时补传。两种方式同时开着也不会重复更新。
+
+> **注意**：机器人只从本项目的仓库下载。自己改过代码的，不要打开 `pullReleases`，否则会被本项目的新版本覆盖。
 
 ## 3. 部署包里有什么、怎么生效
 
@@ -125,7 +146,7 @@ pnpm-lock.yaml      依赖锁定文件
 
 `test/workflows.test.ts` 会检查其中的关键约束：
 
-- 工作流只有 `contents: read`，CD 另有 `actions: read` 用来查询 CI 结论，没有任何写权限；
+- 工作流只有 `contents: read`，CD 另有 `actions: read` 用来查询 CI 结论。只有把安装包附到 Release 的那个任务能写仓库内容；
 - checkout 不保留凭据，SSH 凭据只从 Secrets 读取，主机指纹对不上就拒绝连接；
 - 部署前必须通过检查；
 - 同一 ref 的部署排队执行；
@@ -169,6 +190,7 @@ pnpm-lock.yaml      依赖锁定文件
 | `Permission denied (publickey)` | 私钥是否完整（含首尾两行），公钥是否装在上传账号上 |
 | 传完报 `Permission denied` | `incoming/` 是否归上传账号可写 |
 | 上传成功但没有收到新版本卡片 | 机器人是否在运行；`incoming/` 里两个文件是否齐全；有没有 `*.failed-*` 文件 |
+| 打开了 `pullReleases` 却没有收到新版本卡片 | Release 上有没有附 `deploy-<版本>.tgz`；日志里的 `release-puller` |
 | 新版本起不来 | 依赖是否有变化（见第 3 节）；`.env` 是否完整；`node dist/main.js --check` 的输出 |
 | 版本号是新的、行为是旧的 | 按 [OPERATIONS.md](./OPERATIONS.md) 的「确认更新真的生效」核对构建指纹 |
 
