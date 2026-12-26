@@ -119,14 +119,15 @@ web/dist/           the console's pages, served by the admin API
 scripts/            class index, restart helper and other scripts
 pnpm-lock.yaml      locked dependency versions
 .env.example        settings template
+CHANGELOG.md        changelog; the new-version notice takes its list of changes from here
 ```
 
-Source code, docs, tests and source maps are not uploaded, and `.env`, `data/` and `logs/` on the server are never touched.
+Source code, other docs, tests and source maps are not uploaded, and `.env`, `data/` and `logs/` on the server are never touched.
 
 When the bot finds the marker:
 
 1. It checks the sha256 and then the fingerprint of the unpacked build. If either is wrong it refuses the package and tells the global super admins. The running service is not affected.
-2. It sends the 「发现新版本」 card and waits for `deployRestartDelayMinutes` (10 minutes by default).
+2. It sends the 「发现新版本」 card, which lists the changes since the running version, and waits for `deployRestartDelayMinutes` (10 minutes by default).
 3. It replaces `dist/`, `web/dist/` and `scripts/` as whole directories and restarts.
 4. It stores the package in `data/packages/` and keeps the last 3 for rollback.
 

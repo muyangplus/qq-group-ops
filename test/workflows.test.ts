@@ -180,6 +180,7 @@ describe("CI/CD 工作流审计", () => {
       "scripts",
       "pnpm-lock.yaml",
       ".env.example",
+      "CHANGELOG.md",
     ]);
     // sourcemap 在**构建阶段**（算指纹之前）就被删除 —— 否则指纹按「带 map」的 dist 算、
     // 传上去的包却是「不带 map」的，机器人自证永远对不上（ADR-0065）

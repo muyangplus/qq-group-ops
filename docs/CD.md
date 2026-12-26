@@ -120,14 +120,15 @@ web/dist/           管理后台网页，由管理 API 直接托管
 scripts/            班级索引、重启助手等脚本
 pnpm-lock.yaml      依赖锁定文件
 .env.example        配置模板
+CHANGELOG.md        变更日志，新版本提醒从里面取更新内容
 ```
 
-不会上传源码、文档、测试、sourcemap，也不会碰服务器上的 `.env`、`data/`、`logs/`。
+不会上传源码、其他文档、测试、sourcemap，也不会碰服务器上的 `.env`、`data/`、`logs/`。
 
 机器人发现投递标记后：
 
 1. 校验 sha256，再核对解包后的构建指纹；不符就拒绝，并私信超管，运行中的服务不受影响；
-2. 私信「发现新版本」卡片，等待 `deployRestartDelayMinutes`（默认 10 分钟）；
+2. 私信「发现新版本」卡片，附上从当前版本到新版本的更新内容，等待 `deployRestartDelayMinutes`（默认 10 分钟）；
 3. 整目录替换 `dist/`、`web/dist/`、`scripts/`，然后重启；
 4. 把包归档到 `data/packages/`，保留最近 3 个，供回滚使用。
 

@@ -17,13 +17,15 @@ export function newVersionNotice(
   version: string,
   pending: InstallNoticePending,
 ): InstallNotice {
-  const { autoApply, currentVersion, deadlineAt, sha256 } = pending;
+  const { autoApply, currentVersion, deadlineAt, sha256, releaseNotes } = pending;
+  const notes = releaseNotes.length > 0 ? ["", ...releaseNotes] : [];
   const lines = [
     `**产物包**：v${version}（已校验通过：sha256 ${sha256.slice(0, 12)}）`,
     `**当前运行**：v${currentVersion.length > 0 ? currentVersion : "unknown"}`,
     ...(autoApply
       ? [
           `**自动应用并重启**：${formatDisplayTime(new Date(deadlineAt))}`,
+          ...notes,
           "",
           "到点会自动应用并重启加载新版本（重启期间约几秒不可用），完成后会私信你一条回执。",
           "想改期就点「取消自动应用」（这份投递会被放弃，不会自己再应用），想马上生效就点「立即应用」。",
@@ -31,6 +33,7 @@ export function newVersionNotice(
       : [
           "**自动重启已关闭**：到点**不会**自动应用 —— 请手动点「立即应用」加载新版本，",
           "或把 `autoRestartOnDeploy` 打开（下一轮扫描会自动应用并重启）。",
+          ...notes,
           "",
           "产物包会一直留在 `incoming/` 里等着，**不需要重新发布**。",
           "想先不动就点「取消自动应用」（这份投递会被放弃，重新发布才会再提醒）。",

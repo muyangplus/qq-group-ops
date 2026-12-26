@@ -42,6 +42,7 @@ import {
 } from "./packageInbox.js";
 import { planRollback, restoreApplied, type RollbackDirs } from "./packageRollback.js";
 import { swapTargets } from "./packageSwap.js";
+import { releaseNoteLines } from "./releaseNotes.js";
 import {
   verifyPackage,
   type PackageFailure,
@@ -375,6 +376,7 @@ export class DeployInstaller implements DeployControl, InstallerControl {
         autoApply: valueOf(this.autoApply),
         currentVersion: this.runningVersion(),
         sha256: job.meta.sha256,
+        releaseNotes: releaseNoteLines(prepared.unpackDir, version, this.runningVersion()),
       }),
     );
     // 宽限期 0 且开着自动应用 → 这一轮就动手（与逐文件模式 `deployRestartDelayMinutes=0` 一致）
