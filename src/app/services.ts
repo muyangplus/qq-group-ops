@@ -1,5 +1,7 @@
 import { RichMessageSender } from "../bot/richMessages.js";
 import { WriteQueue } from "../infra/db/writeQueue.js";
+import { LineListStore } from "../infra/download/lineList.js";
+import { mirrorsFor } from "../infra/download/lines.js";
 import { instrumentQQOfficialAPI } from "../infra/qq/instrumentation.js";
 import type { Settings } from "../kernel/config.js";
 import { PlatformLevel } from "../kernel/enums.js";
@@ -364,14 +366,23 @@ export function createServices(
    *
    * - **统计图片**：`@napi-rs/canvas` 是**可选**依赖（动态 import）。字体系统优先
    *   （Windows 雅黑 / Linux Noto CJK / macOS 苹方），找不到才从
-   *   `ACTIVITY_STATS_FONT_URL` 下载并缓存到 `data/fonts/`（gitignored，不随包提交）。
+   *   `ACTIVITY_STATS_FONT_URL` 下载并缓存到 `data/fonts/`（gitignored，不随包提交），
+   *   默认地址按「下载镜像」挑线路（ADR-0113）。
    *   拿不到依赖或字体只返回 `undefined`，由 `CommandService` 降级为文字统计卡
    *   —— 统计图是锦上添花，绝不能让启动或活动回调失败。
    * - **CSV 导出**：含学号/班级/学院等隐私字段，只私信给操作者本人。
    */
+  const lineLists = new LineListStore();
+  platform.offerChoices("downloadMirror", () => [
+    { value: "auto", label: "自动（挑最快的）" },
+    { value: "direct", label: "直连" },
+    ...mirrorsFor(lineLists.current(), "github", "raw"),
+  ]);
   const activityStats = new ActivityStatsService({
     api,
     fontUrl: () => platform.get("activityStatsFontUrl"),
+    downloadMirror: () => platform.get("downloadMirror"),
+    lineLists,
   });
   const activityExport = new ActivityExportService({
     sender: richMessages,

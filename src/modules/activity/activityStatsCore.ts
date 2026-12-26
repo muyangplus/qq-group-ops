@@ -3,6 +3,8 @@ import { DEFAULT_ACTIVITY_STATS_FONT_URL } from "../../kernel/config.js";
 import { compareLabels } from "../../kernel/collation.js";
 import { getLogger } from "../../kernel/logger.js";
 import type { Provider } from "../../kernel/provider.js";
+import type { LineFile } from "../../infra/download/lineDownload.js";
+import type { LineListStore } from "../../infra/download/lineList.js";
 import type {
   Activity,
   ActivityRegistration,
@@ -34,8 +36,15 @@ export const STATS_PADDING = 40;
 export const STATS_FONT_CACHE_DIR = join("data", "fonts");
 /** 缓存文件名（不含版本号，避免隐私守卫把长数字当成可疑标识）。 */
 export const STATS_FONT_CACHE_FILE = "activity-stats.otf";
-/** 字体下载超时（毫秒）；超时即降级，不拖住事件处理链。 */
-export const STATS_FONT_DOWNLOAD_TIMEOUT_MS = 10_000;
+/** 出图时最多等字体这么久（毫秒）；到点先降级，字体在后台接着下，不拖住事件处理链。 */
+export const STATS_FONT_WAIT_MS = 10_000;
+/** 自己填的字体地址最多下这么久（毫秒）。 */
+export const STATS_FONT_DOWNLOAD_TIMEOUT_MS = 300_000;
+/** 默认字体（`DEFAULT_ACTIVITY_STATS_FONT_URL`）的大小与校验值，不管从哪条线路下都要对得上。 */
+export const STATS_FONT_FILE = {
+  size: 16437364,
+  sha256: "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b",
+};
 
 export { DEFAULT_ACTIVITY_STATS_FONT_URL };
 
@@ -105,6 +114,14 @@ export interface ActivityStatsServiceOptions {
   fontCacheDir?: string | undefined;
   /** 字体下载地址；默认 `DEFAULT_ACTIVITY_STATS_FONT_URL`。可传取值函数（热配置）。 */
   fontUrl?: Provider<string> | undefined;
+  /** 下载镜像设置（`auto` / `direct` / 镜像代号），只对默认字体地址有效。 */
+  downloadMirror?: Provider<string> | undefined;
+  /** 线路清单；默认自己建一份。 */
+  lineLists?: LineListStore | undefined;
+  /** 默认字体的大小与校验值（测试注入）。 */
+  fontFile?: LineFile | undefined;
+  /** 出图时最多等字体多久（测试注入）。 */
+  fontWaitMs?: number | undefined;
   /** 注入 canvas 模块加载器（缺省 `import("@napi-rs/canvas")`）。 */
   canvasLoader?: (() => Promise<CanvasModule>) | undefined;
   /** 注入渲染函数（排版固定，测试可断言绘制内容）。 */
@@ -131,7 +148,7 @@ export interface StatsImageApi {
 export interface CanvasModule {
   createCanvas(width: number, height: number): PixelCanvas;
   GlobalFonts: {
-    registerFromPath(path: string): unknown;
+    registerFromPath(path: string, name?: string): unknown;
   };
 }
 
@@ -163,7 +180,7 @@ export interface ResolvedStatsFont {
  *
  * 设计约束（用户确认）：
  * - **字体系统优先**：先探测 `SYSTEM_FONT_PATHS`（Windows 雅黑 / Linux Noto CJK / macOS 苹方），
- *   找不到才从 `ACTIVITY_STATS_FONT_URL` 下载并缓存到 `data/fonts/`（gitignored，不随包提交）；
+ *   找不到才下载并缓存到 `data/fonts/`（gitignored，不随包提交）；默认地址按「下载镜像」挑线路；
  * - **依赖与字体都拿不到就返回 `undefined`**：调用方降级为文字统计卡，
  *   **绝不让启动或事件处理因为缺依赖而失败**（`@napi-rs/canvas` 是可选依赖，动态 import）；
  * - 发送是**可选能力**：`sendImageToGroup` 只在注入了官方 API 时存在，

@@ -70,6 +70,15 @@ function startEdit(item: AdminApiSettingItem): void {
   error.value = "";
 }
 
+/** 下拉选项；现在的值已经不在可选范围里时也列出来，免得下拉框显示空白。 */
+function choicesOf(item: AdminApiSettingItem): Array<{ value: string; label: string }> {
+  const choices = item.choices ?? [];
+  const value = String(item.value);
+  return choices.some((choice) => choice.value === value)
+    ? choices
+    : [...choices, { value, label: `${value}（已经不能用）` }];
+}
+
 function cancelEdit(): void {
   editingKey.value = "";
   draft.value = "";
@@ -170,6 +179,19 @@ function envDisplay(item: AdminApiEnvItem): string {
                   >
                     <option value="true">开</option>
                     <option value="false">关</option>
+                  </select>
+                  <select
+                    v-else-if="item.choices"
+                    v-model="draft"
+                    :aria-label="item.label"
+                  >
+                    <option
+                      v-for="choice in choicesOf(item)"
+                      :key="choice.value"
+                      :value="choice.value"
+                    >
+                      {{ choice.label }}
+                    </option>
                   </select>
                   <input
                     v-else

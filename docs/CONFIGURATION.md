@@ -274,7 +274,8 @@ QQ 对机器人主动发的消息有限额，活动通知的两项限制是为�
 | 项 | 默认 | 说明 |
 |---|---|---|
 | `displayTimezone` | `Asia/Shanghai` | 卡片显示时间用的时区。默认值取自 `.env` 的 `TZ`，恢复默认时也回到那里 |
-| `activityStatsFontUrl` | Noto Sans SC 官方地址 | 活动统计图片的中文字体，系统里没有中文字体时才下载；留空只用系统字体 |
+| `activityStatsFontUrl` | Noto Sans SC 官方地址 | 活动统计图片的中文字体，系统里没有中文字体时才下载；留空只用系统字体。改成别的地址后只从那里下载，不看 `downloadMirror` |
+| `downloadMirror` | `auto` | 从 GitHub 下载字体时走哪条线路。`auto` 先测速，挑最快的；`direct` 直连；也可以选一个镜像，只用它，连不上就报错 |
 
 ### 来源与限制
 

@@ -54,6 +54,8 @@ export interface ActivityStatsLike {
    * 避免出现「点了却没反应」的入口。
    */
   readonly canSend?: boolean | undefined;
+  /** 上次没出成图的原因（一句话）；没有就是空串。 */
+  readonly problem?: string | undefined;
   render(
     activity: Activity,
     registrations: readonly ActivityRegistration[],

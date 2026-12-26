@@ -37,6 +37,7 @@
     "check:audit": "pnpm audit --audit-level=high",
     "check:audit:web": "pnpm --dir web audit --audit-level=high",
     "db:up": "docker compose --profile postgres up -d db",
+    "lines:update": "node scripts/update-download-lines.mjs",
     "class:index": "node scripts/build-class-index.mjs",
     "start": "node dist/main.js",
     "admin:api": "node dist/adminApi/main.js",
