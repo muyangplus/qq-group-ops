@@ -1,6 +1,6 @@
 {
   "name": "qq-group-ops",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "基于 QQ 官方开放平台 API 的开源 QQ 群管理与运营平台：入群审批、内容审核、处罚申诉、活动报名、群投票、信息收集、定时发言，附网页管理后台",
   "keywords": [
@@ -58,7 +58,7 @@
     "yaml": "^2.9.1"
   },
   "dependencies": {
-    "fastify": "^5.12.7",
+    "fastify": "^5.12.10",
     "pg": "^8.23.1"
   }
 }

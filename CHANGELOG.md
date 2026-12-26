@@ -7,10 +7,19 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.8.0] - 2026-12-26
+
 ### 新增
 
 - **机器人可以自己下载新版本**（ADR-0114）：发布 Release 时会附上安装包。在 `/config` 或后台「配置」页打开 `pullReleases` 后，
   机器人每 10 分钟查一次，有新版本就自己下载、核对内容，再照常提醒和更新，不用再经 SSH 上传。默认关。
+
+### 修复
+
+- **升级有安全漏洞的 `fastify`**：5.12.7 升到 5.12.10，修了两个高危漏洞，一个可能绕过登录检查，一个会拖垮服务。
+  更新包不带依赖，要在服务器上另外安装，步骤见 CD 文档「部署包里有什么、怎么生效」。
 
 ## [1.7.0] - 2026-12-26
 
@@ -2069,7 +2078,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.4.0...v1.5.0

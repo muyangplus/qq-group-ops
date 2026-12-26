@@ -394,8 +394,11 @@ Tasks run one after another, and an error in one does not affect the others. The
 Statistics images need a drawing component and a Chinese font. If either is missing the bot sends text instead, and events themselves are not affected.
 
 ```bash
-pnpm add @napi-rs/canvas
+pnpm add --lockfile-only @napi-rs/canvas
+pnpm install --prod
 ```
+
+Restart the bot afterwards. Reinstalling dependencies from a newer `package.json` removes this component, so install it again then.
 
 The program looks for a Chinese font on the system first. If there is none, it downloads Noto Sans SC (about 16 MB) into `data/fonts/`.
 

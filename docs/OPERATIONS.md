@@ -394,8 +394,11 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应该只有一行
 统计图片需要绘图组件和中文字体，缺任何一个都会自动改成文字，活动本身不受影响。
 
 ```bash
-pnpm add @napi-rs/canvas
+pnpm add --lockfile-only @napi-rs/canvas
+pnpm install --prod
 ```
+
+装好后重启机器人。以后按新版本的 `package.json` 重装依赖时，这个组件会被去掉，要再装一次。
 
 程序先找系统自带的中文字体，找不到才下载 Noto Sans SC（约 16 MB），存到 `data/fonts/`。
 
