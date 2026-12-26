@@ -1,14 +1,24 @@
-import { DEFAULT_ACTIVITY_STATS_FONT_URL } from "../../kernel/config.js";
+import { downloadFromLines, type LineFile } from "../../infra/download/lineDownload.js";
+import { LineListStore } from "../../infra/download/lineList.js";
+import { chooseLines, linesFor } from "../../infra/download/lines.js";
+import {
+  DEFAULT_ACTIVITY_STATS_FONT_URL,
+  DEFAULT_DOWNLOAD_MIRROR,
+  LEGACY_ACTIVITY_STATS_FONT_URL,
+} from "../../kernel/config.js";
 import { valueOf, type Provider } from "../../kernel/provider.js";
 import type {
   Activity,
   ActivityRegistration,
 } from "./activity.js";
 import {
+  FONT_FAMILY,
   log,
   STATS_FONT_CACHE_DIR,
   STATS_FONT_CACHE_FILE,
   STATS_FONT_DOWNLOAD_TIMEOUT_MS,
+  STATS_FONT_FILE,
+  STATS_FONT_WAIT_MS,
   SYSTEM_FONT_PATHS,
   ActivityStatsRenderInput,
   ActivityStatsServiceOptions,
@@ -24,6 +34,7 @@ import {
 import type { UserProfile } from "../profile/userProfiles.js";
 import {
   mkdirSync,
+  renameSync,
   writeFileSync,
 } from "node:fs";
 import {
@@ -45,11 +56,16 @@ export class ActivityStatsService {
   private readonly readFontFile: (path: string) => Uint8Array | undefined;
   private readonly fontCacheDir: string;
   private readonly fontUrl: Provider<string>;
+  private readonly downloadMirror: Provider<string>;
+  private readonly lineLists: LineListStore;
+  private readonly fontFile: LineFile;
+  private readonly fontWaitMs: number;
   private readonly canvasLoader: () => Promise<CanvasModule>;
   private readonly renderFn: ((input: ActivityStatsRenderInput) => Promise<Buffer>) | undefined;
   private readonly now: () => Date;
   /** 字体解析结果（成功才缓存；失败允许下次重试下载）。 */
   private fontPromise: Promise<ResolvedStatsFont | undefined> | undefined;
+  private fontProblem = "";
 
   public constructor(options: ActivityStatsServiceOptions = {}) {
     this.api = options.api;
@@ -58,9 +74,19 @@ export class ActivityStatsService {
     this.readFontFile = options.readFontFile ?? defaultReadFontFile;
     this.fontCacheDir = options.fontCacheDir ?? STATS_FONT_CACHE_DIR;
     this.fontUrl = options.fontUrl ?? DEFAULT_ACTIVITY_STATS_FONT_URL;
+    this.downloadMirror = options.downloadMirror ?? DEFAULT_DOWNLOAD_MIRROR;
+    this.lineLists =
+      options.lineLists ?? new LineListStore({ fetchImpl: options.fetchImpl });
+    this.fontFile = options.fontFile ?? STATS_FONT_FILE;
+    this.fontWaitMs = options.fontWaitMs ?? STATS_FONT_WAIT_MS;
     this.canvasLoader = options.canvasLoader ?? loadCanvasModule;
     this.renderFn = options.renderFn;
     this.now = options.now ?? (() => new Date());
+  }
+
+  /** 拿不到字体的原因（给人看的一句话）；没问题时是空串。 */
+  public get problem(): string {
+    return this.fontProblem;
   }
 
   /** 是否具备「把图片发到群里」的能力（管理卡据此生成按钮）。 */
@@ -81,13 +107,14 @@ export class ActivityStatsService {
     waitlistCount = 0,
   ): Promise<Buffer | undefined> {
     try {
-      const font = await this.resolveFont();
+      const font = await this.waitForFont();
       if (!font) {
         log.info("activity stats font unavailable, degrading to text stats");
         return undefined;
       }
       const canvas = await this.canvasLoader();
-      canvas.GlobalFonts.registerFromPath(font.path);
+      // 名字要和画图时用的一致，否则用的是系统随便挑的字体
+      canvas.GlobalFonts.registerFromPath(font.path, FONT_FAMILY);
       const render = this.renderFn ?? ((input) => renderStatsImage(canvas, input));
       return await render({
         activity,
@@ -135,19 +162,44 @@ export class ActivityStatsService {
     }
   }
 
+  /** 等字体，但不超过 `fontWaitMs`：到点先返回 `undefined`，下载在后台继续，下次出图就能用。 */
+  private async waitForFont(): Promise<ResolvedStatsFont | undefined> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => {
+        this.fontProblem = "字体还在下载，过一会儿再点一次";
+        resolve(undefined);
+      }, this.fontWaitMs);
+    });
+    try {
+      return await Promise.race([this.resolveFont(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /**
    * 解析可用字体：系统路径优先 → 缓存文件 → 下载。
    *
-   * 解析结果（含失败）只缓存一次；失败时清空缓存，允许后续请求重试下载。
+   * 同时只解析一次；成功的结果一直用，失败的不留，下次重试。
    */
   private resolveFont(): Promise<ResolvedStatsFont | undefined> {
-    this.fontPromise ??= this.resolveFontOnce().catch((error: unknown) => {
-      this.fontPromise = undefined;
-      log.warn("activity stats font resolution failed", {
-        error: messageOf(error),
+    this.fontPromise ??= this.resolveFontOnce()
+      .catch((error: unknown) => {
+        this.fontProblem = `字体没准备好：${messageOf(error)}`;
+        log.warn("activity stats font resolution failed", {
+          error: messageOf(error),
+        });
+        return undefined;
+      })
+      .then((font) => {
+        if (font) {
+          this.fontProblem = "";
+        } else {
+          this.fontPromise = undefined;
+        }
+        return font;
       });
-      return undefined;
-    });
     return this.fontPromise;
   }
 
@@ -165,19 +217,23 @@ export class ActivityStatsService {
     }
     const url = valueOf(this.fontUrl).trim();
     if (url.length === 0) {
+      this.fontProblem = "系统里没有中文字体，也没有设置字体地址";
       log.info("no system font and ACTIVITY_STATS_FONT_URL is empty, degrading");
       return undefined;
     }
     try {
       const data = await this.downloadFont(url);
       mkdirSync(dirname(cached), { recursive: true });
-      writeFileSync(cached, data);
+      // 先写临时文件再改名：写到一半退出时，不会留下半个字体被当成缓存
+      writeFileSync(`${cached}.part`, data);
+      renameSync(`${cached}.part`, cached);
       log.info("activity stats font downloaded and cached", {
         path: cached,
         bytes: data.byteLength,
       });
       return { path: cached, source: "download" };
     } catch (error) {
+      this.fontProblem = `字体没下载成功：${messageOf(error)}`;
       log.warn("activity stats font download failed, degrading to text stats", {
         url,
         error: messageOf(error),
@@ -186,7 +242,30 @@ export class ActivityStatsService {
     }
   }
 
-  private async downloadFont(url: string): Promise<Uint8Array> {
+  /** 默认地址按「下载镜像」挑线路；自己填的地址只从那里下，不看镜像。 */
+  private downloadFont(url: string): Promise<Uint8Array> {
+    return url === DEFAULT_ACTIVITY_STATS_FONT_URL ||
+      url === LEGACY_ACTIVITY_STATS_FONT_URL
+      ? this.downloadDefaultFont()
+      : this.downloadCustomFont(url);
+  }
+
+  private async downloadDefaultFont(): Promise<Uint8Array> {
+    const mirror = valueOf(this.downloadMirror);
+    // 直连用不到清单，不用去取
+    const list =
+      mirror === "direct" ? this.lineLists.current() : await this.lineLists.refresh();
+    const lines = chooseLines(
+      linesFor(list, { github: DEFAULT_ACTIVITY_STATS_FONT_URL }),
+      "github",
+      mirror,
+    );
+    return downloadFromLines(lines, this.fontFile, list.probe, {
+      fetchImpl: this.fetchImpl,
+    });
+  }
+
+  private async downloadCustomFont(url: string): Promise<Uint8Array> {
     const response = await this.fetchImpl(url, {
       signal: AbortSignal.timeout(STATS_FONT_DOWNLOAD_TIMEOUT_MS),
     });

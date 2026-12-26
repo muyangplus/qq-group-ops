@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { LINE_LIST_URL, LineListStore } from "../src/infra/download/lineList.js";
+import { LEGACY_ACTIVITY_STATS_FONT_URL } from "../src/kernel/config.js";
 import { FakeQQOfficialAPI } from "../src/infra/qq/fakeQqOfficial.js";
 import { ActivityStatus } from "../src/kernel/enums.js";
 import type { Activity, ActivityRegistration } from "../src/modules/activity/activity.js";
@@ -123,7 +126,9 @@ function createFakeCanvas(): {
       return canvas;
     },
     GlobalFonts: {
-      registerFromPath: (path) => {
+      registerFromPath: (path, name) => {
+        // 注册的名字要和画图用的一致，否则选好的字体用不上
+        expect(name).toBe("ActivityStatsSans");
         registered.push(path);
       },
     },
@@ -311,6 +316,110 @@ describe("ActivityStatsService", () => {
       await expect(
         second.render(makeActivity(), [makeRegistration(1)], profiles),
       ).resolves.toBeInstanceOf(Buffer);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("retries after a failed download and says why the image is unavailable", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "qq-group-ops-font-retry-"));
+    try {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(new Response("", { status: 503 }))
+        .mockResolvedValueOnce(new Response(Uint8Array.from([1, 2, 3])));
+      const service = new ActivityStatsService({
+        hasSystemFont: () => false,
+        fontCacheDir: dir,
+        fontUrl: "https://example.com/font.otf",
+        fetchImpl,
+        canvasLoader: async () => createFakeCanvas().module,
+      });
+      const render = () => service.render(makeActivity(), [makeRegistration(1)], profiles);
+
+      await expect(render()).resolves.toBeUndefined();
+      expect(service.problem).toContain("HTTP 503");
+      await expect(render()).resolves.toBeInstanceOf(Buffer);
+      expect(service.problem).toBe("");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stops waiting for a slow font but keeps downloading it in the background", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "qq-group-ops-font-slow-"));
+    try {
+      let finish: (response: Response) => void = () => {};
+      const service = new ActivityStatsService({
+        hasSystemFont: () => false,
+        fontCacheDir: dir,
+        fontUrl: "https://example.com/font.otf",
+        fontWaitMs: 20,
+        fetchImpl: (() =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          })) as unknown as typeof fetch,
+        canvasLoader: async () => createFakeCanvas().module,
+      });
+      const render = () => service.render(makeActivity(), [makeRegistration(1)], profiles);
+
+      await expect(render()).resolves.toBeUndefined();
+      expect(service.problem).toContain("还在下载");
+      finish(new Response(Uint8Array.from([1, 2, 3])));
+      await expect(render()).resolves.toBeInstanceOf(Buffer);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    [undefined, "direct", ["https://raw.githubusercontent.com/"]],
+    [LEGACY_ACTIVITY_STATS_FONT_URL, "m.example.cn", [LINE_LIST_URL, "https://m.example.cn/https://raw."]],
+    [undefined, "gone.example.cn", [LINE_LIST_URL]],
+    ["https://example.com/font.otf", "m.example.cn", ["https://example.com/font.otf"]],
+  ])("font url %s with mirror %s asks only for the expected addresses", async (fontUrl, mirror, expected) => {
+    const dir = mkdtempSync(join(tmpdir(), "qq-group-ops-font-mirror-"));
+    try {
+      const font = Buffer.from([1, 2, 3, 4]);
+      const list = {
+        schema: 1,
+        version: 9,
+        sources: [
+          {
+            id: "github",
+            bases: { raw: "https://raw.githubusercontent.com/" },
+            mirrors: [{ id: "m.example.cn", urls: { raw: "https://m.example.cn/{url}" } }],
+          },
+        ],
+      };
+      const asked: string[] = [];
+      const fetchImpl = (async (url: string) => {
+        asked.push(url);
+        return url === LINE_LIST_URL
+          ? new Response(JSON.stringify(list))
+          : new Response(font, { headers: { "content-length": "4" } });
+      }) as unknown as typeof fetch;
+      const service = new ActivityStatsService({
+        hasSystemFont: () => false,
+        fontCacheDir: dir,
+        fontUrl,
+        downloadMirror: mirror,
+        fontFile: { size: 4, sha256: createHash("sha256").update(font).digest("hex") },
+        lineLists: new LineListStore({ fetchImpl, cacheFile: join(dir, "lines.json") }),
+        fetchImpl,
+        canvasLoader: async () => createFakeCanvas().module,
+      });
+
+      const image = await service.render(makeActivity(), [makeRegistration(1)], profiles);
+      expect(asked).toHaveLength(expected.length);
+      expected.forEach((start, index) => expect(asked[index]).toContain(start));
+      if (mirror === "gone.example.cn") {
+        // 选的镜像不在清单里：不悄悄换，提示改回自动
+        expect(image).toBeUndefined();
+        expect(service.problem).toContain("改回自动");
+      } else {
+        expect(image).toBeInstanceOf(Buffer);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

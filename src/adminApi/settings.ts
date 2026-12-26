@@ -97,6 +97,8 @@ export interface AdminApiSettingItem {
   source: "env" | "override";
   /** 启动默认值是否真的来自 `.env`（核心项，目前只有 `TZ`）。 */
   envBacked: boolean;
+  /** 只能从这几个里选的项才有，界面据此给下拉框。 */
+  choices?: Array<{ value: string; label: string }> | undefined;
 }
 
 export interface AdminApiSettingsView {
@@ -131,6 +133,7 @@ export function toSettingItem(view: SettingView): AdminApiSettingItem {
     display: view.definition.describe(view.value),
     source: view.source,
     envBacked: isEnvBacked(view.definition),
+    ...(view.choices ? { choices: [...view.choices] } : {}),
   };
 }
 

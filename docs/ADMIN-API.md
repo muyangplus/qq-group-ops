@@ -357,7 +357,7 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 
 | 端点 | 说明 |
 |---|---|
-| `GET /api/settings` | 热改项的当前值与来源，以及 `.env` 核心项；密钥类只返回是否已配置 |
+| `GET /api/settings` | 热改项的当前值与来源，以及 `.env` 核心项；密钥类只返回是否已配置。只能从几个值里选的项带 `choices` |
 | `PUT /api/settings { key, value }` | 改一项，与 `/config set` 同一套校验，立即生效 |
 | `DELETE /api/settings/:key` | 恢复默认值 |
 

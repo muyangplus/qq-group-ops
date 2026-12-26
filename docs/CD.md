@@ -19,7 +19,8 @@
 
 ## 1. 怎么发版
 
-1. 把 `package.json` 的版本号和 `CHANGELOG.md` 改好，合并到 `main`，等 CI 通过；
+1. 跑 `pnpm lines:update` 更新内置的下载线路清单（取不到就用仓库里的，不用等），
+   再把 `package.json` 的版本号和 `CHANGELOG.md` 改好，合并到 `main`，等 CI 通过；
 2. 在 GitHub 上建 tag（`vX.Y.Z`）并**发布 Release**。只推 tag、不发布 Release 不会触发。
    标题只写版本号（`X.Y.Z`），正文写更新内容，见下面的[Release 正文](#release-正文)；
 3. 工作流构建并上传；服务器上的机器人校验通过后，私信超管「发现新版本」卡片；

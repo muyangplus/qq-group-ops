@@ -397,8 +397,13 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应该只有一行
 pnpm add @napi-rs/canvas
 ```
 
-程序先找系统自带的中文字体，找不到才从热改项 `activityStatsFontUrl` 下载，存到 `data/fonts/`。
-下载失败后，要重启机器人才会再试。
+程序先找系统自带的中文字体，找不到才下载 Noto Sans SC（约 16 MB），存到 `data/fonts/`。
+
+- 默认在 GitHub 直连和几个镜像里挑最快的，下完核对内容。要固定走某一条，改热改项 `downloadMirror`。
+- 点「统计图片」后最多等 10 秒。字体没下完就先发文字统计，过一会儿再点。
+- 下载失败时，文字统计的底部写着原因，再点一次会重试。
+- 镜像清单从作者的网站取，6 小时内只取一次；取不到就用程序自带的。
+- 想用别的字体，把 `activityStatsFontUrl` 改成它的地址。
 
 ## 手工救急：包化部署
 

@@ -128,6 +128,7 @@ function textStatsCard(
   activity: Activity,
 ): CardResult {
   const code = codeOf(activity);
+  const problem = ctx.helpers.statsService()?.problem;
   return renderResult({
     title: `活动统计 ${code}`,
     lines: [
@@ -135,7 +136,11 @@ function textStatsCard(
       ...manageCardOf(ctx, activity, userId).markdown.split("\n"),
     ],
     rows: [[viewButton("manage", "返回管理", "activity", "manage", code)]],
-    footer: ["统计图片不可用（服务未装配或字体缺失），以上为文字统计。"],
+    footer: [
+      problem
+        ? `统计图片不可用（${problem}），以上为文字统计。`
+        : "统计图片不可用（服务未装配或字体缺失），以上为文字统计。",
+    ],
   });
 }
 

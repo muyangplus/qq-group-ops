@@ -1,3 +1,5 @@
+import { isLineCode } from "../../infra/download/lines.js";
+
 /**
  * 可热改的平台配置项（**非核心**项：核心项留在 `.env`，见 ADR-0066 与 docs/CONFIGURATION.md）。
  *
@@ -30,6 +32,7 @@ export const HOT_SETTING_KEYS = [
   "newcomerGuideEnabled",
   "digestHour",
   "activityStatsFontUrl",
+  "downloadMirror",
   "displayTimezone",
   "adminApiSessionTtlMinutes",
   "adminApiTokenTtlMinutes",
@@ -193,6 +196,26 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
       return { ok: true, value };
     },
     describe: (value: unknown) => (value === "" ? "（未设置）" : String(value)),
+  },
+  {
+    key: "downloadMirror",
+    envKey: "DOWNLOAD_MIRROR",
+    label: "下载镜像",
+    short: "下载镜像",
+    unit: "",
+    // 这里只查写法：存着的镜像后来从清单里去掉了，也不能悄悄当成「自动」
+    parse: (raw) => {
+      const value = raw.trim().toLowerCase();
+      return isLineCode(value)
+        ? { ok: true, value }
+        : { ok: false, error: "要写 auto（自动）、direct（直连）或镜像代号" };
+    },
+    describe: (value: unknown) =>
+      value === "auto"
+        ? "自动（挑最快的）"
+        : value === "direct"
+          ? "直连"
+          : String(value),
   },
   {
     key: "displayTimezone",

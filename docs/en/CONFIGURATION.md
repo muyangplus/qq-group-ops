@@ -274,7 +274,8 @@ The update process is described in [Automatic releases](./CD.md#3-what-is-in-the
 | Item | Default | Description |
 |---|---|---|
 | `displayTimezone` | `Asia/Shanghai` | Time zone for times on cards. Its default comes from `TZ` in `.env`, and restoring the default returns to it |
-| `activityStatsFontUrl` | official Noto Sans SC address | Chinese font for event statistics images, downloaded only if the system has none. Leave it empty to use system fonts only |
+| `activityStatsFontUrl` | official Noto Sans SC address | Chinese font for event statistics images, downloaded only if the system has none. Leave it empty to use system fonts only. With any other address, only that address is used and `downloadMirror` is ignored |
+| `downloadMirror` | `auto` | Which route to use when downloading the font from GitHub. `auto` measures the routes and picks the fastest, `direct` connects directly. You can also choose one mirror; then only that mirror is used, and an unreachable mirror is an error |
 
 ### Sources and limits
 

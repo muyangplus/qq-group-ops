@@ -121,6 +121,21 @@ describe("PlatformSettingsStore", () => {
     expect(store.get("displayTimezone")).toBe("Asia/Shanghai");
     expect((await store.set("displayTimezone", "Mars/Olympus")).ok).toBe(false);
 
+    // 镜像：新改的值只能从给出的选项里选
+    store.offerChoices("downloadMirror", () => [
+      { value: "auto", label: "自动" },
+      { value: "m.example.cn", label: "甲" },
+    ]);
+    expect((await store.set("downloadMirror", "m.example.cn")).ok).toBe(true);
+    expect(store.get("downloadMirror")).toBe("m.example.cn");
+    expect(await store.set("downloadMirror", "typo.example.cn")).toEqual({
+      ok: false,
+      error: "下载镜像只能选：auto、m.example.cn",
+    });
+    expect(
+      store.list().find((view) => view.definition.key === "downloadMirror")?.choices,
+    ).toHaveLength(2);
+
     expect((await store.set("activityStatsFontUrl", "")).ok).toBe(true);
     expect((await store.set("activityStatsFontUrl", "ftp://x")).ok).toBe(false);
     expect((await store.set("activityStatsFontUrl", "https://x/y.ttf")).ok).toBe(true);

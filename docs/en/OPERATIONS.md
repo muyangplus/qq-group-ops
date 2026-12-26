@@ -397,8 +397,13 @@ Statistics images need a drawing component and a Chinese font. If either is miss
 pnpm add @napi-rs/canvas
 ```
 
-The program looks for a Chinese font on the system first. If there is none, it downloads one from the hot setting `activityStatsFontUrl` into `data/fonts/`.
-After a failed download, it does not try again until the bot restarts.
+The program looks for a Chinese font on the system first. If there is none, it downloads Noto Sans SC (about 16 MB) into `data/fonts/`.
+
+- By default it picks the fastest of a direct GitHub connection and several mirrors, and verifies the file afterwards. To use one route only, change the hot setting `downloadMirror`.
+- After you press 「统计图片」 (statistics image), it waits at most 10 seconds. If the font is not ready, it sends text; try again a little later.
+- If the download fails, the reason is shown at the bottom of the text statistics. Pressing the button again retries.
+- The mirror list comes from the author's website, at most once every 6 hours. If it cannot be fetched, the built-in list is used.
+- To use another font, set `activityStatsFontUrl` to its address.
 
 ## Manual recovery of package deployments
 

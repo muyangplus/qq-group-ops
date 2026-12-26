@@ -16,6 +16,8 @@ export interface AdminApiSettingItem {
   source: "env" | "override";
   /** 启动默认值是否真的来自 `.env`（核心项，目前只有展示时区）。 */
   envBacked: boolean;
+  /** 只能从这几个里选的项才有。 */
+  choices?: Array<{ value: string; label: string }>;
 }
 
 /** `.env` 只读项（密钥类不回传值）。 */

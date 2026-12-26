@@ -6,11 +6,20 @@ export const DEFAULT_CLASS_INDEX_FILE = "data/class-index.json";
 /**
  * 统计图片字体下载地址（`ACTIVITY_STATS_FONT_URL`）。
  *
- * 指向 Noto Sans SC 官方发布地址；系统已有中文字体（Windows 雅黑 / Linux Noto）
- * 时根本不会用到它。失败只影响统计图片（降级为文字统计卡）。
+ * 指向 Noto Sans SC 官方发布地址（钉在一个版本上，内容不变才能核对）；系统已有中文字体
+ * （Windows 雅黑 / Linux Noto）时根本不会用到它。失败只影响统计图片（降级为文字统计卡）。
+ *
+ * 用这个地址时会按「下载镜像」设置挑线路（ADR-0113）；改成别的地址就只从那个地址下。
  */
 export const DEFAULT_ACTIVITY_STATS_FONT_URL =
+  "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf";
+
+/** 1.6.0 及以前的默认地址，内容和现在的一样；库里或 `.env` 里还存着它的，仍按默认地址处理。 */
+export const LEGACY_ACTIVITY_STATS_FONT_URL =
   "https://github.com/notofonts/noto-cjk/raw/main/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf";
+
+/** 下载镜像（`downloadMirror`）的默认值：自动挑最快的。 */
+export const DEFAULT_DOWNLOAD_MIRROR = "auto";
 
 /**
  * **热改项的「内置默认值」**（ADR-0066）。
@@ -169,6 +178,8 @@ export interface Settings {
    * 设为空字符串表示「只允许系统字体」，下载失败则统计图降级为文字统计卡。
    */
   activityStatsFontUrl: string;
+  /** 从 GitHub 下载文件走哪条线路：`auto`、`direct` 或镜像代号（ADR-0113；热改项）。 */
+  downloadMirror: string;
   /** 管理后台会话的滑动过期（分钟，默认 720；热改项）。 */
   adminApiSessionTtlMinutes: number;
   /** 管理后台一次性登录令牌的有效期（分钟，默认 10；热改项）。 */
@@ -357,6 +368,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     newcomerGuideEnabled: DEFAULT_NEWCOMER_GUIDE_ENABLED,
     digestHour: DEFAULT_DIGEST_HOUR,
     activityStatsFontUrl: DEFAULT_ACTIVITY_STATS_FONT_URL,
+    downloadMirror: DEFAULT_DOWNLOAD_MIRROR,
     adminApiSessionTtlMinutes: DEFAULT_ADMIN_API_SESSION_TTL_MINUTES,
     adminApiTokenTtlMinutes: DEFAULT_ADMIN_API_TOKEN_TTL_MINUTES,
     adminApiRateLimitPerMinute: DEFAULT_ADMIN_API_RATE_LIMIT_PER_MINUTE,

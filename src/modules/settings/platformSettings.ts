@@ -53,6 +53,13 @@ export interface SettingView {
   source: SettingSource;
   /** 数据库里存的原始 JSON 文本（有覆盖时才有）。 */
   raw?: string;
+  /** 只能从这几个里选的项才有。 */
+  choices?: readonly SettingChoice[];
+}
+
+export interface SettingChoice {
+  value: string;
+  label: string;
 }
 
 /**
@@ -73,6 +80,7 @@ export class PlatformSettingsStore {
   private readonly importedFromEnv = new Map<HotSettingKey, string>();
   private readonly changes: Array<(key: HotSettingKey) => void> = [];
   private readonly problems: string[] = [];
+  private readonly choices = new Map<HotSettingKey, () => readonly SettingChoice[]>();
   private current: Settings;
 
   public constructor(
@@ -199,6 +207,11 @@ export class PlatformSettingsStore {
     if (!parsed.ok) {
       return { ok: false, error: parsed.error };
     }
+    const choices = this.choices.get(definition.key)?.();
+    if (choices && !choices.some((choice) => choice.value === parsed.value)) {
+      const names = choices.map((choice) => choice.value).join("、");
+      return { ok: false, error: `${definition.label}只能选：${names}` };
+    }
     const stored = JSON.stringify(parsed.value);
     this.overrides.set(definition.key, stored);
     this.apply(definition.key, parsed.value);
@@ -227,6 +240,18 @@ export class PlatformSettingsStore {
     return { ok: true };
   }
 
+  /**
+   * 给一项配上可选值（运行时才知道有哪些，例如镜像清单）。
+   *
+   * 只管**新改的值**：库里存着的值后来不在可选范围里，仍照原样读出来，由用它的地方报错。
+   */
+  public offerChoices(
+    key: HotSettingKey,
+    choices: () => readonly SettingChoice[],
+  ): void {
+    this.choices.set(key, choices);
+  }
+
   /** 注册「这一项变了」的推送回调（需要在系统里主动生效的那些项用）。 */
   public onChange(listener: (key: HotSettingKey) => void): void {
     this.changes.push(listener);
@@ -248,11 +273,13 @@ export class PlatformSettingsStore {
 
   private viewOf(definition: SettingDefinition): SettingView {
     const raw = this.overrides.get(definition.key);
+    const choices = this.choices.get(definition.key)?.();
     return {
       definition,
       value: this.current[definition.key],
       source: raw === undefined ? "env" : "override",
       ...(raw !== undefined ? { raw } : {}),
+      ...(choices ? { choices } : {}),
     };
   }
 
