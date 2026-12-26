@@ -3,6 +3,7 @@
 [中文](../CD.md) | English
 
 When you publish a GitHub Release, a workflow builds the program and uploads it to the server over SSH (SFTP). The bot then replaces itself and restarts.
+The bot can also download the package from the Release itself, without SSH; see [Let the bot download it](#let-the-bot-download-it).
 First installation and daily operation are in [Operations and deployment](./OPERATIONS.md).
 
 Workflow files: [`cd-ssh.yml`](../../.github/workflows/cd-ssh.yml), [`ci.yml`](../../.github/workflows/ci.yml), [`docs-guard.yml`](../../.github/workflows/docs-guard.yml), [`security-audit.yml`](../../.github/workflows/security-audit.yml).
@@ -54,6 +55,7 @@ In the repository, under Settings → Secrets and variables → Actions:
 | `SSH_PRIVATE_KEY` | Secret | ✅ | Private key used only for releases, pasted completely with its first and last lines |
 | `SSH_KNOWN_HOSTS` | Secret | ✅ | The server's host key in `known_hosts` format: `<host> ssh-ed25519 …` |
 | `SSH_PORT` | Variable | | Default `22`. If it is not 22, write the host in the host key as `[<host>]:<port>` |
+| `SSH_UPLOAD` | Variable | | Set to `off` to stop uploading over SSH when a Release is published |
 
 Put the four secrets in the Environment named `production` (Settings → Environments), so that only the deployment job can read them. To approve each release by hand, add reviewers on the same page.
 
@@ -82,6 +84,25 @@ Match all
 
 Read the host key directly from `/etc/ssh/ssh_host_ed25519_key.pub` on the server. Do not rely only on `ssh-keyscan`.
 Afterwards run the workflow by hand with `dry_run` to confirm that it can connect.
+
+### Let the bot download it
+
+Every time a Release is published, the workflow attaches the package `deploy-<version>.tgz` to it. With the hot setting `pullReleases` on, the bot looks at the latest Release every 10 minutes:
+
+- If it is newer than the running version, the bot downloads it to `incoming/`. Verification, the notice and the wait are the same as for an SSH upload.
+- The download uses the route chosen by `downloadMirror`. The version, size and SHA-256 come only from GitHub's own API, and a file from a mirror that does not match is not used.
+- Each package is handled once. It does not come back after you cancel or roll back, unless you run the release workflow again.
+- After 3 failed downloads in a row the global super admins are told. The bot keeps trying every 10 minutes.
+
+To switch from SSH uploads:
+
+1. Make sure that the server can reach `https://api.github.com/`.
+2. Send the bot `/config set pullReleases on` privately.
+3. Once a release has gone through, add `SSH_UPLOAD` with the value `off` under Settings → Secrets and variables → Actions → Variables.
+
+With `off`, publishing a Release no longer uploads over SSH. Running the workflow by hand still does, which helps when the server cannot reach GitHub. Having both on does not update twice.
+
+> **Note**: the bot only downloads from this project's repository. If you run modified code, leave `pullReleases` off, or this project's next version will overwrite it.
 
 ## 3. What is in the package and how it takes effect
 
@@ -124,7 +145,7 @@ Two things must stay true when you change the workflow:
 
 `test/workflows.test.ts` checks the most important of these:
 
-- Workflows only have `contents: read`. CD also has `actions: read` to look up the CI result. There are no write permissions.
+- Workflows only have `contents: read`. CD also has `actions: read` to look up the CI result. Only the job that attaches the package to the Release can write repository contents.
 - Checkout does not keep credentials. SSH credentials come only from Secrets, and a wrong host key stops the connection.
 - Checks must pass before deployment.
 - Deployments of the same ref run one after another.
@@ -168,6 +189,7 @@ Both replace only the program and never revert the database. If the upgrade chan
 | `Permission denied (publickey)` | Whether the private key is complete with its first and last lines, and the public key is installed for the upload account |
 | `Permission denied` after the transfer | Whether the upload account can write to `incoming/` |
 | Uploaded, but no 「发现新版本」 card | Whether the bot is running; whether both files are in `incoming/`; whether there are `*.failed-*` files |
+| `pullReleases` is on, but no 「发现新版本」 card | Whether `deploy-<version>.tgz` is attached to the Release; `release-puller` in the log |
 | The new version does not start | Whether dependencies changed (see section 3); whether `.env` is complete; the output of `node dist/main.js --check` |
 | New version number, old behavior | Compare the build fingerprints as in [Confirm that an update took effect](./OPERATIONS.md#confirm-that-an-update-took-effect) |
 

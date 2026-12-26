@@ -40,6 +40,7 @@ export const DEFAULT_SCAN_INTERVAL_MS = 60_000;
 export const DEFAULT_AUTO_RESTART_ON_DEPLOY = true;
 export const DEFAULT_DEPLOY_RESTART_DELAY_MINUTES = 10;
 export const DEFAULT_DEPLOY_CHECK_INTERVAL_MS = 60_000;
+export const DEFAULT_PULL_RELEASES = false;
 export const DEFAULT_JOIN_SYNC_INTERVAL_MS = 600_000;
 export const DEFAULT_SCHEDULED_ANNOUNCE_ENABLED = false;
 export const DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT = 6;
@@ -143,6 +144,8 @@ export interface Settings {
   deployRestartDelayMinutes: number;
   /** 部署监测的扫描间隔（默认 60000；`0` = 关闭监测）。 */
   deployCheckIntervalMs: number;
+  /** 自己从 GitHub Release 下载新版本的安装包（ADR-0114；热改项）。 */
+  pullReleases: boolean;
   /**
    * 入群申请**对账**周期（默认 600000 = 10 分钟；`0` = 关闭）。
    *
@@ -359,6 +362,7 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     autoRestartOnDeploy: DEFAULT_AUTO_RESTART_ON_DEPLOY,
     deployRestartDelayMinutes: DEFAULT_DEPLOY_RESTART_DELAY_MINUTES,
     deployCheckIntervalMs: DEFAULT_DEPLOY_CHECK_INTERVAL_MS,
+    pullReleases: DEFAULT_PULL_RELEASES,
     joinSyncIntervalMs: DEFAULT_JOIN_SYNC_INTERVAL_MS,
     scheduledAnnounceEnabled: DEFAULT_SCHEDULED_ANNOUNCE_ENABLED,
     scheduledAnnounceHourlyLimit: DEFAULT_SCHEDULED_ANNOUNCE_HOURLY_LIMIT,

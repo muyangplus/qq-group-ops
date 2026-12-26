@@ -208,6 +208,31 @@ describe("CI/CD 工作流审计", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
+  it("安装包也附到 Release：写权限只给这一个任务，和 SSH 上传用同一份文件", () => {
+    const jobs = jobsOf(cdWorkflow!.doc);
+    const writers = Object.entries(jobs).filter(
+      ([, job]) => job.permissions !== undefined,
+    );
+    expect(writers.map(([id]) => id)).toEqual(["attach"]);
+    const attach = jobs.attach!;
+    expect(attach.permissions).toEqual({ contents: "write" });
+    expect(attach.needs).toBe("build");
+    expect(attach.environment).toBe("production");
+    expect(attach.if).toBe("${{ !inputs.dry_run }}");
+    const run = String(stepsOf(attach).at(-1)!.run);
+    expect(run).toContain('gh release upload "$DEPLOY_REF" "$package" --clobber');
+    expect(run).not.toContain("${{");
+    // 只在门禁任务里组一次包
+    const packers = Object.entries(jobs).filter(([, job]) =>
+      stepsOf(job).some((step) => String(step.run ?? "").includes("tar --create")),
+    );
+    expect(packers.map(([id]) => id)).toEqual(["build"]);
+    // 关掉 SSH 上传只影响发布 Release，手动触发仍能补传
+    expect(uploadOf(cdWorkflow!).job.if).toBe(
+      "${{ github.event_name == 'workflow_dispatch' || vars.SSH_UPLOAD != 'off' }}",
+    );
+  });
+
   it("dry_run 只试写探针文件，不碰部署包", () => {
     const dispatch = triggersOf(cdWorkflow!.doc).workflow_dispatch as {
       inputs?: Record<string, { default?: unknown }>;

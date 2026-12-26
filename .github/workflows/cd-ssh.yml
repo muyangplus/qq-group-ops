@@ -43,7 +43,7 @@ on:
         default: false
 
 # 最小权限：部署只用 SSH 凭据（secrets）；`actions: read` 只为查「同一 commit 的 CI 结论」
-# （复用 CI，见 ADR-0067），不需要任何写权限。
+# （复用 CI，见 ADR-0067）。只有 `attach` 另给 `contents: write`，用来把安装包附到 Release。
 permissions:
   contents: read
   actions: read
@@ -200,35 +200,6 @@ jobs:
             echo "- 执行者: ${GITHUB_ACTOR}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 上传构建产物
-        uses: actions/upload-artifact@v7
-        with:
-          name: dist
-          path: |
-            dist/
-            web/dist/
-          retention-days: 7
-
-  # 真正写服务器的任务：放在 Environment 里，可在仓库 Settings → Environments
-  # 给 production 配 required reviewers / 等待时间，实现「人工放行后才部署」。
-  deploy:
-    name: 上传到服务器
-    needs: build
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ env.DEPLOY_REF }}
-          persist-credentials: false
-
-      - name: 下载构建产物
-        uses: actions/download-artifact@v8
-        with:
-          name: dist
-          path: .
-
       # 打包：一个 `.tgz` + 一个投递标记 `.json`。
       # 包内容是**运行产物白名单**：dist（`node dist/main.js` 自包含，含 build-info.json）
       # + web/dist（管理前台静态资源）+ scripts（class:index，纯 node 内置模块）+ 依赖清单。
@@ -260,6 +231,73 @@ jobs:
           ls -l deploy-pkg/incoming
           echo "sha256=${sha256}"
           echo "distFingerprint=${fingerprint}"
+
+      - name: 上传安装包
+        uses: actions/upload-artifact@v7
+        with:
+          name: deploy-pkg
+          path: deploy-pkg/
+          retention-days: 7
+
+  # 把安装包附在 Release 上，开了「自己下载新版本」的机器人从这里取（ADR-0114）。
+  # 和 SSH 上传用的是同一份文件。写权限只给这个任务；放进 Environment，人工放行对它也有效。
+  attach:
+    name: 附到 Release
+    needs: build
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - name: 下载安装包
+        uses: actions/download-artifact@v8
+        with:
+          name: deploy-pkg
+          path: deploy-pkg
+
+      - name: 上传到 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          if ! gh release view "$DEPLOY_REF" --json tagName > /dev/null 2>&1; then
+            if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+              echo "::error::找不到 Release：$DEPLOY_REF"
+              exit 1
+            fi
+            echo "$DEPLOY_REF 不是 Release，跳过"
+            exit 0
+          fi
+          package="deploy-pkg/incoming/deploy-${DEPLOY_REF#v}.tgz"
+          if [ ! -f "$package" ]; then
+            echo "::error::package.json 的版本和标签 $DEPLOY_REF 不一致"
+            exit 1
+          fi
+          gh release upload "$DEPLOY_REF" "$package" --clobber
+
+  # 真正写服务器的任务：放在 Environment 里，可在仓库 Settings → Environments
+  # 给 production 配 required reviewers / 等待时间，实现「人工放行后才部署」。
+  deploy:
+    name: 上传到服务器
+    needs: build
+    # 机器人改成自己下载后，把仓库变量 SSH_UPLOAD 设成 off，发布 Release 时就不再上传；手动触发照常上传
+    if: ${{ github.event_name == 'workflow_dispatch' || vars.SSH_UPLOAD != 'off' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DEPLOY_REF }}
+          persist-credentials: false
+
+      - name: 下载安装包
+        uses: actions/download-artifact@v8
+        with:
+          name: deploy-pkg
+          path: deploy-pkg
 
       # 先校验配置齐全，避免连上之后才失败；只说缺哪一项，不回显内容。
       - name: 校验 SSH 配置

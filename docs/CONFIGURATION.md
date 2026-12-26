@@ -257,6 +257,7 @@ QQ 对机器人主动发的消息有限额，活动通知的两项限制是为�
 | `deployCheckIntervalMs` | `60000` | 多久检查一次有没有新版本，单位毫秒。`0` 不检查 |
 | `deployRestartDelayMinutes` | `10` | 发现新版本后等几分钟再替换并重启。`0` 提醒之后马上更新 |
 | `autoRestartOnDeploy` | 开 | 到点后是否自动更新。关掉后仍会提醒，要点「立即应用」才更新 |
+| `pullReleases` | 关 | 自己从 GitHub Release 下载新版本，不靠 SSH 上传，见[让机器人自己下载](./CD.md#让机器人自己下载) |
 
 自动更新的流程见[自动发布](./CD.md#3-部署包里有什么怎么生效)。
 
@@ -275,7 +276,7 @@ QQ 对机器人主动发的消息有限额，活动通知的两项限制是为�
 |---|---|---|
 | `displayTimezone` | `Asia/Shanghai` | 卡片显示时间用的时区。默认值取自 `.env` 的 `TZ`，恢复默认时也回到那里 |
 | `activityStatsFontUrl` | Noto Sans SC 官方地址 | 活动统计图片的中文字体，系统里没有中文字体时才下载；留空只用系统字体。改成别的地址后只从那里下载，不看 `downloadMirror` |
-| `downloadMirror` | `auto` | 从 GitHub 下载字体时走哪条线路。`auto` 先测速，挑最快的；`direct` 直连；也可以选一个镜像，只用它，连不上就报错 |
+| `downloadMirror` | `auto` | 从 GitHub 下载字体和新版本时走哪条线路。`auto` 先测速，挑最快的；`direct` 直连；也可以选一个镜像，只用它，连不上就报错 |
 
 ### 来源与限制
 
