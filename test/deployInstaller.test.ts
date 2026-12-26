@@ -599,6 +599,19 @@ describe("DeployInstaller", () => {
       expect(g.notices).toHaveLength(1);
     });
 
+    it("安装包带变更日志时，提醒里附上更新内容，且不装到程序目录", async () => {
+      g.deliver("0.28.0", {
+        ...buildFiles("a"),
+        "CHANGELOG.md": "## [0.28.0]\n\n- 修了一个问题\n",
+      });
+      await g.installer.runOnce();
+      expect(g.notices[0]?.card.lines).toContain("- 修了一个问题");
+
+      g.setClock(CLOCK + GRACE);
+      expect((await g.installer.runOnce())?.ok).toBe(true);
+      expect(existsSync(join(g.root, "CHANGELOG.md"))).toBe(false);
+    });
+
     it("宽限期到点自动应用：替换产物 + 交给重启 + 归档 + 清投递箱", async () => {
       g.deliver("0.28.0", buildFiles("a"));
       await g.installer.runOnce();

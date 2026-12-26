@@ -6,6 +6,7 @@ import { downloadFromLines } from "../../infra/download/lineDownload.js";
 import type { LineListStore } from "../../infra/download/lineList.js";
 import { chooseLines, linesFor } from "../../infra/download/lines.js";
 import { getLogger } from "../../kernel/logger.js";
+import { compareVersions } from "../../kernel/versions.js";
 import type { InstallNotice } from "./deployTypes.js";
 import { INCOMING_DIR } from "./packageInbox.js";
 
@@ -228,15 +229,4 @@ function readRelease(raw: unknown): ReleasePackage | undefined {
     return undefined;
   }
   return { version, url, size, sha256 };
-}
-
-/** `X.Y.Z` 比大小；有一边不是这个写法就是 `undefined`。 */
-function compareVersions(left: string, right: string): number | undefined {
-  const [a, b] = [left, right].map((text) =>
-    /^\d+\.\d+\.\d+$/u.test(text) ? text.split(".").map(Number) : undefined,
-  );
-  if (!a || !b) {
-    return undefined;
-  }
-  return a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!;
 }
