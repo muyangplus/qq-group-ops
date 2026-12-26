@@ -2,6 +2,7 @@ name: CD · SSH 发布
 
 # 触发方式：在 GitHub 上把 tag 发布成 Release（release: published），或手动触发。
 # 上传内容是**运行产物**：`dist/` + `web/dist/` + `scripts/` + `pnpm-lock.yaml` + `.env.example`
+# + `CHANGELOG.md`（新版本提醒从里面取更新内容，不装到程序目录）
 # （不含 src / docs / tsconfig / Dockerfile / test / data / logs / *.map）。
 #
 # **部署门禁默认复用 CI**（ADR-0067）：同一个 commit 的 `ci.yml` 已经绿了就不再重复跑
@@ -202,7 +203,7 @@ jobs:
 
       # 打包：一个 `.tgz` + 一个投递标记 `.json`。
       # 包内容是**运行产物白名单**：dist（`node dist/main.js` 自包含，含 build-info.json）
-      # + web/dist（管理前台静态资源）+ scripts（class:index，纯 node 内置模块）+ 依赖清单。
+      # + web/dist（管理前台静态资源）+ scripts（class:index，纯 node 内置模块）+ 依赖清单 + 变更日志（只给新版本提醒用）。
       # 不传 src / docs / tsconfig / Dockerfile / test —— 生产机器不需要它们。
       - name: 组装产物包
         run: |
@@ -213,7 +214,7 @@ jobs:
           test -f dist/build-info.json
           tar --create --gzip --file "deploy-pkg/incoming/deploy-${version}.tgz" \
             --exclude='*.map' \
-            dist web/dist scripts pnpm-lock.yaml .env.example
+            dist web/dist scripts pnpm-lock.yaml .env.example CHANGELOG.md
           sha256="$(sha256sum "deploy-pkg/incoming/deploy-${version}.tgz" | awk '{print $1}')"
           fingerprint="$(node -p "require('./dist/build-info.json').distFingerprint")"
           committed="$(node -p "require('./dist/build-info.json').commit")"

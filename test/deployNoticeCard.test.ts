@@ -12,11 +12,13 @@ describe("部署提醒卡片", () => {
         currentVersion: "1.1.0",
         deadlineAt: new Date(Date.now() + 600_000).toISOString(),
         sha256: "a".repeat(64),
+        releaseNotes: ["**更新内容**", "- 修了一个问题"],
       }),
     );
     const text = JSON.stringify(card);
     expect(text).toContain("取消自动应用");
     expect(text).toContain("立即应用");
+    expect(card.markdown).toContain("**更新内容**\n- 修了一个问题");
   });
 
   it("失败提醒能渲染", () => {

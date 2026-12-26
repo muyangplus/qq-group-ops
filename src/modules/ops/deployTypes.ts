@@ -113,6 +113,8 @@ export interface InstallNoticePending {
   currentVersion: string;
   /** 产物包 sha256（卡片上只写前 12 位，运维对账用）。 */
   sha256: string;
+  /** 更新内容（卡片正文行）；包里没有变更日志时为空。 */
+  releaseNotes: readonly string[];
 }
 
 /**
