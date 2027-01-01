@@ -8,7 +8,7 @@
 | 工作台 | 待处理的入群申请、申诉和报名中的活动都在首页，可以直接处理 | [浅色](./dashboard-light.png)、[深色](./dashboard-dark.png) | [浅色](./phone-dashboard-light.png)、[深色](./phone-dashboard-dark.png) |
 | 工作台（黑白双栏） | 另一种外观，内容和功能相同 | [浅色](./dashboard-mono-light.png)、[深色](./dashboard-mono-dark.png) | — |
 | 入群审批 | 对照申请人的回答和资料，逐条或批量通过、拒绝 | [浅色](./pending-light.png)、[深色](./pending-dark.png) | [浅色](./phone-pending-light.png)、[深色](./phone-pending-dark.png) |
-| 规则试一试 | 输入一句话，先看机器人会怎么处理、为什么，不会真的处罚 | [浅色](./rule-try-light.png)、[深色](./rule-try-dark.png) | [浅色](./phone-rule-try-light.png)、[深色](./phone-rule-try-dark.png) |
+| 规则测试 | 输入一句话，先看机器人会怎么处理、为什么，不会真的处罚 | [浅色](./rule-try-light.png)、[深色](./rule-try-dark.png) | [浅色](./phone-rule-try-light.png)、[深色](./phone-rule-try-dark.png) |
 | 申诉 | 对照当时的处罚和原话，通过或驳回申诉 | [浅色](./appeals-light.png)、[深色](./appeals-dark.png) | [浅色](./phone-appeals-light.png)、[深色](./phone-appeals-dark.png) |
 | 个人记录 | 一个人的处罚、申诉和相关操作放在一页 | [浅色](./person-light.png)、[深色](./person-dark.png) | [浅色](./phone-person-light.png)、[深色](./phone-person-dark.png) |
 | 活动 | 新建活动，看报名进度，开放或结束报名 | [浅色](./activities-light.png)、[深色](./activities-dark.png) | — |

@@ -181,7 +181,7 @@ pnpm class:index
 | `activity_notifications`、`activity_subscriptions` | 活动通知去重与每日计数；旧版活动订阅 |
 | `polls`、`poll_votes` | 群投票、选票 |
 | `collect_forms`、`collect_form_submissions` | 信息收集表、填写内容 |
-| `feedback_tickets` | 举报和意见 |
+| `feedback_tickets` | 举报与意见 |
 | `private_faqs` | 私信常见问答 |
 | `notification_subscriptions`、`notification_deliveries` | 通知订阅、投递记录 |
 | `menu_deliveries` | 首次私信菜单的发送记录 |

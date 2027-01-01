@@ -6,7 +6,7 @@
 本文讲每条规则怎么设、按什么口径判断。其他指令见[指令参考](./COMMANDS.md)，规则怎么存进数据库见[配置说明](./CONFIGURATION.md#群规则怎么存)。
 
 规则改完立即生效，重启不丢。除了用指令和卡片，也可以在管理后台「群规则」页改；
-分时段、规则试一试、改动记录和名单导入只有后台有。
+时段规则、规则测试、改动记录和名单导入只有后台有。
 
 ## 目录
 
@@ -55,7 +55,7 @@
 |---|---|
 | 开关设置 | 关键词过滤、入群审核、导出 |
 | 入群审核 | 五种决策方式，要求班级、姓名、在名单里 |
-| 违规处理 | 警告、撤回、禁言、踢出、拉黑，以及禁言时长、正则和白名单 |
+| 违规处理 | 警告、撤回、禁言、移出群、拉黑，以及禁言时长、正则和白名单 |
 | 关键词 | 逐条增删，每页 3 条 |
 | 名单筛选 | 学院和年级的白名单、黑名单 |
 | 刷屏广告 | 刷屏、链接、群号、卡片、屡犯加重的开关 |
@@ -100,7 +100,7 @@
 
 - 保存时会去掉重复和空白，并重新排序。
 - 命中任何一个，就按[违规处理](#违规处理)里勾选的动作执行，并写一条审计。
-- **群里的卡片不列出词条**，只写条数。平台会拦下列出违规词的卡片，词表也不该让全群看到。要看内容，点「看词表」由机器人私信给你，或在后台看。
+- **群里的卡片不列出词条**，只写条数。平台会拦下列出违规词的卡片，词表也不该让全群看到。要看内容，点「词表」由机器人私信给你，或在后台看。
 
 ### 哪些情况不算命中
 
@@ -160,8 +160,8 @@
 /rules set floodMaxRepeats 4              # 1 分钟内同一句话重复几次算刷屏，2–20；0 不检查
 /rules set floodActions 警告,撤回,禁言
 
-/rules set blockLinks on                  # 拦外部链接
-/rules set blockGroupNumbers on           # 拦群号和加群链接
+/rules set blockLinks on                  # 拦截外部链接
+/rules set blockGroupNumbers on           # 拦截群号和加群链接
 /rules set blockCards on                  # 拦分享卡片
 /rules set allowedHosts docs.qq.com       # 放行的网址，子域名一起放行；多个用逗号分隔
 /rules set adNewcomerDays 7               # 只查进群不满 7 天的人；0 查所有人
@@ -169,22 +169,22 @@
 
 /rules set escalation on                  # 屡犯加重
 /rules set escalationDays 30              # 统计最近多少天
-/rules set escalationSteps 警告,600,86400 # 第 1、2、3 次怎么处理；数字是禁言秒数，也可以写「踢出」
+/rules set escalationSteps 警告,600,86400 # 第 1、2、3 次怎么处理；数字是禁言秒数，也可以写「移出群」
 ```
 
 - 要先在 QQ 里给机器人开启「接收所有消息」，否则它看不到普通发言。
 - 审核员、用户白名单、QQ 群主和 QQ 群管理员不受影响。
 - 拿不准的内容不处理，只在审计里留一条「转人工审核」，例如 `ASP.NET`、像日期的数字、群相册卡片。
-- 「只查新人」看的是进群记录和入群申请通过的时间。两样都查不到的人按老成员算，不查。
-- 屡犯加重打开后，警告、禁言、踢出由第几次违规决定，撤回仍按各自的设置，不会自动拉黑。
+- 「仅检查新成员」看的是进群记录和入群申请通过的时间。两样都查不到的人按老成员算，不查。
+- 屡犯加重打开后，警告、禁言、移出群由第几次违规决定，撤回仍按各自的设置，不会自动拉黑。
   已解除或申诉通过的处罚不计次数，一分钟内连续违规算一次。
 
-想让某些时间更严，在后台「群规则」的「分时段」里设置，最多 6 段，不能重叠。
+想让某些时间更严，在后台「群规则」的「时段规则」里设置，最多 6 段，不能重叠。
 设好以后 `/rules` 会写明现在用的是哪一套，`/rules set schedules clear` 清空。
 
 ## 违规处理
 
-五个动作各自独立，可以任意组合，按「撤回、禁言、踢出、拉黑、警告」的顺序执行：
+五个动作各自独立，可以任意组合，按「撤回、禁言、移出群、拉黑、警告」的顺序执行：
 
 ```text
 /rules set punish 警告,撤回,禁言       # 也可以写英文：warn recall mute kick blacklist
@@ -198,7 +198,7 @@
 | 警告 | 在群里回复一张处罚通知，写上警告文案 | 无 |
 | 撤回 | 撤回命中的消息 | 太早的消息可能撤不掉 |
 | 禁言 | 按 `muteDuration` 禁言 | 是 QQ 群管理员 |
-| 踢出 | 移出群 | QQ 开放平台给机器人开通了这项能力 |
+| 移出群 | 将成员移出群 | QQ 开放平台给机器人开通了这项能力 |
 | 拉黑 | 加入本群黑名单，以后的入群申请直接拒绝；**不会自动踢人** | QQ 那边的拉黑也要开通，没开通时只有机器人这边拦截 |
 
 - 某个动作失败不影响其他动作，原因写在日志里。全部失败时，审计里的状态是待处理。
@@ -259,7 +259,7 @@
 
 ### 拒绝理由
 
-自动拒绝时，申请人会看到具体原因，例如「没有识别到姓名。请补上姓名后重新申请。」
+自动拒绝时，申请人会看到具体原因，例如「未识别到姓名。请补充姓名后重新申请。」
 理由里不会出现班级库内容、学院名单和自定义正则。审核员点「拒绝」或发 `/reject` 不写原因时，用的也是这份理由。
 
 ### 名单核对
@@ -320,7 +320,7 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 
 - 名单是硬性要求：不符合的申请直接拒绝，选了「命中通过」或「全自动」也不例外。只有「人工」方式下仍交给人处理，审核意见会写明原因。
 - 班级的写法拿不准时转人工。没写班级时不知道学院和年级：设了白名单的按不符合处理，只设黑名单的不拦。
-- 班级库没加载时转人工，卡片上改用「手输学院」。
+- 班级库没加载时转人工，卡片上改用「手动输入学院」。
 
 ## 迎新
 
@@ -329,13 +329,13 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 ```text
 /rules set welcome on
 /rules set welcomeMessage 欢迎 {成员} 加入本群     # {成员} 会换成 @ 该成员；clear 恢复默认
-/rules set welcomeButtons on                     # 欢迎卡带「看群规」「填资料」「看活动」按钮
-/rules set groupRulesText 一、不发广告……          # 「看群规」的内容，最长 1500 字；clear 清空
+/rules set welcomeButtons on                     # 欢迎卡带「查看群规」「填写资料」「查看活动」按钮
+/rules set groupRulesText 一、不发广告……          # 「查看群规」的内容，最长 1500 字；clear 清空
 ```
 
 - 卡片入口：`/rules` → 更多设置 → 迎新。
 - 按钮的内容私信给点的人，私信发不出去才在群里回（ADR-0097）。
-- 没写群规时不显示「看群规」，没有开放报名的活动时不显示「看活动」。
+- 没写群规时不显示「查看群规」，没有开放报名的活动时不显示「查看活动」。
 - 按钮要求机器人有「自定义按钮」权限。
 
 ## 总开关与其他设置
@@ -371,11 +371,11 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 2. 群里应出现处罚通知；勾了撤回的话，消息会先被撤回。
 3. 发 `/audit`，应看到一条 `moderation:warn` 或 `moderation:recall`。
 
-不想在群里试，可以用后台「群规则」的「试一试」：填一句话或一份入群回答，只看判断结果，不会真的处理。
+不想在群里试，可以用后台「群规则」的「规则测试」：填一句话或一份入群回答，只看判断结果，不会真的处理。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./images/rule-try-dark.png">
-  <img src="./images/rule-try-light.png" alt="试一试的结果：撤回消息并禁言 1 天，下面列出命中的规则">
+  <img src="./images/rule-try-light.png" alt="规则测试的结果：撤回消息并禁言 1 天，下面列出命中的规则">
 </picture>
 
 ## 字段速查
@@ -392,7 +392,7 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 | `exceptions` | `例外词` | 列表 | 空 |
 | `regex` | `正则` | 列表，用顿号或换行分隔 | 空 |
 | `whitelist` | `白名单` | 列表；建议用 `/rules add whitelist` | 空 |
-| `punish` | `违规处理` | 警告、撤回、禁言、踢出、拉黑，或 `none` | 警告 |
+| `punish` | `违规处理` | 警告、撤回、禁言、移出群、拉黑，或 `none` | 警告 |
 | `muteDuration` | `禁言时长` | 0–2592000 秒 | 600 |
 | `warning` | `警告文案` | 文字 | 内置文案 |
 | `rawMessageRetentionDays` | `消息保留天数` | `-1`、`0` 或天数 | 0，见[系统配置](./CONFIGURATION.md#系统配置热改项config) |
@@ -406,15 +406,15 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 | `floodWindowSeconds` | `刷屏时间` | 3–120 秒 | 10 |
 | `floodMaxRepeats` | `重复次数` | 2–20，或 0 | 4 |
 | `floodActions` | `刷屏后` | 同 `punish` | 警告、撤回、禁言 |
-| `blockLinks` | `拦链接` | on / off | off |
-| `blockGroupNumbers` | `拦群号` | on / off | off |
+| `blockLinks` | `拦截链接` | on / off | off |
+| `blockGroupNumbers` | `拦截群号` | on / off | off |
 | `blockCards` | `拦卡片` | on / off | off |
-| `allowedHosts` | `放行网址` | 域名列表 | 空 |
+| `allowedHosts` | `允许网址` | 域名列表 | 空 |
 | `adNewcomerDays` | `新人天数` | 1–365，或 0 | 0 |
 | `adActions` | `广告后` | 同 `punish` | 警告、撤回 |
 | `escalation` | `屡犯加重` | on / off | off |
 | `escalationDays` | `屡犯天数` | 1–365 | 30 |
-| `escalationSteps` | `屡犯处理` | 最多 6 档：警告、踢出或禁言秒数 | 警告,600,86400 |
+| `escalationSteps` | `屡犯处理` | 最多 6 档：警告、移出群或禁言秒数 | 警告,600,86400 |
 | `schedules` | `时段规则` | 只能写 `clear`，其余在后台设置 | 空 |
 
 ### 入群
@@ -426,7 +426,7 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 | `autoApprove` | `自动通过` | on / off | off |
 | `joinRequireClass` | `要求班级` | on / off | off |
 | `joinRequireName` | `要求姓名` | on / off | off |
-| `joinRequireListed` | `要求在名单里` | on / off | off |
+| `joinRequireListed` | `要求在名单中` | on / off | off |
 | `joinAnswerPattern` | `入群正则` | 正则 | 空 |
 | `joinReviewOpinion` | `审核意见` | on / off | on |
 | `notifyAutoApproved` | `通知自动通过` | on / off | off |
@@ -451,11 +451,11 @@ pnpm class:index     # 读 data/class.json，生成 data/class-index.json 和 da
 | 现象或提示 | 原因和处理 |
 |---|---|
 | `权限不足：需要群管理员或以上权限。` | 改规则要群管理员；审核员只能看 |
-| `请先绑定 QQ 号`、`请先绑定本群` | 先发 `/bind qq <QQ号>`；群管理员在群里发 `/bind group <群号>` |
+| `请先绑定 QQ号`、`请先绑定本群` | 先发 `/bind qq <QQ号>`；群管理员在群里发 `/bind group <群号>` |
 | `设置失败：未知字段：…` | 字段名写错，对照[字段速查](#字段速查) |
 | 私信里提示需要群号 | 把群号写在字段前面；全局规则写 `all` |
 | 设了关键词但没反应 | 看 `/rules` 里机器人和关键词过滤是否都开着；发消息的人是不是审核员；机器人资料页是否开启了「接收所有消息」 |
-| 命中了但没有踢出或拉黑 | QQ 还没给机器人开通这项能力，或机器人不是 QQ 群管理员。日志里有具体原因 |
+| 命中了但没有移出群或拉黑 | QQ 还没给机器人开通这项能力，或机器人不是 QQ 群管理员。日志里有具体原因 |
 | 入群申请没有自动处理 | 看 `joinDecision` 是不是 `manual`，有没有设置要求，班级索引文件在不在 |
 | 审核卡片上回答是「（未填写）」 | 群里没有设置入群问题，或对方是被邀请的 |
 | 写了班级，审核意见却说缺少班级 | 写法对应不到唯一一个班，见[能认出哪些写法](#能认出哪些写法)；可以加别名 |

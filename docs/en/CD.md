@@ -175,7 +175,7 @@ Two things must stay true when you change the workflow:
 
 ## 5. Rollback
 
-**Preferred: let the bot roll back.** Send `/status proc` privately and press 「回滚上一版」 (roll back), or press 「回滚到 vX」 on the console's 「运行状态」 (Status) page. It applies the previous package in `data/packages/` again.
+**Preferred: let the bot roll back.** Send `/status proc` privately and press 「回滚上一版本」 (roll back), or press 「回滚到 vX」 on the console's 「运行状态」 (Status) page. It applies the previous package in `data/packages/` again.
 
 **Alternative: deploy an old version.** Run the workflow by hand with the old tag as `ref`. You are told first and the wait applies as usual; press 「立即应用」 if it is urgent.
 

@@ -99,7 +99,7 @@ There are two layers, global and group. Inheritance works **per field**: if the 
 
 - Duplicates and spaces are removed and the list is sorted when saved.
 - Matching any keyword runs the actions chosen in [Handling violations](#handling-violations) and writes an audit record.
-- **Cards in the group never list the words**, only how many there are. QQ blocks cards that contain banned words, and the whole group should not see the list. Press 「看词表」 to have the bot send it to you privately, or use the console.
+- **Cards in the group never list the words**, only how many there are. QQ blocks cards that contain banned words, and the whole group should not see the list. Press 「词表」 to have the bot send it to you privately, or use the console.
 
 ### When a keyword does not count
 
@@ -178,7 +178,7 @@ All three are off by default. The switches are under `/rules` → 「刷屏广�
 - With escalation on, the number of the violation decides between warning, mute and kick. Recall still follows its own setting, and nobody is blacklisted automatically.
   Punishments that were released or successfully appealed do not count, and violations within one minute count once.
 
-For stricter rules at certain hours, use 「分时段」 (schedules) on the console's 「群规则」 page: up to 6 periods that may not overlap.
+For stricter rules at certain hours, use 「时段规则」 (schedules) on the console's 「群规则」 page: up to 6 periods that may not overlap.
 Once set, `/rules` shows which set is in effect. `/rules set schedules clear` removes them.
 
 ## Handling violations
@@ -186,7 +186,7 @@ Once set, `/rules` shows which set is in effect. `/rules set schedules clear` re
 The five actions are independent and can be combined freely. They run in the order recall, mute, kick, blacklist, warn:
 
 ```text
-/rules set punish warn,recall,mute   # the Chinese names 警告,撤回,禁言,踢出,拉黑 work too
+/rules set punish warn,recall,mute   # the Chinese names 警告,撤回,禁言,移出群,拉黑 work too
 /rules set punish none               # do nothing
 /rules set muteDuration 600          # mute seconds, at most 2592000 (30 days)
 /rules set warning 本群禁止广告，请撤回并阅读群规。   # warning text; clear restores the default
@@ -197,7 +197,7 @@ The five actions are independent and can be combined freely. They run in the ord
 | `warn` 警告 | Replies in the group with a punishment notice containing the warning text | Nothing |
 | `recall` 撤回 | Recalls the message | Messages that are too old may not be recallable |
 | `mute` 禁言 | Mutes for `muteDuration` | To be a QQ group administrator |
-| `kick` 踢出 | Removes the person from the group | QQ must have enabled this ability for the bot |
+| `kick` 移出群 | Removes the person from the group | QQ must have enabled this ability for the bot |
 | `blacklist` 拉黑 | Adds the person to the group blacklist, so later join requests are rejected. **Does not kick** | The blacklist on QQ's side also has to be enabled; without it only the bot blocks |
 
 - If one action fails the others still run, and the reason is logged. If all fail, the audit record is marked as pending.
@@ -259,7 +259,7 @@ Only moderators see it. Turn it off with `/rules set joinReviewOpinion off`.
 
 ### Rejection reasons
 
-When a request is rejected automatically, the applicant sees a specific reason, such as 「没有识别到姓名。请补上姓名后重新申请。」 (no name found; add your name and apply again).
+When a request is rejected automatically, the applicant sees a specific reason, such as 「未识别到姓名。请补充姓名后重新申请。」 (no name found; add your name and apply again).
 The reason never reveals the class index, college lists or your regular expression. The same reason is used when a moderator presses 「拒绝」 (Reject) or sends `/reject` without one.
 
 ### Checking against a roster
@@ -330,13 +330,13 @@ When someone joins, the bot mentions them in the group and sends a welcome card.
 /rules set welcome on
 /rules set welcomeMessage 欢迎 {成员} 加入本群     # {成员} becomes an @ of the member; clear restores the default
 /rules set welcomeButtons on                     # adds buttons for the group rules, the profile and events
-/rules set groupRulesText 一、不发广告……          # text behind the 「看群规」 button, at most 1500 characters; clear empties it
+/rules set groupRulesText 一、不发广告……          # text behind the 「查看群规」 button, at most 1500 characters; clear empties it
 ```
 
 - The placeholder must be written exactly as `{成员}`.
 - On the card: `/rules` → 更多设置 → 迎新.
 - What a button shows is sent privately to the person who pressed it, and in the group only if the private message fails (ADR-0097).
-- 「看群规」 is hidden when no group rules are written, 「看活动」 when no event is open.
+- 「查看群规」 is hidden when no group rules are written, 「查看活动」 when no event is open.
 - The buttons require QQ's custom button permission for the bot.
 
 ## Main switch and other settings
@@ -372,7 +372,7 @@ To confirm it works:
 2. A punishment notice should appear. If recall is on, the message is recalled first.
 3. Send `/audit`. You should see `moderation:warn` or `moderation:recall`.
 
-If you would rather not test in the group, use 「试一试」 (Try it) on the console's 「群规则」 page. Enter a message or a join answer to see the decision without anything happening.
+If you would rather not test in the group, use 「规则测试」 (Try it) on the console's 「群规则」 page. Enter a message or a join answer to see the decision without anything happening.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/rule-try-dark.png">
@@ -452,7 +452,7 @@ List and text fields accept `clear` or `reset` to empty them or restore the defa
 | Symptom or message | Cause and fix |
 |---|---|
 | `权限不足：需要群管理员或以上权限。` (not enough permission) | Changing rules requires a group admin; moderators can only view |
-| `请先绑定 QQ 号`, `请先绑定本群` (bind first) | Send `/bind qq <QQ number>`; a group admin sends `/bind group <group number>` in the group |
+| `请先绑定 QQ号`, `请先绑定本群` (bind first) | Send `/bind qq <QQ number>`; a group admin sends `/bind group <group number>` in the group |
 | `设置失败：未知字段：…` (unknown field) | The field name is wrong; compare with the [field reference](#field-reference) |
 | A private message asks for a group number | Put the group number before the field; use `all` for global rules |
 | Keywords are set but nothing happens | Check in `/rules` that the bot and the keyword filter are on; whether the sender is a moderator; whether 「接收所有消息」 is on in the bot's profile |
