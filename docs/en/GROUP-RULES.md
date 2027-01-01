@@ -60,8 +60,18 @@ In a private message, put the group number first. `#group short code` works too:
 | 刷屏广告 (Flood and ads) | Switches for flooding, links, group numbers, cards and repeat offenders |
 | 更多设置 (More) | Main switch, auto-approve, notifications, texts, regular expressions, message retention, welcome |
 
-- A switch shows its **current state**, for example 「过滤 开」 (filter on). Press it to toggle.
+- A switch shows its **current state**, for example 「过滤 开」 (filter on). In private messages pressing it toggles the setting. In a group it only fills in the command; nothing changes until you send it.
 - 「恢复本页继承」 clears only this page's own settings. 「恢复全部继承」 clears all of the group's own settings. Both buttons only fill in `/rules reset …`; nothing changes until you send it.
+
+You can also send the commands yourself:
+
+```text
+/rules panel keyword                 # open a page, here the keywords
+/rules reset keyword                 # clear the group's own settings on this page
+/rules reset 全部                     # clear all of the group's own settings
+```
+
+The page names are `toggle`, `decision`, `punish`, `keyword`, `regex`, `roster`, `more`, `welcome`, `guard`.
 
 ## Global rules and inheritance
 

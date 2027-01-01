@@ -732,7 +732,7 @@ If the bot sends wrong messages or punishes by mistake, make it stop first. Only
 Converts data left by old versions to the current format. Run it once after upgrading from an old version; running it again does no harm. Only for global super admins, in private messages.
 
 ```text
-/migrate            # preview how many records change; press 「开始迁移」 to run
+/migrate            # preview how many records change; 「开始迁移」 fills in /migrate run
 /migrate check      # scan again
 /migrate run        # run directly, for when buttons do not show
 ```
