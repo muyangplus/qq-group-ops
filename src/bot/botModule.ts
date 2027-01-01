@@ -75,6 +75,17 @@ interface CallbackBase {
   /** `cb:<namespace>:<action>[:args]` 里的命名空间，全局唯一。 */
   readonly namespace: string;
   readonly health?: ModuleKey;
+  /**
+   * 等价的文字指令（ADR-0116）：群里的按钮、要确认的按钮会改成把它填进输入框。
+   *
+   * `groupId` 是卡片要发到的群，私信为 `undefined`。返回 `undefined` 就保持回调：
+   * 成员会点的按钮（报名、投票、申诉）在群里必须这样，因为成员发的指令不会被响应（ADR-0074）。
+   */
+  manualCommand?(
+    action: string,
+    args: readonly string[],
+    groupId: string | undefined,
+  ): string | undefined;
 }
 
 /** 点了就回「成功」，再发一张新卡片（导航、翻页、开关）。 */

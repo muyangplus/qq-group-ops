@@ -1,5 +1,6 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
 import { pageArg } from "../../bot/callbackData.js";
+import { withPage } from "../../bot/manualCommands.js";
 import type { NotificationsContext } from "./context.js";
 import { notifyCard } from "./notifyCards.js";
 import {
@@ -8,7 +9,7 @@ import {
   notifyUnsubscribeCard,
 } from "./notifyCommands.js";
 import { notifyLevelPanel, notifyResetLevelsCard } from "./notifyLevelCards.js";
-import { isNotifyChannel } from "./notifyTopics.js";
+import { isNotifyChannel, NOTIFY_SCOPE_ALL } from "./notifyTopics.js";
 
 /**
  * 按钮回调（`cb:<namespace>:<action>[:args]`）。
@@ -21,6 +22,23 @@ export const notificationsCallbacks = (
   {
     namespace: "notify",
     health: "notify",
+    manualCommand: (action, args, groupId) => {
+      switch (action) {
+        case "view":
+          return withPage("/notify", args[0]);
+        case "test":
+          return `/notify test ${args[0]}`;
+        case "set": {
+          const [topic, scope, value] = args;
+          if (scope !== NOTIFY_SCOPE_ALL && scope !== groupId) {
+            return undefined;
+          }
+          return `/notify ${value} ${topic}${scope === NOTIFY_SCOPE_ALL ? " 全部" : ""}`;
+        }
+        default:
+          return undefined;
+      }
+    },
     render: async ({ action, args, userId, groupId }) => {
       // 统一订阅菜单：`cb:notify:set:<频道>:<范围>:<on|off>` / `test:<频道>` / `view`
       if (action === "set") {

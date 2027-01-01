@@ -1,8 +1,10 @@
 import { getLogger } from "../../kernel/logger.js";
+import { extractPageToken } from "../../bot/callbackData.js";
 import { renderCard } from "../../bot/cardTemplate.js";
 import {
   type CardResult,
   type CommandResult,
+  isGlobalTarget,
   viewButton,
 } from "../../bot/commandKit.js";
 import type { NotificationsContext } from "./context.js";
@@ -11,6 +13,7 @@ import { notifyCard } from "./notifyCards.js";
 import { handleNotifyLevel } from "./notifyLevelCards.js";
 import {
   isNotifyChannel,
+  NOTIFY_CHANNELS,
   NOTIFY_SCOPE_ALL,
   NOTIFY_TOPIC_META,
   type NotifyChannel,
@@ -25,7 +28,7 @@ const log = getLogger("notify-commands");
  * 统一通知订阅菜单（唯一入口）。
  *
  * 所有话题共用一张 `notification_subscriptions` 表（存储键 `话题:范围`），
- * 订阅只通过**通知中心那张卡的按钮**完成；话题元数据统一在 `notifyTopics.ts`。
+ * 订阅用通知中心那张卡的按钮，或 `/notify on|off`；话题元数据统一在 `notifyTopics.ts`。
  */
 
 /** 卡片上「话题 · 范围」的写法。 */
@@ -142,7 +145,33 @@ export async function handleNotify(
       : "join";
     return notifyTestCard(ctx, channel, userId, groupId, groupId);
   }
-  return notifyCard(ctx, groupId, userId);
+  if (arg === "on" || arg === "off") {
+    return switchTopic(ctx, groupId, userId, arg === "on", parts.slice(2));
+  }
+  return notifyCard(ctx, groupId, userId, undefined, extractPageToken(parts).page);
+}
+
+/** `/notify on|off <话题> [全部|群号]`；群里不写范围就是本群。 */
+function switchTopic(
+  ctx: NotificationsContext,
+  groupId: string | undefined,
+  userId: string,
+  enabled: boolean,
+  [topic, range]: readonly string[],
+): CommandResult {
+  const isAll = range === "全部" || isGlobalTarget(range);
+  const scope = isAll
+    ? NOTIFY_SCOPE_ALL
+    : ctx.helpers.resolveTargetGroupId(groupId, range);
+  if (!isNotifyChannel(topic) || scope === undefined) {
+    return {
+      ok: false,
+      text:
+        "用法：/notify on|off <话题> [全部]；私信里要写「全部」或群号。\n" +
+        `话题：${NOTIFY_CHANNELS.join("、")}`,
+    };
+  }
+  return notifyToggleCard(ctx, topic, scope, enabled, userId, groupId);
 }
 
 /** 回调 / 指令：给自己发一张该频道的测试卡，验证推送通道；回执是通知中心卡。 */

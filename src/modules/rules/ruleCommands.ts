@@ -15,6 +15,9 @@ import {
   setRule,
 } from "./ruleEdits.js";
 import { canManageGlobalRules } from "./ruleAccess.js";
+import { resetAllRulesCard, resetRulePageCard } from "./ruleActions.js";
+import { RULE_PANEL_FIELDS } from "./ruleFields.js";
+import { RULES_PANEL_USAGE } from "./ruleUsage.js";
 import { ruleOverridesCard, rulesCard } from "./ruleOverviewCards.js";
 import { rulesPanelCard } from "./rulePanels.js";
 
@@ -62,6 +65,10 @@ export async function handleRules(
         ? deleteRuleEntry(ctx, userId, edit)
         : { ok: false, text: ENTRY_GROUP_REQUIRED };
     }
+    case "panel":
+    case "reset":
+    case "恢复继承":
+      return handlePanelCommand(ctx, groupId, userId, parts);
     case "overrides":
     case "覆盖":
       return ruleOverridesCard(ctx, userId, pageOf(args));
@@ -168,6 +175,37 @@ function handleKeywordPage(
     userId,
     undefined,
     pageOf(args.slice(1)),
+  );
+}
+
+/** `/rules panel <子卡> [deny] [+页码]` 打开子卡；`/rules reset <子卡|全部>` 恢复继承。 */
+function handlePanelCommand(
+  ctx: RulesContext,
+  groupId: string | undefined,
+  userId: string,
+  parts: readonly string[],
+): CommandResult {
+  const isReset = normalize(parts[1]) !== "panel";
+  const edit = parseRuleEdit(ctx, groupId, parts.slice(2));
+  const name = edit?.field.toLowerCase() ?? "";
+  if (edit && isReset && name === "全部" && edit.groupId !== DEFAULT_GROUP_ID) {
+    return resetAllRulesCard(ctx, edit.groupId, userId, groupId);
+  }
+  if (!edit || !Object.hasOwn(RULE_PANEL_FIELDS, name)) {
+    return { ok: false, text: RULES_PANEL_USAGE };
+  }
+  if (isReset) {
+    return resetRulePageCard(ctx, edit.groupId, name, "all", userId, groupId);
+  }
+  const options = edit.value.split(" ");
+  return rulesPanelCard(
+    ctx,
+    name,
+    edit.groupId,
+    userId,
+    undefined,
+    pageOf(options),
+    options.includes("deny") ? "deny" : "allow",
   );
 }
 

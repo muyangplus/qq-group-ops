@@ -14,6 +14,8 @@ export const guideCallbacks = (ctx: GuideContext): CallbackDefinition[] => [
   welcomeCallbacks(ctx),
   {
     namespace: "menu",
+    manualCommand: (_action, [section]) =>
+      section === undefined || section === "main" ? "/menu" : `/menu ${section}`,
     render: async ({ args, userId, groupId }) => {
       // 活动层级直接用活动列表卡（带分页与操作按钮），其余层级走菜单定义
       if (args[0] === "activity" && groupId) {
@@ -24,6 +26,12 @@ export const guideCallbacks = (ctx: GuideContext): CallbackDefinition[] => [
   },
   {
     namespace: "help",
+    manualCommand: (action, [topic]) =>
+      action === "topic" && topic
+        ? `/help ${topic}`
+        : action === "list"
+          ? "/help all"
+          : "/help",
     render: async ({ action, args, userId, groupId }) => {
       const topic =
         action === "topic" ? args[0] : action === "list" ? "all" : undefined;

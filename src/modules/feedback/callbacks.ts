@@ -55,6 +55,8 @@ export const feedbackCallbacks = (
   {
     namespace: FEEDBACK_NAMESPACE,
     health: "feedback",
+    manualCommand: (action, [code = ""]) =>
+      action === "withdraw" ? `/report withdraw #${code}` : undefined,
     render: (request) => renderFeedbackCallback(ctx, request),
   },
 ];

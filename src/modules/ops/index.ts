@@ -1,14 +1,19 @@
 import type { BotModule } from "../../bot/botModule.js";
 import { opsCallbacks } from "./callbacks.js";
 import type { OpsContext } from "./context.js";
+import { deployRollbackCard } from "./deployCommands.js";
 import {
   migrateCard,
   migrateRefreshCard,
   migrateRunCard,
 } from "./migrateCommands.js";
-import { restartCard } from "./restartCommands.js";
+import {
+  restartCard,
+  restartCheckCard,
+  restartNowCard,
+} from "./restartCommands.js";
 import { handleStatus } from "./statusCommands.js";
-import { stopCard, stopResumeCard, stopSilenceCard } from "./stopCommands.js";
+import { stopCard, stopGoCard, stopResumeCard, stopSilenceCard } from "./stopCommands.js";
 
 /** 运维：状态、重启、停机、部署与数据迁移。
  *
@@ -25,7 +30,20 @@ export function createOpsModule(ctx: OpsContext): BotModule {
       },
       {
         names: ["restart", "重启"],
-        handle: ({ userId }) => restartCard(ctx, userId),
+        handle: ({ groupId, userId, parts }) => {
+          switch ((parts[1] ?? "").trim().toLowerCase()) {
+            case "now":
+              return restartNowCard(ctx, userId, groupId);
+            case "force":
+              return restartNowCard(ctx, userId, groupId, { force: true });
+            case "check":
+              return restartCheckCard(ctx, userId);
+            case "rollback":
+              return deployRollbackCard(ctx, userId);
+            default:
+              return restartCard(ctx, userId);
+          }
+        },
       },
       {
         names: ["stop", "停机", "停用"],
@@ -35,9 +53,11 @@ export function createOpsModule(ctx: OpsContext): BotModule {
           return ctx.helpers.privateOnly(
             groupId,
             userId,
-            arg.length > 0
-              ? stopSilenceCard(ctx, userId, arg)
-              : stopCard(ctx, userId),
+            arg.toLowerCase() === "now"
+              ? stopGoCard(ctx, userId)
+              : arg.length > 0
+                ? stopSilenceCard(ctx, userId, arg)
+                : stopCard(ctx, userId),
           );
         },
       },

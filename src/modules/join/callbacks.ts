@@ -1,5 +1,6 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
 import { pageArg, pageTargets } from "../../bot/callbackData.js";
+import { withPage } from "../../bot/manualCommands.js";
 import type { JoinContext } from "./context.js";
 import { pendingCard } from "./pendingCard.js";
 import { approveCard } from "./reviewCommands.js";
@@ -14,6 +15,14 @@ export const joinCallbacks = (ctx: JoinContext): CallbackDefinition[] => [
   {
     namespace: "pending",
     health: "join",
+    manualCommand: (action, args, groupId) => {
+      if (args[0] !== groupId) {
+        return undefined;
+      }
+      return action === "approve"
+        ? args[1] && `/approve ${ctx.helpers.displayRequest(args[1])}`
+        : withPage("/pending", args[1]);
+    },
     render: async ({ action, args, userId, groupId }) => {
       if (action === "approve") {
         const [targetGroupId, requestId, page] = args;
@@ -43,6 +52,8 @@ export const joinCallbacks = (ctx: JoinContext): CallbackDefinition[] => [
   {
     namespace: "sync",
     health: "join",
+    manualCommand: (_action, [target = ""], groupId) =>
+      target === "" || target === groupId ? "/sync" : undefined,
     render: async ({ args, userId, groupId }) => {
       const targetGroupId = args[0] ?? groupId;
       if (!targetGroupId) {

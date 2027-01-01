@@ -1,7 +1,7 @@
 import type { EffectiveGroupConfig } from "./groupConfigCore.js";
 import { describeEscalationSteps, describePunishActions } from "./groupConfigCore.js";
 import { formatDuration } from "../../kernel/duration.js";
-import { RULE_KEYWORD_MAX_LENGTH, ruleValueLabel } from "./ruleFields.js";
+import { RULE_KEYWORD_MAX_LENGTH, RULE_PANEL_FIELDS, ruleValueLabel } from "./ruleFields.js";
 
 /** `/rules` 的用法说明、拒绝文案与「当前生效配置」的纯文本渲染。 */
 
@@ -61,12 +61,20 @@ export const RULES_ADD_USAGE = [
 ].join("\n");
 
 export const RULES_DEL_USAGE = [
-  "用法：/rules del keyword <词>",
+  "用法：/rules del keyword <词|#序号>     序号见关键词子卡",
   "      /rules del exception <词>",
   "      /rules del regex <序号|正则>     删除一条正则（序号见规则子卡）",
   "      /rules del whitelist <QQ号|#短码|userId>   移出用户白名单",
   "私信：/rules del <群号|#群短码> <keyword|exception|regex|whitelist> <值>",
   "全局：/rules del all <字段> <值>（仅超管）",
+].join("\n");
+
+export const RULES_PANEL_USAGE = [
+  "用法：/rules panel <子卡> [+页码]      打开一张设置子卡",
+  "      /rules reset <子卡>             这一页恢复继承",
+  "      /rules reset 全部               本群全部规则恢复继承",
+  `子卡：${Object.keys(RULE_PANEL_FIELDS).join("、")}`,
+  "私信中在子卡前写群号或 #群短码；全局规则写 all。",
 ].join("\n");
 
 export const GLOBAL_RULES_SET_USAGE = [

@@ -172,14 +172,21 @@ function deleteKeyword(
   keyword: string,
 ): CommandResult {
   const { keywords } = ctx.configStore.get(groupId);
-  if (!keywords.includes(keyword)) {
+  // `#3` 按序号删（按钮填的就是它，词不会出现在群里）；词本身叫 `#3` 时按词删
+  const serial = /^#(\d+)$/u.exec(keyword)?.[1];
+  const removed = keywords.includes(keyword)
+    ? keyword
+    : serial !== undefined
+      ? keywords[Number(serial) - 1]
+      : undefined;
+  if (removed === undefined) {
     return failure("该关键词不存在。");
   }
   ctx.configStore.setOverride(
-    { groupId, keywords: keywords.filter((item) => item !== keyword) },
+    { groupId, keywords: keywords.filter((item) => item !== removed) },
     { actorId: userId },
   );
-  log.info("rule keyword deleted", { targetGroupId: groupId, keyword, userId });
+  log.info("rule keyword deleted", { targetGroupId: groupId, keyword: removed, userId });
   return keywordsUpdated(ctx, groupId);
 }
 

@@ -1,4 +1,5 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
+import { withPage } from "../../bot/manualCommands.js";
 import type { AuditContext } from "./context.js";
 import { auditCard } from "./auditCommands.js";
 
@@ -11,6 +12,8 @@ export const auditCallbacks = (ctx: AuditContext): CallbackDefinition[] => [
   {
     namespace: "audit",
     health: "audit",
+    manualCommand: (_action, [target, limit = "20", page], groupId) =>
+      target === groupId ? withPage(`/audit ${limit}`, page) : undefined,
     render: async ({ args, userId }) => {
       const [targetGroupId, limit, page] = args;
       if (!targetGroupId) {

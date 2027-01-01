@@ -87,10 +87,22 @@ function memberAction(
   }
 }
 
+/** 有等价指令的动作。`open` 是群里给成员点的，`answer` 一题一点，都留着回调。 */
+const MANUAL_VERBS: ReadonlyMap<string, string> = new Map([
+  ["show", "show"],
+  ["send", "send"],
+  ["stop", "close"],
+  ["withdraw", "withdraw"],
+]);
+
 export const formCallbacks = (ctx: FormsContext): CallbackDefinition[] => [
   {
     namespace: FORM_NAMESPACE,
     health: "form",
+    manualCommand: (action, [code = ""]) => {
+      const verb = MANUAL_VERBS.get(action);
+      return verb && `/form ${verb} #${code}`;
+    },
     render: (request) => renderFormCallback(ctx, request),
   },
 ];

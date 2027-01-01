@@ -1,6 +1,7 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
 import { escapeCardText } from "../../bot/cardTemplate.js";
 import type { CardResult } from "../../bot/commandKit.js";
+import { toggledList, withPage } from "../../bot/manualCommands.js";
 import { isEnabled, type ActivityRequest, type EnabledContext } from "./activityAccess.js";
 import {
   bindInstructionCard,
@@ -14,7 +15,7 @@ import {
   activityManageCard,
   activityPreviewCard,
 } from "./activityCardCommands.js";
-import type { RuleKind } from "./activityCore.js";
+import { ruleField, type RuleKind } from "./activityCore.js";
 import {
   cancelActivity,
   closeActivity,
@@ -190,10 +191,70 @@ function parsePage(raw: string | undefined): number {
   return Number.parseInt(raw ?? "1", 10) || 1;
 }
 
+/** 参数只有活动短码、动作名和指令相同的按钮。 */
+const SAME_NAME_ACTIONS = new Set([
+  "manage",
+  "config",
+  "preview",
+  "stats",
+  "export",
+  "open",
+  "cancel",
+  "release",
+  "copy",
+  "share",
+  "resend",
+]);
+
+/**
+ * 按钮的等价指令（ADR-0116）。
+ *
+ * 报名、取消报名、详情、订阅是成员点的，私信里也保持回调：指令要先绑定 QQ 号，按钮不用。
+ */
+function activityManualCommand(
+  ctx: ActivityContext,
+  action: string,
+  args: readonly string[],
+  groupId: string | undefined,
+): string | undefined {
+  const [code = "", second = "", third = "", fourth] = args;
+  if (SAME_NAME_ACTIONS.has(action)) {
+    return `/activity ${action} ${code}`;
+  }
+  switch (action) {
+    case "page":
+      return code === groupId ? withPage("/activity list", second) : undefined;
+    case "signups":
+      return `${withPage(`/activity signups ${code}`, second)}${third === "full" ? " full" : ""}`;
+    case "status":
+      return `/activity ${second} ${code}`;
+    case "set":
+      return `/activity set ${code} ${second} ${third}`;
+    case "unbind":
+      return `/activity unbind ${code} ${ctx.helpers.displayGroup(second)}`;
+    case "college":
+    case "year": {
+      const activity = ctx.activity?.findByCode(code);
+      // 不带取值的是打开子卡、翻页
+      if (!activity || fourth === undefined) {
+        return undefined;
+      }
+      const field = ruleField(action, second === "deny" ? "deny" : "allow");
+      const value =
+        fourth === "clear" ? "clear" : toggledList(activity[field], fourth);
+      return `/activity set ${code} ${field} ${value}`;
+    }
+    default:
+      return undefined;
+  }
+}
+
 export const activityCallbacks = (ctx: ActivityContext): CallbackDefinition[] => [
   {
     namespace: "activity",
     health: "activity",
+    manualCommand: (action, args, groupId) =>
+      activityManualCommand(ctx, action, args, groupId),
     render: async ({ action, args, userId, groupId }) =>
       (await activityCallbackCard(ctx, action, args, userId, groupId))?.rich,
   },

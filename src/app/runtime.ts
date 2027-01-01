@@ -144,6 +144,7 @@ export function createRuntime(
     platform,
     testMenu,
   } satisfies Record<Exclude<keyof CommandServiceOptions, "activityRoster">, unknown>);
+  richMessages.setManualCommands(commandService.manualCommands());
   const interactionHandler = new CallbackRouter({
     api,
     sender: richMessages,
