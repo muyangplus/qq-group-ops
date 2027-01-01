@@ -136,3 +136,10 @@
 
 有「浅蓝卡片」（默认）和「黑白双栏」两种外观，都支持浅色与深色。配色另选「素色」（默认）或「鲜艳」。选择保存在当前浏览器里。
 两种外观的功能和权限完全相同，设计取舍见 ADR-0078。
+
+「黑白双栏」的工作台（模拟数据）：
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./images/dashboard-mono-dark.png">
+  <img src="./images/dashboard-mono-light.png" alt="黑白双栏外观的工作台，左边是申诉和入群申请，右边是活动和处理量">
+</picture>

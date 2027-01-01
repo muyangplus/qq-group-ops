@@ -138,3 +138,10 @@ The reasons are in ADR-0056, ADR-0058 and ADR-0060 of [Decisions](../DECISIONS.m
 
 There are two looks, 「浅蓝卡片」 (light blue cards, default) and 「黑白双栏」 (black and white, two columns), each with a light and a dark theme. Colors can be 「素色」 (calm, default) or 「鲜艳」 (vivid). The choice is stored in your browser.
 Both looks have the same features and permissions. The design choices are in ADR-0078.
+
+The dashboard in the black and white look, with made-up data:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/dashboard-mono-dark.png">
+  <img src="../images/dashboard-mono-light.png" alt="Dashboard in the black and white look: appeals and join requests on the left, events and activity on the right">
+</picture>
