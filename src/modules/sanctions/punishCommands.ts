@@ -154,10 +154,12 @@ function parseAdjustment(
     case "blacklist":
     case "拉黑": {
       const isGlobal = args[0] === "全局" || args[0] === "global";
+      const reason = args.slice(isGlobal ? 1 : 0).join(" ");
       return {
         kind: "blacklist",
         scope: isGlobal ? "global" : "group",
-        reason: args.slice(isGlobal ? 1 : 0).join(" "),
+        // 没写理由就不传，由服务补上「处罚 #短码」
+        ...(reason ? { reason } : {}),
       };
     }
     default:
