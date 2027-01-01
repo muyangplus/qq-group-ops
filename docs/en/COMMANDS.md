@@ -495,7 +495,7 @@ Choose what the bot tells you privately.
 | 机器人权限变化 (Bot permissions) | The bot loses or regains a permission, with what no longer works and how to restore it | Global super admin |
 | 好友变动 (Friends) | Someone adds or removes the bot as a friend | Global super admin |
 | 新成员加入 (New members) | Someone joins a group | Global super admin |
-| 启动报告 (Startup report) | A feature failed to load, or a data migration failed, at startup | Global super admin |
+| 启动报告 (Startup report) | A feature failed to load or a data migration failed at startup, a failed feature loaded on retry, or data cannot be written to the database | Global super admin |
 | 未定义事件 (Unknown events) | QQ sends an event the bot does not know, once per type | Global super admin |
 
 - Bind your QQ number with `/bind qq` first.

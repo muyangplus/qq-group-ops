@@ -240,8 +240,8 @@ When message text expires only the text is cleared; the punishment itself is kep
 | `newcomerGuideEnabled` | off | When someone adds the bot as a friend or brings it into a group, tell them privately what to do next (ADR-0110) |
 | `digestHour` | `9` | Hour at which daily and weekly summaries are sent, 0–23 |
 | `activityNotifyDailyLimit` | `3` | Event notices per person per day, `0` for no limit |
-| `activityNotifyRatePerSecond` | `5` | Event notices per second; the rest wait in a queue. `0` for no limit |
-| `appealHoldMinutes` | `15` | Minutes before an unhandled appeal passes to the next moderator, `0` never passes it on |
+| `activityNotifyRatePerSecond` | `5` | Event notices per second, 1–100; the rest wait in a queue |
+| `appealHoldMinutes` | `15` | Minutes before an unhandled appeal passes to the next moderator, 1–10080 |
 | `scheduledAnnounceEnabled` | off | Main switch for scheduled messages |
 | `scheduledAnnounceHourlyLimit` | `6` | Scheduled messages per group per hour, `0` for no limit |
 | `mentionEveryoneEnabled` | off | Whether events and scheduled messages may @ everyone. Confirm it works with `/testat all` before turning it on. Each event and each scheduled message still has its own switch |
@@ -254,7 +254,7 @@ QQ limits how many messages a bot can send on its own initiative. The two event 
 |---|---|---|
 | `scanIntervalMs` | `60000` | How often periodic tasks are checked, in milliseconds. `0` **turns off every periodic task**, including cleanup, reminders and automatic updates |
 | `joinSyncIntervalMs` | `600000` | How often join requests are compared with QQ, in milliseconds. `0` compares only on `/sync` |
-| `deployCheckIntervalMs` | `60000` | How often to look for a new version, in milliseconds. `0` does not look |
+| `deployCheckIntervalMs` | `60000` | How often to look for a new version, in milliseconds, 1000–3600000 |
 | `deployRestartDelayMinutes` | `10` | Minutes between finding a new version and replacing and restarting. `0` updates right after the notice |
 | `autoRestartOnDeploy` | on | Whether to update automatically when the wait is over. When off, you are still told, but have to press 「立即应用」 (Apply now) |
 | `pullReleases` | off | Download new versions from the GitHub Release instead of relying on SSH uploads, see [Let the bot download it](./CD.md#let-the-bot-download-it) |

@@ -246,11 +246,19 @@ server {
 
 ## 升级
 
-配好自动发布后，在 GitHub 发布 Release 就会更新，步骤见[自动发布](./CD.md)。没有配的话，手工更新：
+有两种自动更新的办法，都会先私信提醒，再替换和重启：
+
+- **从本项目下载**：没改过代码的，私信机器人 `/config set pullReleases on`，以后有新版本就自己下载，见[让机器人自己下载](./CD.md#让机器人自己下载)；
+- **自己发布**：改过代码的，在自己的仓库里配好[自动发布](./CD.md)，发布 Release 就会更新。
+
+用 Docker 安装的不要用这两种，容器重建后会回到镜像里的版本。拉取新代码后重新执行 `docker compose up -d --build bot`。
+
+手工更新：
 
 ```bash
 git fetch --tags && git checkout v<版本>
 pnpm install --frozen-lockfile
+rm -f dist/build-info.json     # 自动更新留下的版本信息，不删的话版本号会显示成旧的
 pnpm build
 node dist/main.js --check      # 只检查能不能启动
 sudo systemctl restart qqops
@@ -259,6 +267,7 @@ sudo systemctl restart qqops
 要用后台网页的话，构建时再执行 `pnpm web:install && pnpm web:build`。
 
 - 升级前先备份数据库。换回旧程序不会把数据改回去。
+- 自动更新不会更新依赖。新版本改了依赖时要另外安装，见[部署包里有什么、怎么生效](./CD.md#3-部署包里有什么怎么生效)。
 - 每个版本要注意什么，看[变更日志](../CHANGELOG.md)。
 - 从很老的版本升级后，私信发一次 `/migrate`，看有没有要转换的旧数据。
 
@@ -380,9 +389,11 @@ ps -ef | grep "dist/main.js" | grep -v grep     # 应该只有一行
 
 | 任务 | 多久做一次 |
 |---|---|
-| 活动提醒、定时发言、投票截止、申诉转派、申请过期和超时提醒 | 每次检查 |
+| 活动提醒、定时发言、投票截止、每日和每周小结、申诉转派、申请过期和超时提醒 | 每次检查 |
+| 取消到期的黑名单和权限、删除到期的入群名单 | 每次检查 |
 | 数据写不进数据库时私信「启动报告」的订阅者（ADR-0112） | 每次检查，最多 6 小时发一次 |
-| 检查新版本 | 每 60 秒，`deployCheckIntervalMs` |
+| 检查服务器上有没有传来新版本 | 每 60 秒，`deployCheckIntervalMs` |
+| 从 GitHub Release 下载新版本 | 每 10 分钟，打开 `pullReleases` 才做 |
 | 和 QQ 核对入群申请 | 每 10 分钟，`joinSyncIntervalMs` |
 | 备份 SQLite | 每 24 小时，`dbBackupIntervalHours` |
 | 清理过期数据 | 每 24 小时 |
@@ -410,7 +421,7 @@ pnpm install --prod
 
 ## 手工救急：包化部署
 
-自动发布会把两个文件传到服务器的 `incoming/`，由机器人校验、替换和重启，原理见[部署包里有什么、怎么生效](./CD.md#3-部署包里有什么怎么生效)。
+自动发布会把两个文件传到服务器的 `incoming/`，或由机器人自己下载到那里，再由机器人校验、替换和重启，原理见[部署包里有什么、怎么生效](./CD.md#3-部署包里有什么怎么生效)。
 这一节讲自动流程用不了时怎么手工处理。
 
 相关的文件都在程序目录下：
@@ -424,10 +435,11 @@ pnpm install --prod
 | `data/packages/` | 最近 3 个用过的包，回滚用 |
 | `data/deploy-state.json` | 当前版本和上一个版本 |
 | `data/deploy-receipt.json` | 最近一次更新的结果和失败原因 |
+| `data/release-pull.json` | 自己下载时处理过的最近一个包，同一个包不会再下载 |
 
 ### 首次安装，或从 0.29.0 以前的版本升级
 
-服务器上还没有能自己更新的程序时，第一次要手工解包：
+服务器上还没有能自己更新的程序时，第一次要手工解包。先从 Release 页下载 `deploy-<版本>.tgz`，放进 `incoming/`：
 
 ```bash
 cd /path/to/qq-group-ops
@@ -452,6 +464,12 @@ node dist/main.js --check          # 通过后再用平时的方式启动
    grep -o '"sha256":[^,]*' incoming/deploy-<版本>.json
    ```
 
+   从 Release 页下载的只有 `.tgz`。先把算出来的值和页面上这个文件的 SHA-256 对一遍，再自己写一个 `.json`：
+
+   ```json
+   { "version": "<版本>", "sha256": "<sha256>" }
+   ```
+
 3. 等一分钟左右，机器人会私信「发现新版本」。点「立即应用」马上更新，点「取消自动应用」放弃这个包；
 4. 看结果：
 
@@ -463,7 +481,7 @@ node dist/main.js --check          # 通过后再用平时的方式启动
 
 ### 手工回滚
 
-**先试按钮**：`/status proc` 卡片上的「回滚上一版」，或后台「运行状态」页的同名按钮。它们会用 `data/packages/` 里的上一个包，走同样的校验。
+**先试按钮**：`/status proc` 卡片上的「回滚上一版」，或后台「运行状态」页的「回滚到 vX」。它们会用 `data/packages/` 里的上一个包，走同样的校验。
 
 机器人已经起不来、点不了按钮时，按[首次安装](#首次安装或从-0290-以前的版本升级)的步骤，把 `data/packages/` 里上一个版本的包手工解开。
 两种办法都只换程序，不会把数据库改回去。

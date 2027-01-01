@@ -46,7 +46,7 @@ modules/<功能>/             业务功能
    │
 bot/                        机器人交互框架：模块契约、指令路由、回调路由、卡片、富消息
    │
-infra/                      外部世界：qq/（官方接口与网关）、db/（SQLite / PostgreSQL）
+infra/                      外部世界：qq/（官方接口与网关）、db/（SQLite / PostgreSQL）、download/（按线路从 GitHub 下载）
    │
 kernel/                     与业务无关的基础：事件类型、日志、配置、枚举、模块健康、定时器
 ```

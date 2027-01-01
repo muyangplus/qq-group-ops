@@ -28,6 +28,7 @@
 | 单个测试文件 | `node node_modules/vitest/vitest.mjs run --configLoader runner test/xxx.test.ts` |
 | 构建并启动 | `pnpm build && pnpm start`；改了代码要重新构建，`dist/` 不会自动更新 |
 | 生成班级索引 | `pnpm class:index`，读 `data/class.json` |
+| 更新内置的下载线路清单 | `pnpm lines:update`，发版前跑，见[自动发布](./CD.md#1-怎么发版) |
 | 依赖漏洞审计 | `pnpm check:audit`、`pnpm check:audit:web`，处理办法见[安全与依赖审计](./SECURITY.md) |
 
 `pnpm dev` 第一次启动时会把 `menuFirstPush` 导入为 `memory`，所以每次重启后首次私信都会再推一次菜单（ADR-0066）。
@@ -83,6 +84,7 @@ src/
 ├── kernel/       事件、日志、配置、枚举、模块健康、定时器（不依赖任何业务）
 ├── infra/qq/     官方 API 客户端、网关、事件映射
 ├── infra/db/     schema、迁移、方言适配、写队列
+├── infra/download/ 下载线路清单、测速挑线路、核对内容
 ├── bot/          模块契约、指令 / 回调路由、卡片、富消息
 ├── modules/      业务功能，一个功能一个目录
 ├── adminApi/     管理 API

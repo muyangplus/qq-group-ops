@@ -240,8 +240,8 @@ pnpm class:index
 | `newcomerGuideEnabled` | 关 | 有人加机器人好友、把机器人拉进群时，私信对方接下来怎么用（ADR-0110） |
 | `digestHour` | `9` | 每日、每周小结几点发，0–23 |
 | `activityNotifyDailyLimit` | `3` | 活动通知每人每天最多几条，`0` 不限 |
-| `activityNotifyRatePerSecond` | `5` | 活动通知每秒最多发几条，超出的排队等待，`0` 不限 |
-| `appealHoldMinutes` | `15` | 一位审核员几分钟没处理申诉，就转给下一位，`0` 不转 |
+| `activityNotifyRatePerSecond` | `5` | 活动通知每秒最多发几条，1–100，超出的排队等待 |
+| `appealHoldMinutes` | `15` | 一位审核员几分钟没处理申诉，就转给下一位，1–10080 |
 | `scheduledAnnounceEnabled` | 关 | 定时发言总开关 |
 | `scheduledAnnounceHourlyLimit` | `6` | 定时发言每个群每小时最多几条，`0` 不限 |
 | `mentionEveryoneEnabled` | 关 | 活动和定时发言能不能 @全体成员。先用 `/testat all` 试通再打开；打开后每个活动、每条任务还要单独设置 |
@@ -254,7 +254,7 @@ QQ 对机器人主动发的消息有限额，活动通知的两项限制是为�
 |---|---|---|
 | `scanIntervalMs` | `60000` | 周期任务多久检查一次，单位毫秒。`0` **关闭所有周期任务**，包括清理、提醒和自动更新 |
 | `joinSyncIntervalMs` | `600000` | 多久和 QQ 核对一次入群申请，单位毫秒。`0` 只在发 `/sync` 时核对 |
-| `deployCheckIntervalMs` | `60000` | 多久检查一次有没有新版本，单位毫秒。`0` 不检查 |
+| `deployCheckIntervalMs` | `60000` | 多久检查一次有没有新版本，单位毫秒，1000–3600000 |
 | `deployRestartDelayMinutes` | `10` | 发现新版本后等几分钟再替换并重启。`0` 提醒之后马上更新 |
 | `autoRestartOnDeploy` | 开 | 到点后是否自动更新。关掉后仍会提醒，要点「立即应用」才更新 |
 | `pullReleases` | 关 | 自己从 GitHub Release 下载新版本，不靠 SSH 上传，见[让机器人自己下载](./CD.md#让机器人自己下载) |
