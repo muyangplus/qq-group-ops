@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.10.0] - 2027-01-01
+
 ### 新增
 
 - **原来只能点按钮的操作有了指令**：`/rules panel`、`/rules reset`、`/rules del keyword #序号`、`/notify on|off`、
@@ -17,6 +21,10 @@
 - **群里的管理按钮改成填入指令，由本人发送**（ADR-0116）：审批、处罚、规则、活动管理、菜单和翻页按钮不再点了就执行，
   群里能看到是谁发的。成员点的报名、投票、填表、申诉和欢迎卡不变。
 - **私信里要确认的按钮不再弹窗**：同意、拒绝、踢出、拉黑、重启等改成填入指令，按发送就是确认。
+
+### 修复
+
+- **用 `/punish blacklist` 拉黑时没写理由，黑名单里就没有来由**：现在和按钮一样记成「处罚 #短码」。
 
 ### 备注
 
@@ -2114,7 +2122,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...v1.7.0

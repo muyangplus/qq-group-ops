@@ -201,4 +201,17 @@ describe("等价指令", () => {
     expect(privately("cb:stop:go")).toBe("/stop now");
     expect(privately("cb:migrate:run")).toBe("/migrate run");
   });
+
+  it("填入的拉黑指令没写理由时，来由记成处罚短码", async () => {
+    const { runtime, commandOf } = setup();
+    const record = await runtime.punishments.create({
+      groupId: "g1",
+      userId: "bad",
+      ruleReason: "刷屏",
+      actions: { recalled: true, muted: false, muteDurationSeconds: 0, kicked: false, blacklist: "" },
+    });
+    const command = commandOf(`cb:punish:blacklist:${record.recordId}:group`)!;
+    await runtime.commandService.handle("g1", "root", command);
+    expect(runtime.blacklist.hitFor("g1", "bad")?.reason).toBe(`处罚 #${record.recordId}`);
+  });
 });
