@@ -150,7 +150,7 @@ describe("只读端点门槛（E1-g）", () => {
     expect(denied[0]).toMatchObject({
       actorId: "mod1",
       route: "GET /api/status",
-      reason: "需要平台超级管理员（240）",
+      reason: "需要全局超管（240）",
     });
     await app.close();
   });
@@ -226,7 +226,7 @@ describe("只读端点门槛（E1-g）", () => {
     await app.close();
   });
 
-  it("规则：单群要 120，全局（__default__）要平台超管", async () => {
+  it("规则：单群要 120，全局（__default__）要全局超管", async () => {
     const { app, tokens } = build();
     const modCookie = await login(app, tokens, "mod1");
     const bossCookie = await login(app, tokens, "boss");
@@ -281,7 +281,7 @@ describe("只读端点门槛（E1-g）", () => {
     await app.close();
   });
 
-  it("未装配 readAccessOf（只读巡检 / 单测）时全量放行", async () => {
+  it("不可用 readAccessOf（只读巡检 / 单测）时全量放行", async () => {
     const { app, tokens } = build({ gated: false });
     const cookie = await login(app, tokens, "mod1");
 

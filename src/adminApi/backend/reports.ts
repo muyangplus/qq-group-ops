@@ -32,7 +32,7 @@ export function createReportsBackend(
   }): Promise<AdminApiReportsView> => {
     const repository = requireService(
       deps.notificationDeliveries,
-      "统计报表数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "统计报表数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
     const activities = deps.activity.listAllActivities();
     return buildAdminApiReports({
@@ -71,7 +71,7 @@ export function createReportsBackend(
     exportReportsCsv: async (actorId, options) => {
       const groupId = options.group;
       if (groupId === undefined) {
-        requireGlobalSuperAdmin(actorId, "导出全量报表");
+        requireGlobalSuperAdmin(actorId, "导出全部报表");
       } else {
         requireGroupAdmin(actorId, groupId, "导出报表");
       }

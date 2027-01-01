@@ -85,7 +85,7 @@ describe("runtime 仓储装配完整性", () => {
     expect(await everyoneMention?.send("g1", "大家好")).toMatchObject({ status: "sent" });
   });
 
-  it("真实装配下后台开放报名：选了才往绑定群发卡片，结果写明每个群", async () => {
+  it("真实装配下后台开放报名：选了才往绑定群发送卡片，结果写明每个群", async () => {
     vi.stubEnv("ADMIN_API_ENABLED", "true");
     vi.stubEnv("ADMIN_API_SESSION_SECRET", "wiring-test-session-secret-abcdefghijklmnop");
     try {
@@ -98,7 +98,7 @@ describe("runtime 仓储装配完整性", () => {
         (async (groupId: string) => {
           sent.push(groupId);
           return groupId === "g2"
-            ? { ok: false, mode: "text", detail: "被禁言" }
+            ? { ok: false, mode: "text", detail: "处于禁言" }
             : { ok: true, mode: "text" };
         }) as never,
       );
@@ -121,8 +121,8 @@ describe("runtime 仓储装配完整性", () => {
       expect(sent.sort()).toEqual(["g1", "g2"]);
       expect(loud.delivery?.sent.map((group) => group.officialId)).toEqual(["g1"]);
       expect(loud.delivery?.failed.map((group) => group.officialId)).toEqual(["g2"]);
-      expect(loud.message).toContain("已发到：654321");
-      expect(loud.message).toContain("没有发成功");
+      expect(loud.message).toContain("已发送到：654321");
+      expect(loud.message).toContain("发送失败");
 
       // 取消：选了才私信已报名 + 候补的人
       const { activityNotifications } = runtime.commandService.context;
@@ -138,7 +138,7 @@ describe("runtime 仓储装配完整性", () => {
         return code;
       };
       const silent = await backend.setActivityStatus(withPeople("丙"), "cancel", "root", {});
-      expect(silent.message).toContain("没有通知");
+      expect(silent.message).toContain("未通知");
       expect(notify).not.toHaveBeenCalled();
       const told = await backend.setActivityStatus(withPeople("丁"), "cancel", "root", {
         notify: true,
@@ -153,7 +153,7 @@ describe("runtime 仓储装配完整性", () => {
     }
   });
 
-  it("真实装配下群投票能发起、点按钮能计票", async () => {
+  it("真实装配下群投票能发起、点击按钮能计票", async () => {
     const runtime = createPersistentRuntime(new FakeQueryable());
     runtime.identityMap.bindUser("root", "10001");
     runtime.identityMap.bindGroup("g1", "654321");
@@ -172,7 +172,7 @@ describe("runtime 仓储装配完整性", () => {
     expect(runtime.polls.tally(poll).counts).toEqual([0, 1]);
   });
 
-  it("定时备份挂在统一调度器上，只对 SQLite 开，关掉立即生效", async () => {
+  it("定时备份挂在统一调度器上，只对 SQLite 开，关闭立即生效", async () => {
     const runtime = createPersistentRuntime(new FakeQueryable());
     const deployment = createDeployment(() => runtime, undefined);
     const enabled = (target: Parameters<typeof createPeriodicTasks>[2]) =>
@@ -277,7 +277,7 @@ describe("runtime 仓储装配完整性", () => {
    *
    * 背景：包模式原来是「到了就应用」，真机反馈「部署完了、没有重启提醒、机器人自己重启了」。
    */
-  it("包安装器带宽限期 + 两条来源合成一个控制面（先提醒再应用）", () => {
+  it("部署包安装器带宽限期 + 两条来源合成一个控制面（先提醒再应用）", () => {
     const source = readFileSync(
       fileURLToPath(new URL("../src/main.ts", import.meta.url)),
       "utf8",
@@ -426,7 +426,7 @@ describe("runtime 仓储装配完整性", () => {
    * 现在 `deployRoot` 是**必填**，且生产装配必须是 `process.cwd()`（替换面 `dist/`、`web/dist/`、
    * `scripts/` 都在工作目录下）。这条守卫盯着「别再被漏掉或写错」。
    */
-  it("包安装器的替换根必须显式 = process.cwd()（ADR-0073：报成功却没换产物）", () => {
+  it("部署包安装器的替换根必须显式 = process.cwd()（ADR-0073：报成功却没换产物）", () => {
     const deploymentSource = readFileSync(
       fileURLToPath(new URL("../src/app/boot/deployment.ts", import.meta.url)),
       "utf8",

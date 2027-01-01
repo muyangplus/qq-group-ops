@@ -190,14 +190,14 @@ function reminderCard({
   pending: number;
 }): RichMessage {
   return renderCard({
-    title: "有入群申请还没处理",
+    title: "有入群申请未处理",
     lines: [
       `**群**：${groupLabel}`,
-      `**等了超过 ${hours} 小时**：${overdue.length} 条，最早的是 ${formatDisplayTime(overdue[0]!.createdAt)} 提交的`,
-      `**现在待审批**：共 ${pending} 条`,
+      `**等待超过 ${hours} 小时**：${overdue.length} 条，最早的是 ${formatDisplayTime(overdue[0]!.createdAt)} 提交的`,
+      `**当前待审批**：共 ${pending} 条`,
     ],
-    footer: ["每条申请只提醒一次。"],
-    rows: [[viewButton("pending", "去审批", "pending", "view", groupId, 1)]],
+    footer: ["每条申请仅提醒一次。"],
+    rows: [[viewButton("pending", "前往审批", "pending", "view", groupId, 1)]],
   });
 }
 

@@ -10,17 +10,17 @@ import type { RichMessage } from "../../bot/richMessages.js";
  */
 export function newFriendCard(): RichMessage {
   return renderCard({
-    title: "你好，我是群管理机器人",
+    title: "欢迎使用群管理机器人",
     lines: [
-      "先绑定你的 QQ 号，才能报名活动、查自己的记录：",
+      "绑定 QQ号后，可报名活动和查询个人记录：",
       "**/bind qq 你的QQ号**",
       "",
-      "绑好以后发 /menu 看能做什么。",
+      "绑定后发送 /menu 查看可用功能。",
     ],
     rows: [
       [
         actionButton("bind", "绑定QQ号", "/bind qq ", { fillOnly: true }),
-        actionButton("menu", "看菜单", "/menu"),
+        actionButton("menu", "打开菜单", "/menu"),
       ],
     ],
   });
@@ -33,13 +33,13 @@ export function botJoinedGroupCard(group: string): RichMessage {
     lines: [
       `**群**：${escapeCardText(group)}`,
       "",
-      "要让它开始管群，还差几步（要由群主或群管理员来做）：",
-      "1. 在 QQ 群设置里把机器人设为**管理员**，否则不能审批、撤回和禁言；",
-      "2. 在机器人的设置里打开**接收所有消息**，否则只看得到 @ 它的消息；",
-      "3. 在群里发 **/bind group 群号**；",
-      "4. 在群里发 **/rules** 设置入群审批和关键词。",
+      "开始使用前，请由群主或群管理员完成以下设置：",
+      "1. 在 QQ 群设置中将机器人设为**管理员**，否则无法审批、撤回和禁言；",
+      "2. 在机器人的设置中开启**接收所有消息**，否则仅能接收 @ 机器人的消息；",
+      "3. 在群内发送 **/bind group 群号**；",
+      "4. 在群内发送 **/rules** 设置入群审批和关键词。",
       "",
-      "提示没有权限时，请找机器人的管理员开通。",
+      "如提示无权限，请联系机器人的管理员开通。",
     ],
   });
 }

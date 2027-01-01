@@ -68,7 +68,7 @@ describe("单实例锁", () => {
     expect(readInstanceLock(file)?.pid).toBe(1001);
   });
 
-  it("持有者已经退出（崩溃 / 被 kill）→ 接管，不会把自己锁在门外", () => {
+  it("持有者已退出（崩溃 / 被 kill）→ 接管，不会把自己锁在门外", () => {
     const file = lockPath();
     acquireInstanceLock({ file, pid: 1001, version: "0.27.1" });
 
@@ -102,7 +102,7 @@ describe("单实例锁", () => {
     expect(readInstanceLock(file)?.pid).toBe(3003);
   });
 
-  it("只在自己持有时才释放；别人持有时不动它", () => {
+  it("仅在自己持有时才释放；别人持有时不动它", () => {
     const file = lockPath();
     acquireInstanceLock({ file, pid: 1001, version: "0.27.1" });
 

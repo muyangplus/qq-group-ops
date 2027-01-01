@@ -19,7 +19,7 @@ export function registerPrivateRoutes(
     (await ctx.readScope(request)).requirePlatform();
     const faqs = requireSource(
       ctx.options.readers?.faqs,
-      "私信问答未装配（只读巡检模式）：请用机器人进程内的管理监听口查看。",
+      "私信问答不可用（只读巡检模式）：请使用机器人进程内的管理监听口查看。",
     );
     return { faqs: await faqs() };
   });
@@ -64,7 +64,7 @@ export function registerPrivateRoutes(
     (await ctx.readScope(request)).requirePlatform();
     const menu = requireSource(
       ctx.options.readers?.privateMenu,
-      "私信菜单未装配（只读巡检模式）：请用机器人进程内的管理监听口查看。",
+      "私信菜单不可用（只读巡检模式）：请使用机器人进程内的管理监听口查看。",
     );
     return menu();
   });
@@ -89,14 +89,14 @@ function keywordsOf(value: unknown): string[] | undefined {
     return undefined;
   }
   if (!Array.isArray(value)) {
-    throw badRequest("keywords 要是字符串数组。");
+    throw badRequest("keywords 必须为字符串数组。");
   }
   return stringItems(value);
 }
 
 function enabledOf(value: unknown): boolean | undefined {
   if (value !== undefined && typeof value !== "boolean") {
-    throw badRequest("enabled 要是 true / false。");
+    throw badRequest("enabled 必须为 true / false。");
   }
   return value;
 }

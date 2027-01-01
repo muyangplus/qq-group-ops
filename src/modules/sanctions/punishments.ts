@@ -224,7 +224,7 @@ export class PunishmentService {
   }): Promise<PunishmentActionResult | undefined> {
     return this.inTurn(input.code, async (record) => {
       if (record.status === "released") {
-        return { ok: false, text: `处罚 ${label(record)} 已经解除过了。`, record };
+        return { ok: false, text: `处罚 ${label(record)} 已解除。`, record };
       }
       const { undone, unmuteError } = await this.undo(record, input.actorId);
       if (unmuteError !== undefined && !muteMayBeGone(record, this.now())) {
@@ -236,7 +236,7 @@ export class PunishmentService {
         return {
           ok: false,
           text:
-            `解除禁言失败：${unmuteError}。处罚 ${label(kept)} 仍在生效，请稍后重试，或在群里手动解除禁言。` +
+            `解除禁言失败：${unmuteError}。处罚 ${label(kept)} 仍在生效，请稍后重试，或在群内手动解除禁言。` +
             (undone.length > 0 ? `（已完成：${undone.join("、")}）` : ""),
           record: kept,
         };
@@ -255,7 +255,7 @@ export class PunishmentService {
             ? "（已撤回的消息与已移出的成员无法恢复）"
             : "。") +
           (unmuteError !== undefined
-            ? "官方解禁没有成功；当事人如仍在群里且被禁言，需要管理员手动解除。"
+            ? "官方解除禁言失败；当事人如仍在群内且处于禁言状态，需由管理员手动解除。"
             : ""),
         record: updated,
       };

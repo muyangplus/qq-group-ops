@@ -62,25 +62,25 @@ export type CheckedForm = Pick<
 export function checkForm(input: FormInput, now: Date): CheckedForm {
   const title = singleLine(input.title);
   if (title.length === 0) {
-    throw new Error("还没写标题。");
+    throw new Error("请填写标题。");
   }
   if (title.length > FORM_TITLE_MAX) {
-    throw new Error(`标题最多 ${FORM_TITLE_MAX} 个字（现在 ${title.length} 个）。`);
+    throw new Error(`标题最多 ${FORM_TITLE_MAX} 个字（当前 ${title.length} 个）。`);
   }
   const intro = input.intro.replace(/\r\n?/gu, "\n").trim();
   if (intro.length > FORM_INTRO_MAX) {
-    throw new Error(`说明最多 ${FORM_INTRO_MAX} 个字（现在 ${intro.length} 个）。`);
+    throw new Error(`说明最多 ${FORM_INTRO_MAX} 个字（当前 ${intro.length} 个）。`);
   }
   const questions = parseQuestions(input.questions, FORM_MAX_QUESTIONS);
   const sensitive = questions.find(({ label }) => SENSITIVE_LABEL.test(label));
   if (sensitive) {
     throw new Error(
-      `不能收「${sensitive.label}」：身份证号、银行卡号、密码这类信息请不要用机器人收集。`,
+      `不能收集「${sensitive.label}」：请勿通过机器人收集身份证号、银行卡号、密码等信息。`,
     );
   }
   const duration = input.endsAt.getTime() - now.getTime();
   if (!(duration >= FORM_MIN_DURATION_MS && duration <= FORM_MAX_DURATION_MS)) {
-    throw new Error("截止时间要在 5 分钟到 180 天之间。");
+    throw new Error("截止时间必须在 5 分钟到 180 天之间。");
   }
   return { title, intro, questions, endsAt: input.endsAt };
 }
@@ -98,13 +98,13 @@ export function parseFormDraft(text: string, now: Date): FormInput {
     segments.pop();
     const parsed = parseDurationMs(deadline[1] ?? "");
     if (parsed === undefined) {
-      throw new Error("截止要写成多久之后，例如「截止 2小时」「截止 3天」。");
+      throw new Error("截止格式为距当前的时长，例如「截止 2小时」「截止 3天」。");
     }
     durationMs = parsed;
   }
   const [title = "", questions = "", ...rest] = segments;
   if (rest.length > 0) {
-    throw new Error("题目之间用分号隔开，不要用 |。");
+    throw new Error("题目之间请用分号分隔，不使用 |。");
   }
   return {
     title,

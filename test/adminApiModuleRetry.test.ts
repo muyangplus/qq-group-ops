@@ -84,7 +84,7 @@ function lastAudit(
 }
 
 describe("管理 API 运维写：降级模块重试加载", () => {
-  it("只有平台超管能重试（非超管 403 + 拒绝审计）", async () => {
+  it("仅全局超管能重试（非超管 403 + 拒绝审计）", async () => {
     const h = harness();
     await h.health.loadAll();
 
@@ -115,7 +115,7 @@ describe("管理 API 运维写：降级模块重试加载", () => {
     expect(audit?.reason).toContain("bad row");
   });
 
-  it("修好数据后再点一次就恢复（幂等，不用重启进程）+ executed 审计", async () => {
+  it("修好数据后再点一次就恢复（幂等，无需重启进程）+ executed 审计", async () => {
     const h = harness();
     await h.health.loadAll();
     expect(h.health.isAvailable("config")).toBe(false);
@@ -136,7 +136,7 @@ describe("管理 API 运维写：降级模块重试加载", () => {
     expect(second.module.state).toBe("ready");
   });
 
-  it("未知模块 400、健康注册表未装配 503", async () => {
+  it("未知模块 400、健康注册表不可用 503", async () => {
     const h = harness();
     await h.health.loadAll();
 

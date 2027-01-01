@@ -218,7 +218,7 @@ export class ActivityNotificationService {
         lines: input.text.split("\n"),
         footer: [
           "本消息由活动通知自动发出。",
-          "退订：卡片上的「取消订阅」按钮，或在 /notify 里关掉该群的活动通知。",
+          "退订：卡片上的「取消订阅」按钮，或在 /notify 中关闭该群的活动通知。",
         ],
       });
     for (const userId of recipients) {
@@ -481,7 +481,7 @@ const NOTIFY_TITLES: Record<ActivityNotificationKind, string> = {
   promoted: "候补递补成功",
   full: "活动已满",
   remind: "活动提醒",
-  starting: "活动快开始了",
+  starting: "活动即将开始",
 };
 
 function normalizeDailyLimit(value: number | undefined): number {

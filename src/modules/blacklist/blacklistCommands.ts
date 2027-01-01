@@ -228,7 +228,7 @@ export async function blacklistDeleteCard(
 }
 
 function removalText(removed: boolean): string {
-  return removed ? "已解除黑名单。" : "该成员本来就不在黑名单里。";
+  return removed ? "已解除黑名单。" : "该成员不在黑名单中。";
 }
 
 function failure(text: string): CommandResult {

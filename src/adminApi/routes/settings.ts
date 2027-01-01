@@ -14,7 +14,7 @@ export function registerSettingsRoutes(
     (await ctx.readScope(request)).requirePlatform();
     return requireSource(
       ctx.options.settingsProvider?.(),
-      "本进程没有内存态配置存储（只读巡检模式 / 未装配）：请用机器人进程内的管理监听口查看。",
+      "当前进程没有内存态配置存储（只读巡检模式）：请使用机器人进程内的管理监听口查看。",
     );
   });
 

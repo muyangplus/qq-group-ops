@@ -6,16 +6,16 @@ import { cardFromText, type CommandResult, viewButton } from "../bot/commandKit.
 const log = getLogger("admin-commands");
 
 const ADMIN_USAGE = [
-  "用法（全局超管、群管理员、审核员可用，只在私信）：",
+  "用法（全局超管、群管理员、审核员可用，仅在私信）：",
   "  /admin login        签发一次性登录令牌，并给出管理后台登录链接",
-  "  /admin status       看管理 API 是否开启",
+  "  /admin status       查看管理 API 是否开启",
 ].join("\n");
 
 const LOGIN_DENIALS: Record<AdminApiLoginDenial, string> = {
-  no_role: "管理后台给全局超管、群管理员和审核员用，你现在没有这些身份。",
+  no_role: "管理后台仅限全局超管、群管理员和审核员使用，当前账号不具备上述身份。",
   group_login_off:
-    "全局超管关闭了群管理员登录后台（设置项 `adminApiGroupLogin`），现在只有全局超管能登录。",
-  not_listed: "你不在 `ADMIN_API_ALLOWED_OPENIDS` 白名单里，请联系部署机器人的人。",
+    "全局超管关闭了群管理员登录后台（设置项 `adminApiGroupLogin`），当前仅全局超管可登录。",
+  not_listed: "当前账号不在 `ADMIN_API_ALLOWED_OPENIDS` 白名单中，请联系机器人的部署人员。",
 };
 
 /**
@@ -34,18 +34,18 @@ export async function handleAdmin(
   const service = ctx.adminApi;
 
   if (!service) {
-    return deny("管理后台", "功能未装配：本进程没有令牌仓储（需要连接数据库）。");
+    return deny("管理后台", "功能不可用：当前进程未连接数据库。");
   }
   if (!service.enabled) {
     return deny(
       "管理后台未开启",
-      "管理 API 没有开启（`ADMIN_API_ENABLED`）。开启并重启管理 API 进程后再试。",
+      "管理 API 未开启（`ADMIN_API_ENABLED`）。请开启并重启管理 API 进程后重试。",
     );
   }
   if (groupId !== undefined) {
     return deny(
-      "只在私信执行",
-      "登录令牌是凭据，只在私信里发（群里等于把后台入口贴给全群）。",
+      "请在私信中执行",
+      "登录令牌属于凭据，仅可通过私信获取。",
     );
   }
   const denial = service.denialFor(operatorId);
@@ -67,25 +67,25 @@ export async function handleAdmin(
     // 只记"谁要了令牌"，不记令牌本身
     log.info("admin api login token issued", { operatorId, ttlMs: issued.ttlMs });
     const minutes = Math.round(issued.ttlMs / 60_000);
-    const lines = ["**一次性登录令牌**（只能用一次，过期作废）：", "", `\`${issued.token}\``, ""];
+    const lines = ["**一次性登录令牌**（仅可使用一次，过期失效）：", "", `\`${issued.token}\``, ""];
     if (issued.link !== undefined) {
       lines.push(
-        "**登录链接**（点开直接进后台）：",
+        "**登录链接**（点击即可登录）：",
         "",
         issued.link,
         "",
-        "链接点不动就打开后台登录页，把上面的令牌粘进去。",
+        "如链接无法打开，请进入后台登录页，粘贴上方的令牌。",
       );
     } else {
       lines.push(
-        "没有配置 `ADMIN_API_PUBLIC_BASE_URL`，只给令牌：打开后台登录页，把令牌粘进去。",
+        "未配置 `ADMIN_API_PUBLIC_BASE_URL`，仅提供令牌。请打开后台登录页并粘贴令牌。",
       );
     }
     lines.push(
       "",
-      "进后台后只能看到和处理你有权限的群。",
+      "登录后仅可查看和处理有权限的群。",
       "",
-      `有效期约 ${minutes} 分钟。这条消息本身就是凭据，**别转发**；用过就失效，下次重新发 /admin login。`,
+      `有效期约 ${minutes} 分钟。此消息包含登录凭据，**请勿转发**。令牌使用后失效，再次登录请重新发送 /admin login。`,
     );
     const card = cardFromText("管理后台登录", lines.join("\n"), {
       rows: [[viewButton("help", "指令帮助", "help", "home")]],

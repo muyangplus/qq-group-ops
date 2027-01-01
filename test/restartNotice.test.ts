@@ -38,7 +38,7 @@ describe("restartNotice", () => {
     expect(takeRestartNotice(file)).toBeUndefined();
   });
 
-  it("坏 JSON / 缺字段都当没有，并且文件会被清掉", () => {
+  it("坏 JSON / 缺字段都当没有，并且文件会被清除", () => {
     const broken = tempFile("broken");
     writeFileSync(broken, "{不是 json", "utf8");
     expect(takeRestartNotice(broken)).toBeUndefined();
@@ -117,7 +117,7 @@ describe("preflightFailedCard", () => {
   const base = {
     targetVersion: "0.24.0",
     reason: "自检退出码 1（详见 data/startup-check.json）",
-    restore: { ok: true, detail: "坏构建已挪到 data/dist-broken，并从快照还原 dist" },
+    restore: { ok: true, detail: "异常构建已移至 data/dist-broken，并从快照还原 dist" },
   };
 
   it("说清三件事：还在跑上一版 / 为什么没过 / 手动重试不限次数", () => {
@@ -131,7 +131,7 @@ describe("preflightFailedCard", () => {
     expect(card.markdown).toContain("**新版本**：v0.24.0");
     expect(card.markdown).toContain("database is not open");
     expect(card.markdown).toContain("手动重试不限次数");
-    expect(card.markdown).toContain("**自动重试**对同一版本只试一次");
+    expect(card.markdown).toContain("**自动重试**对同一版本仅尝试一次");
   });
 
   it("内联自检原文，并把完整内容的入口做成按钮", () => {
@@ -153,29 +153,29 @@ describe("preflightFailedCard", () => {
     expect(card.markdown).toContain("自检结果");
   });
 
-  it("读不到自检文件时明确说明，而不是留一行空白", () => {
+  it("无法读取自检文件时明确说明，而不是留一行空白", () => {
     const card = preflightFailedCard(base);
 
-    expect(card.markdown).toContain("读不到 data/startup-check.json");
+    expect(card.markdown).toContain("无法读取 data/startup-check.json");
   });
 
-  it("回滚失败也如实说（不让人以为已经换回上一版）", () => {
+  it("回滚失败也如实说（不让人以为已切换到上一版）", () => {
     const card = preflightFailedCard({
       ...base,
       restore: { ok: false, detail: "没有可回滚的构建快照" },
     });
 
-    expect(card.markdown).toContain("换回上一版没成功");
+    expect(card.markdown).toContain("恢复上一版本失败");
     expect(card.markdown).toContain("没有可回滚的构建快照");
   });
 
-  it("inlineSummary：超长截断并提示点按钮看全文", () => {
+  it("inlineSummary：超长截断并提示点击按钮查看全文", () => {
     const long = { ok: false, error: "x".repeat(PREFLIGHT_SUMMARY_INLINE_MAX + 50) };
 
     const text = inlineSummary(long);
 
     expect(text.length).toBeLessThan(PREFLIGHT_SUMMARY_INLINE_MAX + 40);
-    expect(text.endsWith("（完整内容点「自检结果」）")).toBe(true);
+    expect(text.endsWith("（完整内容请点击「自检结果」）")).toBe(true);
     expect(inlineSummary({ ok: true })).toBe('{"ok":true}');
   });
 });

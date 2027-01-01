@@ -18,8 +18,8 @@ export const PERMISSION_ROLES: readonly PermissionRole[] = [
 ];
 
 export const PERMISSION_ROLE_LABELS: Record<PermissionRole, string> = {
-  super: "全局超级管理员",
-  group_super: "本群超级管理员",
+  super: "全局超管",
+  group_super: "本群超管",
   group_admin: "群管理员",
   moderator: "审核员",
 };
@@ -37,7 +37,7 @@ const GRANT_SCOPES: Record<PermissionRole, PermissionGrantScope> = {
 };
 
 export const SUPER_EXPIRY_ERROR =
-  "全局超级管理员不能设到期：最后一个超管过期后就没人能管机器人了。";
+  "全局超管不能设到期：最后一个全局超管过期后将无人可管理机器人。";
 
 /** 某条授权的到期时间；永久、没有这条授权、全局超管都是 `undefined`。 */
 export function permissionExpiry(

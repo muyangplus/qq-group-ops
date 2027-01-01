@@ -71,7 +71,7 @@ watch(() => [props.page.groupId, props.page.canEdit], load, { immediate: true })
   <div v-if="page.canEdit && !page.isGlobal" id="join-list" class="join-list">
     <div class="head">
       <h3>本群名单</h3>
-      <span class="hint">拿申请里的姓名和班级来核对；导入后在后台和群里都看不到里面的人，只有数量</span>
+      <span class="hint">用于核对申请中的姓名和班级；导入后在管理后台和群内均不显示名单内容，仅显示人数</span>
     </div>
     <p v-if="error && dialog === null" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="ok" role="status">{{ notice }}</p>
@@ -87,21 +87,21 @@ watch(() => [props.page.groupId, props.page.canEdit], load, { immediate: true })
       </p>
       <ul class="chips" aria-label="各班人数">
         <li v-for="item in view.list.classes.slice(0, CLASSES_SHOWN)" :key="item.className" class="chip">
-          {{ item.className || "没写班级" }} {{ item.count }} 人
+          {{ item.className || "未填写班级" }} {{ item.count }} 人
         </li>
         <li v-if="view.list.classes.length > CLASSES_SHOWN" class="chip hint">
           另有 {{ view.list.classes.length - CLASSES_SHOWN }} 个班
         </li>
       </ul>
     </template>
-    <p v-else-if="view" class="hint">还没有名单，或者已经到期删除。</p>
+    <p v-else-if="view" class="hint">暂无名单，或名单已到期删除。</p>
 
     <div v-if="view" class="buttons">
       <button type="button" class="link" @click="open('import')">
-        {{ view.list ? "换一份名单" : "导入名单" }}
+        {{ view.list ? "更换名单" : "导入名单" }}
       </button>
       <template v-if="view.list">
-        <button type="button" class="link" @click="open('keep')">改删除时间</button>
+        <button type="button" class="link" @click="open('keep')">修改删除时间</button>
         <button type="button" class="link danger" @click="open('remove')">删除名单</button>
       </template>
     </div>
@@ -119,7 +119,7 @@ watch(() => [props.page.groupId, props.page.canEdit], load, { immediate: true })
     />
     <ModalDialog
       :open="dialog === 'keep'"
-      title="改删除时间"
+      title="修改删除时间"
       confirm-text="保存"
       :busy="busy"
       :error="error"
@@ -130,7 +130,7 @@ watch(() => [props.page.groupId, props.page.canEdit], load, { immediate: true })
     </ModalDialog>
     <ModalDialog
       :open="dialog === 'remove'"
-      title="删除这份名单？"
+      title="删除该名单？"
       confirm-text="删除"
       danger
       :busy="busy"
@@ -139,8 +139,7 @@ watch(() => [props.page.groupId, props.page.canEdit], load, { immediate: true })
       @confirm="remove"
     >
       <p>
-        {{ page.groupName }}的 {{ view?.list?.total }} 人会马上删掉，要用只能重新导入。
-        开着「要在本群名单里」时，之后的申请会全部转人工。
+        {{ page.groupName }}的 {{ view?.list?.total }} 人将立即删除，如需使用只能重新导入。「要求在本群名单中」开启时，后续申请将全部转人工审核。
       </p>
     </ModalDialog>
   </div>

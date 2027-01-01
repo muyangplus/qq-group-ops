@@ -458,7 +458,7 @@ function tailVerdict(config: EffectiveGroupConfig): MessageVerdict {
   return {
     hit: true,
     action,
-    matches: [violationMatch("flood", "刷屏：同一波的后续消息，只撤回", action)],
+    matches: [violationMatch("flood", "刷屏：同一轮的后续消息，仅撤回", action)],
     plan: TAIL_PLAN,
     config,
     kinds: ["刷屏"],
@@ -476,5 +476,5 @@ function describeFindings(
     findings.map(({ kind, detail }) => (detail ? `${kind}：${detail}` : kind)),
   );
   const text = [...labels].slice(0, 3).join("；");
-  return suspect ? `疑似${text}（拿不准，没有处理）` : text;
+  return suspect ? `疑似${text}（无法确定，未处理）` : text;
 }

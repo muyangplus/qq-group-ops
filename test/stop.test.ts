@@ -112,7 +112,7 @@ describe("StopService（停机 / 静默状态）", () => {
     expect(existsSync(file)).toBe(false);
   });
 
-  it("停机后过了一阵才启动 = 人启动的：清掉留痕，正常服务", () => {
+  it("停机后过了一阵才启动 = 人启动的：清除留痕，正常服务", () => {
     stop.markStopped({ by: "root" });
     const started = new StopService(file, () => now + SUPERVISOR_RELAUNCH_MS);
     started.load();
@@ -149,9 +149,9 @@ describe("静默的两道闸门（ADR-0070）", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("出站守卫：静默时群聊一律不发、私信只发给超管", async () => {
+  it("出站守卫：静默时群聊一律不发、私信仅发给超管", async () => {
     runtime.stop.silence({ untilMs: 60_000, by: "root" });
-    const card = { markdown: "## 测试卡", text: "测试卡" };
+    const card = { markdown: "## 测试卡片", text: "测试卡片" };
 
     // 群聊：拦下（是「按策略不发」，不是发送失败）
     const group = await runtime.richMessages.sendToGroup("g1", card);

@@ -81,7 +81,7 @@ describe("复制活动", () => {
 });
 
 describe("活动分享链接", () => {
-  it("管理者拿到带短码的链接；普通成员和已取消的活动拿不到", async () => {
+  it("管理者拿到带短码的链接；普通成员和已取消的活动无法获取", async () => {
     const { activity, source, click } = await harness();
     expect((await click("share", "admin"))?.rich?.markdown).toContain(
       `activity-${source.code}`,
@@ -91,7 +91,7 @@ describe("活动分享链接", () => {
     expect((await click("share", "admin"))?.ok).toBe(false);
   });
 
-  it("从链接加好友：两种事件名都私信活动卡，不再通知超管", async () => {
+  it("从链接加好友：两种事件名都私信活动卡片，不再通知超管", async () => {
     for (const eventType of ["FRIEND_ADD", "C2C_FRIEND_ADD"]) {
       const { runtime, source, sent } = await harness();
       await handleOfficialEvent(runtime, {
@@ -104,7 +104,7 @@ describe("活动分享链接", () => {
     }
   });
 
-  it("草稿不透露内容；没有这个活动时按普通加好友通知超管", async () => {
+  it("草稿不透露内容；没有该活动时按普通加好友通知超管", async () => {
     const { runtime, activity, sent } = await harness();
     const draft = activity.createActivity({ groupId: "g1", title: "秘密", createdBy: "admin" });
     const emit = (param: string) =>
@@ -113,7 +113,7 @@ describe("活动分享链接", () => {
         payload: { openid: "new", scene_param: param },
       });
     await emit(`activity-${draft.code}`);
-    expect(sent.at(-1)?.markdown).toContain("还没开放报名");
+    expect(sent.at(-1)?.markdown).toContain("尚未开放报名");
     expect(sent.at(-1)?.markdown).not.toContain("秘密");
     await emit("activity-ZZZZZZ");
     expect(sent.at(-1)?.userOpenid).toBe("root");

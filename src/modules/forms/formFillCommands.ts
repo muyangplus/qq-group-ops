@@ -40,7 +40,7 @@ export function openForm(
     return card(
       submissionCard(form, submission, {
         open: service.isOpen(form),
-        title: "你填过这张表",
+        title: "你已填写该收集表",
       }),
     );
   }
@@ -72,7 +72,7 @@ export function answerForm(
   const question = questions[input.index];
   if (input.version === undefined || input.version === questionsVersion(questions)) {
     if (!question) {
-      return failure(`题号要填 1–${questions.length}。`);
+      return failure(`题号必须为 1–${questions.length}。`);
     }
     try {
       service.assertOpen(form);
@@ -93,8 +93,8 @@ export function withdrawForm(
   userId: string,
 ): CardResult {
   return service.withdraw(form, userId)
-    ? cardFromText("填表", "已撤回，你填的内容已经删掉。")
-    : failure("你没有填过这张表。");
+    ? cardFromText("填表", "已撤回，你填写的内容已删除。")
+    : failure("你未填写过该收集表。");
 }
 
 /** 我填过的表；只发给本人。 */
@@ -106,10 +106,10 @@ export function filledFormsCard(
   const forms = service.filledBy(userId).slice(0, 5);
   return card(
     renderCard({
-      title: "我填过的表",
+      title: "我填写的收集表",
       lines:
         forms.length === 0
-          ? ["你还没有填过表。", "", ...usage.split("\n")]
+          ? ["暂无填写记录。", "", ...usage.split("\n")]
           : forms.map((form, index) => `${index + 1}. ${form.title}（#${form.code}）`),
       rows: [
         forms.map((form, index) =>

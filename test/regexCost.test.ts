@@ -25,7 +25,7 @@ describe("isRunawayRegex", () => {
 
   it("保存规则时拒绝，提示里不带正则原文", () => {
     expect(() => requireValidRegex("(a+)+$", "内容审核正则")).toThrow(
-      /^内容审核正则太慢/u,
+      /^内容审核正则执行过慢/u,
     );
   });
 });

@@ -47,7 +47,7 @@ const ID_LABELS: Record<AdminApiEntityRef["kind"], string> = {
 };
 
 const EXTERNAL_LABELS: Record<AdminApiEntityRef["kind"], string> = {
-  user: "QQ 号",
+  user: "QQ号",
   group: "群号",
   request: "绑定号",
 };

@@ -78,10 +78,10 @@ describe("名单核对", () => {
   it("同名的人写对其中一个班就算，并提示审核员有重名", () => {
     const check = rules.checkList("g1", "环工2414 赵六")!;
     expect(check).toEqual({ outcome: "matched", sameName: true });
-    expect(describeJoinListCheck(check)).toContain("不止一个人叫这个名字");
+    expect(describeJoinListCheck(check)).toContain("中存在重名");
   });
 
-  it("别的群没有名单：不核对", () => {
+  it("其他群没有名单：不核对", () => {
     expect(rules.checkList("g2", "材化2211 张三")).toBeUndefined();
   });
 
@@ -120,7 +120,7 @@ describe("JoinListService", () => {
     expect(lists.summary("g1")?.total).toBe(1);
   });
 
-  it("到期立刻不再使用，清理任务再把它删掉；可以延长", () => {
+  it("到期立即不再使用，清理任务再把它删除；可以延长", () => {
     const { clock, lists } = listHarness();
     lists.replace("g1", PEOPLE, 1, "admin");
     lists.replace("g2", PEOPLE, 1, "admin");
@@ -139,9 +139,9 @@ describe("JoinListService", () => {
     lists.replace("g1", PEOPLE, 30, "admin");
     const replace = (entries: typeof PEOPLE, days = 30) => () =>
       lists.replace("g1", entries, days, "admin");
-    expect(replace([])).toThrow("名单是空的");
+    expect(replace([])).toThrow("名单为空");
     expect(replace([{ name: " ", className: "材化2211" }])).toThrow("第 1 行没有姓名");
-    expect(replace([{ name: "长".repeat(41), className: "" }])).toThrow("太长");
+    expect(replace([{ name: "长".repeat(41), className: "" }])).toThrow("过长");
     expect(replace(PEOPLE, 0)).toThrow("保留天数");
     expect(replace(PEOPLE, 181)).toThrow("保留天数");
     expect(replace(PEOPLE, Number.NaN)).toThrow("保留天数");
@@ -149,7 +149,7 @@ describe("JoinListService", () => {
   });
 });
 
-describe("要求在名单里", () => {
+describe("要求在名单中", () => {
   let api: FakeQQOfficialAPI;
   let joinAudit: JoinAuditService;
   let approval: JoinApprovalService;
@@ -195,7 +195,7 @@ describe("要求在名单里", () => {
       joinRequireListed: true,
     });
     expect(action).toBe("manual");
-    expect(opinion).toContain("填写的班级对不上");
+    expect(opinion).toContain("填写的班级不一致");
     expect(api.joinRequestReviews).toEqual([]);
   });
 
@@ -227,14 +227,14 @@ describe("要求在名单里", () => {
       joinRequireClass: true,
     });
     expect(action).toBe("approve");
-    expect(opinion).toContain("本群名单里没有这个姓名");
+    expect(opinion).toContain("本群名单中没有这个姓名");
   });
 
-  it("审核员没写理由时，给申请人的理由不透露名单内容", async () => {
+  it("审核员未填写理由时，给申请人的理由不透露名单内容", async () => {
     lists.replace("g1", PEOPLE, 30, "admin");
     await apply("材化2212 张三", { joinRequireListed: true });
     expect(approval.suggestRejectReason("r1")).toBe(
-      "填写的信息和本群名单对不上，请核对姓名和班级后重新申请。",
+      "填写的信息与本群名单不一致，请核对姓名和班级后重新申请。",
     );
   });
 });
@@ -246,7 +246,7 @@ describe.each(TEST_DATABASES)("名单落库（$name）", ({ create }) => {
   });
   afterEach(() => database.cleanup());
 
-  it("重启后还能核对；到期后从库里删掉", async () => {
+  it("重启后还能核对；到期后从数据库中删除", async () => {
     const queue = new WriteQueue();
     const clock = { now: T0 };
     const open = () =>
@@ -287,6 +287,6 @@ describe("真实装配", () => {
     runtime.joinLists.replace("g1", PEOPLE, 30, "root");
     runtime.joinAudit.submit("g1", "u9", "材化2211 张三", "r9");
     const { text } = await runtime.commandService.handle("g1", "root", "/pending");
-    expect(text).toContain("名单：和本群名单对得上");
+    expect(text).toContain("名单：与本群名单一致");
   });
 });

@@ -196,7 +196,7 @@ describe("activity & profile commands", () => {
     // 具体原因（「已经报名过」）只走私信，群内静默
     expect(api.sentMessages).toHaveLength(groupMessagesBeforeJoin);
     expect(String(api.sentPrivateMessages.at(-1)?.markdown ?? "")).toContain(
-      "已经报名",
+      "已报名",
     );
 
     // 年级不符的同学被拒绝：原因同样只走私信

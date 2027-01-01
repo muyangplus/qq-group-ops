@@ -34,7 +34,7 @@ export function registerAnnouncementRoutes(
     scope.requireGroup(group, PermissionLevel.GroupAdmin);
     const announcements = requireSource(
       ctx.options.readers?.scheduledAnnouncements,
-      "定时发言未装配（本进程没有群配置仓储）：列表看不了。",
+      "定时发言不可用（当前进程没有群配置仓储）：无法查看列表。",
     );
     return announcements(group);
   });
@@ -70,7 +70,7 @@ export function registerAnnouncementRoutes(
     const content = contentPatchOf(body);
     const cron = stringOf(body.cron);
     if (cron !== undefined && cron.trim().length === 0) {
-      throw badRequest("cron 不能为空（要改就写完整 5 段）。");
+      throw badRequest("cron 不能为空（修改时请填写完整的 5 段）。");
     }
     const result = await writers.updateAnnouncement({
       id: id.trim(),
@@ -185,7 +185,7 @@ function parseAnnouncementContent(
       continue;
     }
     if (typeof value !== "string") {
-      throw badRequest(`${field} 要是字符串。`);
+      throw badRequest(`${field} 必须为字符串。`);
     }
     content[field] = value;
   }
@@ -195,7 +195,7 @@ function parseAnnouncementContent(
       continue;
     }
     if (typeof value !== "boolean") {
-      throw badRequest(`${field} 要是 true / false。`);
+      throw badRequest(`${field} 必须为 true / false。`);
     }
     content[field] = value;
   }
@@ -209,18 +209,18 @@ function parseButtons(
   value: unknown,
 ): NonNullable<AnnouncementContentInput["buttons"]> {
   if (!Array.isArray(value)) {
-    throw badRequest("buttons 要是数组（[{ label, command, reply? }]）。");
+    throw badRequest("buttons 必须为数组（[{ label, command, reply? }]）。");
   }
   return value.map((item: unknown) => {
     if (typeof item !== "object" || item === null) {
-      throw badRequest("buttons 里每一项要是 { label, command }。");
+      throw badRequest("buttons 中每一项必须为 { label, command }。");
     }
     const raw = item as Record<string, unknown>;
     if (typeof raw.label !== "string" || typeof raw.command !== "string") {
-      throw badRequest("buttons 里每一项都要有字符串 label 与 command。");
+      throw badRequest("buttons 中每一项必须包含字符串 label 与 command。");
     }
     if (raw.reply !== undefined && typeof raw.reply !== "boolean") {
-      throw badRequest("buttons 的 reply 要是 true / false。");
+      throw badRequest("buttons 的 reply 必须为 true / false。");
     }
     return {
       label: raw.label,

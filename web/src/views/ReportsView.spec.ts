@@ -118,7 +118,7 @@ const REPORT = {
 };
 
 describe("ReportsView", () => {
-  it("平台超管：默认看全量，四块都渲染，另给「导出完整 CSV」", async () => {
+  it("全局超管：默认看全量，四块都渲染，另给「导出完整 CSV」", async () => {
     signIn({ platformLevel: 240, groups: [] });
     const fetch = stubFetch(() => ({ body: REPORT }));
 
@@ -182,13 +182,13 @@ describe("ReportsView", () => {
     signIn({ platformLevel: 240, groups: [] });
     const fetch = stubFetch(() => ({
       status: 503,
-      body: { error: "unavailable", message: "统计报表数据源未装配。" },
+      body: { error: "unavailable", message: "统计报表数据源不可用。" },
     }));
 
     const wrapper = mount(ReportsView);
     await flushPromises();
 
-    expect(wrapper.get(".error").text()).toContain("统计报表数据源未装配");
+    expect(wrapper.get(".error").text()).toContain("统计报表数据源不可用");
     fetch.restore();
   });
 });

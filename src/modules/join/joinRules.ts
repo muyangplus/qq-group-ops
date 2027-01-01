@@ -136,12 +136,12 @@ export class JoinRuleEvaluator {
     if (settings.requireClass && !recognized.className) {
       missing.push(
         detail?.certainty === "uncertain"
-          ? `班级（写的是「${detail.written ?? ""}」，对不上唯一的班级）`
+          ? `班级（填写为「${detail.written ?? ""}」，无法对应到唯一的班级）`
           : "班级",
       );
     }
     if (settings.requireName && !recognized.name) {
-      missing.push(detail?.nameUncertain ? "姓名（认不准）" : "姓名");
+      missing.push(detail?.nameUncertain ? "姓名（无法确定）" : "姓名");
     }
     if (pattern.length > 0) {
       const check = checkPattern(pattern, answer);
@@ -161,9 +161,9 @@ export class JoinRuleEvaluator {
     }
     const otherMissing = missing.length;
     if (listFailed) {
-      missing.push("在本群名单里");
+      missing.push("在本群名单中");
       if (!listCheck) {
-        configIssue ??= "没有入群名单（还没导入，或已到期删除）";
+        configIssue ??= "没有入群名单（尚未导入，或已到期删除）";
       }
     }
     if (

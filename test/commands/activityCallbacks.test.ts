@@ -251,7 +251,7 @@ describe("activity card callbacks (§B2)", async () => {
     expect(second!.text).toContain("第 2 /");
   });
 
-  it("卡片上点「不限截止」也通知已报名的人", async () => {
+  it("卡片上点击「不限截止」也通知已报名的人", async () => {
     const { svc, profiles } = withActivity();
     await setupOpenActivity(svc);
     profiles.set("member", "name", "小明");
@@ -309,7 +309,7 @@ describe("activity card callbacks (§B2)", async () => {
     expect(duplicate).toBeUndefined();
     expect(api.sentMessages).toHaveLength(groupMessagesBeforeJoin);
     const dm = api.sentPrivateMessages.at(-1);
-    expect(String(dm?.markdown ?? "")).toContain("已经报名");
+    expect(String(dm?.markdown ?? "")).toContain("已报名");
   });
 
   it("private-replies the full receipt when joining via DM", async () => {
@@ -525,11 +525,11 @@ describe("activity card callbacks (§B2)", async () => {
 
     expect(opened.ok).toBe(true);
     expect(everyoneMessages()).toEqual([]);
-    expect(receiptOf("admin")).toContain("总开关关着");
-    expect(receiptOf("admin")).toContain("手动 @ 一条");
+    expect(receiptOf("admin")).toContain("总开关已关闭");
+    expect(receiptOf("admin")).toContain("手动发送");
   });
 
-  it("总开关开着：先发卡片再 @ 一次，同一天重新开放不再 @", async () => {
+  it("总开关开着：先发送卡片再 @ 一次，同一天重新开放不再 @", async () => {
     const { svc } = withActivity({ mentionEveryone: true });
     await svc.handle("g1", "admin", "/activity create 迎新<qqbot-at-everyone />晚会");
     await svc.handle("g1", "admin", "/activity set #ACT001 mentionAll on");
@@ -545,10 +545,10 @@ describe("activity card callbacks (§B2)", async () => {
     await svc.handle("g1", "admin", "/activity close #ACT001");
     await svc.handle("g1", "admin", "/activity open #ACT001");
     expect(api.sentMessages.filter((item) => item.markdown === undefined)).toHaveLength(1);
-    expect(receiptOf("admin")).toContain("本群今天已经 @ 过全体");
+    expect(receiptOf("admin")).toContain("本群今日已 @全体成员");
   });
 
-  it("没开 mentionAll 就不 @；别的群没有群管理员权限也不 @", async () => {
+  it("没开 mentionAll 就不 @；其他群没有群管理员权限也不 @", async () => {
     const { svc } = withActivity({ mentionEveryone: true });
     await svc.handle("g1", "admin", "/activity create 迎新晚会");
     await svc.handle("g1", "admin", "/activity open #ACT001");
@@ -560,7 +560,7 @@ describe("activity card callbacks (§B2)", async () => {
     activity.bindGroup(activityId, "g9");
     await svc.handle("g1", "admin", "/activity open #ACT001");
     expect(everyoneMessages().map((item) => item.groupId)).toEqual(["g1"]);
-    expect(receiptOf("admin")).toContain("你不是这个群的群管理员");
+    expect(receiptOf("admin")).toContain("操作人不是该群的群管理员");
   });
 
   it("notifies participants when the activity changes", async () => {

@@ -9,9 +9,9 @@ defineProps<{ tasks: AdminApiTasksView }>();
 <template>
   <h2 class="section-title">定时任务</h2>
   <p class="section-sub">
-    <span v-if="!tasks.started" class="error">调度已停，下面的任务都不会跑。</span>
+    <span v-if="!tasks.started" class="error">调度已停止，以下任务均不会运行。</span>
     <template v-else>
-      每 {{ formatCadence(tasks.intervalMs, tasks.intervalMs) }}检查一遍。依赖的模块出错时会跳过，恢复后马上补跑。
+      每 {{ formatCadence(tasks.intervalMs, tasks.intervalMs) }}检查一次。依赖的模块出错时会跳过，恢复后立即补充执行。
     </template>
   </p>
   <div class="table-wrap fold">
@@ -42,10 +42,10 @@ defineProps<{ tasks: AdminApiTasksView }>();
   </div>
 
   <section v-if="tasks.deploy" class="panel pad">
-    <h2 class="panel-title">有新版本等着生效</h2>
+    <h2 class="panel-title">有待生效的新版本</h2>
     <dl class="facts">
       <dt>版本</dt>
-      <dd>v{{ tasks.deploy.currentVersion }} 换成 v{{ tasks.deploy.targetVersion }}</dd>
+      <dd>v{{ tasks.deploy.currentVersion }} 切换到 v{{ tasks.deploy.targetVersion }}</dd>
       <dt>发现时间</dt>
       <dd>{{ formatDateTime(tasks.deploy.detectedAt) }}</dd>
       <dt>计划重启</dt>

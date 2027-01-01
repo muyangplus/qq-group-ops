@@ -150,6 +150,7 @@ function parseAdjustment(
       }
     case "kick":
     case "踢出":
+    case "移出群":
       return { kind: "kick" };
     case "blacklist":
     case "拉黑": {

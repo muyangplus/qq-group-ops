@@ -26,7 +26,7 @@ function rowOf(input: {
 }
 
 describe("SqlAdminTokenRepository", () => {
-  it("签发：库里只写 sha256，明文只返回给调用方", async () => {
+  it("签发：数据库中只写 sha256，明文只返回给调用方", async () => {
     const db = new FakeQueryable();
     const repository = new SqlAdminTokenRepository(db);
     const now = new Date("2026-10-01T00:00:00.000Z");

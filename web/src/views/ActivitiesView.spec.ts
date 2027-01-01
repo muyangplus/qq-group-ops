@@ -88,7 +88,7 @@ describe("ActivitiesView", () => {
     expect(options).toContain("递补方式");
     // 还没选时停在提示项上，而不是一片空白
     const select = wrapper.get("#activity-field-ACT001").element as HTMLSelectElement;
-    expect(select.selectedOptions[0]?.text).toBe("选择要改的项");
+    expect(select.selectedOptions[0]?.text).toBe("选择要修改的项");
     // 只绑了归属群（1 个）：不能解绑
     expect(wrapper.find(".bound-groups li").exists()).toBe(true);
     expect(wrapper.find(".bound-groups button").exists()).toBe(false);
@@ -173,7 +173,7 @@ describe("ActivitiesView", () => {
       { field: "capacity", value: "999999" },
     ]);
     expect(fetch.calls.filter((call) => call.method === "POST")).toHaveLength(1);
-    expect(wrapper.get(".error").text()).toContain("名额没存上");
+    expect(wrapper.get(".error").text()).toContain("名额保存失败");
     expect(wrapper.get(".ok").text()).toContain("已新建活动草稿");
     // 接着填别的：新建的那张卡片已经展开
     expect(wrapper.get("details.activity-edit").attributes("open")).toBeDefined();
@@ -284,12 +284,12 @@ describe("ActivitiesView", () => {
     expect(writes()[1]).toMatchObject({ body: { notify: true } });
     await click("取消活动");
     await wrapper.findAll('input[type="radio"]')[1]!.setValue();
-    await click("只取消活动");
+    await click("仅取消活动");
     expect(writes()[2]).toMatchObject({ body: { notify: false } });
     fetch.restore();
   });
 
-  it("开放报名先列出要发往的群，可以改成只开放", async () => {
+  it("开放报名先列出要发往的群，可以改为只开放", async () => {
     signIn(130);
     const other = { kind: "group" as const, officialId: "g2", label: "50002" };
     const fetch = stubFetch((call: StubbedCall) => {
@@ -320,10 +320,10 @@ describe("ActivitiesView", () => {
 
     await click("开放报名");
     expect(writes()).toHaveLength(0);
-    expect(wrapper.text()).toContain("发到 2 个群");
+    expect(wrapper.text()).toContain("发送到 2 个群");
     expect(wrapper.text()).toContain("50001、50002");
     expect(wrapper.text()).not.toContain("@全体成员");
-    await click("开放并发卡片");
+    await click("开放并发送卡片");
     expect(writes()[0]).toMatchObject({
       path: "/api/activities/ACT001/open",
       body: { sendCards: true },
@@ -331,7 +331,7 @@ describe("ActivitiesView", () => {
 
     await click("开放报名");
     await wrapper.findAll('input[type="radio"]')[1]!.setValue();
-    await click("只开放报名");
+    await click("仅开放报名");
     expect(writes()[1]).toMatchObject({ body: { sendCards: false } });
     fetch.restore();
   });
@@ -366,8 +366,8 @@ describe("ActivitiesView", () => {
     });
     const wrapper = await mountView();
     await wrapper.get("#activity-field-ACT001").setValue("questions");
-    expect(wrapper.text()).toContain("报名时要填：组别A组 / B组");
-    await wrapper.findAll("button").find((button) => button.text() === "加一道题")!.trigger("click");
+    expect(wrapper.text()).toContain("报名时需填写：组别A组 / B组");
+    await wrapper.findAll("button").find((button) => button.text() === "添加题目")!.trigger("click");
     await wrapper.get('[aria-label="第 2 题"]').setValue("备注");
     await wrapper.findAll('input[type="checkbox"]').at(-1)!.setValue(true);
     await wrapper.get("#activity-field-save-ACT001").trigger("click");
@@ -385,7 +385,7 @@ describe("ActivitiesView", () => {
       }
       return call.method === "GET"
         ? { body: { total: 1, page: 1, pageSize: 20, items: [activityItem(20)] } }
-        : { body: { activity: activityItem(20), boundGroups: [], message: "已复制成新草稿" } };
+        : { body: { activity: activityItem(20), boundGroups: [], message: "已复制为新草稿" } };
     });
     const wrapper = await mountView();
     const click = async (text: string): Promise<void> => {
@@ -396,12 +396,12 @@ describe("ActivitiesView", () => {
     const title = wrapper.get("#activity-copy-title");
     expect((title.element as HTMLInputElement).value).toBe("周三晚自习");
     await title.setValue("周四晚自习");
-    await click("复制成草稿");
+    await click("复制为草稿");
     expect(fetch.calls.find((call) => call.method === "POST")).toMatchObject({
       path: "/api/activities/ACT001/copy",
       body: { title: "周四晚自习" },
     });
-    expect(wrapper.text()).toContain("已复制成新草稿");
+    expect(wrapper.text()).toContain("已复制为新草稿");
     fetch.restore();
   });
 
@@ -416,7 +416,7 @@ describe("ActivitiesView", () => {
         return { body: { total: 1, page: 1, pageSize: 20, items: [activityItem(20)] } };
       }
       return fail
-        ? { status: 424, body: { error: "qq_rejected", message: "QQ 没有给出分享链接" } }
+        ? { status: 424, body: { error: "qq_rejected", message: "QQ 未返回分享链接" } }
         : {
             body: {
               code: "ACT001",
@@ -437,17 +437,17 @@ describe("ActivitiesView", () => {
       "https://qun.qq.com/x",
     );
     expect(wrapper.text()).toContain("/activity #ACT001");
-    expect(wrapper.text()).toContain("没有开放报名");
+    expect(wrapper.text()).toContain("未开放报名");
 
     await click("关闭");
     fail = true;
     await click("分享和二维码");
     expect(wrapper.find("img.qr").exists()).toBe(false);
-    expect(wrapper.text()).toContain("QQ 没有给出分享链接");
+    expect(wrapper.text()).toContain("QQ 未返回分享链接");
     fetch.restore();
   });
 
-  it("开始前提醒用下拉选，没填开始时间时说明", async () => {
+  it("开始前提醒用下拉选，未填开始时间时说明", async () => {
     signIn(130);
     const fields = [
       {
@@ -470,7 +470,7 @@ describe("ActivitiesView", () => {
     });
     const wrapper = await mountView();
     await wrapper.get("#activity-field-ACT001").setValue("remindBefore");
-    expect(wrapper.text()).toContain("还没填开始时间");
+    expect(wrapper.text()).toContain("尚未设置开始时间");
     await wrapper.get("#activity-value-ACT001").setValue("1小时");
     await wrapper.get("#activity-field-save-ACT001").trigger("click");
     await flushPromises();

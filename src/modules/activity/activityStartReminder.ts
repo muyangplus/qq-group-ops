@@ -137,7 +137,7 @@ function reportCard(activity: Activity, { sent, failed }: { sent: number; failed
       ...(activity.startAt ? [`**开始**：${formatMonthDayTime(activity.startAt)}`] : []),
       `**已私信**：${sent} 人`,
       ...(failed > 0
-        ? [`**没发成**：${failed} 人，多半是没和机器人私聊过，或关了主动消息。可以在群里再说一声。`]
+        ? [`**发送失败**：${failed} 人，可能未与机器人私聊过，或已关闭主动消息。建议在群内另行通知。`]
         : []),
     ],
     rows: [[activityButton("signups", "报名名单", "signups", codeOf(activity), 1)]],

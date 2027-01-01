@@ -67,7 +67,7 @@ function mountApp(identity: {
 }
 
 describe("App 顶栏", () => {
-  it("登录账号显示 QQ号；完整 openid 在「详情」里，不直接摊在页头", () => {
+  it("登录账号显示 QQ号；完整 openid 在「详情」中，不直接摊在页头", () => {
     const wrapper = mountApp({ user: USER_REF, userId: USER_REF.officialId });
 
     expect(wrapper.get(".who .entity-label").text()).toBe("10001");

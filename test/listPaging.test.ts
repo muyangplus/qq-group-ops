@@ -228,7 +228,7 @@ describe("按类型取绑定", () => {
 });
 
 describe("规则引擎缓存", () => {
-  it("改了全局或本群关键词后立即按新词表判定", () => {
+  it("已修改全局或本群关键词后立即按新词表判定", () => {
     const store = new GroupConfigStore();
     const judge = new MessageJudge(new RuleEngine(), store, undefined);
     const hits = (content: string): boolean =>

@@ -50,16 +50,16 @@ describe("快速跳转", () => {
     const router = await open();
     expect(dialog().open).toBe(true);
     await type("禁言");
-    expect(labels()).toEqual(["处罚", "查「禁言」这个人"]);
+    expect(labels()).toEqual(["处罚", "查询成员「禁言」"]);
     await press("Enter");
     expect(router.currentRoute.value.name).toBe("punishments");
     expect(dialog().open).toBe(false);
   });
 
-  it("写 QQ号：查人排第一", async () => {
+  it("写 QQ号：成员查询排第一", async () => {
     const router = await open();
     await type("10001");
-    expect(labels()).toEqual(["查「10001」这个人"]);
+    expect(labels()).toEqual(["查询成员「10001」"]);
     await press("Enter");
     expect(router.currentRoute.value.fullPath).toBe("/people?q=10001");
   });

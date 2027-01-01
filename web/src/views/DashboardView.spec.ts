@@ -48,7 +48,7 @@ function mountView(): ReturnType<typeof mount> {
 }
 
 describe("DashboardView 展示口径", () => {
-  it("登录账号显示 QQ号，长 openid 只在「详情」里", () => {
+  it("登录账号显示 QQ号，长 openid 仅在「详情」中", () => {
     const wrapper = mountView();
 
     const account = wrapper
@@ -60,7 +60,7 @@ describe("DashboardView 展示口径", () => {
     expect(account!.find(".entity-label").text()).toBe("10001");
   });
 
-  it("「能审批的群」显示群号，长 group_openid 只在「详情」里", () => {
+  it("「能审批的群」显示群号，长 group_openid 仅在「详情」中", () => {
     const wrapper = mountView();
 
     const groups = wrapper.get(".groups");

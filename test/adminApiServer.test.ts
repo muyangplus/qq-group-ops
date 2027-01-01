@@ -114,7 +114,7 @@ describe("管理 API HTTP 层", () => {
     await app.close();
   });
 
-  it("兑换：缺 CSRF 头 403、坏令牌 401、好令牌 200 且只能用一次", async () => {
+  it("兑换：缺 CSRF 头 403、坏令牌 401、好令牌 200 且仅可用一次", async () => {
     const { app, tokens } = build();
     const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });
 
@@ -200,7 +200,7 @@ describe("管理 API HTTP 层", () => {
     await app.close();
   });
 
-  it("登录限流按真实来访 IP 算：自己写的 X-Forwarded-For 不算数", async () => {
+  it("登录限流按真实来访 IP 算：自定义的 X-Forwarded-For 不算数", async () => {
     const { app } = build();
     const attempt = async (i: number, remoteAddress: string, forwarded: string) =>
       (
@@ -255,7 +255,7 @@ describe("管理 API HTTP 层", () => {
     await app.close();
   });
 
-  it("/api/tasks 需要平台超管；只读巡检（没调度器）回 503", async () => {
+  it("/api/tasks 需要全局超管；只读巡检（没调度器）回 503", async () => {
     const tokens = memoryTokens();
     const view = {
       intervalMs: 60_000,
@@ -330,7 +330,7 @@ describe("管理 API HTTP 层", () => {
     await bare.close();
   });
 
-  it("P1 只读端点：门槛与「未装配回 503」都按口径", async () => {
+  it("P1 只读端点：门槛与「不可用回 503」都按口径", async () => {
     // ① 未装配（只读巡检模式）：明确 503，而不是假装空列表
     const bareTokens = memoryTokens();
     const bare = buildAdminApiServer({ config: CONFIG, tokens: bareTokens }).app;
@@ -534,7 +534,7 @@ describe("管理 API HTTP 层", () => {
     await bare.close();
   });
 
-  it("P2 写端点：CSRF / 参数校验 / 未装配 503 都按口径", async () => {
+  it("P2 写端点：CSRF / 参数校验 / 不可用 503 都按口径", async () => {
     const tokens = memoryTokens();
     const calls: Array<Record<string, unknown>> = [];
     const app = buildAdminApiServer({
@@ -729,13 +729,13 @@ describe("管理 API HTTP 层", () => {
     await bare.close();
   });
 
-  it("通知门槛与测试推送：写端点要 CSRF，改门槛要整数，测试只发自己", async () => {
+  it("通知门槛与测试推送：写端点要 CSRF，修改门槛要整数，测试只发自己", async () => {
     const tokens = memoryTokens();
     const topics = [
       {
         topic: "join",
         label: "入群申请",
-        hint: "有新的待处理入群申请时私信你",
+        hint: "有新的待处理入群申请时私信通知",
         defaultLevel: 130,
         level: 130,
         allScope: 1,
@@ -757,7 +757,7 @@ describe("管理 API HTTP 层", () => {
         },
         sendNotifyTest: async (input) => {
           calls.push({ kind: "test", ...input });
-          return { ok: true, message: "已把测试卡私信发给你。" };
+          return { ok: true, message: "测试卡片已通过私信发送。" };
         },
       } as Partial<AdminApiWriters> as AdminApiWriters,
     }).app;
@@ -1048,7 +1048,7 @@ describe("管理 API HTTP 层", () => {
     await app.close();
   });
 
-  it("/api/audit 收尾筛选：时间范围 / 操作对象 / 只看被拒（QQ号与 #短码 都算命中）", async () => {
+  it("/api/audit 收尾筛选：时间范围 / 操作对象 / 仅显示被拒绝（QQ号与 #短码 都算命中）", async () => {
     const tokens = memoryTokens();
     const app = buildAdminApiServer({
       config: CONFIG,
@@ -1086,7 +1086,7 @@ describe("管理 API HTTP 层", () => {
             actorId: "openid-other",
             action: "admin_api:module_retry",
             status: "rejected",
-            reason: "仍然起不来",
+            reason: "仍无法加载",
             createdAt: new Date(2026, 9, 3, 12, 0, 0).toISOString(),
             group: groupRef("g1"),
             actor: {
@@ -1150,12 +1150,12 @@ describe("管理 API HTTP 层", () => {
     });
     expect(bad.statusCode).toBe(400);
     expect(bad.json()).toMatchObject({ error: "bad_request" });
-    expect(bad.json().message).toContain("时间格式不认识");
+    expect(bad.json().message).toContain("无法识别的时间格式");
 
     await app.close();
   });
 
-  it("审计数据源未装配时回 503", async () => {
+  it("审计数据源不可用时回 503", async () => {
     const { app, tokens } = build();
     const { token } = await tokens.issue({ userId: "op1", ttlMs: 60_000 });
     const login = await app.inject({
@@ -1295,7 +1295,7 @@ describe("管理 API HTTP 层", () => {
     await bareApp.close();
   });
 
-  it("/api/rules/overrides：平台超管 240 才看得到；只读巡检 503", async () => {
+  it("/api/rules/overrides：全局超管 240 才看得到；只读巡检 503", async () => {
     const tokens = memoryTokens();
     const app = buildAdminApiServer({
       config: CONFIG,
@@ -1441,7 +1441,7 @@ describe("管理 API HTTP 层", () => {
     await bareApp.close();
   });
 
-  it("/api/notify/subscriptions：平台超管 240 才看得到；筛选进 reader、分页在 HTTP 层", async () => {
+  it("/api/notify/subscriptions：全局超管 240 才看得到；筛选进 reader、分页在 HTTP 层", async () => {
     const tokens = memoryTokens();
     const calls: Array<Record<string, unknown>> = [];
     const rows = [
@@ -1454,7 +1454,7 @@ describe("管理 API HTTP 层", () => {
         groupId: "g1",
         group: groupRef("g1"),
         eligible: false,
-        reason: "权限不足：入群申请推送只发给群管理员及以上。",
+        reason: "权限不足：入群申请推送仅发给群管理员及以上。",
       },
       {
         userId: "u2",
@@ -1567,7 +1567,7 @@ describe("管理 API HTTP 层", () => {
     await bareApp.close();
   });
 
-  it("/api/tokens：平台超管 240 才看得到；机器令牌只报 scope 不回传密钥；吊销要 CSRF", async () => {
+  it("/api/tokens：全局超管 240 才看得到；机器令牌只报 scope 不回传密钥；吊销要 CSRF", async () => {
     const tokens = memoryTokens();
     const revokes: Array<{ userId: string; actorId: string }> = [];
     const config = loadAdminApiConfig({
@@ -1912,7 +1912,7 @@ describe("管理 API HTTP 层", () => {
     await bare.close();
   });
 
-  it("统计报表：平台超管可看全量，其他人必须带 group 且本群 130；只读巡检 503", async () => {
+  it("统计报表：全局超管可看全量，其他人必须带 group 且本群 130；只读巡检 503", async () => {
     const tokens = memoryTokens();
     const calls: Array<{ group?: string; days: number }> = [];
     const REPORTS_VIEW = {
@@ -2100,14 +2100,14 @@ describe("管理 API HTTP 层", () => {
     await bare.close();
   });
 
-  it("权限：总览与授予 / 撤销都要平台超管 240；参数校验与只读巡检", async () => {
+  it("权限：总览与授予 / 撤销都要全局超管 240；参数校验与只读巡检", async () => {
     const tokens = memoryTokens();
     const reads: Array<{ group?: string }> = [];
     const writes: Array<Record<string, unknown>> = [];
     const GRANTS_VIEW = {
       groups: [{ groupId: "g1", group: groupRef("g1") }],
       global: [
-        { role: "super", roleLabel: "全局超级管理员", members: [] },
+        { role: "super", roleLabel: "全局超管", members: [] },
       ],
     };
     const app = buildAdminApiServer({
@@ -2133,7 +2133,7 @@ describe("管理 API HTTP 层", () => {
           writes.push({ ...input });
           // 真实实现里门槛在领域层（requireGlobalSuperAdmin）：这里同样抛出，测 403 映射
           if (input.actorId !== "boss") {
-            throw forbidden("权限不足：需要平台超级管理员（240）。");
+            throw forbidden("权限不足：需要全局超管（240）。");
           }
           return {
             action: input.action,
@@ -2255,7 +2255,7 @@ describe("管理 API HTTP 层", () => {
     await bare.close();
   });
 
-  it("身份映射只读：平台超管 240 才看得到；只读巡检 503", async () => {
+  it("身份映射只读：全局超管 240 才看得到；只读巡检 503", async () => {
     const tokens = memoryTokens();
     const app = buildAdminApiServer({
       config: CONFIG,
@@ -2523,7 +2523,7 @@ describe("WindowRateLimiter（HTTP 层用到的实例）", () => {
   });
 
 
-  it("过了窗口的键会清掉，窗口内的照样算数", () => {
+  it("过了窗口的键会清除，窗口内的照样算数", () => {
     let now = 1_000_000;
     const limiter = new WindowRateLimiter({ limitPerWindow: 1, windowMs: 1_000, now: () => now });
     for (let i = 0; i < 100; i += 1) {

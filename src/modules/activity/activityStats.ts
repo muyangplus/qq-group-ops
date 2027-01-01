@@ -144,7 +144,7 @@ export class ActivityStatsService {
   ): Promise<{ ok: boolean; detail: string }> {
     const api = this.api;
     if (!api) {
-      return { ok: false, detail: "未装配群图片发送通道" };
+      return { ok: false, detail: "群图片发送通道不可用" };
     }
     try {
       const uploaded = await api.uploadGroupImage(groupId, fileName, png);
@@ -167,7 +167,7 @@ export class ActivityStatsService {
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<undefined>((resolve) => {
       timer = setTimeout(() => {
-        this.fontProblem = "字体还在下载，过一会儿再点一次";
+        this.fontProblem = "字体正在下载，请稍后重试";
         resolve(undefined);
       }, this.fontWaitMs);
     });
@@ -186,7 +186,7 @@ export class ActivityStatsService {
   private resolveFont(): Promise<ResolvedStatsFont | undefined> {
     this.fontPromise ??= this.resolveFontOnce()
       .catch((error: unknown) => {
-        this.fontProblem = `字体没准备好：${messageOf(error)}`;
+        this.fontProblem = `字体未就绪：${messageOf(error)}`;
         log.warn("activity stats font resolution failed", {
           error: messageOf(error),
         });
@@ -217,7 +217,7 @@ export class ActivityStatsService {
     }
     const url = valueOf(this.fontUrl).trim();
     if (url.length === 0) {
-      this.fontProblem = "系统里没有中文字体，也没有设置字体地址";
+      this.fontProblem = "系统未安装中文字体，也未设置字体地址";
       log.info("no system font and ACTIVITY_STATS_FONT_URL is empty, degrading");
       return undefined;
     }
@@ -233,7 +233,7 @@ export class ActivityStatsService {
       });
       return { path: cached, source: "download" };
     } catch (error) {
-      this.fontProblem = `字体没下载成功：${messageOf(error)}`;
+      this.fontProblem = `字体下载失败：${messageOf(error)}`;
       log.warn("activity stats font download failed, degrading to text stats", {
         url,
         error: messageOf(error),

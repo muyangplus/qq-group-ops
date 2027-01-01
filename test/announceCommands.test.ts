@@ -80,7 +80,7 @@ describe("/announce 指令", () => {
     });
   });
 
-  it("只有本群群管理员能用；审核员与别的群的群管都不行", async () => {
+  it("仅本群群管理员能用；审核员与其他群的群管都不行", async () => {
     const member = await service.handle("g1", "member", "/announce");
     expect(member.ok).toBe(false);
     expect(member.text).toContain("权限不足");
@@ -95,19 +95,19 @@ describe("/announce 指令", () => {
 
     const ours = await service.handle("g1", "admin", "/announce");
     expect(ours.ok).toBe(true);
-    expect(ours.text).toContain("还没有定时发言");
+    expect(ours.text).toContain("暂无定时发言");
   });
 
   it("私聊里没有够权限的群时，如实说明这是分群功能", async () => {
     const result = await service.handle(undefined, "member", "/announce");
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("分群");
+    expect(result.text).toContain("按群配置");
   });
 
   it("私聊里只管一个群：直接用那个群，按钮指令带上群号", async () => {
     const list = await service.handle(undefined, "admin", "/announce");
     expect(list.ok).toBe(true);
-    expect(list.text).toContain("还没有定时发言");
+    expect(list.text).toContain("暂无定时发言");
 
     const created = await service.handle(
       undefined,
@@ -138,11 +138,11 @@ describe("/announce 指令", () => {
     expect(created.ok).toBe(true);
     expect((await service.handle("g2", "admin2", "/announce")).text).toContain("#1");
     expect((await service.handle("g1", "admin", "/announce")).text).toContain(
-      "还没有定时发言",
+      "暂无定时发言",
     );
   });
 
-  it("私聊里写别的群：照样校验那个群的权限", async () => {
+  it("私聊里写其他群：照样校验那个群的权限", async () => {
     const denied = await service.handle(undefined, "admin", "/announce 654322");
     expect(denied.ok).toBe(false);
     expect(denied.text).toContain("权限不足");
@@ -171,12 +171,12 @@ describe("/announce 指令", () => {
     expect(ids).toContain("announce-del");
   });
 
-  it("cron 写错（段数不对）时给原话，不落库", async () => {
+  it("cron 写错（段数不对）时给原文，不落库", async () => {
     const bad = await service.handle("g1", "admin", "/announce add 0 9 * *");
     expect(bad.ok).toBe(false);
-    expect(bad.text).toContain("正好 5 段");
+    expect(bad.text).toContain("必须为 5 段");
     const list = await service.handle("g1", "admin", "/announce");
-    expect(list.text).toContain("还没有定时发言");
+    expect(list.text).toContain("暂无定时发言");
   });
 
   it("set：改 cron / 形态 / 标题 / 引用块 / 按钮；每次回执都带后五次", async () => {
@@ -188,7 +188,7 @@ describe("/announce 指令", () => {
 
     const shape = await service.handle("g1", "admin", "/announce set 1 mode=card");
     expect(shape.ok).toBe(true);
-    expect(shape.text).toContain("**形态**：卡片");
+    expect(shape.text).toContain("**形式**：卡片");
 
     await service.handle("g1", "admin", "/announce set 1 title=作业提醒");
     const quoted = await service.handle(
@@ -216,21 +216,21 @@ describe("/announce 指令", () => {
 
     const cleared = await service.handle("g1", "admin", "/announce set 1 btn=clear");
     expect(cleared.ok).toBe(true);
-    expect(cleared.text).toContain("**形态**：卡片");
+    expect(cleared.text).toContain("**形式**：卡片");
   });
 
   it("纯文本形态不许带按钮 / 引用块（如实说明原因）", async () => {
     await service.handle("g1", "admin", "/announce add 0 9 * * * 早");
     const bad = await service.handle("g1", "admin", "/announce set 1 btn=查看 /activity");
     expect(bad.ok).toBe(false);
-    expect(bad.text).toContain("卡片形态");
+    expect(bad.text).toContain("卡片形式");
   });
 
   it("不认识的字段 / 缺等号时提示可用字段", async () => {
     await service.handle("g1", "admin", "/announce add 0 9 * * * 早");
     const unknown = await service.handle("g1", "admin", "/announce set 1 nope=1");
     expect(unknown.ok).toBe(false);
-    expect(unknown.text).toContain("不认识的字段");
+    expect(unknown.text).toContain("无法识别的字段");
     const noEq = await service.handle("g1", "admin", "/announce set 1 cron");
     expect(noEq.ok).toBe(false);
     expect(noEq.text).toContain("字段=值");
@@ -243,7 +243,7 @@ describe("/announce 指令", () => {
     expect(on.text).toContain("已启用");
     const again = await service.handle("g1", "admin", "/announce on 1");
     expect(again.ok).toBe(true);
-    expect(again.text).toContain("本来就是启用状态");
+    expect(again.text).toContain("已是启用状态");
 
     const off = await service.handle("g1", "admin", "/announce 停用 1");
     expect(off.ok).toBe(true);
@@ -253,18 +253,18 @@ describe("/announce 指令", () => {
     expect(removed.ok).toBe(true);
     expect(removed.text).toContain("已删除");
     const list = await service.handle("g1", "admin", "/announce");
-    expect(list.text).toContain("还没有定时发言");
+    expect(list.text).toContain("暂无定时发言");
   });
 
   it("编号越界 / 空列表给得出人话", async () => {
     const empty = await service.handle("g1", "admin", "/announce show 1");
     expect(empty.ok).toBe(false);
-    expect(empty.text).toContain("还没有定时发言");
+    expect(empty.text).toContain("暂无定时发言");
 
     await service.handle("g1", "admin", "/announce add 0 9 * * * 早");
     const outOfRange = await service.handle("g1", "admin", "/announce show 5");
     expect(outOfRange.ok).toBe(false);
-    expect(outOfRange.text).toContain("编号要填 1");
+    expect(outOfRange.text).toContain("编号必须为 1");
   });
 
   it("试发：真的发一条群消息（计入每小时上限）", async () => {
@@ -287,7 +287,7 @@ describe("/announce 指令", () => {
     expect(list.text).toContain("#2");
     expect(list.text).toContain("下次：10-03 09:00 · 10-04 09:00");
     expect(list.text).toContain("下次：10-03 20:00 · 10-04 20:00");
-    expect(list.text).toContain("show <编号> 看后 5 次执行时间");
+    expect(list.text).toContain("show <编号> 查看后 5 次执行时间");
   });
 
   it("别名「定时发言」与未知子命令的兜底用法", async () => {

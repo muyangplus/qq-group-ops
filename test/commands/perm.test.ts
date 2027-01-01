@@ -36,7 +36,7 @@ describe("CommandService · perm", () => {
     const list = await service.handle("g1", "root", "/perm list");
     expect(list.ok).toBe(true);
     // 已绑定的用户只显示 QQ号，不显示内部 userId
-    expect(list.text).toContain("全局超级管理员：10004");
+    expect(list.text).toContain("全局超管：10004");
     expect(list.text).not.toContain("root");
 
     const grant = await service.handle("g1", "root", "/perm grant mod u3");
@@ -53,7 +53,7 @@ describe("CommandService · perm", () => {
   it("denies permission configuration to non-super-admin", async () => {
     const result = await service.handle("g1", "admin", "/perm list");
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("仅超级管理员");
+    expect(result.text).toContain("仅全局超管");
   });
 
   it("scopes group super admins to their own group", async () => {
@@ -62,7 +62,7 @@ describe("CommandService · perm", () => {
     expect(permissions.isGroupSuperAdmin("u4", "g1")).toBe(true);
 
     await service.handle("g1", "u4", "/myperm");
-    expect(privateText("u4")).toContain("权限等级：超级管理员（本群超管）");
+    expect(privateText("u4")).toContain("权限等级：本群超管");
 
     // 在本群内可以做群管理与审批
     joinAudit.submit("g1", "u1", "想加入", "r1");
@@ -77,10 +77,10 @@ describe("CommandService · perm", () => {
     // 拿不到平台级能力
     const perm = await service.handle("g1", "u4", "/perm list");
     expect(perm.ok).toBe(false);
-    expect(perm.text).toContain("仅超级管理员");
+    expect(perm.text).toContain("仅全局超管");
     const globalRules = await service.handle("g1", "u4", "/rules all");
     expect(globalRules.ok).toBe(false);
-    expect(globalRules.text).toContain("仅超级管理员");
+    expect(globalRules.text).toContain("仅全局超管");
   });
 
   it("revokes group super admins and supports the private form", async () => {
@@ -93,7 +93,7 @@ describe("CommandService · perm", () => {
     expect(permissions.isGroupSuperAdmin("u4", "g1")).toBe(true);
 
     const list = await service.handle("g1", "root", "/perm list");
-    expect(list.text).toContain("本群超级管理员");
+    expect(list.text).toContain("本群超管");
 
     const revoke = await service.handle("g1", "root", "/perm revoke 群超管 u4");
     expect(revoke.ok).toBe(true);
@@ -178,7 +178,7 @@ describe("CommandService · perm", () => {
   it("denies global rules to non super admins", async () => {
     const view = await service.handle("g1", "admin", "/rules all");
     expect(view.ok).toBe(false);
-    expect(view.text).toContain("仅超级管理员");
+    expect(view.text).toContain("仅全局超管");
 
     const set = await service.handle(
       "g1",
@@ -186,7 +186,7 @@ describe("CommandService · perm", () => {
       "/rules set all keywords 全局违禁词",
     );
     expect(set.ok).toBe(false);
-    expect(set.text).toContain("仅超级管理员");
+    expect(set.text).toContain("仅全局超管");
     expect(configStore.default.keywords).toEqual(["广告"]);
   });
 

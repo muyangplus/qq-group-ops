@@ -78,7 +78,7 @@ describe("时段规则的取值", () => {
     expect(store.get("g1").floodMaxMessages).toBe(20);
   });
 
-  it("继承全局的时段时，群里单独设置过的项不变", () => {
+  it("继承全局的时段时，群内单独设置过的项不变", () => {
     const store = new GroupConfigStore();
     store.setOverride({
       groupId: DEFAULT_GROUP_ID,
@@ -137,10 +137,10 @@ describe("时段规则的取值", () => {
   });
 
   it.each([
-    ["重叠", [{ ...night, set: { blockLinks: "on" } }, { ...night, set: { blockLinks: "on" } }], /有重叠/u],
-    ["时间写错", [{ ...night, start: "25:00" }], /23:00 这样/u],
-    ["没选规则", [{ ...night, set: {} }], /还没有选/u],
-    ["不能换的字段", [{ ...night, set: { keywords: "a" } }], /不能按时段换/u],
+    ["重叠", [{ ...night, set: { blockLinks: "on" } }, { ...night, set: { blockLinks: "on" } }], /时间重叠/u],
+    ["时间写错", [{ ...night, start: "25:00" }], /时间格式/u],
+    ["未选规则", [{ ...night, set: {} }], /尚未选/u],
+    ["不能换的字段", [{ ...night, set: { keywords: "a" } }], /不支持按时段设置/u],
     ["值不合法", [{ ...night, set: { floodMaxMessages: "1" } }], /刷屏条数/u],
   ])("%s：整份拒绝", (_name, value, message) => {
     expect(() => parse(new GroupConfigStore(), value)).toThrow(message);

@@ -146,11 +146,11 @@ const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
         integer("floodMaxRepeats", "重复次数", { min: 2, max: 20, zero: "不检查重复" }),
       ],
       [["floodactions", "刷屏后"], actions("floodActions")],
-      [["blocklinks", "拦链接"], toggle("blockLinks")],
-      [["blockgroupnumbers", "拦群号"], toggle("blockGroupNumbers")],
+      [["blocklinks", "拦截链接", "拦链接"], toggle("blockLinks")],
+      [["blockgroupnumbers", "拦截群号", "拦群号"], toggle("blockGroupNumbers")],
       [["blockcards", "拦卡片"], toggle("blockCards")],
       [
-        ["allowedhosts", "allowlinks", "放行网址"],
+        ["allowedhosts", "allowlinks", "允许网址", "放行网址"],
         list("allowedHosts", (value) => parseListItems(value).map(normalizeAllowedHost)),
       ],
       [
@@ -177,7 +177,7 @@ const SETTING_PARSERS: ReadonlyMap<string, SettingParser> = new Map(
       ],
       [["joinrequirename", "requirename", "要求姓名"], toggle("joinRequireName")],
       [
-        ["joinrequirelisted", "requirelisted", "要求在名单里"],
+        ["joinrequirelisted", "requirelisted", "要求在名单中", "要求在名单里"],
         toggle("joinRequireListed"),
       ],
       [
@@ -279,7 +279,7 @@ function parseSchedules({ groupId, value, configStore }: SettingInput): RuleSche
   try {
     items = JSON.parse(value);
   } catch {
-    throw new Error("时段规则请在管理后台的「群规则 → 分时段」里设置；这里只能用 clear 清空");
+    throw new Error("时段规则请在管理后台的「群规则 → 时段规则」中设置；这里仅可用 clear 清空");
   }
   if (!Array.isArray(items) || items.length > SCHEDULE_MAX_COUNT) {
     throw new Error(`时段最多 ${SCHEDULE_MAX_COUNT} 个`);
@@ -288,22 +288,22 @@ function parseSchedules({ groupId, value, configStore }: SettingInput): RuleSche
     const { start, end, days, set } = (item ?? {}) as Record<string, unknown>;
     const name = `第 ${index + 1} 个时段`;
     if (!isClockTime(start) || !isClockTime(end)) {
-      throw new Error(`${name}的时间要写成 23:00 这样`);
+      throw new Error(`${name}的时间格式应为 HH:MM，例如 23:00`);
     }
     if (
       !Array.isArray(days) ||
       !days.every((day) => Number.isInteger(day) && day >= 0 && day <= 6)
     ) {
-      throw new Error(`${name}的星期不对`);
+      throw new Error(`${name}的星期无效`);
     }
     const entries = typeof set === "object" && set !== null ? Object.entries(set) : [];
     if (entries.length === 0) {
-      throw new Error(`${name}还没有选要换的规则`);
+      throw new Error(`${name}尚未选择规则`);
     }
     const rules: ScheduledRules = {};
     for (const [field, text] of entries) {
       if (!isScheduleField(field) || typeof text !== "string") {
-        throw new Error(`${name}里的「${ruleFieldLabel(field)}」不能按时段换`);
+        throw new Error(`${name}里的「${ruleFieldLabel(field)}」不支持按时段设置`);
       }
       const { groupId: _, ...patch } = parseRuleSetting(groupId, field, text, configStore);
       Object.assign(rules, patch);
@@ -321,7 +321,7 @@ function parseSchedules({ groupId, value, configStore }: SettingInput): RuleSche
       .find((other) => schedulesOverlap(schedule, other));
     if (clash) {
       throw new Error(
-        `「${describeScheduleTime(schedule)}」和「${describeScheduleTime(clash)}」有重叠，同一时间只能用一套`,
+        `「${describeScheduleTime(schedule)}」和「${describeScheduleTime(clash)}」时间重叠，同一时间仅可使用一套`,
       );
     }
   }
@@ -382,6 +382,7 @@ const PUNISH_ACTION_ALIASES = new Map<string, PunishActionKey>(Object.entries({
   kick: "kick",
   remove: "kick",
   踢出: "kick",
+  移出群: "kick",
   移出: "kick",
   blacklist: "blacklist",
   black: "blacklist",
@@ -436,7 +437,7 @@ function parseEscalationSteps(value: string): string[] {
     const seconds = /^\d+$/u.test(item) ? Number(item) : 0;
     if (seconds < 60 || seconds > MAX_MUTE_DURATION_SECONDS) {
       throw new Error(
-        `屡犯处理「${item}」不对；每一档写 警告、踢出 或禁言秒数（60 到 ${MAX_MUTE_DURATION_SECONDS}）`,
+        `屡犯处理「${item}」无效；每档可填写 警告、移出群 或禁言秒数（60 到 ${MAX_MUTE_DURATION_SECONDS}）`,
       );
     }
     return String(seconds);
@@ -505,7 +506,7 @@ export function requireValidRegex(
   }
   if (isRunawayRegex(value)) {
     throw new Error(
-      `${label}太慢，遇到某些消息会让机器人卡住。请去掉套在一起的重复，例如把 (a+)+ 改成 a+`,
+      `${label}执行过慢，可能导致机器人无响应。请移除嵌套的重复，例如将 (a+)+ 改为 a+`,
     );
   }
   return value;
@@ -514,13 +515,13 @@ export function requireValidRegex(
 /** 把最常见的几种正则写法错误翻成中文（命中不了就返回空串，只报 V8 原文）。 */
 function regexSyntaxHint(pattern: string, rawError: string): string {
   if (/Invalid group/u.test(rawError) && /\(\?[a-zA-Z-]/u.test(pattern)) {
-    return "JS 正则不支持内联标志（如 (?i)），直接去掉即可 —— 匹配默认就不区分大小写";
+    return "JS 正则不支持内联标志（如 (?i)），请直接移除，匹配默认不区分大小写";
   }
   if (/Nothing to repeat/u.test(rawError)) {
-    return "量词前面没有可重复的内容：想匹配字面量 + * ? 请转义成 \\+ \\* \\?";
+    return "量词前面没有可重复的内容：如需匹配字面量 + * ?，请转义为 \\+ \\* \\?";
   }
   if (/Unterminated group|Unmatched '\)'|Lone quantifier brackets/u.test(rawError)) {
-    return "括号没有配平";
+    return "括号不匹配";
   }
   if (/Invalid escape|Invalid Unicode escape/u.test(rawError)) {
     return "转义写法不合法（注意 \\p{...} 这类要配合 u 模式，本项目已默认开启）";

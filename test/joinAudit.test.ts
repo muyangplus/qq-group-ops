@@ -102,7 +102,7 @@ describe("JoinAuditService", () => {
     expect(service.get("r1").status).toBe(JoinRequestStatus.Expired);
   });
 
-  it("从数据库载入后，待审批只有还没处理的；处理和重新载入后都跟着变", async () => {
+  it("从数据库载入后，待审批只有还未处理的；处理和重新载入后都跟着变", async () => {
     const at = new Date();
     let rows: JoinRequest[] = [
       { requestId: "r1", groupId: "g1", userId: "u1", reason: "", status: JoinRequestStatus.Pending, createdAt: at },

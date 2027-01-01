@@ -68,9 +68,9 @@ const headline = computed((): { text: string; tone: string } | null => {
       case "pass":
         return { text: "不处理", tone: "good" };
       case "review":
-        return { text: "拿不准：不处罚，只在审计里记一条", tone: "warn" };
+        return { text: "无法确定：不处罚，仅记入审计", tone: "warn" };
       case "punish":
-        return { text: `会处理：${message.value.handling}`, tone: "bad" };
+        return { text: `处理方式：${message.value.handling}`, tone: "bad" };
     }
   }
   switch (join.value?.action) {
@@ -89,19 +89,19 @@ const result = computed(() => message.value ?? join.value);
 
 <template>
   <section v-if="page.view" class="panel pad">
-    <h2 class="panel-title">试一试</h2>
+    <h2 class="panel-title">规则测试</h2>
     <p class="hint">
-      按已经保存的规则、当作普通成员来判断。不会真的处罚、发消息或审批，输入的内容也不保存。
+      按已保存的规则，以普通成员身份判断。不会实际执行处罚、发送消息或审批，输入的内容也不会保存。
     </p>
     <form class="try" @submit.prevent="submit">
-      <SegmentTabs v-model="kind" :options="KINDS" label="试什么" />
+      <SegmentTabs v-model="kind" :options="KINDS" label="测试类型" />
       <textarea
         id="rule-try-text"
         v-model="text"
         rows="3"
         maxlength="5000"
         :aria-label="kind === 'join' ? '入群回答' : '群消息'"
-        :placeholder="kind === 'join' ? '像申请人那样填写入群回答' : '输入一句要发到群里的话'"
+        :placeholder="kind === 'join' ? '请输入入群回答' : '请输入群消息内容'"
       />
       <div class="try-options">
         <label class="checkbox">
@@ -114,22 +114,22 @@ const result = computed(() => message.value ?? join.value);
               {{ item.label }}
             </option>
           </select>
-          <input v-model="time" class="!w-auto" type="time" aria-label="几点" required />
+          <input v-model="time" class="!w-auto" type="time" aria-label="时间" required />
         </template>
         <template v-if="kind === 'message'">
           <label v-if="usesNewcomer" class="checkbox">
             <input v-model="newcomer" type="checkbox" />
-            当作刚进群的人
+            视为新入群成员
           </label>
           <label v-if="usesOffenses" class="try-offenses">
-            之前违规过
-            <select v-model="offenses" class="!w-auto" aria-label="之前违规过几次">
+            历史违规
+            <select v-model="offenses" class="!w-auto" aria-label="历史违规次数">
               <option v-for="count in 7" :key="count" :value="count - 1">{{ count - 1 }} 次</option>
             </select>
           </label>
         </template>
         <button type="submit" :disabled="busy || (kind === 'message' && text.trim() === '')">
-          看结果
+          查看结果
         </button>
       </div>
     </form>
@@ -141,14 +141,14 @@ const result = computed(() => message.value ?? join.value);
       </ul>
       <template v-if="join">
         <p v-if="join.recognized.length > 0">
-          认出来的：{{ join.recognized.map((item) => `${item.label} ${item.value}`).join("，") }}
+          识别结果：{{ join.recognized.map((item) => `${item.label} ${item.value}`).join("，") }}
         </p>
-        <p v-if="join.missing.length > 0">不符合要求的：{{ join.missing.join("、") }}</p>
+        <p v-if="join.missing.length > 0">不符合的要求：{{ join.missing.join("、") }}</p>
         <p v-if="join.rejectReason">发给申请人的理由：{{ join.rejectReason }}</p>
-        <p class="hint">黑名单里的人不管怎么回答都会被拒绝，这里不检查。</p>
+        <p class="hint">黑名单中的用户无论如何回答均会被拒绝，此处不检查。</p>
       </template>
       <p v-for="note in message?.notes ?? []" :key="note" class="hint">{{ note }}</p>
-      <p v-if="result.schedule" class="hint">用的是「{{ result.schedule }}」时段的规则。</p>
+      <p v-if="result.schedule" class="hint">使用的是「{{ result.schedule }}」时段的规则。</p>
     </div>
   </section>
 </template>

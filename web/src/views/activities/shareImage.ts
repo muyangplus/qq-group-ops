@@ -21,7 +21,7 @@ export function qrPoster(url: string, title: string, code: string): Promise<Blob
   canvas.height = QR_SIZE + PADDING + 170;
   const context = canvas.getContext("2d");
   if (!context) {
-    return Promise.reject(new Error("浏览器画不了图片，请直接截图。"));
+    return Promise.reject(new Error("浏览器无法生成图片，请直接截图。"));
   }
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -42,11 +42,11 @@ export function qrPoster(url: string, title: string, code: string): Promise<Blob
   context.fillText(fitText(context, title, WIDTH - 2 * PADDING), WIDTH / 2, textTop);
   context.fillStyle = "#555";
   context.font = `26px ${FONT}`;
-  context.fillText("用 QQ 扫码加机器人，收活动卡报名", WIDTH / 2, textTop + 48);
-  context.fillText(`已经加过的，私信它发 /activity #${code}`, WIDTH / 2, textTop + 88);
+  context.fillText("使用 QQ 扫码添加机器人，接收活动卡片并报名", WIDTH / 2, textTop + 48);
+  context.fillText(`已添加机器人的用户，请私信发送 /activity #${code}`, WIDTH / 2, textTop + 88);
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("图片没有生成，请直接截图。"))),
+      (blob) => (blob ? resolve(blob) : reject(new Error("图片生成失败，请直接截图。"))),
       "image/png",
     );
   });

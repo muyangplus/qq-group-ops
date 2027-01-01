@@ -121,11 +121,11 @@ async function saveField(item: AdminApiActivityItem, clear = false): Promise<voi
   const field = draft.field;
   const value = clear ? "clear" : fieldInputToText(String(draft.value));
   if (field.length === 0) {
-    fail("先选要改的字段。");
+    fail("请选择要修改的字段。");
     return;
   }
   if (value.length === 0) {
-    fail("填上新的内容；要清空就点「清空」。");
+    fail("请填写新内容；如需清空，请点击「清空」。");
     return;
   }
   await runOnRow(item, async () => {
@@ -214,7 +214,7 @@ async function bindGroup(item: AdminApiActivityItem): Promise<void> {
   const draft = drafts.value[item.code] ?? emptyRowDraft();
   const group = draft.bindTarget;
   if (group.length === 0) {
-    fail("先选一个要绑定的群。");
+    fail("请选择要绑定的群。");
     return;
   }
   await runOnRow(item, async () => {
@@ -269,7 +269,7 @@ async function createActivity(): Promise<void> {
         try {
           await adminApi.updateActivityField(activity.code, field, value);
         } catch (cause) {
-          failures.push(`${label}没存上：${errorText(cause)}`);
+          failures.push(`${label}保存失败：${errorText(cause)}`);
         }
       }
     }
@@ -288,7 +288,7 @@ async function createActivity(): Promise<void> {
     await nextTick();
     document.getElementById(`activity-${activity.code}`)?.scrollIntoView?.({ block: "center" });
     if (failures.length > 0) {
-      fail(`${failures.join("；")}。可以在活动卡片里再填。`);
+      fail(`${failures.join("；")}。可在活动卡片中补充填写。`);
     }
   });
 }
@@ -296,7 +296,7 @@ async function createActivity(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="活动" sub="建活动、开关报名、导出名单。新建的是草稿，开放报名时可以把卡片发到群里。">
+    <PageHead title="活动" sub="创建活动、管理报名、导出名单。新建的活动为草稿，开放报名时可将卡片发送到群。">
       <GroupSelect
         id="activity-group"
         v-model="groupFilter"
@@ -308,19 +308,16 @@ async function createActivity(): Promise<void> {
       <template #help>
         <p>查看需要本群审核员（120），新建和修改需要本群群管理员（130）。</p>
         <p>
-          改活动内容和在机器人里发 <code>/activity set &lt;短码&gt; &lt;字段&gt; &lt;值&gt;</code>
-          效果一样。改完会私信已报名和候补的人；
-          名额改小到已满时，还会在群里发一次「活动已满」。
+          修改活动内容与在机器人中发送 <code>/activity set &lt;短码&gt; &lt;字段&gt; &lt;值&gt;</code>
+          效果相同。修改后会私信已报名和候补的成员；名额调小至已满时，还会在群内发送一次「活动已满」。
         </p>
         <p>
-          填了「开始时间」和「开始前私信提醒」，到时会私信已报名的人；没和机器人私聊过、或关了主动消息的人收不到，
-          发完会把结果私信给发起人。
+          设置「开始时间」和「开始前私信提醒」后，到时会私信已报名的成员。未与机器人私聊过或已关闭主动消息的成员无法收到，发送结果会私信给发起人。
         </p>
         <p>
-          「报名附加问题」最多 5 道，报名人在私信里逐题回答，答案只出现在完整名单里。
-          不要收身份证号、银行卡号这类信息。
+          「报名附加问题」最多 5 道，报名人在私信中逐题回答，答案仅出现在完整名单中。请勿收集身份证号、银行卡号等信息。
         </p>
-        <p>名单默认不含学号、班级、学院和附加问题的答案；完整名单含这些信息，两种导出都会记入审计。</p>
+        <p>名单默认不含学号、班级、学院和附加问题的答案；完整名单包含上述信息。两种导出均会记入审计。</p>
       </template>
     </PageHead>
 
@@ -353,7 +350,7 @@ async function createActivity(): Promise<void> {
           />
         </span>
         <span v-for="item in NEW_FIELDS" :key="item.field" class="field">
-          <label :for="`activity-new-${item.field}`">{{ item.label }}（可不填）</label>
+          <label :for="`activity-new-${item.field}`">{{ item.label }}（选填）</label>
           <input
             :id="`activity-new-${item.field}`"
             v-model="newValues[item.field]"
@@ -370,7 +367,7 @@ async function createActivity(): Promise<void> {
         </button>
       </div>
       <p v-if="manageGroups.length === 0" class="muted-text">
-        新建活动需要群管理员（130），你名下没有这样的群。
+        新建活动需要群管理员（130）权限，当前账号没有符合条件的群。
       </p>
     </section>
 
@@ -388,7 +385,7 @@ async function createActivity(): Promise<void> {
       <PageFeedback
         :loading="loading"
         empty
-        :empty-text="error ? '活动没有加载出来。' : '没有符合条件的活动。'"
+        :empty-text="error ? '活动加载失败。' : '没有符合条件的活动。'"
       />
     </div>
     <ul v-else class="activities">
@@ -427,22 +424,22 @@ async function createActivity(): Promise<void> {
       title="开放报名？"
       :busy="openTarget !== null && busyCode === openTarget.code"
       :error="error"
-      :confirm-text="sendCards ? '开放并发卡片' : '只开放报名'"
+      :confirm-text="sendCards ? '开放并发送卡片' : '仅开放报名'"
       @close="openTarget = null"
       @confirm="confirmOpen"
     >
       <template v-if="openTarget">
-        <p>「{{ openTarget.title }}」开放后，成员就可以报名。</p>
+        <p>「{{ openTarget.title }}」开放后，成员即可报名。</p>
         <label class="choice">
           <input v-model="sendCards" type="radio" name="activity-open-cards" :value="true" />
           <span>
-            <strong>开放，并把活动卡片发到 {{ openTarget.boundGroups.length }} 个群</strong>
+            <strong>开放，并将活动卡片发送到 {{ openTarget.boundGroups.length }} 个群</strong>
             <span class="choice-note">
               {{ openTarget.boundGroups.map((group) => entityLabel(group, group.officialId)).join("、") }}
             </span>
             <span class="choice-note">
-              订阅了这些群活动通知的人还会收到私信。<template v-if="openTarget.mentionAll"
-                >这个活动设了提醒全体：@全体的总开关开着时，还会在这些群里 @全体成员，每群每天最多 1 次。</template
+              已订阅这些群活动通知的成员还会收到私信。<template v-if="openTarget.mentionAll"
+                >该活动已设置提醒全体：@全体成员总开关开启时，还会在这些群内 @全体成员，每群每天最多 1 次。</template
               >
             </span>
           </span>
@@ -450,8 +447,8 @@ async function createActivity(): Promise<void> {
         <label class="choice">
           <input v-model="sendCards" type="radio" name="activity-open-cards" :value="false" />
           <span>
-            <strong>只开放，不发卡片</strong>
-            <span class="choice-note">群里和私信都不会收到消息。</span>
+            <strong>仅开放，不发送卡片</strong>
+            <span class="choice-note">群内和私信均不发送消息。</span>
           </span>
         </label>
       </template>
@@ -459,19 +456,19 @@ async function createActivity(): Promise<void> {
 
     <ModalDialog
       :open="cancelTarget !== null"
-      title="取消这个活动？"
+      title="取消该活动？"
       danger
       :busy="cancelTarget !== null && busyCode === cancelTarget.code"
       :error="error"
       :confirm-text="
-        cancelAudience === 0 ? '确认取消活动' : notifyCancel ? '取消活动并通知' : '只取消活动'
+        cancelAudience === 0 ? '确认取消活动' : notifyCancel ? '取消活动并通知' : '仅取消活动'
       "
       @close="cancelTarget = null"
       @confirm="confirmCancel"
     >
       <template v-if="cancelTarget">
         <p>
-          「{{ cancelTarget.title }}」现在有 {{ cancelTarget.registered }} 人报名<template
+          「{{ cancelTarget.title }}」当前有 {{ cancelTarget.registered }} 人报名<template
             v-if="cancelTarget.waitlisted"
             >、{{ cancelTarget.waitlisted }} 人候补</template
           >，取消后不能再报名。
@@ -482,15 +479,15 @@ async function createActivity(): Promise<void> {
             <span>
               <strong>取消，并私信通知 {{ cancelAudience }} 人</strong>
               <span class="choice-note">
-                给已报名和候补的人发「活动已取消」。同一个活动每人只通知一次。
+                向已报名和候补的成员发送「活动已取消」。同一活动每人仅通知一次。
               </span>
             </span>
           </label>
           <label class="choice">
             <input v-model="notifyCancel" type="radio" name="activity-cancel-notify" :value="false" />
             <span>
-              <strong>只取消，不通知</strong>
-              <span class="choice-note">报名的人不会收到消息。</span>
+              <strong>仅取消，不通知</strong>
+              <span class="choice-note">已报名的成员不会收到消息。</span>
             </span>
           </label>
         </template>

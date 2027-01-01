@@ -41,7 +41,7 @@ export function createAnnouncementsBackend(
   const requireAnnouncements = (): ScheduledAnnouncementService =>
     requireService(
       deps.scheduledAnnouncements,
-      "定时发言未装配（只读巡检进程没有内存态任务）：请用机器人进程内的管理监听口改。",
+      "定时发言不可用（只读巡检模式）：请使用机器人进程内的管理监听口修改。",
     );
 
   /** 总开关 / 每小时上限都是热配置；没装配 platform 时按「关 + 默认上限」如实回。 */
@@ -71,7 +71,7 @@ export function createAnnouncementsBackend(
     const service = requireAnnouncements();
     const task = service.find(input.id);
     if (!task) {
-      throw badRequest("定时发言不存在（可能刚被删掉）。");
+      throw badRequest("定时发言不存在（可能已被删除）。");
     }
     requireGroupAdmin(input.actorId, task.groupId, action);
     return { service, task };
@@ -126,7 +126,7 @@ export function createAnnouncementsBackend(
       });
       return {
         ok: true,
-        message: "已新建定时发言（默认停用；确认内容与时间表后再启用）。",
+        message: "已新建定时发言（默认停用；请确认内容与时间表后启用）。",
         announcement: announcementItemOf({
           task: created.announcement,
           entities,
@@ -175,7 +175,7 @@ export function createAnnouncementsBackend(
       const { service } = requireTask(input, "修改定时发言");
       return imageResult(
         service.update(input.id, { content: { image: null } }, input.actorId),
-        "图片已去掉。",
+        "图片已移除。",
       );
     },
 
@@ -183,7 +183,7 @@ export function createAnnouncementsBackend(
       const { service } = requireTask(input, "查看定时发言的图片");
       const image = await service.readImage(input.id);
       if (!image) {
-        throw notFound("图片不在了，请重新上传。");
+        throw notFound("图片不存在，请重新上传。");
       }
       return { contentType: imageMimeOf(image.file), data: image.data };
     },
@@ -216,9 +216,9 @@ export function createAnnouncementsBackend(
       return {
         ok: true,
         message:
-          "已立即发一条（这是真实发送，同样计入每小时上限）。" +
-          (task.content.mentionAll ? " 试发不会 @全体，到点才会。" : "") +
-          (task.enabled ? "" : " 注意：这条任务还是停用状态。"),
+          "已立即发送一条（实际发送，计入每小时上限）。" +
+          (task.content.mentionAll ? " 试发不会 @全体成员，仅按时间表发送时才会。" : "") +
+          (task.enabled ? "" : " 注意：该任务仍为停用状态。"),
         announcement: announcementItemOf({ task, entities }),
         announcements: announcementsView(task.groupId),
       };
@@ -231,8 +231,8 @@ function updateMessage(requested: boolean | undefined, enabled: boolean): string
     return "已保存定时发言。";
   }
   return enabled
-    ? "已启用：下一次到点就会发出。"
-    : "已停用：不会触发（任务保留）。";
+    ? "已启用，将在下一次预定时间发送。"
+    : "已停用，任务保留但不会触发。";
 }
 
 /**

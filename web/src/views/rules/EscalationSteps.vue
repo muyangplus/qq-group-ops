@@ -29,17 +29,17 @@ function setKind(at: number, kind: string): void {
 </script>
 
 <template>
-  <div :id="id" class="grid gap-2" role="group" aria-label="屡犯每次的处理">
+  <div :id="id" class="grid gap-2" role="group" aria-label="各次违规的处理方式">
     <div v-for="(step, at) in steps" :key="at" class="flex flex-wrap items-center gap-2">
       <span class="w-20">第 {{ at + 1 }} 次{{ at > 0 && at === steps.length - 1 ? "起" : "" }}</span>
       <select
         class="!w-auto"
         :value="kindOf(step)"
-        :aria-label="`第 ${at + 1} 次怎么处理`"
+        :aria-label="`第 ${at + 1} 次的处理方式`"
         :disabled="disabled"
         @change="setKind(at, ($event.target as HTMLSelectElement).value)"
       >
-        <option value="warn">只警告</option>
+        <option value="warn">仅警告</option>
         <option value="mute">禁言</option>
         <option value="kick">移出群</option>
       </select>
@@ -54,16 +54,16 @@ function setKind(at: number, kind: string): void {
         v-if="steps.length > 1"
         type="button"
         class="text"
-        :aria-label="`删掉第 ${at + 1} 次`"
+        :aria-label="`删除第 ${at + 1} 次`"
         :disabled="disabled"
         @click="write(steps.filter((_, index) => index !== at))"
       >
-        删掉
+        删除
       </button>
     </div>
     <div v-if="steps.length < MAX_STEPS">
       <button type="button" class="text" :disabled="disabled" @click="write([...steps, '86400'])">
-        加一次
+        添加一档
       </button>
     </div>
   </div>

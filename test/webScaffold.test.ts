@@ -254,10 +254,10 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(view).toContain("skipped");
     expect(view).toContain("ModalDialog");
     // 恢复默认之后能改回来，确认框里要告诉人去哪里改
-    expect(view).toContain("可以在「改动记录」里改回");
+    expect(view).toContain("可在「改动记录」中操作");
   });
 
-  it("别名页：平台超管专属，增删都二次确认", () => {
+  it("别名页：全局超管专属，增删都二次确认", () => {
     const view = readPage("Aliases");
     const router = read("router.ts");
     const app = read("App.vue");
@@ -281,7 +281,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(source).toContain("MODERATOR_LEVEL");
   });
 
-  it("审计页：导出 CSV 的同源链接（完整那份只给平台超管）", () => {
+  it("审计页：导出 CSV 的同源链接（完整那份只给全局超管）", () => {
     const source = readPage("Audit");
 
     expect(source).toContain("adminApi.auditExportUrl");
@@ -300,7 +300,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(source).toContain("GROUP_ADMIN_LEVEL");
   });
 
-  it("状态页：只对平台超管发请求（服务端也会 403）", () => {
+  it("状态页：只对全局超管发请求（服务端也会 403）", () => {
     const view = readPage("Status");
     const app = read("App.vue");
 
@@ -312,7 +312,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(app).toContain('v-if="session.isSuperAdmin"');
   });
 
-  it("配置页：只有热改项可写，`.env` 只读；同样只给平台超管", () => {
+  it("配置页：只有热改项可写，`.env` 只读；同样只给全局超管", () => {
     const view = readPage("Settings");
     const app = read("App.vue");
 
@@ -389,7 +389,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(source).toContain("clear");
   });
 
-  it("报表页（E5）：四块聚合 + 两档 CSV，全量只有超管能选", () => {
+  it("报表页（E5）：四块聚合 + 两档 CSV，全量仅全局超管能选", () => {
     const source = readPage("Reports");
     const api = readApi();
     const app = read("App.vue");
@@ -402,7 +402,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(source).toContain("全部群");
     // 口径写进页面，避免把「管理事件量」误读成发言量
     expect(source).toContain("ADR-0059");
-    expect(source).toContain("不是发言量");
+    expect(source).toContain("不代表发言量");
     // 四块都要有
     for (const block of ["群活跃", "审核量", "活动报名", "通知投递"]) {
       expect(source, `缺少 ${block}`).toContain(block);
@@ -414,7 +414,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(app).toContain("reports");
   });
 
-  it("权限页（P3）：只有平台超管能用，改权限要二次确认", () => {
+  it("权限页（P3）：仅全局超管能用，改权限要二次确认", () => {
     const source = readPage("Permissions");
     const api = readApi();
     const app = read("App.vue");
@@ -424,7 +424,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(source).toContain("ModalDialog");
     // 门槛 240（与指令层 /perm 一致）；非超管连请求都不发
     expect(source).toContain("session.isSuperAdmin");
-    expect(source).toContain("需要平台超管（240）");
+    expect(source).toContain("需要全局超管（240）");
     // 管理面独有的护栏：不能撤销自己的全局超管
     expect(source).toContain("不能撤销自己的全局超管");
     // 四种角色都在页面上
@@ -443,7 +443,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(source).toContain("adminApi.identities");
     // 平台级只读：非超管不发请求
     expect(source).toContain("session.isSuperAdmin");
-    expect(source).toContain("需要平台超管（240）");
+    expect(source).toContain("需要全局超管（240）");
     // 两张表 + 写操作不搬的说明
     expect(source).toContain("QQ号 ↔ openid");
     expect(source).toContain("群号 ↔ 群 ID");
@@ -473,7 +473,7 @@ describe("管理前台与后端的接口契约（E2-c）", () => {
     expect(read("stores/session.ts")).toContain("user?: AdminApiEntityRef");
   });
 
-  it("列表里的原始 ID 只出现在「详情」的 <dd> 里（「身份」页是映射本身，例外）", () => {
+  it("列表中的原始 ID 只出现在「详情」的 <dd> 里（「身份」页是映射本身，例外）", () => {
     // 「身份」页的正文就是映射表（群号 ↔ 群 ID），长 id 是内容而不是泄漏
     const allowRawCells = new Set(["views/IdentitiesView.vue"]);
     const idField =

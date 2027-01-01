@@ -24,22 +24,22 @@ import {
 } from "./feedbackCards.js";
 import type { FeedbackService } from "./feedbackService.js";
 
-const TITLE = "举报和意见";
+const TITLE = "举报与意见";
 
 export const FEEDBACK_USAGE = [
   "提交（私信机器人）：",
-  "  /举报 <QQ号> <经过>            举报某个人；不知道 QQ 号可以不写",
-  "  /意见 <内容>                   给管理员提意见",
-  "  /举报 <群号> <QQ号> <经过>      你在多个群时，把群号写在最前面",
-  "  /report list                  我提交过的",
-  "  /report withdraw <#编号>       撤回还没处理的",
+  "  /举报 <QQ号> <经过>            举报成员；QQ号可省略",
+  "  /意见 <内容>                   向管理员提交意见",
+  "  /举报 <群号> <QQ号> <经过>      加入多个群时，请在开头填写群号",
+  "  /report list                  我的提交记录",
+  "  /report withdraw <#编号>       撤回未处理的提交",
 ].join("\n");
 
 export const FEEDBACK_ADMIN_USAGE = [
   "本群群管理员：",
-  "  /report on                    打开举报和意见箱（默认关闭）",
+  "  /report on                    启用举报与意见箱（默认停用）",
   "  /report off                   关闭",
-  "  /report on <群号|#群短码>       私信里指定群（只管一个群时可省略）",
+  "  /report on <群号|#群短码>       在私信中指定群（仅管理一个群时可省略）",
 ].join("\n");
 
 const failure = (text: string): CardResult => ({
@@ -59,7 +59,7 @@ export function handleFeedback(
 ): CommandResult {
   const service = ctx.feedback;
   if (!service) {
-    return failure("举报和意见箱未启用。");
+    return failure("举报与意见箱未启用。");
   }
   const { groupId, userId, args } = request;
   const action = normalize(args[0]);
@@ -72,7 +72,7 @@ export function handleFeedback(
     });
   }
   if (groupId !== undefined) {
-    return failure("举报和意见请私信机器人提交，不要发在群里。");
+    return failure("请通过私信机器人提交举报与意见，不要在群内发送。");
   }
   if (args.length === 0) {
     return usageCard();
@@ -112,8 +112,8 @@ function submit(
   const target = named ?? service.guessGroup(userId);
   if (target === undefined) {
     return failure(
-      "没认出你在哪个群，或者你的群没有开举报和意见箱。\n" +
-        `请把群号写在最前面再发一次：/${FEEDBACK_KIND_LABELS[kind]} <群号> …`,
+      "无法确定你所在的群，或该群未启用举报与意见箱。\n" +
+        `请在开头填写群号后重新发送：/${FEEDBACK_KIND_LABELS[kind]} <群号> …`,
     );
   }
   const targetQq =
@@ -167,16 +167,16 @@ function switchBox(
     target === undefined ||
     !ctx.permissions.meetsInGroup(userId, target, PermissionLevel.GroupAdmin)
   ) {
-    return failure("权限不足：举报和意见箱由本群群管理员开关。");
+    return failure("权限不足：举报与意见箱由本群群管理员管理。");
   }
   service.setEnabled(target, enabled, userId);
   const label = ctx.helpers.displayGroup(target);
   return cardFromText(
     TITLE,
     enabled
-      ? `已为 ${label} 打开。成员私信机器人发「/举报」或「/意见」就能提交，` +
-          "订阅了「处罚与申诉」通知的审核员会收到提醒。机器人不会自己在群里宣布，请告诉大家。"
-      : `已为 ${label} 关闭，不再收新的；已经收到的还能处理。`,
+      ? `已为 ${label} 启用。成员私信机器人发送「/举报」或「/意见」即可提交，` +
+          "订阅了「处罚与申诉」通知的审核员会收到提醒。机器人不会在群内发布通知，请自行告知成员。"
+      : `已为 ${label} 停用，不再接收新的提交；已收到的仍可处理。`,
   );
 }
 
@@ -225,11 +225,11 @@ export function withdrawTicket(
   code: string | undefined,
 ): CardResult {
   return service.withdraw(code, userId)
-    ? cardFromText(TITLE, "已撤回，内容已经删掉。")
-    : failure("撤回不了：已经处理完了，或者之前就撤回了。");
+    ? cardFromText(TITLE, "已撤回，内容已删除。")
+    : failure("无法撤回：该提交已处理，或已撤回。");
 }
 
-const NOT_FOUND = "没有这一条：可能已经撤回，或者你没有权限看。";
+const NOT_FOUND = "该条记录不存在：可能已撤回，或当前账号无权查看。";
 
 function ticketCard(
   ctx: FeedbackContext,

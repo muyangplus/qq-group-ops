@@ -146,19 +146,19 @@ export function preflightFailedCard(input: {
   summary?: Record<string, unknown> | undefined;
 }): RichMessage {
   const lines = [
-    "**机器人仍在运行上一版**（这次没有重启）。",
+    "**机器人仍在运行上一版本**（本次未重启）。",
     `**新版本**：v${input.targetVersion}`,
     `**原因**：${input.reason}`,
     ...(input.summary
       ? [`**自检结果**（data/startup-check.json）：`, "```json", inlineSummary(input.summary), "```"]
-      : ["**自检结果**：读不到 data/startup-check.json（自检进程可能没跑到写文件那一步）。"]),
+      : ["**自检结果**：无法读取 data/startup-check.json（自检进程可能在写入文件前已退出）。"]),
     input.restore.ok
-      ? `已把坏构建换回上一版：${input.restore.detail}`
-      : `换回上一版没成功：${input.restore.detail}`,
+      ? `已将异常构建恢复为上一版本：${input.restore.detail}`
+      : `恢复上一版本失败：${input.restore.detail}`,
     "",
-    "「重新检查并重启」= 再跑一次自检，过了就换版本（没过会再来一张这张卡）。",
-    "**手动重试不限次数**；只有部署监测的**自动重试**对同一版本只试一次（它已经被拦掉了）。",
-    "也可以在修好新版本后重新部署 —— 版本一变就会自动重新检查。",
+    "「重新检查并重启」= 重新自检，通过后切换版本（未通过时会再次发送此卡片）。",
+    "**手动重试不限次数**；部署监测的**自动重试**对同一版本仅尝试一次（已停止）。",
+    "也可在修复新版本后重新部署，版本变更后会自动重新检查。",
   ];
   return renderCard({
     title: "重启已取消",
@@ -172,7 +172,7 @@ export function preflightFailedCard(input: {
         viewButton("force", "强制重启", "restart", "force"),
         viewButton("again", "再次检查", "restart", "again"),
       ],
-      [viewButton("proc", "看看进程状态", "status", "proc")],
+      [viewButton("proc", "查看进程状态", "status", "proc")],
     ],
   });
 }
@@ -189,7 +189,7 @@ export function inlineSummary(
     text = String(summary);
   }
   return text.length > max
-    ? `${text.slice(0, max)}…（完整内容点「自检结果」）`
+    ? `${text.slice(0, max)}…（完整内容请点击「自检结果」）`
     : text;
 }
 
@@ -232,8 +232,8 @@ export function restartDoneCard(
         : []),
       "",
       deployed
-        ? "看到这条说明新版本已经跑起来了。如果功能不对，可在服务器上回滚文件后再重启一次。"
-        : "看到这条说明机器人已经重新起来了。",
+        ? "新版本已正常运行。如功能异常，可在服务器上回滚文件后重新启动。"
+        : "机器人已重新启动。",
     ],
   });
 }

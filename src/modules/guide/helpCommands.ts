@@ -126,7 +126,7 @@ export function helpCard(
       title: "权限不足",
       lines: [
         `/${topic.name} 需要${topic.requirement}。`,
-        "权限由全局超级管理员通过 /perm 配置。",
+        "权限由全局超管通过 /perm 配置。",
       ],
       rows: [[viewButton("home", "返回帮助", "help", "home")]],
     });
@@ -186,7 +186,7 @@ function buildHelp(
     "/help - 显示帮助",
     "/help <指令> - 查看某个指令的详细用法，例如 /help rules、/help bind、/help perm",
     "/menu - 打开菜单（常用 / 管理 / 超管），按钮点击即执行",
-    "/bind qq <QQ号> - 绑定自己的 QQ 号",
+    "/bind qq <QQ号> - 绑定 QQ号",
   ];
   const isSuper = ctx.permissions.meetsGlobal(
     userId,
@@ -211,7 +211,7 @@ function buildHelp(
     ? Boolean(ctx.identityMap.getQq(userId))
     : true;
   if (!isBound) {
-    lines.push("", "请先绑定 QQ 号：/bind qq <QQ号>");
+    lines.push("", "请先绑定 QQ号：/bind qq <QQ号>");
     lines.push("绑定后使用 /help 查看可用指令。");
     return lines.join("\n");
   }
@@ -229,12 +229,12 @@ function buildHelp(
     return lines.join("\n");
   }
 
-  lines.push("/myperm - 查看自己的权限");
+  lines.push("/myperm - 查看本人的权限");
   lines.push("/profile - 配置个人资料（班级/学院/姓名/学号）");
   lines.push("/activity - 活动列表；/activity join <#活动短码> 报名");
-  lines.push("/appeal <#处罚短码> [理由] - 对自己的处罚提交申诉；/appeal list 看进度");
-  lines.push("/form mine - 我填过的收集表");
-  lines.push("/report 举报、/feedback 提意见（私信中使用）");
+  lines.push("/appeal <#处罚短码> [理由] - 对本人的处罚提交申诉；/appeal list 查看进度");
+  lines.push("/form mine - 我填写的收集表");
+  lines.push("/report 举报、/feedback 提交意见（私信中使用）");
   if ((ctx.privateFaq?.listEnabled().length ?? 0) > 0) {
     lines.push("/faq - 常见问答（私信中使用）");
   }
@@ -257,8 +257,8 @@ function buildHelp(
     lines.push("/admin login - 登录管理后台（私信中使用）");
   }
   if (canAdmin) {
-    lines.push("/approve <申请ID> - 通过入群申请（短码已定位所属群，私信里也不用带群）");
-    lines.push("/reject <申请ID> [原因] - 拒绝入群申请（不写原因时自动说明缺什么）");
+    lines.push("/approve <申请ID> - 通过入群申请（短码已定位所属群，私信中也无需带群）");
+    lines.push("/reject <申请ID> [原因] - 拒绝入群申请（不填原因时自动说明缺少的内容）");
     lines.push("/notify - 配置入群申请推送（卡片 + 快捷同意/拒绝/自定义理由按钮）");
     lines.push("/announce - 定时发言");
     lines.push("/vote - 群投票；/vote new 题目 | 选项一 | 选项二 发起");

@@ -81,8 +81,8 @@ const CHOICES: Partial<
     { value: "关", label: "关" },
   ],
   mode: [
-    { value: "manual", label: "有人退出时，我来决定给谁" },
-    { value: "auto", label: "有人退出时，自动给下一位" },
+    { value: "manual", label: "有人退出时，由管理员释放名额" },
+    { value: "auto", label: "有人退出时，自动递补下一位" },
   ],
 };
 const INPUT_TYPES: Partial<Record<AdminApiActivitySettingField["kind"], string>> = {
@@ -125,13 +125,13 @@ function exportUrl(code: string, full: boolean): string {
       <div v-if="item.capacity" class="meter my-1.5"><span :style="{ width: fill }" /></div>
       <p v-if="item.startAt" class="muted-text">
         {{ formatWhen(item.startAt) }} 开始<template v-if="item.remindBeforeMinutes"
-          >，提前 {{ durationText(item.remindBeforeMinutes * 60) }}私信报名的人</template
+          >，提前 {{ durationText(item.remindBeforeMinutes * 60) }}私信已报名成员</template
         >
       </p>
       <p class="muted-text">
-        {{ item.closeAt ? `${formatWhen(item.closeAt)} 截止` : "没设截止时间" }}
+        {{ item.closeAt ? `${formatWhen(item.closeAt)} 截止` : "未设置截止时间" }}
       </p>
-      <p v-if="item.questions" class="muted-text">报名时要填：<QuestionChips :questions="item.questions" /></p>
+      <p v-if="item.questions" class="muted-text">报名时需填写：<QuestionChips :questions="item.questions" /></p>
     </div>
     <div class="actions">
       <button
@@ -139,7 +139,7 @@ function exportUrl(code: string, full: boolean): string {
         type="button"
         :class="{ link: item.status !== 'draft' }"
         :disabled="!canManage || busy"
-        :title="canManage ? '先确认要不要把卡片发到群里' : '需要本群群管理员（130）'"
+        :title="canManage ? '先确认是否将卡片发送到群' : '需要本群群管理员（130）'"
         @click="emit('status', 'open')"
       >
         {{ item.status === "draft" ? "开放报名" : "重新开放" }}
@@ -191,11 +191,11 @@ function exportUrl(code: string, full: boolean): string {
             <select
               :id="`activity-field-${item.code}`"
               v-model="draft.field"
-              aria-label="要改哪一项"
+              aria-label="要修改的项"
               :disabled="busy"
               @change="draft.value = ''"
             >
-              <option value="">选择要改的项</option>
+              <option value="">选择要修改的项</option>
               <option
                 v-for="field in settingFields"
                 :key="field.field"
@@ -214,10 +214,10 @@ function exportUrl(code: string, full: boolean): string {
               v-else-if="selectedField?.kind === 'lead'"
               :id="`activity-value-${item.code}`"
               v-model="draft.value"
-              aria-label="提前多久"
+              aria-label="提前时间"
               :disabled="busy"
             >
-              <option value="">提前多久</option>
+              <option value="">提前时间</option>
               <option v-for="lead in LEADS" :key="lead" :value="lead">{{ lead }}</option>
               <option value="clear">不提醒</option>
             </select>
@@ -228,7 +228,7 @@ function exportUrl(code: string, full: boolean): string {
               :aria-label="selectedField.label"
               :disabled="busy"
             >
-              <option value="">选一个</option>
+              <option value="">请选择</option>
               <option
                 v-for="choice in CHOICES[selectedField.kind]"
                 :key="choice.value"
@@ -260,16 +260,16 @@ function exportUrl(code: string, full: boolean): string {
               type="button"
               class="text"
               :disabled="busy"
-              title="去掉这一项现在的内容"
+              title="清除该项当前的内容"
               @click="clear"
             >
               {{ clearing ? "确认清空" : "清空" }}
             </button>
             <p v-if="selectedField?.kind === 'lead' && !item.startAt" class="muted-text">
-              还没填开始时间，填了才会提醒。
+              尚未设置开始时间，设置后才会提醒。
             </p>
             <p v-if="selectedField?.notifiesParticipants" class="muted-text">
-              保存后会私信已报名和候补的人。
+              保存后会私信已报名和候补的成员。
             </p>
           </div>
         </template>
@@ -283,9 +283,9 @@ function exportUrl(code: string, full: boolean): string {
               <button
                 v-if="canManage && item.boundGroups.length > 1"
                 type="button"
-                :aria-label="`不再发到群 ${entityLabel(group, group.officialId)}`"
+                :aria-label="`不再发送到群 ${entityLabel(group, group.officialId)}`"
                 :disabled="busy"
-                title="不再发到这个群"
+                title="不再发送到该群"
                 @click="emit('unbind', group.officialId)"
               >
                 <AppIcon name="close" />
@@ -293,8 +293,8 @@ function exportUrl(code: string, full: boolean): string {
             </li>
           </ul>
           <template v-if="canManage && bindableGroups.length > 0">
-            <select v-model="draft.bindTarget" aria-label="加一个发布群" :disabled="busy">
-              <option value="">再加一个群</option>
+            <select v-model="draft.bindTarget" aria-label="添加发布群" :disabled="busy">
+              <option value="">继续添加群</option>
               <option v-for="groupId in bindableGroups" :key="groupId" :value="groupId">
                 {{ session.groupLabelIn(groupId) }}
               </option>

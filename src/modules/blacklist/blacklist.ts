@@ -237,7 +237,7 @@ export class BlacklistService {
           ? ""
           : kicked.length > 0
             ? `，已移出 ${kicked.length} 个群`
-            : "，没有移出群（可能已不在群里，或机器人没有权限）") +
+            : "，未移出群（可能已不在群内，或机器人没有权限）") +
         (scope === "group"
           ? officialOk
             ? "；官方群拉黑成功"
@@ -315,7 +315,7 @@ export class BlacklistService {
         ok: officialOk,
         detail: officialOk
           ? "到期自动解除"
-          : "已到期，机器人不再拦；QQ 官方的拉黑没有解除成功，这个人可能还进不来，请到 QQ 群管理里处理",
+          : "已到期，机器人不再拦截；QQ 官方拉黑解除失败，该用户可能仍无法入群，请在 QQ 群管理中处理",
       });
       lifted += 1;
     }

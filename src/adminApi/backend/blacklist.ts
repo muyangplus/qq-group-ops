@@ -27,7 +27,7 @@ export function createBlacklistBackend(
   const requireBlacklist = (): BlacklistService =>
     requireService(
       deps.blacklist,
-      "黑名单数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "黑名单数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
 
   /** 门槛：本群审核员 120 / 全局平台超管 240。返回落库的群 id（全局为空串）。 */
@@ -117,13 +117,13 @@ export function createBlacklistBackend(
         ok: removed,
         reason: removed
           ? `黑名单(${scope}) 解除 ${input.userId}`
-          : `黑名单(${scope}) 里没有 ${input.userId}`,
+          : `黑名单(${scope}) 中不存在 ${input.userId}`,
         targetUserId: input.userId,
       });
       return {
         action: "remove",
         ok: removed,
-        message: removed ? "已解除黑名单。" : "这个人不在该黑名单里。",
+        message: removed ? "已解除黑名单。" : "该用户不在此黑名单中。",
         scope,
         groupId,
         userId: input.userId,

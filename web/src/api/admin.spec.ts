@@ -123,7 +123,7 @@ describe("adminApi 的响应形状映射", () => {
     await expect(adminApi.status()).rejects.toMatchObject({
       status: 0,
       code: "network",
-      message: expect.stringContaining("连不上管理后台"),
+      message: expect.stringContaining("无法连接管理后台"),
     });
     fetch.restore();
   });

@@ -123,7 +123,7 @@ describe("loadAdminApiConfig", () => {
     ).toBe(false);
   });
 
-  it("登录链接只在配了 PUBLIC_BASE_URL 时给（并去掉尾斜杠）", () => {
+  it("登录链接仅在配了 PUBLIC_BASE_URL 时给（并移除尾斜杠）", () => {
     const withBase = loadAdminApiConfig({
       ADMIN_API_ENABLED: "true",
       ADMIN_API_SESSION_SECRET: SECRET,
@@ -169,7 +169,7 @@ describe("管理 API 热配置", () => {
     });
   });
 
-  it("会话过期判定按当前 TTL（会话中调大就立刻续得上）", () => {
+  it("会话过期判定按当前 TTL（会话中调大就立即续得上）", () => {
     let ttlMs = 1_000;
     let now = 1_000;
     const store = new SessionStore({
@@ -188,7 +188,7 @@ describe("管理 API 热配置", () => {
     expect(store.touch(second.cookieValue)?.userId).toBe(USER);
   });
 
-  it("限流按当前上限判定（改成 0 = 立即不限）", () => {
+  it("限流按当前上限判定（改为 0 = 立即不限）", () => {
     let limit = 1;
     const now = 1_000;
     const limiter = new WindowRateLimiter({

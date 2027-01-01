@@ -95,8 +95,8 @@ export function punishmentRows(input: {
       punishButton("view", "详情", "view", [id]),
     ],
     [
-      punishButton("kick", "踢出", "kick", [id], {
-        modal: confirmModal("确认把该成员移出群？"),
+      punishButton("kick", "移出群", "kick", [id], {
+        modal: confirmModal("确认将该成员移出群？"),
       }),
       punishButton("blacklist-group", "拉黑本群", "blacklist", [id, "group"], {
         style: STYLE_DANGER,

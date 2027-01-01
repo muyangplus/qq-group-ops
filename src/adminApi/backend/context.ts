@@ -102,8 +102,8 @@ export function createBackendContext(
         deny(
           actorId,
           "",
-          `${action} 需要平台超级管理员（240）`,
-          "权限不足：需要平台超级管理员。",
+          `${action} 需要全局超管（240）`,
+          "权限不足：需要全局超管。",
         );
       }
     },

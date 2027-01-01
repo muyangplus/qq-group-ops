@@ -60,7 +60,7 @@ const RECORD = {
 const PAGE = { total: 1, page: 1, pageSize: 30, items: [RECORD] };
 
 describe("AuditView", () => {
-  it("筛选原样进请求：时间范围 / 操作对象 / 只看被拒（且回到第 1 页）", async () => {
+  it("筛选原样进请求：时间范围 / 操作对象 / 仅显示被拒绝（且回到第 1 页）", async () => {
     signIn(240);
     const fetch = stubFetch(() => ({ body: PAGE }));
 
@@ -107,7 +107,7 @@ describe("AuditView", () => {
     const titles = wrapper
       .findAll("a.link")
       .map((link) => link.attributes("title") ?? "");
-    expect(titles[0]).toContain("不含下面的时间 / 对象 / 状态筛选");
+    expect(titles[0]).toContain("不应用下方的时间、对象和状态筛选");
     // 导出仍是「同源下载链接」，且只带群 / 脱敏参数
     const hrefs = wrapper.findAll("a.link").map((link) => link.attributes("href"));
     expect(hrefs[0]).toBe("/api/audit/export.csv");

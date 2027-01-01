@@ -157,7 +157,7 @@ async function confirmReset(): Promise<void> {
           <h2 class="panel-title">{{ section.title }}</h2>
           <p v-if="section.hint" class="hint">{{ section.hint }}</p>
           <p v-if="section.title === '入群审批' && joinPolicy" id="join-policy" class="policy">
-            现在的效果：{{ joinPolicy }}
+            当前效果：{{ joinPolicy }}
           </p>
         </header>
         <div
@@ -186,7 +186,7 @@ async function confirmReset(): Promise<void> {
                 v-if="page.canWrite"
                 type="button"
                 class="text"
-                :title="page.isGlobal ? '改回内置默认值' : '删掉本群设置，改用全局默认'"
+                :title="page.isGlobal ? '恢复为内置默认值' : '删除本群设置，使用全局默认'"
                 @click="resetTarget = def"
               >
                 恢复
@@ -213,7 +213,7 @@ async function confirmReset(): Promise<void> {
     </div>
 
     <div v-if="diff.length > 0" id="rule-save-bar" class="save-bar">
-      <span>改了 {{ diff.length }} 项，还没保存</span>
+      <span>已修改 {{ diff.length }} 项，尚未保存</span>
       <button type="button" class="link" :disabled="busy" @click="discard">放弃</button>
       <button type="button" :disabled="busy || !page.canEdit" @click="confirming = true">
         检查并保存
@@ -223,7 +223,7 @@ async function confirmReset(): Promise<void> {
 
   <ModalDialog
     :open="confirming"
-    title="保存这些改动？"
+    title="保存以上改动？"
     :busy="busy"
     :error="page.error"
     confirm-text="确认保存"
@@ -231,7 +231,7 @@ async function confirmReset(): Promise<void> {
     @confirm="confirmSave"
   >
     <p>
-      {{ page.groupName }}<template v-if="page.isGlobal">：所有没有单独设置的群会一起变</template>
+      {{ page.groupName }}<template v-if="page.isGlobal">：所有未单独设置的群将同步变更</template>
     </p>
     <dl id="rule-diff" class="diff">
       <template v-for="item in diff" :key="item.def.field">
@@ -242,12 +242,12 @@ async function confirmReset(): Promise<void> {
         </dd>
       </template>
     </dl>
-    <p class="muted-text">有一项不合法就整体不保存；保存后会记入审计。</p>
+    <p class="muted-text">任一项不合法时均不保存；保存后会记入审计。</p>
   </ModalDialog>
 
   <ModalDialog
     :open="resetTarget !== null"
-    title="恢复这一项？"
+    title="恢复该项？"
     :busy="resetBusy"
     :error="page.error"
     confirm-text="确认恢复"
@@ -255,10 +255,10 @@ async function confirmReset(): Promise<void> {
     @confirm="confirmReset"
   >
     <p v-if="resetTarget">
-      {{ page.groupName }}的「{{ resetTarget.label }}」会改回{{
+      {{ page.groupName }}的「{{ resetTarget.label }}」将恢复为{{
         page.isGlobal ? "内置默认值" : "全局默认"
-      }}。现在的值是
-      <b>{{ describeRuleText(resetTarget, baseText(resetTarget)) }}</b>，想用回来可以在「改动记录」里改回。
+      }}。当前值为
+      <b>{{ describeRuleText(resetTarget, baseText(resetTarget)) }}</b>，如需还原，可在「改动记录」中操作。
     </p>
   </ModalDialog>
 </template>

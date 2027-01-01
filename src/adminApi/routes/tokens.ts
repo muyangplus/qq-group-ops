@@ -21,7 +21,7 @@ export function registerTokenRoutes(
     (await ctx.readScope(request)).requirePlatform();
     const tokens = requireSource(
       options.readers?.tokens,
-      "登录令牌仓储未装配（内存模式 / 纯测试）：令牌列表看不了。",
+      "登录令牌仓储不可用（内存模式 / 纯测试）：无法查看令牌列表。",
     );
     return {
       ...(await tokens()),

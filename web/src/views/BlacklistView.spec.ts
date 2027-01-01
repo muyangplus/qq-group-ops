@@ -80,7 +80,7 @@ describe("BlacklistView", () => {
     const fetch = stub(false);
     const wrapper = mount(BlacklistView);
     await flushPromises();
-    expect(wrapper.text()).toContain("全局黑名单只有平台超管可见");
+    expect(wrapper.text()).toContain("全局黑名单仅全局超管（240）可见");
     expect(wrapper.get("#blacklist-scope").findAll("option")).toHaveLength(1);
 
     await wrapper.get("#blacklist-target").setValue(" 10002 ");
@@ -100,7 +100,7 @@ describe("BlacklistView", () => {
     fetch.restore();
   });
 
-  it("可以只拉黑一段时间：天数没填对时不能提交；名单写出什么时候到期", async () => {
+  it("可以只拉黑一段时间：天数未填对时不能提交；名单写出什么时候到期", async () => {
     signIn(0);
     const fetch = stubFetch((call) =>
       call.method === "GET"
@@ -132,7 +132,7 @@ describe("BlacklistView", () => {
     }
     await wrapper.get('input[aria-label="天数"]').setValue("45");
     await click(wrapper, "加入黑名单");
-    expect(wrapper.get("dialog[open]").text()).toContain("45 天后自动取消");
+    expect(wrapper.get("dialog[open]").text()).toContain("45 天后自动到期");
     await click(wrapper, "确认拉黑");
     expect(fetch.call(1)?.body).toMatchObject({ userId: "10002", days: 45 });
     fetch.restore();

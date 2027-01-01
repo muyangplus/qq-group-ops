@@ -210,7 +210,7 @@ export class FormService {
     actorId: string,
   ): Promise<{ ok: boolean; text: string }> {
     if (!this.isOpen(form)) {
-      return { ok: false, text: "这张表已经停止收集，先改截止时间再发。" };
+      return { ok: false, text: "该收集表已停止收集，请先修改截止时间后再发送。" };
     }
     const sent = await this.options.sender.sendToGroup(
       form.groupId,
@@ -218,16 +218,16 @@ export class FormService {
     );
     const delivered = sent.ok && sent.mode !== "none";
     if (sent.outcomeUnknown === true || delivered) {
-      this.audit(form, actorId, "form_send", `把收集表「${form.title}」发到群里`);
+      this.audit(form, actorId, "form_send", `把收集表「${form.title}」发送到群`);
     }
     if (sent.outcomeUnknown === true) {
       return {
         ok: false,
-        text: "没等到 QQ 的回应，不确定发出去没有。请先看一眼群里，没有再重发。",
+        text: "未收到 QQ 的响应，无法确定是否发送成功。请先在群内确认，如未收到再重新发送。",
       };
     }
     if (delivered) {
-      return { ok: true, text: "已发到群里，成员点「填写」后在私信里回答。" };
+      return { ok: true, text: "已发送到群，成员点击「填写」后在私信中回答。" };
     }
     log.warn("form card not delivered", {
       groupId: form.groupId,
@@ -237,8 +237,8 @@ export class FormService {
       ok: false,
       text:
         sent.detail === SILENCED_DETAIL
-          ? "机器人正在静默中，没有发出去。"
-          : `没有发出去：${sent.detail}`,
+          ? "机器人处于静默状态，未发送。"
+          : `发送失败：${sent.detail}`,
     };
   }
 
@@ -252,7 +252,7 @@ export class FormService {
     const entries = this.submissions.get(form.code)!;
     const previous = entries.get(userId);
     if (!previous && entries.size >= MAX_SUBMISSIONS_PER_FORM) {
-      throw new Error("这张表收满了，请联系群管理员。");
+      throw new Error("该收集表的份数已达上限，请联系群管理员。");
     }
     const at = this.now();
     const submission: FormSubmission = {
@@ -286,7 +286,7 @@ export class FormService {
   public assertOpen(form: CollectForm): void {
     const current = this.forms.get(form.code);
     if (!current || !this.isOpen(current)) {
-      throw new Error("这张表已经停止收集了。");
+      throw new Error("该收集表已停止收集。");
     }
   }
 
@@ -308,7 +308,7 @@ export class FormService {
     const open = this.list(groupId).filter((form) => this.isOpen(form));
     if (open.length >= MAX_OPEN_FORMS_PER_GROUP) {
       throw new Error(
-        `本群已有 ${open.length} 张表在收集，请先停止一张。`,
+        `本群已有 ${open.length} 张收集表正在收集，请先停止其中一张。`,
       );
     }
   }

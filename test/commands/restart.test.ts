@@ -23,10 +23,10 @@ import { restartRequests, service } from "../helpers/commandHarness.js";
  * 且**手动重试不限次数**（只有部署监测的自动重试对同一版本只试一次）。
  */
 describe("CommandService · /restart", () => {
-  it("只有全局超管能用", async () => {
+  it("仅全局超管能用", async () => {
     const denied = await service.handle("g1", "admin", "/restart");
     expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("只有全局超管");
+    expect(denied.text).toContain("仅全局超管");
     expect(restartRequests).toHaveLength(0);
 
     const mod = await service.handle("g1", "mod", "/restart");
@@ -39,8 +39,8 @@ describe("CommandService · /restart", () => {
     expect(card.ok).toBe(true);
     expect(card.rich!.markdown).toContain("重启机器人");
     expect(card.rich!.markdown).toContain("当前版本");
-    expect(card.rich!.markdown).toContain("大约 5 秒不能响应");
-    expect(card.rich!.markdown).toContain("**不会**关掉机器人");
+    expect(card.rich!.markdown).toContain("约 5 秒无法响应");
+    expect(card.rich!.markdown).toContain("**不会**关闭机器人");
     // 手动重试不受「同一版本只试一次」的限制（那是部署监测自动重试的规则）
     expect(card.rich!.markdown).toContain("手动重启不限次数");
     const keyboard = JSON.stringify(card.rich!.keyboard);
@@ -74,12 +74,12 @@ describe("CommandService · /restart", () => {
     const card = restartCard(ctx, "root");
     expect(card.ok).toBe(false);
     expect(card.rich.markdown).toContain("重启不可用");
-    expect(card.rich.markdown).toContain("没有装配重启钩子");
+    expect(card.rich.markdown).toContain("不支持重启");
   });
 
   it("钩子同步抛错时报告「未受理」，不让异常冒到回调层", () => {
     const hook = createRestartHook(() => {
-      throw new Error("助手起不来");
+      throw new Error("助手启动失败");
     });
 
     expect(hook.available).toBe(true);
@@ -145,12 +145,12 @@ describe("CommandService · 自检结果", () => {
     rmSync(file, { force: true });
   });
 
-  it("读不到文件时明确说清（而不是发一张空卡）", () => {
+  it("无法读取文件时明确说清（而不是发一张空卡）", () => {
     const card = startupCheckCard(service.context, "root",
       { file: join(tmpdir(), "qqops-startup-check-missing.json") },
     );
 
-    expect(card.rich.markdown).toContain("读不到自检结果");
+    expect(card.rich.markdown).toContain("无法读取自检结果");
     expect(card.rich.markdown).toContain("重新检查并重启");
   });
 
@@ -160,7 +160,7 @@ describe("CommandService · 自检结果", () => {
     const card = startupCheckCard(service.context, "admin", { file });
 
     expect(card.ok).toBe(false);
-    expect(card.rich.markdown).toContain("只有全局超管");
+    expect(card.rich.markdown).toContain("仅全局超管");
     rmSync(file, { force: true });
   });
 });

@@ -157,7 +157,7 @@ describe("定时发言 @全体", () => {
     };
   }
 
-  it("纯文本：@ 和正文在同一条；卡片：先单发一条，卡片里没有标签", async () => {
+  it("纯文本：@ 和正文在同一条；卡片：先单发一条，卡片中没有标签", async () => {
     const text = announce({});
     expect(await text.run()).toMatchObject({ sent: 1 });
     expect(text.api.sentMessages.map((item) => item.content)).toEqual([`${TAG} 该交作业了`]);
@@ -178,17 +178,17 @@ describe("定时发言 @全体", () => {
     expect(await h.run()).toMatchObject({ sent: 1, failed: 0 });
 
     expect(h.api.sentMessages.map((item) => item.content)).toEqual(["该交作业了"]);
-    expect(h.api.sentPrivateMessages[0]?.markdown).toContain("没能 @全体成员");
+    expect(h.api.sentPrivateMessages[0]?.markdown).toContain("未能 @全体成员");
   });
 
-  it("没等到响应：不重发，免得群里出现两条", async () => {
+  it("没等到响应：不重发，免得群内出现两条", async () => {
     const h = announce({});
     rejectTag(h.api, timeout);
 
     expect(await h.run()).toMatchObject({ sent: 0, failed: 1 });
 
     expect(h.api.sentMessages).toHaveLength(0);
-    expect(h.api.sentPrivateMessages[0]?.markdown).toContain("可能已经发出");
+    expect(h.api.sentPrivateMessages[0]?.markdown).toContain("可能已发送");
   });
 
   it("总开关关着：只发正文，不私信打扰；手动试发不 @，不占用次数", async () => {
@@ -206,7 +206,7 @@ describe("定时发言 @全体", () => {
     ]);
   });
 
-  it("正文里不能手写 @全体 标签", () => {
+  it("正文中不能手写 @全体 标签", () => {
     const { service, id } = announce({ mentionAll: false });
 
     expect(service.update(id, { content: { text: `${TAG} 大家好` } }, "admin")).toMatchObject({

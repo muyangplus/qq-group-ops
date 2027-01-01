@@ -32,7 +32,7 @@ const log = getLogger("admin-api");
 /** 一次最多改多少项规则。 */
 const RULE_UPDATES_MAX = 20;
 
-const NO_HISTORY = "这个进程没有规则改动记录（只读巡检模式）。";
+const NO_HISTORY = "当前进程无规则改动记录（只读巡检模式）。";
 
 type RuleUpdate = { field: string; value: string };
 type RuleOverride = ReturnType<typeof parseRuleSetting>;
@@ -112,11 +112,11 @@ export function createRulesBackend(
   }): Promise<AdminApiRuleUpdateResult> => {
     const { actorId, updates } = input;
     if (updates.length === 0) {
-      throw badRequest("至少给一项要改的字段。");
+      throw badRequest("请至少提供一项要修改的字段。");
     }
     if (updates.length > RULE_UPDATES_MAX) {
       throw badRequest(
-        `一次最多改 ${RULE_UPDATES_MAX} 项（多了请分两次，避免误操作）。`,
+        `一次最多改 ${RULE_UPDATES_MAX} 项（请分次提交）。`,
       );
     }
     const groupId = requireRuleTarget(actorId, input.group);
@@ -305,7 +305,7 @@ export function createRulesBackend(
       const groupId = requireRuleTarget(actorId, rawGroupId);
       const change = history.find(groupId, changeId);
       if (!change) {
-        throw notFound("这条改动记录不存在，可能已经过了保留期。");
+        throw notFound("这条改动记录不存在，可能已超过保留期。");
       }
       const { targets, conflicts } = history.revert(change, actorId);
       const labels = (names: Iterable<string>): string =>
@@ -313,8 +313,8 @@ export function createRulesBackend(
       if (targets.size === 0) {
         throw badRequest(
           conflicts.length > 0
-            ? `没有改回：${labels(conflicts)}后来又改过，请先改回后面的改动。`
-            : "现在已经和改动前一样，不用改回。",
+            ? `未还原：${labels(conflicts)}之后另有改动，请先还原较新的改动。`
+            : "当前已与改动前一致，无需还原。",
         );
       }
       audit({
@@ -322,7 +322,7 @@ export function createRulesBackend(
         actorId,
         action: "admin_api:rule_revert",
         // 只写字段名：值可能是整份词表，改动记录里有
-        reason: `改回 ${formatDisplayTime(change.at)} 的改动：${labels(targets.keys())}`,
+        reason: `还原 ${formatDisplayTime(change.at)} 的改动：${labels(targets.keys())}`,
       });
       log.info("admin api reverted rule change", {
         groupId,
@@ -336,9 +336,9 @@ export function createRulesBackend(
         fields: [...targets.keys()],
         conflicts: [...conflicts],
         message:
-          `已改回：${labels(targets.keys())}。` +
+          `已还原：${labels(targets.keys())}。` +
           (conflicts.length > 0
-            ? `${labels(conflicts)}后来又改过，没有动。`
+            ? `${labels(conflicts)}之后另有改动，未处理。`
             : ""),
       };
     },
@@ -381,7 +381,7 @@ export function createRulesBackend(
         scope: "fields",
         fields: [...input.fields],
         overriddenFields,
-        message: `已恢复 ${input.fields.length} 个字段的继承（这些字段回落到全局默认）。`,
+        message: `已恢复 ${input.fields.length} 个字段的继承（恢复为全局默认）。`,
       };
     },
 
@@ -405,8 +405,8 @@ export function createRulesBackend(
         overriddenFields: [],
         message:
           groupId === DEFAULT_GROUP_ID
-            ? "全局规则已恢复种子默认（所有字段）。"
-            : "本群全部覆盖已清空，所有字段回落到全局默认。",
+            ? "全局规则的所有字段已恢复为内置默认值。"
+            : "本群全部覆盖已清空，所有字段恢复为全局默认。",
       };
     },
   };

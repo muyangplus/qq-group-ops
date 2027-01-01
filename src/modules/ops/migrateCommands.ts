@@ -21,7 +21,7 @@ import {
  */
 export function confirmMigrateModal(): KeyboardModal {
   return {
-    content: "确认迁移？会改写老格式数据，请确认已备份。",
+    content: "确认迁移？将改写旧格式数据，请确认已备份。",
     confirmText: "确认迁移",
     cancelText: "取消",
   };
@@ -42,18 +42,18 @@ function blocked(
   groupId: string | undefined,
 ): CardResult | undefined {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("权限不足", "数据迁移只有全局超管可以操作。");
+    return denied("权限不足", "数据迁移仅全局超管可操作。");
   }
   if (groupId !== undefined) {
     return denied(
       "请在私信中执行",
-      "数据迁移会改写数据库，只在私信中执行：请私信机器人发送 /migrate。",
+      "数据迁移会改写数据库，仅在私信中执行：请私信机器人发送 /migrate。",
     );
   }
   if (!ctx.migrate?.persistent) {
     return denied(
       "迁移不可用",
-      "当前进程没有连接数据库，无法迁移（纯测试环境或直接导入服务层调用时如此）。",
+      "当前进程未连接数据库，无法迁移（通常为测试环境）。",
     );
   }
   return undefined;
@@ -62,7 +62,7 @@ function blocked(
 /** 各项的中文名与单位（0 的项不显示）。 */
 const COUNT_ROWS: readonly (readonly [keyof MigrationCounts, string, string])[] = [
   ["settings", "群配置键值", "行"],
-  ["legacyPunishGroups", "违规处理老字段", "个群"],
+  ["legacyPunishGroups", "违规处理旧字段", "个群"],
   ["profileYears", "个人资料年级", "条"],
   ["activityCodes", "活动短码", "条"],
   ["activityYears", "活动报名年级", "条"],
@@ -90,12 +90,12 @@ export async function migrateCard(
   const counts = await ctx.migrate!.plan();
   const pending = totalPending(counts) > 0;
   const text = [
-    "把库里早期版本写下的内容转成现行格式（迁移之前，这些数据不会被读取）。",
+    "将数据库中由早期版本写入的内容转换为当前格式（迁移前，这些数据不会被读取）。",
     "",
     "待改写：",
     ...countLines(counts),
     "",
-    "执行前请先备份数据库；迁移幂等，已经转好的部分不会重复改写。",
+    "执行前请先备份数据库；迁移幂等，已转换的部分不会重复改写。",
   ].join("\n");
   return cardFromText("数据迁移", text, {
     rows: [
@@ -152,8 +152,8 @@ export async function migrateRunCard(
   });
   const text = [
     changed
-      ? "已把库里的旧格式数据转成现行格式："
-      : "没有需要改写的项，库里的数据已经是现行格式。",
+      ? "已将数据库中的旧格式数据转换为当前格式："
+      : "没有需要改写的项，数据库中的数据已是当前格式。",
     ...(changed ? ["", "本次改写：", ...countLines(counts)] : []),
     ...(backupLines.length > 0 ? ["", ...backupLines] : []),
   ].join("\n");
@@ -183,7 +183,7 @@ export async function migrateRefreshCard(
     ...countLines(counts),
     "",
     totalPending(counts) === 0
-      ? "库里的数据已经是现行格式。"
+      ? "数据库中的数据已是当前格式。"
       : "仍有待改写项，可以再次执行 /migrate。",
   ].join("\n");
   return cardFromText("数据迁移", text, {

@@ -61,7 +61,7 @@ export function createOpsBackend(
       requireGlobalSuperAdmin(actorId, "重试加载模块");
       const health = requireService(
         deps.health?.(),
-        "模块健康注册表未装配（只读巡检模式 / 内存模式）：请用机器人进程内的管理监听口重试。",
+        "模块健康注册表不可用（只读巡检模式 / 内存模式）：请使用机器人进程内的管理监听口重试。",
       );
       const moduleKey = key.trim();
       if (!(MODULE_KEYS as readonly string[]).includes(moduleKey)) {
@@ -97,8 +97,8 @@ export function createOpsBackend(
         },
         recovered,
         message: recovered
-          ? `「${after.label}」已重新加载成功，功能立即恢复，不用重启进程。`
-          : `「${after.label}」仍然起不来：${after.error ?? "未知原因"}。修好数据 / 环境后可再试一次。`,
+          ? `「${after.label}」已重新加载成功，功能已恢复，无需重启进程。`
+          : `「${after.label}」仍无法加载：${after.error ?? "未知原因"}。请修复数据或环境后重试。`,
       };
     },
 
@@ -113,7 +113,7 @@ export function createOpsBackend(
       requireGlobalSuperAdmin(actorId, "回滚到上一版本");
       const installer = requireService(
         deps.installer,
-        "包安装器未装配（只读巡检模式 / 内存模式）：回滚请在机器人进程内的管理监听口或 `/status proc` 操作。",
+        "部署包安装器不可用（只读巡检模式 / 内存模式）：回滚请在机器人进程内的管理监听口或 `/status proc` 操作。",
       );
       const target = installer.rollbackTarget();
       if (!target) {

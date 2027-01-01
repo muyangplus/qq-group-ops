@@ -16,12 +16,12 @@ const until = computed(() =>
 
 <template>
   <div class="field">
-    <label :for="id">多久以后自动删除</label>
+    <label :for="id">自动删除时间</label>
     <select :id="id" v-model="model">
       <option v-for="days in options" :key="days" :value="days">{{ days }} 天</option>
     </select>
     <span class="muted-text">
-      {{ until }} 删除。到期前可以再改；数据库备份里的旧副本要等备份轮换才会消失。
+      {{ until }} 删除。到期前可修改；数据库备份中的旧副本在备份轮换后才会清除。
     </span>
   </div>
 </template>

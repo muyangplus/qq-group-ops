@@ -16,7 +16,7 @@ import {
 /** 重启前的二次确认弹窗（与「恢复继承」同一套不可逆动作规范）。 */
 export function confirmRestartModal(): KeyboardModal {
   return {
-    content: "确认重启机器人？重启期间机器人会短暂离线（几秒），随后自行拉起。",
+    content: "确认重启机器人？重启期间机器人会短暂离线（几秒），随后自动恢复。",
     confirmText: "确认重启",
     cancelText: "取消",
   };
@@ -37,13 +37,13 @@ export function restartCard(
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("权限不足", "重启机器人只有全局超管可以操作。");
+    return denied("权限不足", "重启机器人仅全局超管可操作。");
   }
   const hook = ctx.restart;
   if (!hook?.available) {
     return denied(
       "重启不可用",
-      "当前进程没有装配重启钩子（一般是纯测试环境或直接 import 服务层调用），无法重启。",
+      "当前进程不支持重启（通常为测试环境）。",
     );
   }
   return cardFromText(
@@ -54,10 +54,10 @@ export function restartCard(
         process.uptime() * 1000,
       )}`,
       "",
-      "重启会先保存数据、优雅关闭，再由自我重启助手拉起新进程；期间大约 5 秒不能响应。",
-      "助手拉起前会先自检新版本：起不来的话**不换版本**，并回滚到上一次能起来的构建。",
-      "点「确认重启」会填入 `/restart now`，发送后才重启；助手没起来时**不会**关掉机器人。",
-      "**手动重启不限次数**（同一版本反复试都可以）；只有部署监测的自动重试对同一版本只试一次。",
+      "重启会先保存数据、正常关闭，再由重启助手启动新进程；期间约 5 秒无法响应。",
+      "启动前会先自检新版本：如无法启动，则**不切换版本**，并回滚到上一个可用的构建。",
+      "点击「确认重启」会填入 `/restart now`，发送后才会重启；重启助手启动失败时**不会**关闭机器人。",
+      "**手动重启不限次数**（同一版本可重复尝试）；部署监测的自动重试对同一版本仅尝试一次。",
     ].join("\n"),
     {
       rows: [
@@ -88,11 +88,11 @@ export function restartNowCard(
   options: { force?: boolean } = {},
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("权限不足", "重启机器人只有全局超管可以操作。");
+    return denied("权限不足", "重启机器人仅全局超管可操作。");
   }
   const hook = ctx.restart;
   if (!hook?.available) {
-    return denied("重启不可用", "当前进程没有装配重启钩子，无法重启。");
+    return denied("重启不可用", "当前进程不支持重启。");
   }
   const force = options.force === true;
   const accepted = hook.request({
@@ -101,7 +101,7 @@ export function restartNowCard(
     ...(force ? { force: true } : {}),
   });
   if (!accepted) {
-    return denied("重启失败", "重启钩子拒绝了本次请求，请查看启动日志。");
+    return denied("重启失败", "重启请求被拒绝，请查看启动日志。");
   }
   const notice = ctx.helpers.mention(replyGroupId, userId);
   const card = renderCard({
@@ -109,13 +109,13 @@ export function restartNowCard(
     lines: [
       force
         ? `${notice}已跳过自检，几秒内机器人会短暂离线。`
-        : `${notice}正在重启：先自检新版本，通过后几秒内机器人会短暂离线，随后自动回来。`,
+        : `${notice}正在重启：先自检新版本，通过后几秒内机器人会短暂离线，随后自动恢复。`,
       "",
-      "完成后会私信你一条回执（版本 + 耗时）。若自检没过，机器人会**留在当前版本**并私信你原因（附「强制重启 / 再次检查」按钮）。",
+      "完成后会私信发送回执（版本和耗时）。若自检未通过，机器人会**保持当前版本**并私信说明原因（附「强制重启 / 再次检查」按钮）。",
     ],
     rows: [
       [
-        viewButton("refresh", "重启后看进程", "status", "proc"),
+        viewButton("refresh", "重启后查看进程", "status", "proc"),
         helpButton("restart"),
       ],
     ],
@@ -129,23 +129,23 @@ export function restartCheckCard(
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("权限不足", "重启自检只有全局超管可以操作。");
+    return denied("权限不足", "重启自检仅全局超管可操作。");
   }
   const hook = ctx.restart;
   if (!hook?.available) {
-    return denied("自检不可用", "当前进程没有装配重启钩子，无法自检。");
+    return denied("自检不可用", "当前进程不支持重启自检。");
   }
   const result = hook.preflight();
   if (!result) {
-    return denied("自检不可用", "重启自检没有装配（一般是纯测试环境）。");
+    return denied("自检不可用", "重启自检不可用（通常为测试环境）。");
   }
   if (result.ok) {
     return cardFromText(
       "自检通过",
       [
-        "新版本能正常初始化（配置 / 数据库 / 建表 / 各模块加载都过了）。",
+        "新版本能正常初始化（配置、数据库、建表和各模块加载均已通过）。",
         "",
-        "可以点「确认重启」换到新版本；重启前会**再检查一次**（检查很快，不影响运行）。",
+        "可点击「确认重启」切换到新版本；重启前会**再次检查**（不影响运行）。",
       ].join("\n"),
       {
         rows: [
@@ -170,8 +170,8 @@ export function restartCheckCard(
         ? ["**自检结果**：", "```json", inlineSummary(result.summary), "```"]
         : []),
       "",
-      "机器人仍在当前版本上运行，没有重启。修好之后可以再点「再次检查」；",
-      "**手动重试不限次数**（「重新检查并重启」）；确认要看新版本行为时，可以点「强制重启」跳过自检。",
+      "机器人仍在当前版本上运行，未重启。修复后可点击「再次检查」；",
+      "**手动重试不限次数**（「重新检查并重启」）；如需直接运行新版本，可点击「强制重启」跳过自检。",
     ],
     rows: [
       [
@@ -204,17 +204,17 @@ export function startupCheckCard(
   options: { file?: string } = {},
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("权限不足", "查看自检结果只有全局超管可以操作。");
+    return denied("权限不足", "查看自检结果仅全局超管可操作。");
   }
   const summary = readStartupCheckFile(options.file);
   if (!summary) {
     return cardFromText(
-      "读不到自检结果",
+      "无法读取自检结果",
       [
         `文件 \`${options.file ?? STARTUP_CHECK_FILE}\` 不存在或不是合法 JSON。`,
         "",
-        "常见原因：自检进程还没跑到写文件那一步就退出了（例如模块加载阶段抛错），",
-        "或者这份结果已经被后续一次成功的启动覆盖 / 删掉。可以点「重新检查并重启」再跑一次自检。",
+        "常见原因：自检进程在写入文件前已退出（例如模块加载阶段出错），",
+        "或该结果已被后续成功的启动覆盖或删除。可点击「重新检查并重启」重新自检。",
       ].join("\n"),
       {
         rows: [
@@ -236,7 +236,7 @@ export function startupCheckCard(
       truncated ? `${raw.slice(0, STARTUP_CHECK_BODY_MAX)}…` : raw,
       "```",
       ...(truncated
-        ? [`正文超过 ${STARTUP_CHECK_BODY_MAX} 字，已截断；完整内容请直接在服务器上看这个文件。`]
+        ? [`正文超过 ${STARTUP_CHECK_BODY_MAX} 字，已截断；完整内容请在服务器上查看该文件。`]
         : []),
     ],
     rows: [

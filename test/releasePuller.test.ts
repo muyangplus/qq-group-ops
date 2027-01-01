@@ -127,19 +127,19 @@ describe("ReleasePuller", () => {
     expect(downloads()).toEqual([]);
   });
 
-  it("SSH 已经传到或正在等宽限期时不重复下", async () => {
+  it("SSH 已传到或正在等宽限期时不重复下", async () => {
     pending = "1.10.0";
     await pull();
     expect(downloads()).toEqual([]);
   });
 
   it.each([
-    ["安装包还没附上", { name: "other.tgz" }],
+    ["部署包尚未附上", { name: "other.tgz" }],
     ["还在上传", { state: "starter" }],
     ["没有 SHA-256", { digest: null }],
     ["地址不是本仓库的", { browser_download_url: "https://example.com/deploy-1.10.0.tgz" }],
     ["大得离谱", { size: 1024 ** 4 }],
-  ])("%s：先不动，下一轮再看", async (_name, asset) => {
+  ])("%s：先不动，下一轮再显示", async (_name, asset) => {
     publish("1.10.0", body, asset);
     await pull();
     expect(downloads()).toEqual([]);
@@ -148,7 +148,7 @@ describe("ReleasePuller", () => {
     expect(files()).toHaveLength(2);
   });
 
-  it("镜像给的内容不对就换一条，投递箱里只会有对的", async () => {
+  it("镜像给的内容不对就切换条目，投递箱里只会有对的", async () => {
     mirror = "auto";
     const good = body;
     served = (url) =>

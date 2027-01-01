@@ -29,7 +29,7 @@ export function registerOpsRoutes(
     (await ctx.readScope(request)).requirePlatform();
     return requireSource(
       options.tasksProvider?.(),
-      "本进程没有周期任务调度器（只读巡检模式 / 未装配）：请用机器人进程内的管理监听口查看。",
+      "当前进程没有周期任务调度器（只读巡检模式）：请使用机器人进程内的管理监听口查看。",
     );
   });
 
@@ -38,7 +38,7 @@ export function registerOpsRoutes(
     (await ctx.readScope(request)).requirePlatform();
     const health = requireSource(
       options.readers?.health,
-      "本进程没有运行时状态（只读巡检模式 / 未装配）：请用机器人进程内的管理监听口查看。",
+      "当前进程没有运行时状态（只读巡检模式）：请使用机器人进程内的管理监听口查看。",
     );
     return health();
   });

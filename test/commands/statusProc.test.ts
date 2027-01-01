@@ -55,7 +55,7 @@ describe("CommandService · /status 进程信息", () => {
   it("/status proc：非超管被拒，超管能看到全套字段", async () => {
     const denied = await service.handle("g1", "admin", "/status proc");
     expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("只有全局超管");
+    expect(denied.text).toContain("仅全局超管");
 
     const card = await service.handle("g1", "root", "/status proc");
     expect(card.ok).toBe(true);
@@ -79,7 +79,7 @@ describe("CommandService · /status 进程信息", () => {
     expect(JSON.stringify(card.rich!.keyboard)).toContain("cb:status:proc");
   });
 
-  it("别名可用，私信里也能查（sys / 诊断）", async () => {
+  it("别名可用，私信中也能查（sys / 诊断）", async () => {
     const byAlias = await service.handle(undefined, "root", "/status 诊断");
     expect(byAlias.ok).toBe(true);
     expect(byAlias.rich!.markdown).toContain("**运行版本**：v");
@@ -96,7 +96,7 @@ describe("CommandService · /status 进程信息", () => {
     expect(card.rich.markdown).toContain("**构建自证**：");
   });
 
-  it("有上一个包时给「回滚上一版」按钮（带官方二次确认弹窗）；没有就不渲染", () => {
+  it("有上一个包时给「回滚到上一版本」按钮（带官方二次确认弹窗）；没有就不渲染", () => {
     const base = contextWith({});
     const withTarget = {
       ...base,
@@ -119,10 +119,10 @@ describe("CommandService · /status 进程信息", () => {
     const card = processCard(withTarget, "root");
     expect(card.ok).toBe(true);
     // 记账与运行版本**分开写**（真机反馈「版本上下不一致」）：记账来自安装器，运行版本来自进程固化
-    expect(card.rich.markdown).toContain("**部署记账**：上次应用的包 v0.21.0");
+    expect(card.rich.markdown).toContain("**部署记录**：上次应用的包 v0.21.0");
     expect(card.rich.markdown).toContain("可回滚到 v0.20.0");
     // 两者不一致时必须显式警示，而不是让人自己对数字
-    expect(card.rich.markdown).toContain("记账与运行版本不一致");
+    expect(card.rich.markdown).toContain("记录与运行版本不一致");
     const keyboard = JSON.stringify(card.rich.keyboard);
     expect(keyboard).toContain("cb:deploy:rollback");
     // 二次确认弹窗：不可逆动作必须先弹官方 modal
@@ -146,7 +146,7 @@ describe("CommandService · /status 进程信息", () => {
     expect(JSON.stringify(bare.rich.keyboard)).not.toContain("cb:deploy:rollback");
     // 没有可回滚目标 → 不写「可回滚到 …」，但记账本身照旧显示
     expect(bare.rich.markdown).not.toContain("可回滚到");
-    expect(bare.rich.markdown).toContain("**部署记账**：上次应用的包 v0.21.0");
+    expect(bare.rich.markdown).toContain("**部署记录**：上次应用的包 v0.21.0");
   });
 
   it("重启失败留证要带时间（留证文件不会自动删，不写时间会被误读成刚发生的）", () => {
@@ -166,7 +166,7 @@ describe("CommandService · /status 进程信息", () => {
       const card = processCard(contextWith({}), "root");
       expect(card.rich.markdown).toContain("**最近一次重启失败**：");
       expect(card.rich.markdown).toContain("2026-09-29");
-      expect(card.rich.markdown).toContain("留证 `data/restart-failed.json`");
+      expect(card.rich.markdown).toContain("详见 `data/restart-failed.json`");
     } finally {
       if (previous === undefined) {
         rmSync(file, { force: true });
@@ -181,7 +181,7 @@ describe("CommandService · /status 进程信息", () => {
     expect(JSON.stringify(card.rich.keyboard)).not.toContain("cb:deploy:rollback");
   });
 
-  it("postgres 只显示 host/db，绝不把 URL 里的口令打出来", () => {
+  it("postgres 仅显示 host/db，绝不把 URL 里的口令打出来", () => {
     const card = processCard(
       contextWith({
         DATABASE_URL: "postgres://ops:supersecret@db.example.com:5432/qqops",
@@ -214,7 +214,7 @@ describe("CommandService · /status 进程信息", () => {
       processCard(contextWith(env), "root").rich.markdown;
     try {
       const sqlite = { SQLITE_PATH: join(dir, "bot.db") };
-      expect(text(sqlite)).toContain("**定时备份**：每 24 小时 · 还没有备份");
+      expect(text(sqlite)).toContain("**定时备份**：每 24 小时 · 暂无备份");
 
       mkdirSync(join(dir, "backups"));
       const write = (at: Date): void =>

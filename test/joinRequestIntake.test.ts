@@ -78,7 +78,7 @@ describe("对账补进来的入群申请", () => {
     expect(runtime.joinAudit.get("self").status).toBe(JoinRequestStatus.Rejected);
   });
 
-  it("黑名单里的人：没有回答也直接拒绝", async () => {
+  it("黑名单中的人：没有回答也直接拒绝", async () => {
     await runtime.blacklist.add({
       scope: "group",
       groupId: "g1",

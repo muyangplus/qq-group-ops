@@ -56,7 +56,7 @@ describe("CommandService · 模块闸门", () => {
     expect(JSON.stringify(result.rich!.keyboard)).toContain("cb:health:retry:activity");
   });
 
-  it("不拦其它功能域，也不拦诊断入口", async () => {
+  it("不拦其他功能域，也不拦诊断入口", async () => {
     expect((await service.handle("g1", "root", "/rules")).ok).toBe(true);
     expect((await service.handle("g1", "root", "/help")).ok).toBe(true);
     expect((await service.handle("g1", "root", "/status")).ok).toBe(true);
@@ -64,10 +64,10 @@ describe("CommandService · 模块闸门", () => {
     expect(proc.rich.markdown).toContain("活动：初始化失败 —— 活动表读取失败");
   });
 
-  it("只有全局超管能重试加载，修好后立刻恢复", async () => {
+  it("仅全局超管能重试加载，修好后立即恢复", async () => {
     const denied = await moduleRetryCard(service.context, "admin", "activity");
     expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("只有全局超管");
+    expect(denied.text).toContain("仅全局超管");
     expect(health.isAvailable("activity")).toBe(false);
 
     failActivity = false;

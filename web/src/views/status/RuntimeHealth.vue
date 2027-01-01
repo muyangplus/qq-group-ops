@@ -69,7 +69,7 @@ defineProps<{
 
     <section class="panel pad">
       <DeployRollback :deploy="health.deploy" :refresh="refreshHealth" />
-      <h2 class="panel-title recovery">出过的问题</h2>
+      <h2 class="panel-title recovery">异常记录</h2>
       <dl class="facts">
         <dt>上次重启失败</dt>
         <dd>
@@ -86,9 +86,9 @@ defineProps<{
           <template v-else>没有</template>
         </dd>
         <template v-if="health.restart.brokenBuild">
-          <dt>坏掉的版本</dt>
+          <dt>异常版本</dt>
           <dd>
-            <span class="badge warning">留在 data/dist-broken，可以查原因</span>
+            <span class="badge warning">保存在 data/dist-broken，可用于排查原因</span>
           </dd>
         </template>
       </dl>

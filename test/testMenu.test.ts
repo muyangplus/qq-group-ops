@@ -107,7 +107,7 @@ describe("TestMenuService renderer", () => {
       interactionEvent({ userId: "member" }),
     );
 
-    expect(card?.markdown).toContain("仅全局超级管理员");
+    expect(card?.markdown).toContain("仅全局超管");
   });
 
   it("ignores other namespaces and malformed pages", async () => {

@@ -102,18 +102,18 @@ describe("cron 解析", () => {
   it("坏值都给得出人话（段数 / 越界 / 宏 / 空 / 反向区间 / 步长 0）", () => {
     const cases: Array<[string, RegExp]> = [
       ["", /不能为空/u],
-      ["0 9 * *", /正好 5 段/u],
-      ["0 9 * * * *", /正好 5 段/u],
+      ["0 9 * *", /必须为 5 段/u],
+      ["0 9 * * * *", /必须为 5 段/u],
       ["@daily", /不支持 @daily/u],
-      ["61 * * * *", /分钟字段要写 0–59/u],
-      ["0 25 * * *", /小时字段要写 0–23/u],
-      ["0 0 32 * *", /日字段要写 1–31/u],
-      ["0 0 * 13 *", /月字段要写 1–12/u],
-      ["0 0 * * 8", /星期字段要写 0–7/u],
-      ["10-5 * * * *", /区间要从小到大/u],
-      ["*/0 * * * *", /步长要 ≥1/u],
-      ["MON * * * *", /分钟字段要写 0–59/u],
-      ["0 0 1,,2 * *", /空的项/u],
+      ["61 * * * *", /分钟字段必须为 0–59/u],
+      ["0 25 * * *", /小时字段必须为 0–23/u],
+      ["0 0 32 * *", /日字段必须为 1–31/u],
+      ["0 0 * 13 *", /月字段必须为 1–12/u],
+      ["0 0 * * 8", /星期字段必须为 0–7/u],
+      ["10-5 * * * *", /区间必须从小到大/u],
+      ["*/0 * * * *", /步长必须 ≥1/u],
+      ["MON * * * *", /分钟字段必须为 0–59/u],
+      ["0 0 1,,2 * *", /空项/u],
     ];
     for (const [expression, pattern] of cases) {
       const result = parseCronExpression(expression);
@@ -227,7 +227,7 @@ describe("内容校验与渲染", () => {
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.error).toContain("只能用在卡片形态");
+      expect(result.error).toContain("仅可用于卡片形式");
     }
   });
 
@@ -359,7 +359,7 @@ describe("存储与增删改", () => {
     expect(harness.repository.rows.size).toBe(1);
   });
 
-  it("改 / 启停 / 删都写审计，操作人落在审计 actor 上", async () => {
+  it("改 / 启停 / 删均写入审计，操作人落在审计 actor 上", async () => {
     const harness = await createHarness();
     const created = harness.service.create({
       groupId: "g1",
@@ -481,7 +481,7 @@ describe("触发（runOnce）", () => {
     expect(sender.plainMessages).toHaveLength(0);
   });
 
-  it("卡片形态走 sendToGroup，失败只私信配置者并写 rejected 审计", async () => {
+  it("卡片形态走 sendToGroup，失败仅私信配置者并写 rejected 审计", async () => {
     const harness = await withTask({
       mode: "card",
       title: "提醒",
@@ -511,7 +511,7 @@ describe("触发（runOnce）", () => {
     // 群里不留失败痕迹，只私信配置者
     expect(harness.sender.directMessages).toHaveLength(1);
     expect(harness.sender.directMessages[0]?.userId).toBe("u1");
-    expect(harness.sender.directMessages[0]?.message.markdown).toContain("没有发出去");
+    expect(harness.sender.directMessages[0]?.message.markdown).toContain("发送失败");
   });
 
   it("每小时上限到了就不再发，并私信配置者", async () => {
@@ -616,7 +616,7 @@ describe("触发（runOnce）", () => {
     expect(second.detail).toContain("上限");
   });
 
-  it("手动发送记点按钮的人，且不挤掉同一分钟到点的那条", async () => {
+  it("手动发送记点击按钮的人，且不挤掉同一分钟到点的那条", async () => {
     const harness = await createHarness();
     const created = harness.service.create({
       groupId: "g1",

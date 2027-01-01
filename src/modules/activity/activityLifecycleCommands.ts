@@ -36,7 +36,7 @@ import type { ActivityContext } from "./context.js";
 
 const log = getLogger("admin-commands");
 
-const STATUS_DENIED = "只有群管理员或活动发布者可以操作活动。";
+const STATUS_DENIED = "仅群管理员或活动发布者可操作活动。";
 
 /** `/activity create <标题>`；私信里要先写群号。成功后直接返回配置卡。 */
 export function handleActivityCreate(
@@ -230,7 +230,7 @@ function mentionLines(
   mentions: EveryoneMentionReport | undefined,
 ): string[] {
   if (!mentions) {
-    return ["这次没有 @全体成员；如需通知全群，请手动 @ 一条。"];
+    return ["本次未 @全体成员；如需通知全群，请手动发送。"];
   }
   const { mentioned, missed } = mentions;
   const name = (groupId: string): string => ctx.helpers.displayGroup(groupId);
@@ -240,9 +240,9 @@ function mentionLines(
       : []),
     ...missed.map(
       ({ groupId, reason }) =>
-        `**没有 @全体**：${name(groupId)}（${escapeCardText(reason)}）`,
+        `**未 @全体**：${name(groupId)}（${escapeCardText(reason)}）`,
     ),
-    ...(missed.length > 0 ? ["没提醒到的群，请手动 @ 一条。"] : []),
+    ...(missed.length > 0 ? ["未提醒的群，请手动发送。"] : []),
   ];
 }
 
@@ -278,7 +278,7 @@ export async function cancelActivity(
       return activityNoticeCard(
         ctx,
         request,
-        `**结果**：已取消活动 ${codeOf(cancelled)}，已私信通知 ${notified} 位同学。`,
+        `**结果**：已取消活动 ${codeOf(cancelled)}，已私信通知 ${notified} 位成员。`,
       );
     },
   );
@@ -358,7 +358,7 @@ export async function releaseSlot(
         activityManageNotice(ctx, request, activityId, { ok, text });
       const released = ctx.activity.releaseHeldSlot(activityId);
       if (!released) {
-        return notice(false, "**结果**：没有待释放的名额（可能已经被释放）。");
+        return notice(false, "**结果**：没有待释放的名额（可能已被释放）。");
       }
       log.info("activity held slot released", {
         activityId,

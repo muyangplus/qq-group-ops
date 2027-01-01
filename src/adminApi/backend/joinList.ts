@@ -21,7 +21,7 @@ export function createJoinListBackend(
   const { deps, entities, audit, requireGroupAdmin } = ctx;
 
   const service = (): JoinListService =>
-    requireService(deps.joinLists, "入群名单未装配（只读巡检模式）。");
+    requireService(deps.joinLists, "入群名单不可用（只读巡检模式）。");
 
   const viewOf = (
     groupId: string,
@@ -60,7 +60,7 @@ export function createJoinListBackend(
       return {
         ...viewOf(groupId, summary),
         message: `已导入 ${summary.total} 人${
-          repeated > 0 ? `（去掉 ${repeated} 行重复的）` : ""
+          repeated > 0 ? `（移除 ${repeated} 行重复数据）` : ""
         }，${until} 自动删除。`,
       };
     },
@@ -69,7 +69,7 @@ export function createJoinListBackend(
       requireGroupAdmin(actorId, groupId, "修改名单的删除时间");
       const summary = checked(() => service().keepFor(groupId, keepDays));
       if (!summary) {
-        throw notFound("这个群没有入群名单（还没导入，或已到期删除）。");
+        throw notFound("该群没有入群名单（尚未导入，或已到期删除）。");
       }
       const until = formatDisplayTime(summary.deleteAt);
       audit({
@@ -80,7 +80,7 @@ export function createJoinListBackend(
       });
       return {
         ...viewOf(groupId, summary),
-        message: `名单改为 ${until} 自动删除。`,
+        message: `名单将于 ${until} 自动删除。`,
       };
     },
 
@@ -88,7 +88,7 @@ export function createJoinListBackend(
       requireGroupAdmin(actorId, groupId, "删除入群名单");
       const total = service().remove(groupId);
       if (total === 0) {
-        throw notFound("这个群没有入群名单（还没导入，或已到期删除）。");
+        throw notFound("该群没有入群名单（尚未导入，或已到期删除）。");
       }
       audit({
         groupId,

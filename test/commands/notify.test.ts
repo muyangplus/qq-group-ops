@@ -162,7 +162,7 @@ describe("CommandService · notify", () => {
     expect(second.rich.markdown).not.toContain("机器人入群");
   });
 
-  it("推送卡上的「取消订阅此通知」：立刻退订并给「重新订阅」防误点", async () => {
+  it("推送卡上的「取消订阅此通知」：立即退订并给「重新订阅」以防误操作", async () => {
     await notifyToggleCard(service.context, "join", "g1", true, "admin", "g1");
     expect(notifications.isSubscribed("admin", "g1", "join")).toBe(true);
 
@@ -175,13 +175,13 @@ describe("CommandService · notify", () => {
     );
 
     const again = notifyUnsubscribeCard(service.context, "join", "g1", "admin", "g1");
-    expect(again.rich.markdown).toContain("本来就是关闭的");
+    expect(again.rich.markdown).toContain("已是关闭状态");
   });
 
-  it("话题门槛子卡：只有全局超管能看 / 改，改完立即生效", async () => {
+  it("话题门槛子卡：仅全局超管能看 / 改，改完立即生效", async () => {
     const denied = await service.handle("g1", "admin", "/notify level");
     expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("只有全局超管");
+    expect(denied.text).toContain("仅全局超管");
 
     // 旧卡片上的按钮谁都能点，回调里同样要查权限
     const [callback] = notificationsCallbacks(service.context);
@@ -218,7 +218,7 @@ describe("CommandService · notify", () => {
     expect(notifications.topicLevel("join")).toBe(130);
   });
 
-  it("通知中心：超管能看到「门槛」入口，普通管理员看不到", async () => {
+  it("通知中心：超管能看到「门槛」入口，普通管理员无法查看", async () => {
     const root = await service.handle("g1", "root", "/notify");
     expect(JSON.stringify(root.rich!.keyboard)).toContain("cb:notify:level");
 

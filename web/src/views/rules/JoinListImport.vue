@@ -63,7 +63,7 @@ async function pickFile(event: Event): Promise<void> {
     return;
   }
   if (/\.xlsx?$/i.test(file.name)) {
-    error.value = "读不了 Excel 文件：在 Excel 里选中姓名和班级两列，复制后粘贴到上面，或另存为 CSV。";
+    error.value = "无法读取 Excel 文件。请在 Excel 中选中姓名和班级两列，复制后粘贴到上方，或另存为 CSV。";
     return;
   }
   error.value = "";
@@ -78,11 +78,11 @@ async function submit(): Promise<void> {
   const { entries } = picked.value;
   error.value =
     rows.value.length === 0
-      ? "先粘贴名单，或选一个 CSV 文件。"
+      ? "请粘贴名单，或选择一个 CSV 文件。"
       : columns.value.name < 0
-        ? "没认出姓名在哪一列，请选一下。"
+        ? "无法识别姓名所在列，请手动选择。"
         : entries.length > props.maxEntries
-          ? `一份名单最多 ${props.maxEntries} 人，这里有 ${entries.length} 人。`
+          ? `一份名单最多 ${props.maxEntries} 人，当前为 ${entries.length} 人。`
           : "";
   if (error.value !== "") {
     return;
@@ -96,19 +96,19 @@ async function submit(): Promise<void> {
 <template>
   <ModalDialog
     :open="open"
-    :title="replacing ? '换一份名单' : '导入名单'"
+    :title="replacing ? '更换名单' : '导入名单'"
     :confirm-text="picked.entries.length > 0 ? `导入 ${picked.entries.length} 人` : '导入'"
     :busy="busy"
     @close="emit('close')"
     @confirm="submit"
   >
     <p>
-      导入到 {{ groupName }}。只会提交<b>姓名</b>和<b>班级</b>，学号等其他列留在你的浏览器里。{{
-        replacing ? "原来的名单会整份换掉。" : ""
+      导入到 {{ groupName }}。仅提交<b>姓名</b>和<b>班级</b>，学号等其他列仅保留在浏览器中。{{
+        replacing ? "原名单将被完全替换。" : ""
       }}
     </p>
     <span class="field">
-      <label for="join-list-text">从 Excel 复制后粘贴，一行一个人</label>
+      <label for="join-list-text">从 Excel 复制后粘贴，每行一人</label>
       <textarea
         id="join-list-text"
         v-model="text"
@@ -120,7 +120,7 @@ async function submit(): Promise<void> {
       />
     </span>
     <span class="field">
-      <label for="join-list-file">或选一个 CSV 文件</label>
+      <label for="join-list-file">或选择 CSV 文件</label>
       <input
         id="join-list-file"
         type="file"
@@ -133,29 +133,29 @@ async function submit(): Promise<void> {
     <template v-if="rows.length > 0">
       <div class="pair">
         <span class="field">
-          <label for="join-list-name">姓名在</label>
+          <label for="join-list-name">姓名列</label>
           <select id="join-list-name" v-model="columns.name">
             <option :value="-1" disabled>请选择</option>
             <option v-for="(label, at) in columnNames" :key="at" :value="at">{{ label }}</option>
           </select>
         </span>
         <span class="field">
-          <label for="join-list-class">班级在</label>
+          <label for="join-list-class">班级列</label>
           <select id="join-list-class" v-model="columns.className">
-            <option :value="-1">没有班级，只核对姓名</option>
+            <option :value="-1">无班级列，仅核对姓名</option>
             <option v-for="(label, at) in columnNames" :key="at" :value="at">{{ label }}</option>
           </select>
         </span>
       </div>
       <label class="checkbox">
         <input v-model="columns.header" type="checkbox" />
-        第一行是表头，不算人
+        首行为表头，不计入名单
       </label>
       <p v-if="columns.name >= 0" id="join-list-preview" class="muted-text">
         前几行：<template v-for="(entry, at) in picked.entries.slice(0, PREVIEW_ROWS)" :key="at"
-          >{{ at > 0 ? "；" : "" }}{{ entry.name }}，{{ entry.className || "没写班级" }}</template
+          >{{ at > 0 ? "；" : "" }}{{ entry.name }}，{{ entry.className || "未填写班级" }}</template
         >
-        <template v-if="picked.skipped > 0">（{{ picked.skipped }} 行没有姓名，会跳过）</template>
+        <template v-if="picked.skipped > 0">（{{ picked.skipped }} 行没有姓名，将跳过）</template>
       </p>
     </template>
 

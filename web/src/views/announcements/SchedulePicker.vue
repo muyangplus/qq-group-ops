@@ -17,7 +17,7 @@ const KINDS: ReadonlyArray<{ value: ScheduleKind; label: string }> = [
   { value: "daily", label: "每天" },
   { value: "weekly", label: "每周" },
   { value: "monthly", label: "每月" },
-  { value: "custom", label: "自己写" },
+  { value: "custom", label: "自定义" },
 ];
 
 const schedule = ref<Schedule>(parseSchedule(cron.value));
@@ -53,7 +53,7 @@ function toggleDay(value: number): void {
 
 <template>
   <div class="schedule">
-    <SegmentTabs v-model="schedule.kind" :options="KINDS" label="多久发一次" @change="write" />
+    <SegmentTabs v-model="schedule.kind" :options="KINDS" label="发送频率" @change="write" />
     <div v-if="schedule.kind === 'weekly'" class="days" role="group" aria-label="星期几">
       <button
         v-for="day in WEEKDAYS"
@@ -70,7 +70,7 @@ function toggleDay(value: number): void {
     </div>
     <label v-if="schedule.kind === 'monthly'" class="inline">
       每月
-      <select v-model.number="schedule.day" aria-label="几号" @change="write">
+      <select v-model.number="schedule.day" aria-label="日期" @change="write">
         <option v-for="day in 31" :key="day" :value="day">{{ day }}</option>
       </select>
       号
@@ -80,7 +80,7 @@ function toggleDay(value: number): void {
       id="announcement-time"
       v-model="schedule.time"
       type="time"
-      aria-label="几点"
+      aria-label="时间"
       @input="write"
     />
     <input
@@ -96,7 +96,7 @@ function toggleDay(value: number): void {
     5 段：分 时 日 月 周。<code>0 8,20 * * *</code> 是每天 8 点和 20 点
   </span>
   <span v-else-if="schedule.kind === 'monthly' && schedule.day > 28" class="muted-text">
-    没有 {{ schedule.day }} 号的月份不发。
+    没有 {{ schedule.day }} 号的月份不发送。
   </span>
 </template>
 

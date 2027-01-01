@@ -89,7 +89,7 @@ async function setup(): Promise<AdminApiBackend> {
   });
 }
 
-describe("查人", () => {
+describe("成员查询", () => {
   it("号码、昵称、短码都能找；完全一样的排在前面", async () => {
     const backend = await setup();
     const find = async (query: string, access = BOSS) =>
@@ -100,7 +100,7 @@ describe("查人", () => {
     expect(await find("柠")).toEqual(["u4"]);
     expect(await find("#ab12")).toEqual(["u3"]);
     expect(await find("ab12")).toEqual(["u3"]);
-    expect(await find("没有这个人")).toEqual([]);
+    expect(await find("没有该成员")).toEqual([]);
     expect(await find("#")).toEqual([]);
 
     const [match] = await backend.people!("10001", BOSS);

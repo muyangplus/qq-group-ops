@@ -57,7 +57,7 @@ function describeFailure(
   summary: Record<string, unknown> | undefined,
 ): string {
   if (status === null) {
-    return `自检进程没有正常结束（${signal ?? "超时或被杀"}）`;
+    return `自检进程未正常结束（${signal ?? "超时或被终止"}）`;
   }
   const error = summary?.error;
   if (typeof error === "string" && error.length > 0) {

@@ -253,19 +253,19 @@ export function createRestartFlow(options: {
     }
     const targetVersion = info.targetVersion ?? onDiskVersion();
     const card = renderCard({
-      title: "自动重启没成功",
+      title: "自动重启失败",
       lines: [
         `**新版本**：v${targetVersion}（服务器上已就绪）`,
-        "**自动重启失败了**：机器人仍在运行旧版本，这个版本**不会再自动重试**。",
+        "**自动重启失败了**：机器人仍在运行旧版本，该版本**不会再次自动重试**。",
         `**原因**：${detail.length > 0 ? detail : "未知（详见启动日志）"}`,
         "",
-        "可以在服务器上手动重启，或检查启动日志 / `data/restart-failed.json`。",
+        "可在服务器上手动重启，或检查启动日志 / `data/restart-failed.json`。",
       ],
       rows: [
         [
           {
             id: "proc",
-            label: "看看进程状态",
+            label: "查看进程状态",
             callbackData: encodeCallback("status", "proc"),
           },
         ],
@@ -325,16 +325,16 @@ async function notifyRestartAborted(
   const card = renderCard({
     title: "重启已取消",
     lines: [
-      "重启助手没能启动，**机器人仍在运行**（这次没有重启）。",
+      "重启助手启动失败，**机器人仍在运行**（本次未重启）。",
       `**原因**：${detail.length > 0 ? detail : "未知（详见启动日志）"}`,
       "",
-      "可以稍后再试一次「确认重启」；如果一直这样，建议改用 docker compose / systemd / pm2 之类的守护方式。",
+      "请稍后重试「确认重启」；如持续失败，建议改用 docker compose、systemd 或 pm2 等守护方式。",
     ],
     rows: [
       [
         {
           id: "proc",
-          label: "看看进程状态",
+          label: "查看进程状态",
           callbackData: encodeCallback("status", "proc"),
         },
       ],

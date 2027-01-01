@@ -20,23 +20,23 @@ export function newVersionNotice(
   const { autoApply, currentVersion, deadlineAt, sha256, releaseNotes } = pending;
   const notes = releaseNotes.length > 0 ? ["", ...releaseNotes] : [];
   const lines = [
-    `**产物包**：v${version}（已校验通过：sha256 ${sha256.slice(0, 12)}）`,
+    `**部署包**：v${version}（已校验通过：sha256 ${sha256.slice(0, 12)}）`,
     `**当前运行**：v${currentVersion.length > 0 ? currentVersion : "unknown"}`,
     ...(autoApply
       ? [
           `**自动应用并重启**：${formatDisplayTime(new Date(deadlineAt))}`,
           ...notes,
           "",
-          "到点会自动应用并重启加载新版本（重启期间约几秒不可用），完成后会私信你一条回执。",
-          "想改期就点「取消自动应用」（这份投递会被放弃，不会自己再应用），想马上生效就点「立即应用」。",
+          "届时将自动应用并重启以加载新版本（重启期间约数秒不可用），完成后会私信发送回执。",
+          "如需改期，请点击「取消自动应用」（取消后不会再自动应用）；如需立即生效，请点击「立即应用」。",
         ]
       : [
-          "**自动重启已关闭**：到点**不会**自动应用 —— 请手动点「立即应用」加载新版本，",
-          "或把 `autoRestartOnDeploy` 打开（下一轮扫描会自动应用并重启）。",
+          "**自动重启已关闭**：届时**不会**自动应用，请手动点击「立即应用」加载新版本，",
+          "或开启 `autoRestartOnDeploy`（下一轮扫描会自动应用并重启）。",
           ...notes,
           "",
-          "产物包会一直留在 `incoming/` 里等着，**不需要重新发布**。",
-          "想先不动就点「取消自动应用」（这份投递会被放弃，重新发布才会再提醒）。",
+          "部署包会保留在 `incoming/` 中，**无需重新发布**。",
+          "如暂不更新，请点击「取消自动应用」（重新发布后才会再次提醒）。",
         ]),
   ];
   return { title: "发现新版本", lines, kind: "new-version", version, pending };
@@ -48,10 +48,10 @@ const FAILURE_PRESENTATION: Partial<
 > = {
   sha_mismatch: { title: "部署包校验失败", kind: "half-transferred" },
   unpack_failed: { title: "部署包校验失败", kind: "half-transferred" },
-  self_check_failed: { title: "部署包自证不过", kind: "self-check-failed" },
-  version_mismatch: { title: "部署包自证不过", kind: "self-check-failed" },
-  replace_failed: { title: "部署没能应用", kind: "replace-failed" },
-  restart_rejected: { title: "部署没能应用", kind: "replace-failed" },
+  self_check_failed: { title: "部署包校验未通过", kind: "self-check-failed" },
+  version_mismatch: { title: "部署包校验未通过", kind: "self-check-failed" },
+  replace_failed: { title: "部署应用失败", kind: "replace-failed" },
+  restart_rejected: { title: "部署应用失败", kind: "replace-failed" },
 };
 
 /** 部署失败通知（半传 / 自证失败 / 替换失败 / 重启未受理）。 */
@@ -61,7 +61,7 @@ export function failureNotice(
   message: string,
 ): InstallNotice {
   const { title, kind } = FAILURE_PRESENTATION[code] ?? {
-    title: "部署没能应用",
+    title: "部署应用失败",
     kind: "self-check-failed" as const,
   };
   return {
@@ -71,8 +71,8 @@ export function failureNotice(
       `**原因**：${message}`,
       "",
       code === "sha_mismatch"
-        ? "这是**半传**的典型表现（上传没有传完整）。这次部署被拒绝，运行中的机器人不受影响；重新发布一次即可。"
-        : "这次部署被拒绝，运行中的机器人不受影响；确认包与 `dist/` 之后再重新发布。",
+        ? "通常是上传不完整所致。本次部署已拒绝，运行中的机器人不受影响，请重新发布。"
+        : "本次部署已拒绝，运行中的机器人不受影响。请检查部署包与 `dist/` 后重新发布。",
     ],
     kind,
     version: meta.version,

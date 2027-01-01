@@ -35,7 +35,7 @@ function addPending(groupId: string, count: number): void {
   }
 }
 
-describe("私信里没写群号", () => {
+describe("私信中未填写群号", () => {
   it("只管一个群：查看类与操作类指令都直接用那个群", async () => {
     addPending("g1", 1);
     const pending = await service.handle(undefined, "mod", "/pending");
@@ -100,7 +100,7 @@ describe("私信里没写群号", () => {
     expect(fetchList).toHaveBeenCalledTimes(1);
   });
 
-  it("黑名单：审核员看自己管的群，全局超管仍看全局", async () => {
+  it("黑名单：审核员查看自己管的群，全局超管仍看全局", async () => {
     const own = await service.handle(undefined, "mod", "/blacklist");
     expect(own.ok).toBe(true);
     expect(own.text).toContain("本群 654321");
@@ -173,7 +173,7 @@ describe("私信里没写群号", () => {
     expect((await click("rules", "view", ["raw-group"]))?.text).toContain("本群覆盖");
   });
 
-  it("超管裸发 /rules 仍是全局规则，私信里多一个「选择群」", async () => {
+  it("超管裸发送 /rules 仍是全局规则，私信中多一个「选择群」", async () => {
     addGroups(2);
     const inPrivate = await service.handle(undefined, "root", "/rules");
     expect(inPrivate.text).toContain("全局规则");
@@ -188,7 +188,7 @@ describe("私信里没写群号", () => {
     expect(buttonData(inGroup)).not.toContain("cb:cmd:run:/rules list");
   });
 
-  it("群里不受影响：不写群号就是本群", async () => {
+  it("群内不受影响：不填群号就是本群", async () => {
     addGroups(3);
     const result = await service.handle("g1", "root", "/pending");
     expect(result.text).toContain("群 654321");

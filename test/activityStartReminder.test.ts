@@ -65,14 +65,14 @@ function harness() {
       await service.settled();
       return api.sentPrivateMessages
         .slice(before)
-        .filter((message) => String(message.markdown ?? "").includes("活动快开始了"))
+        .filter((message) => String(message.markdown ?? "").includes("活动即将开始"))
         .map((message) => String(message.userOpenid));
     },
   };
 }
 
 describe("活动开始前私信提醒", () => {
-  it("到点只私信已报名的人，发起人收到结果，再扫和重启都不重发", async () => {
+  it("到点仅私信已报名的人，发起人收到结果，再扫和重启都不重发", async () => {
     const h = harness();
     expect(await h.scanAt(1.9)).toEqual([]);
     expect(await h.scanAt(2.1)).toEqual(["a", "b"]);
@@ -84,7 +84,7 @@ describe("活动开始前私信提醒", () => {
     expect(await h.scanAt(2.3)).toEqual([]);
   });
 
-  it("没开提醒、草稿、已取消、已经开始的都不发；只是结束报名的照发", async () => {
+  it("没开提醒、草稿、已取消、已开始的都不发；只是结束报名的照发", async () => {
     const off = harness();
     off.activity.updateActivity(off.activityId, { remindBeforeMinutes: undefined });
     expect(await off.scanAt(2.1)).toEqual([]);
@@ -100,7 +100,7 @@ describe("活动开始前私信提醒", () => {
     expect(await closed.scanAt(2.1)).toEqual(["a", "b"]);
   });
 
-  it("提醒过之后又改了开始时间：按新时间再提醒一次", async () => {
+  it("提醒过之后又已修改开始时间：按新时间再提醒一次", async () => {
     const h = harness();
     expect(await h.scanAt(2.1)).toEqual(["a", "b"]);
     h.activity.updateActivity(h.activityId, { startAt: new Date(h.base + 6 * HOUR) });
@@ -118,7 +118,7 @@ describe("活动开始前私信提醒", () => {
     expect(await h.scanAt(2.2)).toEqual(["b"]);
   });
 
-  it("发不出去的不重试，人数写进给发起人的结果", async () => {
+  it("无法发送的不重试，人数写进给发起人的结果", async () => {
     const h = harness();
     h.api.failPrivateMessages = true;
     expect(await h.scanAt(2.1)).toEqual([]);
@@ -148,7 +148,7 @@ describe("开始时间和提前提醒的写法", () => {
     });
   });
 
-  it("提前多久：分钟、小时、天都认，范围外和看不懂的拒绝", () => {
+  it("提前时间：分钟、小时、天都认，范围外和看不懂的拒绝", () => {
     for (const [value, minutes] of [
       ["30分钟", 30],
       ["30", 30],
@@ -170,10 +170,10 @@ describe("开始时间和提前提醒的写法", () => {
     });
   });
 
-  it("开始时间已经过去就拒绝，提示写年份", () => {
+  it("开始时间已过去就拒绝，提示写年份", () => {
     expect(resolve("startAt", "2020-01-05 19:00")).toMatchObject({
       ok: false,
-      text: expect.stringContaining("写上年份"),
+      text: expect.stringContaining("填写年份"),
     });
     expect(resolve("开始时间", "2099-01-05 19:00")).toMatchObject({ ok: true });
   });

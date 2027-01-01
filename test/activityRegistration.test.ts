@@ -33,8 +33,8 @@ describe("activity registration state machine", () => {
     expect(join("u1")).toMatchObject({ status: "registered", becameFull: true });
     expect(join("u2")).toMatchObject({ status: "waitlisted", position: 1 });
     expect(join("u3")).toMatchObject({ status: "waitlisted", position: 2 });
-    expect(() => join("u1")).toThrow("你已经报名过该活动了");
-    expect(() => join("u3")).toThrow("你已经在候补名单里（第 2 位）");
+    expect(() => join("u1")).toThrow("你已报名该活动");
+    expect(() => join("u3")).toThrow("你已在候补名单中（第 2 位）");
   });
 
   it("releases every frozen seat at once, without exceeding a lowered capacity", () => {

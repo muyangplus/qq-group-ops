@@ -37,9 +37,9 @@ interface NavEntry {
 }
 
 const RULE_TABS = [
-  { tab: "schedules", label: "规则分时段", words: "夜间 白天" },
-  { tab: "try", label: "规则试一试", words: "测试 会不会拦" },
-  { tab: "history", label: "规则改动记录", words: "撤销 改回 谁改的" },
+  { tab: "schedules", label: "时段规则", words: "夜间 白天" },
+  { tab: "try", label: "规则测试", words: "试一试 测试 拦截" },
+  { tab: "history", label: "规则改动记录", words: "撤销 还原 改回 修改人" },
 ];
 
 /** 定时发言和报表要群管理员（130）：只当审核员的人进去什么都做不了，不给入口。 */
@@ -73,13 +73,13 @@ const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
         count: queue.appeals,
         words: "复核 撤销处罚",
       },
-      { name: "feedback", label: "举报意见", count: queue.feedback, words: "投诉 建议 反馈" },
+      { name: "feedback", label: "举报与意见", count: queue.feedback, words: "投诉 建议 反馈" },
     ],
   },
   {
     title: "成员",
     items: [
-      { name: "people", label: "查人", words: "搜索 成员 用户 记录" },
+      { name: "people", label: "成员查询", words: "查人 搜索 成员 用户 记录" },
       {
         name: "punish",
         route: "punishments",
@@ -117,8 +117,8 @@ const groups = computed((): Array<{ title: string; items: NavEntry[] }> => [
       ...(managesGroup.value
         ? [{ name: "reports", label: "报表", words: "统计 数据 导出 进出" } as const]
         : []),
-      { name: "audit", label: "审计", words: "日志 操作记录 谁改的 导出" },
-      { name: "deliveries", label: "投递记录", words: "没收到 通知 发送失败 推送" },
+      { name: "audit", label: "审计", words: "日志 操作记录 修改人 导出" },
+      { name: "deliveries", label: "投递记录", words: "未收到 通知 发送失败 推送" },
     ],
   },
 ]);
@@ -269,7 +269,7 @@ async function signOut(): Promise<void> {
       <div class="brand">
         <RouterLink :to="{ name: 'dashboard' }">
           <span class="brand-mark"><BrandMark /></span>
-          群管后台
+          群管理后台
         </RouterLink>
         <button type="button" class="sidebar-close" aria-label="关闭菜单" @click="menuOpen = false">
           <AppIcon name="close" />
@@ -311,7 +311,7 @@ async function signOut(): Promise<void> {
             :entity="session.identity?.user"
             :fallback="session.identity?.userId ?? '（未登录）'"
           />
-          <em v-if="session.isSuperAdmin">平台超管</em>
+          <em v-if="session.isSuperAdmin">全局超管</em>
         </div>
         <div class="flex gap-1">
           <PopMenu label="切换界面外观" icon="look" text="外观" plain><LookSettings /></PopMenu>

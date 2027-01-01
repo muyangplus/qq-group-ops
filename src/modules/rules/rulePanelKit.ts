@@ -28,14 +28,14 @@ export function rulePanelCard(
   return cardFromText(
     isGlobal ? `${title}（全局）` : title,
     [
-      ...(isGlobal ? ["**全局默认规则**：只影响未单独覆盖该字段的群。"] : []),
+      ...(isGlobal ? ["**全局默认规则**：仅影响未单独覆盖该字段的群。"] : []),
       ...ctx.helpers.renderNotice(notice),
       ...body,
     ].join("\n"),
     {
       rows,
       footer: [
-        isGlobal ? "全局规则仅超管可改。" : groupFooter(ctx, groupId),
+        isGlobal ? "全局规则仅全局超管可改。" : groupFooter(ctx, groupId),
       ],
     },
   );

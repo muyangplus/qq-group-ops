@@ -164,7 +164,7 @@ export class JoinAuditService {
   ): Promise<T> {
     if (this.reviewing.has(requestId)) {
       throw new JoinReviewConflictError(
-        "这条申请正在处理中（其它审核员或自动规则），请稍后刷新查看结果。",
+        "该申请正在处理中（其他审核员或自动规则），请稍后刷新查看结果。",
       );
     }
     this.reviewing.add(requestId);

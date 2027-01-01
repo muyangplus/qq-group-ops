@@ -44,7 +44,7 @@ export function parseQuestions(
     .filter((part) => part.length > 0)
     .map(parseQuestion);
   if (questions.length === 0) {
-    throw new Error("至少写一道题，例如：组别=A组/B组；尺码=S/M/L；备注（选填）");
+    throw new Error("请至少填写一道题，例如：组别=A组/B组；尺码=S/M/L；备注（选填）");
   }
   if (questions.length > max) {
     throw new Error(`最多 ${max} 道题（收到 ${questions.length} 道）`);
@@ -74,7 +74,7 @@ function parseQuestion(raw: string): ActivityQuestion {
     .map(singleLine)
     .filter((option) => option.length > 0);
   if (options.length < 2) {
-    throw new Error(`「${label}」至少要两个选项，用 / 分开（填空题不要写 =）`);
+    throw new Error(`「${label}」至少需要两个选项，用 / 分隔（填空题不使用 =）`);
   }
   if (new Set(options).size < options.length) {
     throw new Error(`「${label}」的选项不能重复`);
@@ -84,7 +84,7 @@ function parseQuestion(raw: string): ActivityQuestion {
     throw new Error(`选项最多 ${CARD_BUTTON_LABEL_MAX} 个字（收到：${tooLong}）`);
   }
   if (packOptions(options).length > MAX_OPTION_ROWS) {
-    throw new Error(`「${label}」的选项太多，按钮放不下，请减少或写短一点`);
+    throw new Error(`「${label}」的选项过多，超出按钮显示范围，请减少选项或缩短文字`);
   }
   return { label, options, optional };
 }
@@ -137,7 +137,7 @@ export function checkAnswer(question: ActivityQuestion, raw: string): string {
     );
     if (matched === undefined) {
       throw new Error(
-        `「${question.label}」只能选：${question.options.join("、")}（收到：${answer.slice(0, ANSWER_MAX)}）`,
+        `「${question.label}」仅可选：${question.options.join("、")}（收到：${answer.slice(0, ANSWER_MAX)}）`,
       );
     }
     return matched;
@@ -216,7 +216,7 @@ export function collectDraftAnswers(
   if (inline.trim().length > 0) {
     const parts = inline.split(/[|｜]/u);
     if (parts.length > questions.length) {
-      throw new Error(`只有 ${questions.length} 道题，收到 ${parts.length} 个答案`);
+      throw new Error(`共 ${questions.length} 道题，收到 ${parts.length} 个答案`);
     }
     for (const [index, part] of parts.entries()) {
       const question = questions[index]!;

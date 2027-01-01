@@ -58,7 +58,7 @@ export { ScheduledAnnouncementStore } from "./announcementStore.js";
 const log = getLogger("scheduled-announcements");
 
 const HOUR_MS = 60 * 60 * 1_000;
-const NOT_FOUND = "定时发言不存在（可能刚被删掉）";
+const NOT_FOUND = "定时发言不存在（可能已被删除）";
 
 export interface AnnouncementRunSummary {
   fired: number;
@@ -191,7 +191,7 @@ export class ScheduledAnnouncementService {
   }): AnnouncementMutationResult {
     const groupId = input.groupId.trim();
     if (groupId.length === 0) {
-      return { ok: false, error: "没有指定群" };
+      return { ok: false, error: "未指定群" };
     }
     const parsed = parseCronExpression(input.cron);
     if (!parsed.ok) {
@@ -204,7 +204,7 @@ export class ScheduledAnnouncementService {
     if (this.store.list(groupId).length >= MAX_ANNOUNCEMENTS_PER_GROUP) {
       return {
         ok: false,
-        error: `每个群最多 ${MAX_ANNOUNCEMENTS_PER_GROUP} 条定时发言（先删掉不用的）`,
+        error: `每个群最多 ${MAX_ANNOUNCEMENTS_PER_GROUP} 条定时发言（请先删除不使用的）`,
       };
     }
     const at = this.now().toISOString();
@@ -296,7 +296,7 @@ export class ScheduledAnnouncementService {
     actorId: string,
   ): Promise<AnnouncementMutationResult> {
     if (!this.images) {
-      return { ok: false, error: "图片目录未装配" };
+      return { ok: false, error: "图片目录不可用" };
     }
     if (!this.store.find(id)) {
       return { ok: false, error: NOT_FOUND };
@@ -367,7 +367,7 @@ export class ScheduledAnnouncementService {
       return { ok: false, detail: limited };
     }
     const { ok } = await this.fire(task, "手动发送", now, actorId);
-    return { ok, detail: ok ? "已发送" : "没有发出去（原因见私信与日志）" };
+    return { ok, detail: ok ? "已发送" : "发送失败（原因见私信与日志）" };
   }
 
   /**
@@ -440,7 +440,7 @@ export class ScheduledAnnouncementService {
     const used = this.store.firesSince(groupId, since).length;
     return used < limit
       ? undefined
-      : `本群这一小时已经发了 ${used} 条定时发言（上限 ${limit} 条），这次不发。`;
+      : `本群一小时内已发送 ${used} 条定时发言（上限 ${limit} 条），本次不发送。`;
   }
 
   private async skipRateLimited(
@@ -482,7 +482,7 @@ export class ScheduledAnnouncementService {
     const { imageError, mention } = outcome;
     const mentionNote =
       mention && mention.status !== "sent"
-        ? [`没有确认 @ 到全体：${mention.reason}`]
+        ? [`无法确认是否已 @全体成员：${mention.reason}`]
         : mention
           ? ["已 @全体"]
           : [];
@@ -498,7 +498,7 @@ export class ScheduledAnnouncementService {
     }
     const notes = [
       outcome.detail,
-      ...(imageError === undefined ? [] : [`图片没发出去：${imageError}`]),
+      ...(imageError === undefined ? [] : [`图片发送失败：${imageError}`]),
       ...mentionNote,
     ].filter((note) => note.length > 0);
     const detail = notes.length > 0 ? `（${notes.join("；")}）` : "";
@@ -513,16 +513,16 @@ export class ScheduledAnnouncementService {
       log.warn("scheduled announcement image failed", { ...fields, imageError });
       await this.delivery.notifyFailure(
         task,
-        `${imageError}。正文已经发出，图片不会自动重发。`,
-        "定时发言的图片没有发出去",
+        `${imageError}。正文已发送，图片不会自动重发。`,
+        "定时发言的图片发送失败",
       );
     }
     // 总开关关着、当天用过属于正常情况，只记审计
     if (mention?.status === "failed") {
       await this.delivery.notifyFailure(
         task,
-        `${mention.reason}。正文已经发出。请确认机器人是群管理员，并且群主允许它 @全体成员。`,
-        "定时发言没能 @全体成员",
+        `${mention.reason}。正文已发送。请确认机器人是群管理员，并且群主允许它 @全体成员。`,
+        "定时发言未能 @全体成员",
       );
     }
     return {

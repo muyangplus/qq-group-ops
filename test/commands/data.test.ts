@@ -110,12 +110,12 @@ function baseButtons(result: CommandResult): KeyboardButton[] {
 }
 
 describe("/data（个人数据）", () => {
-  it("只在私信执行，且只有全局超管能用", async () => {
+  it("请在私信中执行，且仅全局超管能用", async () => {
     const service = buildService(stubRepository({ profiles: 1 }));
 
     const inGroup = await service.handle("g1", "root", "/data delete u1");
     expect(inGroup.ok).toBe(false);
-    expect(inGroup.text).toContain("只在私信执行");
+    expect(inGroup.text).toContain("请在私信中执行");
 
     const notSuper = await service.handle(undefined, "admin", "/data delete u1");
     expect(notSuper.ok).toBe(false);

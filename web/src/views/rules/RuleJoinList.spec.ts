@@ -62,7 +62,7 @@ describe("本群名单", () => {
     await flushPromises();
     await button(wrapper, "导入名单").trigger("click");
     await button(wrapper, "导入").trigger("click");
-    expect(wrapper.text()).toContain("先粘贴名单");
+    expect(wrapper.text()).toContain("请粘贴名单");
     expect(fetch.calls).toHaveLength(1);
   });
 
@@ -80,7 +80,7 @@ describe("本群名单", () => {
     await button(wrapper, "删除").trigger("click");
     await flushPromises();
     expect(fetch.calls.at(-1)).toMatchObject({ method: "DELETE", path: "/api/join/list?group=g1" });
-    expect(wrapper.text()).toContain("还没有名单");
+    expect(wrapper.text()).toContain("暂无名单");
   });
 
   it("审核员和全局默认页不显示，也不去读", async () => {

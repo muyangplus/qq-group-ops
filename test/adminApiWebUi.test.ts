@@ -152,7 +152,7 @@ describe("管理前台静态托管", () => {
     expect(status.json()).toMatchObject({ error: "unauthorized" });
   });
 
-  it("没配 / 不存在的静态目录：页面路径回 404（并提示页面该由谁提供）", async () => {
+  it("未配 / 不存在的静态目录：页面路径回 404（并提示页面该由谁提供）", async () => {
     const page = await bare.inject({ method: "GET", url: "/login" });
     expect(page.statusCode).toBe(404);
     expect(page.json()).toMatchObject({ error: "not_found" });

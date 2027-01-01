@@ -46,12 +46,12 @@ function formatDurationLabel(seconds: number): string {
 /** 「全量消息模式」的中文解释（用户最常需要确认的一项）。 */
 function messageModeLabel(mode: string | undefined): string {
   if (mode === "all") {
-    return "已开启（非 @ 指令也能识别）";
+    return "已开启（可识别非 @ 指令）";
   }
   if (mode === "at_only") {
-    return "未开启（只收 @ 消息）";
+    return "未开启（仅接收 @ 消息）";
   }
-  return "未知（还没收到开启 / 关闭事件）";
+  return "未知（尚未收到开启或关闭事件）";
 }
 
 /** `/status proc`：进程全套详情（仅全局超管）。 */
@@ -60,7 +60,7 @@ export function processCard(
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return deniedCard("权限不足", "进程详情只有全局超管可以查看。", "status");
+    return deniedCard("权限不足", "进程详情仅全局超管可查看。", "status");
   }
   // 回滚入口（ADR-0065 第 3 条）：只有当**归档里真的还有上一个包**时才出现；
   // 动作不可逆（会把现役产物换成旧版本，必须重启才生效），所以按钮带官方二次确认弹窗。
@@ -87,7 +87,7 @@ export function processCard(
 function rollbackButton(targetVersion: string, currentVersion: string): CardButton {
   return {
     id: "rollback",
-    label: "回滚上一版",
+    label: "回滚到上一版本",
     callbackData: encodeCallback("deploy", "rollback"),
     style: 3,
     modal: {
@@ -109,7 +109,7 @@ export function statusCard(
   if (!targetGroupId) {
     return deniedCard(
       "运行状态",
-      "需要先指定一个群：在群里直接发，或在私信里带上群号 / #群短码。",
+      "请指定一个群：在群内直接发送，或在私信中附上群号 / #群短码。",
       "status",
     );
   }

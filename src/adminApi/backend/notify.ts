@@ -79,7 +79,7 @@ export function createNotifyBackend(
   }): Promise<NotificationDelivery[]> => {
     const repository = requireService(
       deps.notificationDeliveries,
-      "投递记录数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "投递记录数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
     const rows =
       deps.notifications?.deliverySnapshot() ?? (await repository.findAll());
@@ -148,11 +148,11 @@ export function createNotifyBackend(
     },
 
     setNotifyLevel: async (input) => {
-      requireGlobalSuperAdmin(input.actorId, "改话题门槛");
+      requireGlobalSuperAdmin(input.actorId, "修改话题门槛");
       const notifications = requireNotifications();
       requireService(
         deps.notifyTopics,
-        "通知话题门槛存储未装配（内存模式 / 只读巡检）：门槛改不了。",
+        "通知话题门槛存储不可用（内存模式 / 只读巡检）：无法修改门槛。",
       );
       const topic = requireTopic(input.topic.trim());
       const before = notifications.topicLevel(topic);
@@ -193,7 +193,7 @@ export function createNotifyBackend(
     sendNotifyTest: async (input) => {
       const notifications = requireNotifications();
       if (input.groupId !== undefined) {
-        requireGroupModerator(input.userId, input.groupId, "用这个群发测试卡");
+        requireGroupModerator(input.userId, input.groupId, "使用该群发送测试卡片");
       }
       const result = await notifications.sendTestCard(
         input.userId,
@@ -204,15 +204,15 @@ export function createNotifyBackend(
         actorId: input.userId,
         action: "admin_api:notify_test",
         ok: result.ok,
-        reason: result.ok ? "给自己发测试卡" : `测试卡发送失败：${truncate(result.text, 100)}`,
+        reason: result.ok ? "发送测试卡片给自己" : `测试卡片发送失败：${truncate(result.text, 100)}`,
       });
       return {
         ok: result.ok,
         message: result.ok
           ? input.groupId
-            ? `已把测试卡私信发给你（示例群：${input.groupId}）。`
-            : "已把测试卡私信发给你。"
-          : `测试卡没发出去：${result.text}（先私聊机器人一次，建立会话）`,
+            ? `测试卡片已通过私信发送（示例群：${input.groupId}）。`
+            : "测试卡片已通过私信发送。"
+          : `测试卡片发送失败：${result.text}（请先私信机器人一次以建立会话）`,
       };
     },
   };

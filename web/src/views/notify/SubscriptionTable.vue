@@ -15,9 +15,9 @@ const list = props.subscriptions;
 </script>
 
 <template>
-  <h2 class="section-title">谁订阅了什么</h2>
+  <h2 class="section-title">订阅情况</h2>
   <p class="section-sub">
-    「收不到」是订阅还在，但按现在的门槛不够格：多半是角色掉了，或者订了「全部群」却没绑 QQ 号。
+    「无法接收」表示订阅仍存在，但不满足当前门槛，常见原因为角色已失效，或订阅了「全部群」但未绑定 QQ号。
   </p>
 
   <div class="filters">
@@ -37,7 +37,7 @@ const list = props.subscriptions;
         type="checkbox"
         @change="list.load(1)"
       />
-      只看收不到的
+      仅显示无法接收的
     </label>
     <span class="total">共 {{ list.total }} 条</span>
   </div>
@@ -51,7 +51,7 @@ const list = props.subscriptions;
           <th>成员</th>
           <th>话题</th>
           <th>订阅范围</th>
-          <th>现在收得到吗</th>
+          <th>接收状态</th>
         </tr>
       </thead>
       <tbody>
@@ -62,7 +62,7 @@ const list = props.subscriptions;
           <td data-label="成员"><EntityLabel avatar :entity="row.user" :fallback="row.userId" /></td>
           <td data-label="话题">{{ row.topicLabel }}</td>
           <td data-label="订阅范围">
-            <template v-if="row.scope === 'all'">全部群（他担任审核员的群）</template>
+            <template v-if="row.scope === 'all'">全部群（该成员担任审核员的群）</template>
             <EntityLabel
               v-else-if="row.group"
               :entity="row.group"
@@ -70,9 +70,9 @@ const list = props.subscriptions;
             />
             <span v-else>—</span>
           </td>
-          <td data-label="现在收得到吗">
-            <span v-if="row.eligible">可收到</span>
-            <span v-else class="error">收不到：{{ row.reason }}</span>
+          <td data-label="接收状态">
+            <span v-if="row.eligible">可接收</span>
+            <span v-else class="error">无法接收：{{ row.reason }}</span>
           </td>
         </tr>
       </tbody>

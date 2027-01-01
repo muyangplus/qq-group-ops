@@ -133,30 +133,30 @@ async function sendTest(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="通知" sub="哪类通知发给什么级别的管理员。改一次，所有群一起生效。">
+    <PageHead title="通知" sub="设置各类通知的接收权限等级。修改后对所有群生效。">
       <button
         type="button"
         class="link"
         :disabled="testing"
-        title="只发给你自己，看看私信通不通"
+        title="仅发送给当前账号，用于检查私信是否正常"
         @click="sendTest"
       >
-        {{ testing ? "发送中…" : "给我发一张测试卡" }}
+        {{ testing ? "发送中…" : "发送测试卡片" }}
       </button>
       <RefreshButton :busy="loading" @click="load" />
       <PopMenu v-if="allowed">
         <button type="button" :disabled="saving || loading" @click="confirmingReset = true">
-          全部恢复默认门槛
+          恢复全部默认门槛
         </button>
       </PopMenu>
       <template #help>
-        <p>门槛是<b>全局一套</b>，只有平台超管（240）能改。</p>
+        <p>门槛为<b>全局一套</b>，仅全局超管（240）可修改。</p>
         <p>
-          订阅是每个人自己的偏好，在机器人里用 <code>/notify</code> 改；这里只能看，不能替别人改。
+          订阅为个人设置，请在机器人中使用 <code>/notify</code> 修改；此处仅供查看，不能代为修改。
         </p>
         <p>
-          有人说没收到通知：先看下面他是不是「收不到」，再去
-          <RouterLink to="/deliveries">投递记录</RouterLink>看失败原因。
+          排查未收到通知的问题时，请先在下方确认该成员是否为「无法接收」，再前往
+          <RouterLink to="/deliveries">投递记录</RouterLink>查看失败原因。
         </p>
       </template>
     </PageHead>
@@ -166,7 +166,7 @@ async function sendTest(): Promise<void> {
       :notice="notice"
       :loading="loading"
       :empty="topics.length === 0"
-      empty-text="没有可展示的话题，推送服务可能没启用。"
+      empty-text="暂无话题，推送服务可能未启用。"
     />
 
     <div v-if="topics.length > 0" class="table-wrap fold">
@@ -174,7 +174,7 @@ async function sendTest(): Promise<void> {
         <thead>
           <tr>
             <th>话题</th>
-            <th>谁能收到</th>
+            <th>接收条件</th>
             <th>订阅人数</th>
             <th class="end">操作</th>
           </tr>
@@ -187,7 +187,7 @@ async function sendTest(): Promise<void> {
                 <div class="muted-text">{{ topic.hint }}</div>
               </div>
             </td>
-            <td data-label="谁能收到">
+            <td data-label="接收条件">
               <select
                 v-if="editing?.topic === topic.topic"
                 v-model="editing.level"
@@ -205,17 +205,17 @@ async function sendTest(): Promise<void> {
               </div>
             </td>
             <td data-label="订阅人数">
-              全部群 {{ topic.allScope }} 人，按群 {{ topic.groupScopes }} 条
+              全部群 {{ topic.allScope }} 人，按群订阅 {{ topic.groupScopes }} 条
             </td>
             <td class="ops">
               <div class="row-actions">
-                <span v-if="!allowed" class="muted-text">需要平台超管（240）</span>
+                <span v-if="!allowed" class="muted-text">需要全局超管（240）</span>
                 <template v-else-if="editing?.topic === topic.topic">
                   <button type="button" :disabled="saving" @click="askSave">保存</button>
                   <button type="button" class="link" @click="cancelEdit">取消</button>
                 </template>
                 <button v-else type="button" class="link" @click="startEdit(topic)">
-                  改门槛
+                  修改门槛
                 </button>
               </div>
             </td>
@@ -233,7 +233,7 @@ async function sendTest(): Promise<void> {
     <!-- 改门槛的二次确认：改完全群立即生效，值得停一下 -->
     <ModalDialog
       :open="pendingChange !== null"
-      title="改这个话题的门槛？"
+      title="修改该话题的门槛？"
       confirm-text="确认修改"
       :busy="saving"
       :error="error"
@@ -241,23 +241,23 @@ async function sendTest(): Promise<void> {
       @close="pendingChange = null"
     >
       <p v-if="pendingChange">
-        「{{ topicLabel(pendingChange.topic) }}」改成
+        「{{ topicLabel(pendingChange.topic) }}」改为
         <b>{{ levelText(Number(pendingChange.level)) }}</b>。
       </p>
-      <p>所有群立即生效，从下一条通知起按新门槛发。</p>
+      <p>对所有群立即生效，自下一条通知起按新门槛发送。</p>
     </ModalDialog>
 
     <!-- 恢复默认：一次改回全部话题，同样要确认 -->
     <ModalDialog
       :open="confirmingReset"
-      title="全部恢复默认门槛？"
+      title="恢复全部默认门槛？"
       confirm-text="确认恢复"
       :busy="saving"
       :error="error"
       @confirm="resetLevels"
       @close="confirmingReset = false"
     >
-      <p><b>所有话题</b>的门槛都会改回默认值，所有群立即生效。</p>
+      <p><b>所有话题</b>的门槛将恢复为默认值，对所有群立即生效。</p>
     </ModalDialog>
   </section>
 </template>

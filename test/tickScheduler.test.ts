@@ -281,7 +281,7 @@ describe("TickScheduler", () => {
     expect(state.tasks[0]?.nextRunAt).toBeUndefined();
   });
 
-  it("待审批 TTL 任务：每轮检查，过期申请立刻从 /pending 消失", async () => {
+  it("待审批 TTL 任务：每轮检查，过期申请立即从 /pending 消失", async () => {
     const auditLog = new JoinAuditService();
     auditLog.submit("g1", "u1", "待审批", "pending");
     const now = Date.now();

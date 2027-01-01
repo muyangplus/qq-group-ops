@@ -87,7 +87,7 @@ function locateGroup(
     command: "/announce",
     intro: () =>
       startsWithAction
-        ? "你管理多个群，请先选群，或把群号写在动作前面："
+        ? "你管理多个群，请先选择群，或在操作前填写群号："
         : "请选择要配置定时发言的群：",
   });
   if (scope.kind === "card") {
@@ -166,11 +166,11 @@ function authorize(
 ): { ok: true; request: AnnounceRequest } | Rejected {
   const service = ctx.scheduledAnnouncements;
   if (!service) {
-    return reject("定时发言未启用（服务没装配）。");
+    return reject("定时发言未启用。");
   }
   if (!groupId) {
     return reject(
-      "定时发言是**分群**的功能：请在目标群里发送 /announce，私信里写成 /announce <群号|#群短码>（或去管理后台「定时发言」页配）。",
+      "定时发言按群配置：请在目标群内发送 /announce，或在私信中发送 /announce <群号|#群短码>（也可在管理后台「定时发言」页配置）。",
     );
   }
   if (!ctx.permissions.meetsInGroup(userId, groupId, PermissionLevel.GroupAdmin)) {
@@ -202,8 +202,8 @@ function findTask(
   }
   return reject(
     tasks.length === 0
-      ? `本群还没有定时发言。\n\n${ANNOUNCE_USAGE}`
-      : `编号要填 1–${tasks.length}（用 /announce 看列表）。`,
+      ? `本群暂无定时发言。\n\n${ANNOUNCE_USAGE}`
+      : `编号必须为 1–${tasks.length}（发送 /announce 查看列表）。`,
   );
 }
 
@@ -273,7 +273,7 @@ function setField(
   const raw = parts.slice(3).join(" ");
   const separator = raw.indexOf("=");
   if (separator < 0) {
-    return failure(`要写成 字段=值。\n\n${ANNOUNCE_USAGE}`);
+    return failure(`格式为 字段=值。\n\n${ANNOUNCE_USAGE}`);
   }
   const field = raw.slice(0, separator).trim().toLowerCase();
   const patch = toPatch(field, raw.slice(separator + 1).trim(), task);
@@ -298,7 +298,7 @@ function toggleTask(
   if (!result.changed) {
     return {
       ok: true,
-      text: `#${index} 本来就是${enabled ? "启用" : "停用"}状态。`,
+      text: `#${index} 已是${enabled ? "启用" : "停用"}状态。`,
     };
   }
   return previewCard(request, result.announcement, index);
@@ -312,8 +312,8 @@ async function sendTask(
   return result.ok
     ? {
         ok: true,
-        text: `已立即发一条（#${index}）。这是真实发送，同样计入每小时上限。${
-          task.content.mentionAll ? "试发不会 @全体，到点才会。" : ""
+        text: `已立即发送一条（#${index}）。此为实际发送，计入每小时上限。${
+          task.content.mentionAll ? "试发不会 @全体成员，仅按时间表发送时才会。" : ""
         }`,
       }
     : failure(`${result.detail}\n\n${ANNOUNCE_USAGE}`);

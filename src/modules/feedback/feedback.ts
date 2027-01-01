@@ -48,13 +48,13 @@ export function checkContent(kind: FeedbackKind, raw: string): string {
   if (content.length < FEEDBACK_MIN_LENGTH) {
     throw new Error(
       kind === "report"
-        ? `请写清楚发生了什么（至少 ${FEEDBACK_MIN_LENGTH} 个字）。`
-        : `意见至少写 ${FEEDBACK_MIN_LENGTH} 个字。`,
+        ? `请说明具体经过（至少 ${FEEDBACK_MIN_LENGTH} 个字）。`
+        : `意见至少 ${FEEDBACK_MIN_LENGTH} 个字。`,
     );
   }
   if (content.length > FEEDBACK_MAX_LENGTH) {
     throw new Error(
-      `最多写 ${FEEDBACK_MAX_LENGTH} 个字（现在 ${content.length} 个）。`,
+      `最多 ${FEEDBACK_MAX_LENGTH} 个字（当前 ${content.length} 个）。`,
     );
   }
   return content;

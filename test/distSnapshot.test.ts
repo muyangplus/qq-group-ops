@@ -57,7 +57,7 @@ describe("distSnapshot", () => {
     expect(existsSync(join(backup, "manifest.json"))).toBe(true);
   });
 
-  it("再快照一次就覆盖旧的（只保留上一次能起来的版本）", () => {
+  it("再快照一次就覆盖旧的（仅保留上一次能起来的版本）", () => {
     mkdirSync(join(dir, "dist"), { recursive: true });
     writeFileSync(join(dir, "dist", "main.js"), "old", "utf8");
     const backup = join(dir, "data", "dist-backup");

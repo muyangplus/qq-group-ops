@@ -55,8 +55,8 @@ function summary(): string {
   const waiting = count("waiting");
   return [
     `已${verb.value} ${count("ok")} 条`,
-    ...(failed > 0 ? [`${failed} 条没成功`] : []),
-    ...(waiting > 0 ? [`${waiting} 条没处理`] : []),
+    ...(failed > 0 ? [`${failed} 条未成功`] : []),
+    ...(waiting > 0 ? [`${waiting} 条未处理`] : []),
   ].join("，");
 }
 
@@ -140,7 +140,7 @@ function close(): void {
     :open="stage !== 'closed'"
     :title="title"
     :busy="stage === 'running'"
-    :confirm-text="stage === 'finished' ? '知道了' : `确认${verb} ${rows.length} 条`"
+    :confirm-text="stage === 'finished' ? '完成' : `确认${verb} ${rows.length} 条`"
     :confirm-only="stage === 'finished'"
     :danger="stage !== 'finished' && action === 'reject'"
     @close="close"
@@ -148,20 +148,20 @@ function close(): void {
   >
     <template v-if="stage === 'confirm'">
       <p v-if="action === 'approve'">
-        下面的人会加入{{ groups > 1 ? `各自申请的群（共 ${groups} 个群）` : "群" }}，通过后不能在这里撤回。
+        以下申请人将加入{{ groups > 1 ? `各自申请的群（共 ${groups} 个群）` : "群" }}，通过后无法在此处撤回。
       </p>
       <template v-else>
-        <p>下面的申请都会被拒绝。写了理由就所有人都用这一条。</p>
+        <p>以下申请将被拒绝。填写的理由适用于所有申请人。</p>
         <RejectReason id="batch-reject-reason" v-model="reason" />
       </template>
     </template>
     <p v-else-if="stage === 'running'" class="flex items-center justify-between gap-3" aria-live="polite">
-      <span>{{ throttled ? "操作太快，稍等几秒会自动继续。" : "请不要关闭页面。" }}</span>
+      <span>{{ throttled ? "操作过于频繁，将在几秒后自动继续。" : "请不要关闭页面。" }}</span>
       <button type="button" class="text" :disabled="stopping" @click="stopping = true">
-        {{ stopping ? "处理完这条就停" : "停下" }}
+        {{ stopping ? "处理完当前条目后停止" : "停止" }}
       </button>
     </p>
-    <p v-else-if="count('failed') > 0">没成功的如果还没被别人处理，会留在列表里，可以再试。</p>
+    <p v-else-if="count('failed') > 0">未成功且未被其他审核员处理的申请会保留在列表中，可重试。</p>
 
     <ul class="batch" :aria-label="`要${verb}的申请`">
       <li v-for="row in rows" :key="row.item.requestId">
@@ -174,12 +174,12 @@ function close(): void {
           <ListCheck class="ml-2" :check="row.item.listCheck" />
           <LeftBefore class="ml-2" :left="row.item.left" />
           <span v-if="row.error" class="error block text-[13px]">{{ row.error }}</span>
-          <span v-else class="muted-text answer">{{ row.item.reason || "没有填写理由" }}</span>
+          <span v-else class="muted-text answer">{{ row.item.reason || "未填写理由" }}</span>
         </div>
         <span v-if="row.state === 'ok'" class="ok">已{{ verb }}</span>
-        <span v-else-if="row.state === 'failed'" class="error">没成功</span>
+        <span v-else-if="row.state === 'failed'" class="error">未成功</span>
         <span v-else-if="row.state === 'running'" class="hint">处理中…</span>
-        <span v-else-if="stage === 'finished'" class="hint">没处理</span>
+        <span v-else-if="stage === 'finished'" class="hint">未处理</span>
       </li>
     </ul>
   </ModalDialog>

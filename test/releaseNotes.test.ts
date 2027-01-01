@@ -11,7 +11,7 @@ const CHANGELOG = `# Changelog
 
 ## [Unreleased]
 
-- 还没发布的
+- 尚未发布的
 
 ## [1.9.0] - 2026-12-28
 
@@ -20,7 +20,7 @@ const CHANGELOG = `# Changelog
 
 ### 新增
 
-- **提醒附上更新内容**（ADR-0115）：列出改了什么，
+- **提醒附上更新内容**（ADR-0115）：列出已修改什么，
   续行也算。第二句不要。
 - 打开 \`/config\` 看[说明](https://example.com/a)
 
@@ -52,14 +52,14 @@ describe("新版本提醒的更新内容", () => {
       "**更新内容**",
       "**v1.9.0**",
       "- 升级提示：先备份",
-      "- 提醒附上更新内容：列出改了什么，续行也算",
+      "- 提醒附上更新内容：列出已修改什么，续行也算",
       "- 打开 /config 看说明",
       "**v1.8.0**",
       "- 修了一个问题",
     ]);
   });
 
-  it("只有一版时不写版本号；当前版本认不出时只列目标版本", () => {
+  it("只有一版时不写版本号；当前版本无法识别时只列目标版本", () => {
     write(CHANGELOG);
     const only = ["**更新内容**", "- 修了一个问题"];
     expect(releaseNoteLines(dir, "1.8.0", "1.7.0")).toEqual(only);
@@ -75,7 +75,7 @@ describe("新版本提醒的更新内容", () => {
     expect(lines.at(-1)).toBe("- 另有 3 条，见 GitHub 上的 Release");
   });
 
-  it("没有变更日志或没写这一版时不附", () => {
+  it("没有变更日志或未填写这一版时不附", () => {
     expect(releaseNoteLines(dir, "1.8.0", "1.7.0")).toEqual([]);
     write(CHANGELOG);
     expect(releaseNoteLines(dir, "2.0.0", "1.9.0")).toEqual([]);

@@ -34,7 +34,7 @@ const { groupIds } = useGroupScope();
 const needsGroup = computed(() => !session.isSuperAdmin);
 const { groupFilter, ensureGroup } = useRequiredGroupFilter(
   MODERATOR_LEVEL,
-  "你在任何群里都没有审核员（120）权限，看不到审计记录。",
+  "当前账号在所有群中均无审核员（120）权限，无法查看审计记录。",
 );
 const actorFilter = ref("");
 const targetFilter = ref("");
@@ -143,7 +143,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
 
 <template>
   <section>
-    <PageHead title="审计" sub="谁在什么时候做了什么、成功还是被拒。">
+    <PageHead title="审计" sub="记录操作人、时间、操作内容和结果。">
       <GroupSelect
         id="audit-group"
         v-model="groupFilter"
@@ -161,7 +161,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
       <a
         class="link button"
         :href="adminApi.auditExportUrl({ group: groupFilter || undefined })"
-        title="导出所选范围的全部记录（人员只留首字符，不含下面的时间 / 对象 / 状态筛选）"
+        title="导出所选范围的全部记录（人员仅保留首字符，不应用下方的时间、对象和状态筛选）"
       >
         导出 CSV
       </a>
@@ -171,16 +171,16 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
         :href="
           adminApi.auditExportUrl({ group: groupFilter || undefined, full: true })
         "
-        title="含完整 openid，会记入审计；同样不含下面的筛选"
+        title="包含完整 openid，会记入审计；同样不应用下方的筛选"
       >
         导出完整 CSV
       </a>
       <template #help>
         <p>
-          导出的是所选群（或全部群）的全部记录，<b>不跟随下面的筛选条件</b>。
-          普通导出里人员只留首字符；完整导出含 openid，只有平台超管能用，会记入审计。
+          导出的是所选群（或全部群）的全部记录，<b>不应用下方的筛选条件</b>。
+          普通导出中人员仅保留首字符；完整导出包含 openid，仅全局超管可用，并会记入审计。
         </p>
-        <p>操作人和操作对象可以填 QQ号、#短码或完整 id，填完按回车或点「查询」。标「（后台）」的是在这个后台做的，其余是在机器人里做的。</p>
+        <p>操作人和操作对象可以填 QQ号、#短码或完整 id，填写后按回车或点击「查询」。标有「（后台）」的为管理后台中的操作，其余为机器人中的操作。</p>
       </template>
     </PageHead>
 
@@ -231,7 +231,7 @@ function auditIdRows(record: AdminApiAuditRecord): AuditIdRow[] {
           type="checkbox"
           @change="submit"
         />
-        只看被拒
+        仅显示被拒绝
       </label>
       <button type="button" :disabled="loading" @click="submit">查询</button>
       <span class="total">共 {{ total }} 条</span>

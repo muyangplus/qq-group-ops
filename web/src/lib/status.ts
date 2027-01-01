@@ -32,7 +32,7 @@ const STATUS: Record<StatusKind, Record<string, StatusText>> = {
     executed: { label: "已执行", tone: "ok" },
     approved: { label: "已通过", tone: "ok" },
     pending: { label: "待处理", tone: "warning" },
-    rejected: { label: "被拒", tone: "danger" },
+    rejected: { label: "被拒绝", tone: "danger" },
     expired: { label: "已过期", tone: "muted" },
   },
   delivery: {
@@ -63,7 +63,7 @@ export function statusText(kind: StatusKind, value: string): StatusText {
 const SOURCES: Record<string, string> = {
   keyword: "命中群规则",
   manual: "人工操作",
-  card: "在卡片上操作",
+  card: "卡片操作",
 };
 
 export function sourceText(value: string): string {

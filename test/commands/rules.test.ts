@@ -79,12 +79,12 @@ describe("CommandService · rules", () => {
   });
 
   it("updates group keywords with /rules set", async () => {
-    const result = await service.handle("g1", "admin", "/rules set keywords 广告,刷屏");
+    const result = await service.handle("g1", "admin", "/rules set keywords 广告,代写");
 
     expect(result.ok).toBe(true);
-    expect(configStore.get("g1").keywords).toEqual(["刷屏", "广告"]);
+    expect(configStore.get("g1").keywords).toEqual(["代写", "广告"]);
     expect(result.text).toContain("关键词：共 2 条");
-    expect(result.text).not.toContain("刷屏");
+    expect(result.text).not.toContain("代写");
   });
 
   it("never echoes keywords in add / del replies", async () => {
@@ -125,10 +125,10 @@ describe("CommandService · rules", () => {
     const keywords = await service.handle(
       undefined,
       "root",
-      "/rules set 654321 keywords 广告,刷屏",
+      "/rules set 654321 keywords 广告,代写",
     );
     expect(keywords.ok).toBe(true);
-    expect(configStore.get("g1").keywords).toEqual(["刷屏", "广告"]);
+    expect(configStore.get("g1").keywords).toEqual(["代写", "广告"]);
 
     const warning = await service.handle(
       undefined,

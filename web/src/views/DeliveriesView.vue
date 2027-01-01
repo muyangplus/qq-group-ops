@@ -36,7 +36,7 @@ const session = useSessionStore();
 const { groupIds } = useGroupScope();
 const { groupFilter, ensureGroup } = useRequiredGroupFilter(
   MODERATOR_LEVEL,
-  "你在任何群里都没有审核员（120）权限，看不到投递记录。",
+  "当前账号在所有群中均无审核员（120）权限，无法查看投递记录。",
 );
 const statusFilter = ref("");
 /**
@@ -77,7 +77,7 @@ onMounted(load);
 
 <template>
   <section>
-    <PageHead title="投递记录" sub="机器人发出的每条通知有没有送到。有人说没收到，来这里查。">
+    <PageHead title="投递记录" sub="机器人发出的每条通知的送达情况，可用于排查未收到通知的原因。">
       <GroupSelect
         id="delivery-group"
         v-model="groupFilter"

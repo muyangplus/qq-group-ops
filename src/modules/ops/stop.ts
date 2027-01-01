@@ -52,7 +52,7 @@ export function parseStopDuration(
   if (text.length === 0) {
     return {
       ok: false,
-      error: "没写时长：用 `/stop 30m`（分钟 / 小时 / 天）或 `/stop forever`（永久，`/start` 恢复）。",
+      error: "未填写时长：请使用 `/stop 30m`（分钟 / 小时 / 天）或 `/stop forever`（永久，`/start` 恢复）。",
     };
   }
   if (/^(forever|永久|永远|无限)$/iu.test(text)) {
@@ -66,7 +66,7 @@ export function parseStopDuration(
   if (!matched) {
     return {
       ok: false,
-      error: `认不出时长「${raw}」：用 30m / 2h / 1d（或 forever）。`,
+      error: `无法识别的时长「${raw}」：请使用 30m / 2h / 1d（或 forever）。`,
     };
   }
   const value = Number(matched[1]);
@@ -85,12 +85,12 @@ function minutesOf(
   minutes: number,
 ): { ok: true; ms: number } | { ok: false; error: string } {
   if (!Number.isInteger(minutes) || minutes <= 0) {
-    return { ok: false, error: "时长要是正整数（例如 `30m` / `2h` / `1d`）。" };
+    return { ok: false, error: "时长必须为正整数（例如 `30m` / `2h` / `1d`）。" };
   }
   if (minutes > STOP_MAX_MINUTES) {
     return {
       ok: false,
-      error: `最长 ${STOP_MAX_MINUTES / 60 / 24} 天；要停更久请用 \`/stop forever\`（之后 \`/start\` 恢复）。`,
+      error: `最长 ${STOP_MAX_MINUTES / 60 / 24} 天；如需更长时间请使用 \`/stop forever\`（之后 \`/start\` 恢复）。`,
     };
   }
   return { ok: true, ms: minutes * 60_000 };
@@ -271,7 +271,7 @@ export class StopService {
       this.silence({
         untilMs: null,
         by: state.setBy,
-        reason: "停机后被守护进程拉起",
+        reason: "停机后由守护进程重新启动",
       });
       return { state, keptSilent: true };
     }

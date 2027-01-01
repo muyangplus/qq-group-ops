@@ -16,7 +16,7 @@ import {
 import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
 
 const NOT_WIRED =
-  "收集表未装配（只读巡检模式）：请用机器人进程内的管理监听口查看。";
+  "收集表不可用（只读巡检模式）：请使用机器人进程内的管理监听口查看。";
 
 /** 信息收集表：看、改、导出都要本群群管理员 130。 */
 export function registerFormRoutes(
@@ -28,7 +28,7 @@ export function registerFormRoutes(
     const group = textOf(queryOf(request).group);
     (await ctx.readScope(request)).requireGroupUnlessPlatform(
       group,
-      "能看全部群的收集表",
+      "查看全部群的收集表",
       PermissionLevel.GroupAdmin,
     );
     return forms(group);
@@ -40,7 +40,7 @@ export function registerFormRoutes(
     const scope = await ctx.readScope(request);
     const detail = await read(paramsOf<"code">(request).code);
     if (!detail) {
-      throw notFound("没有这张收集表，可能已经删除。");
+      throw notFound("该收集表不存在，可能已删除。");
     }
     scope.requireGroup(detail.form.groupId, PermissionLevel.GroupAdmin);
     return detail;
@@ -106,7 +106,7 @@ export function registerFormRoutes(
 function formInputOf(body: AdminApiBody): FormInput {
   const endsAt = new Date(requireText(body.endsAt, "需要 endsAt（截止时间）。"));
   if (Number.isNaN(endsAt.getTime())) {
-    throw badRequest("endsAt 要是 ISO 时间，例如 2026-12-31T10:00:00Z。");
+    throw badRequest("endsAt 必须为 ISO 时间，例如 2026-12-31T10:00:00Z。");
   }
   return {
     title: requireText(body.title, "需要 title（标题）。"),

@@ -165,7 +165,7 @@ describe("CI/CD 工作流审计", () => {
     expect(run).not.toContain("${{");
   });
 
-  it("只把运行产物组进产物包（不把源码 / 文档 / 构建配置传上服务器）", () => {
+  it("只把运行产物组进部署包（不把源码 / 文档 / 构建配置传上服务器）", () => {
     const commands = runCommands(cdWorkflow!);
     // 组包白名单就是「运行产物」这一份清单：多一个都算回归。
     // 注意：这里**没有** package.json —— 它与版本号一起钉进 `dist/build-info.json`
@@ -173,7 +173,7 @@ describe("CI/CD 工作流审计", () => {
     const match = /tar --create --gzip --file[^\n]*\\?\n\s+--exclude='\*\.map'\s*\\?\n\s*([^\n]+)/u.exec(
       commands,
     );
-    expect(match, "找不到产物包的打包清单").not.toBeNull();
+    expect(match, "找不到部署包的打包清单").not.toBeNull();
     expect(match![1]!.split(/\s+/u).filter(Boolean)).toEqual([
       "dist",
       "web/dist",
@@ -209,7 +209,7 @@ describe("CI/CD 工作流审计", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it("安装包也附到 Release：写权限只给这一个任务，和 SSH 上传用同一份文件", () => {
+  it("部署包也附到 Release：写权限只给这一个任务，和 SSH 上传用同一份文件", () => {
     const jobs = jobsOf(cdWorkflow!.doc);
     const writers = Object.entries(jobs).filter(
       ([, job]) => job.permissions !== undefined,

@@ -41,15 +41,9 @@ export function handleMyPermission(
       ? ["配置权限 \u2713"]
       : []),
   ].join(" \u00b7 ");
-  const scopeLabel =
-    groupId && ctx.permissions.isGroupSuperAdmin(userId, groupId)
-      ? "（本群超管）"
-      : ctx.permissions.isSuperAdmin(userId)
-        ? "（全局超管）"
-        : "";
   return {
     ok: true,
-    text: [`权限等级：${describeLevel(level)}${scopeLabel}`, flags].join("\n"),
+    text: [`权限等级：${describeLevel(level)}`, flags].join("\n"),
   };
 }
 
@@ -61,7 +55,7 @@ export function handlePermissionConfig(
 ): CommandResult {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
     log.warn("permission config denied", { groupId, userId });
-    return { ok: false, text: "权限不足：仅超级管理员可以配置权限。" };
+    return { ok: false, text: "权限不足：仅全局超管可以配置权限。" };
   }
 
   const action = normalize(parts[1]);
@@ -74,7 +68,7 @@ export function handlePermissionConfig(
       title: "权限配置",
       command: "/perm list",
       intro: () =>
-        `全局超级管理员：${ctx.helpers.displayUsers(ctx.permissions.listSuperAdmins())}\n\n请选择要查看权限的群：`,
+        `全局超管：${ctx.helpers.displayUsers(ctx.permissions.listSuperAdmins())}\n\n请选择要查看权限的群：`,
     });
     if (scope.kind === "card") {
       return scope.card;
@@ -128,7 +122,7 @@ export function handlePermissionConfig(
   if (isGrant && rawDays !== undefined && !isExpiryDays(days)) {
     return {
       ok: false,
-      text: `没看懂「${rawDays}」：到期时间写成「30天」。${EXPIRY_DAYS_ERROR}`,
+      text: `无法识别「${rawDays}」：到期时间的格式为「30天」。${EXPIRY_DAYS_ERROR}`,
     };
   }
 
@@ -181,11 +175,11 @@ export function formatPermissionList(ctx: PermissionsContext, groupId?: string):
           .join("、")
       : ctx.helpers.displayUsers(userIds);
   };
-  const lines = [`全局超级管理员：${ctx.helpers.displayUsers(ctx.permissions.listSuperAdmins())}`];
+  const lines = [`全局超管：${ctx.helpers.displayUsers(ctx.permissions.listSuperAdmins())}`];
   if (groupId) {
     const label = ctx.helpers.displayGroup(groupId);
     lines.push(
-      `本群超级管理员（${label}）：${membersOf("group_super")}`,
+      `本群超管（${label}）：${membersOf("group_super")}`,
     );
     lines.push(
       `群管理员（${label}）：${membersOf("group_admin")}`,
@@ -194,7 +188,7 @@ export function formatPermissionList(ctx: PermissionsContext, groupId?: string):
       `审核员（${label}）：${membersOf("moderator")}`,
     );
   } else {
-    lines.push("本群超级管理员：私信中请指定 group_openid");
+    lines.push("本群超管：私信中请指定 group_openid");
     lines.push("群管理员：私信中请指定 group_openid");
     lines.push("审核员：私信中请指定 group_openid");
   }

@@ -59,9 +59,9 @@ watch(
   <div v-if="page.view" class="keywords">
     <div class="keywords-head">
       <h3>关键词</h3>
-      <span class="hint">{{ keywords.length }} 个；加、删立即生效，不用另外保存</span>
+      <span class="hint">{{ keywords.length }} 个；添加、删除立即生效，无需另行保存</span>
     </div>
-    <p v-if="keywords.length === 0" class="hint">还没有关键词。</p>
+    <p v-if="keywords.length === 0" class="hint">暂无关键词。</p>
     <ul v-else class="chips">
       <li v-for="word in keywords" :key="word" class="chip">
         {{ word }}
@@ -82,8 +82,8 @@ watch(
       <input
         v-model="input"
         type="text"
-        aria-label="要加的关键词"
-        placeholder="可一次加多个，用逗号、顿号或空格隔开"
+        aria-label="要添加的关键词"
+        placeholder="可一次添加多个，用逗号、顿号或空格分隔"
         :disabled="busy || !page.canWrite"
       />
       <button

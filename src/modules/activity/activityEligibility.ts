@@ -39,7 +39,7 @@ export function checkEligibility(
     throw new ActivityRuleError(`本活动不接受 ${year} 级报名`);
   }
   if (college.length > 0 && matchesCollege(denyColleges, college)) {
-    throw new ActivityRuleError(`本活动不接受「${college}」的同学报名`);
+    throw new ActivityRuleError(`本活动不接受「${college}」的成员报名`);
   }
   if (allowYears.length > 0 && !allowYears.includes(year)) {
     throw new ActivityRuleError(

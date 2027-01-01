@@ -35,8 +35,8 @@ export class ReadScope {
     if (this.platform) {
       return;
     }
-    this.onDenied({ reason: "需要平台超级管理员（240）", groupId: "" });
-    throw forbidden("权限不足：需要平台超级管理员。");
+    this.onDenied({ reason: "需要全局超管（240）", groupId: "" });
+    throw forbidden("权限不足：需要全局超管。");
   }
 
   /** 群级端点：本群档位不够就 403。 */
@@ -66,7 +66,7 @@ export class ReadScope {
       return;
     }
     if (groupId === undefined) {
-      throw badRequest(`需要 ?group=<群 ID>：只有平台超级管理员${platformOnly}。`);
+      throw badRequest(`需要 ?group=<群 ID>：仅全局超管${platformOnly}。`);
     }
     this.requireGroup(groupId, level);
   }

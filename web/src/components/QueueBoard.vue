@@ -108,7 +108,7 @@ onBeforeUnmount(() => document.removeEventListener("keydown", onKey));
       <div class="bar">
         <slot name="actions" :item="current" :keys="true" />
         <span class="hint ml-auto flex items-center gap-1.5 text-[13px]">
-          <span class="key">↑</span><span class="key">↓</span>换一条
+          <span class="key">↑</span><span class="key">↓</span>切换条目
         </span>
       </div>
     </section>

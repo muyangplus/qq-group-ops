@@ -88,10 +88,10 @@ describe("PendingView 批量处理", () => {
       "/api/pending/r3/approve",
     ]);
     const dialog = page.wrapper.get("dialog[open]").text();
-    expect(dialog).toContain("已通过 2 条，1 条没成功");
+    expect(dialog).toContain("已通过 2 条，1 条未成功");
     expect(dialog).toContain("机器人不是管理员");
 
-    await page.click("知道了");
+    await page.click("完成");
     // 没成功的留在列表里，并且还勾着
     expect(page.wrapper.findAll(".request")).toHaveLength(2);
     expect(page.wrapper.text()).toContain("申请人r2");
@@ -155,10 +155,10 @@ describe("PendingView 批量处理", () => {
       "曾离开本群",
       "曾被机器人移出",
     ]);
-    expect(badges[0]?.attributes("title")).toContain("QQ 不说明");
+    expect(badges[0]?.attributes("title")).toContain("QQ 未提供");
   });
 
-  it("登录失效时停下，剩下的标为没处理", async () => {
+  it("登录失效时停下，剩下的标为未处理", async () => {
     const page = await mountPage(() => ({
       status: 401,
       body: { error: "unauthorized", message: "请重新登录" },
@@ -167,6 +167,6 @@ describe("PendingView 批量处理", () => {
     await page.click("通过 3 条");
     await page.click("确认通过 3 条");
     expect(page.posts()).toHaveLength(1);
-    expect(page.wrapper.get("dialog[open]").text()).toContain("2 条没处理");
+    expect(page.wrapper.get("dialog[open]").text()).toContain("2 条未处理");
   });
 });

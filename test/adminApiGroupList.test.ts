@@ -47,7 +47,7 @@ function harness(boundGroups: string[]) {
 }
 
 describe("后台群列表：绑过的群也要出现", () => {
-  it("只有绑定行（没有规则覆盖 / 授权行）的群，平台超管能看到", async () => {
+  it("只有绑定行（没有规则覆盖 / 授权行）的群，全局超管能看到", async () => {
     const backend = harness(["G-OPENID-PLACEHOLDER-0001"]);
 
     const view = await backend.permissionsOf("boss");
@@ -58,7 +58,7 @@ describe("后台群列表：绑过的群也要出现", () => {
     ]);
   });
 
-  it("群列表仍然按权限裁剪：跟这些群没关系的人看不到", async () => {
+  it("群列表仍然按权限裁剪：跟这些群没关系的人无法查看", async () => {
     const backend = harness(["g-bound"]);
 
     const stranger = await backend.permissionsOf("someone");

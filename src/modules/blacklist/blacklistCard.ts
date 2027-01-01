@@ -18,9 +18,9 @@ const TITLE = "黑名单";
 
 export const BLACKLIST_USAGE = [
   "用法：",
-  "  /blacklist                            查看黑名单（群内=本群；私信=你管的群，全局超管看全局）",
+  "  /blacklist                            查看黑名单（群内=本群；私信=有权限的群，全局超管可查看全局）",
   "  /blacklist list 全局 [+页码]           查看全局黑名单",
-  "  /blacklist add <QQ号|#短码> [30天] [原因]      加入本群黑名单（群内使用）；不写天数就是永久",
+  "  /blacklist add <QQ号|#短码> [30天] [原因]      加入本群黑名单（群内使用）；不填天数表示永久",
   "  /blacklist add 全局 <QQ号|#短码> [30天] [原因] 加入全局黑名单（仅全局超管）",
   "  /blacklist del <QQ号|#短码> [全局]      解除黑名单",
 ].join("\n");
@@ -49,7 +49,7 @@ export function blacklistDenial(
   if (target.scope === "global") {
     return ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)
       ? undefined
-      : "权限不足：全局黑名单仅超级管理员可操作。";
+      : "权限不足：全局黑名单仅全局超管可操作。";
   }
   return target.groupId.length > 0 &&
     ctx.permissions.meetsInGroup(
@@ -110,8 +110,8 @@ export function blacklistCard(
       : ["（空）"]),
     "",
     isGlobal
-      ? "全局黑名单会在所有绑定群拒绝其入群申请，并在其已在群内时踢出。"
-      : "本群黑名单会拒绝其入群申请；已在群内则由「加入」动作踢出。",
+      ? "全局黑名单会在所有绑定群拒绝其入群申请，并在其已在群内时移出群。"
+      : "本群黑名单会拒绝其入群申请；已在群内则由「加入」动作移出群。",
   ];
   const rows: CardButton[][] = [
     [

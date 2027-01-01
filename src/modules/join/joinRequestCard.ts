@@ -139,7 +139,7 @@ function buildJoinRequestSpec(input: JoinRequestCardInput): CardSpec {
         "请审核（按钮不可用，可直接发送指令）：",
         `同意：${approveCommand}`,
         `拒绝（默认理由）：${rejectCommandFor(DEFAULT_REJECT_REASON)}`,
-        `自定义理由：/reject ${input.requestId} <你的拒绝理由>`,
+        `自定义理由：/reject ${input.requestId} <拒绝理由>`,
       ],
     };
   }

@@ -13,7 +13,7 @@ const actions = {
 
 for (const driver of TEST_DATABASES) {
   describe(`匿名化之后继续用 [${driver.name}]`, () => {
-    it("内存和数据库都认不出这个人，再处理旧记录也不会把原文写回去", async () => {
+    it("内存和数据库都无法识别该成员，再处理旧记录也不会把原文写回去", async () => {
       const database = await driver.create();
       try {
         const runtime = createPersistentRuntime(database.queryable);
@@ -23,7 +23,7 @@ for (const driver of TEST_DATABASES) {
           groupId: "g1",
           userId: "u1",
           ruleReason: "广告",
-          messageExcerpt: "原话",
+          messageExcerpt: "原文",
           actions,
         });
         const { appeal } = await runtime.appeals.submit({

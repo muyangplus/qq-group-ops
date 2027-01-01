@@ -33,7 +33,7 @@ export function signupsCard(
   return withManagedActivity(
     ctx,
     request,
-    "只有群管理员或活动发布者可以查看报名名单。",
+    "仅群管理员或活动发布者可查看报名名单。",
     (activity) => {
       const card = activityCardService(ctx).signupsCard({
         ...activityCardInput(ctx, activity, request.userId),
@@ -91,7 +91,7 @@ async function deliverStatsImage(
     if (!sent?.ok) {
       log.warn("activity stats image delivery unavailable", {
         activityId,
-        detail: sent?.detail ?? "未装配发送通道",
+        detail: sent?.detail ?? "发送通道不可用",
       });
     }
     return sent?.ok ?? false;
@@ -139,7 +139,7 @@ function textStatsCard(
     footer: [
       problem
         ? `统计图片不可用（${problem}），以上为文字统计。`
-        : "统计图片不可用（服务未装配或字体缺失），以上为文字统计。",
+        : "统计图片不可用（服务未启用或字体缺失），以上为文字统计。",
     ],
   });
 }
@@ -159,7 +159,7 @@ export async function exportSignups(
         return activityNoticeCard(
           ctx,
           request,
-          "**结果**：导出服务未装配，暂无法生成 CSV。可用「报名名单」查看并复制。",
+          "**结果**：导出服务不可用，暂无法生成 CSV。可用「报名名单」查看并复制。",
         );
       }
       const { ok, text } = await exporter.exportCsv({

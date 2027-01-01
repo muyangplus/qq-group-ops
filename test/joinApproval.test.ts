@@ -131,14 +131,14 @@ describe("JoinApprovalService", () => {
    * 但本地一直挂在待审批里（`markHandledExternally` 写好了却没接线），于是每条都点一下报一次错。
    * 现在：官方这么说 → 本地**立即**移出待审批（`expired` + `expire_join_request` 审计）+ 人话回执。
    */
-  it("官方说「申请已经被处理」→ 自动移出待审批、写 expire 审计、回人话", async () => {
+  it("官方说「申请已被处理」→ 自动移出待审批、写 expire 审计、回人话", async () => {
     joinAudit.submit("g1", "u1", "想加入", "r1");
     api.approveJoinRequest = async () => {
-      throw new Error("QQ official API error 400: 申请已经被处理");
+      throw new Error("QQ official API error 400: 申请已被处理");
     };
 
     await expect(service.approve("g1", "r1", "admin")).rejects.toThrow(
-      /已经处理过了/u,
+      /已在 QQ 中处理/u,
     );
 
     expect(joinAudit.pending("g1")).toEqual([]);
@@ -148,18 +148,18 @@ describe("JoinApprovalService", () => {
     expect(expiry?.reason).toContain("已被处理");
   });
 
-  it("拒绝时同理；其它官方错误仍然保持待审批（可以重试）", async () => {
+  it("拒绝时同理；其他官方错误仍然保持待审批（可以重试）", async () => {
     joinAudit.submit("g1", "u1", "想加入", "r1");
     joinAudit.submit("g1", "u2", "想加入", "r2");
     api.approveJoinRequest = async (_groupId, memberOpenid) => {
       if (memberOpenid === "u1") {
-        throw new Error("QQ official API error 400: 申请已经被处理");
+        throw new Error("QQ official API error 400: 申请已被处理");
       }
       throw new Error("QQ official API error 500: 服务器开小差");
     };
 
     await expect(service.reject("g1", "r1", "admin")).rejects.toThrow(
-      /已经处理过了/u,
+      /已在 QQ 中处理/u,
     );
     await expect(service.reject("g1", "r2", "admin")).rejects.toThrow(/开小差/u);
 
@@ -168,11 +168,11 @@ describe("JoinApprovalService", () => {
     expect(joinAudit.get("r2").status).toBe(JoinRequestStatus.Pending);
   });
 
-  it("自动决策遇到「已经被处理」：不推给审核员，本地直接清掉", async () => {
+  it("自动决策遇到「已被处理」：不推给审核员，本地直接清除", async () => {
     joinAudit.submit("g1", "u1", "想加入", "r1");
     configStore.setOverride({ groupId: "g1", autoApproveJoin: true });
     api.approveJoinRequest = async () => {
-      throw new Error("QQ official API error 400: 申请已经被处理");
+      throw new Error("QQ official API error 400: 申请已被处理");
     };
 
     const outcome = await service.applyJoinRules("g1", "r1");
@@ -182,7 +182,7 @@ describe("JoinApprovalService", () => {
     expect(joinAudit.pending("g1")).toEqual([]);
   });
 
-  it("识别「已经被处理」不会误伤限流 / 超时这类可重试错误", async () => {
+  it("识别「已被处理」不会误伤限流 / 超时这类可重试错误", async () => {
     joinAudit.submit("g1", "u1", "想加入", "r1");
     api.approveJoinRequest = async () => {
       throw new Error("QQ official API error 100017: 接口频率限制");
@@ -253,7 +253,7 @@ describe("JoinApprovalService", () => {
       expect(auditLog.all()).toHaveLength(1);
     });
 
-    it("等官方返回期间，过期与对账都不会动这条申请", async () => {
+    it("等官方返回期间，过期与对账都不会动该申请", async () => {
       joinAudit.submit("g1", "u1", "想加入", "r1");
       const official = holdOfficial();
       const later = Date.now() + 30 * 24 * 60 * 60 * 1_000;

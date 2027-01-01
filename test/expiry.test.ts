@@ -109,7 +109,7 @@ describe("黑名单到期", () => {
     expect(auditLog.all().at(-1)).toMatchObject({
       action: "blacklist:expire:group",
       status: "rejected",
-      reason: expect.stringContaining("没有解除成功"),
+      reason: expect.stringContaining("解除失败"),
     });
   });
 
@@ -196,7 +196,7 @@ describe("指令里写天数", () => {
     expect(commandPermissions.listModerators("g1")).not.toContain("u4");
   });
 
-  it("私信里带群号也行；全局超管不能设到期", async () => {
+  it("私信中带群号也行；全局超管不能设到期", async () => {
     const granted = await service.handle(undefined, "root", "/perm grant mod 654321 u3 7天");
     expect(granted.ok).toBe(true);
     expect(commandPermissions.expiryOf("moderator", "g1", "u3")).toBeDefined();

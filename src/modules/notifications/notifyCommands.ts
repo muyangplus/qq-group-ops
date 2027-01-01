@@ -66,7 +66,7 @@ export function notifyToggleCard(
       ctx,
       groupId,
       userId,
-      `${notice}${removed ? `已关闭：${label}。` : `${label} 本来就是关闭的。`}`,
+      `${notice}${removed ? `已关闭：${label}。` : `${label} 已是关闭状态。`}`,
     );
   }
 
@@ -110,9 +110,9 @@ export function notifyUnsubscribeCard(
   const card = renderCard({
     title: "取消订阅",
     lines: [
-      `${notice}${removed ? `已取消：${label}。` : `${label} 本来就是关闭的。`}`,
+      `${notice}${removed ? `已取消：${label}。` : `${label} 已是关闭状态。`}`,
       "",
-      "误点了可以点「重新订阅」，或随时用 `/notify` 打开通知中心。",
+      "如为误操作，请点击「重新订阅」，或使用 `/notify` 打开通知中心。",
     ],
     rows: [
       [
@@ -167,7 +167,7 @@ function switchTopic(
     return {
       ok: false,
       text:
-        "用法：/notify on|off <话题> [全部]；私信里要写「全部」或群号。\n" +
+        "用法：/notify on|off <话题> [全部]；私信中需填写「全部」或群号。\n" +
         `话题：${NOTIFY_CHANNELS.join("、")}`,
     };
   }
@@ -212,7 +212,7 @@ async function sendTopicTest(
   const card = renderCard({
     title: `${meta.label}测试`,
     lines: [
-      `能看到这张卡片说明「${meta.label}」推送通道正常。`,
+      `收到此卡片表示「${meta.label}」推送通道正常。`,
       `- 用途：${meta.hint}`,
       groupId
         ? `- 群：${ctx.helpers.groupLabel(groupId)}`

@@ -52,7 +52,7 @@ const STEPS: readonly PrivacyStep[] = [
   {
     // 要按绑定的 QQ 号找，必须排在清掉绑定之前
     key: "feedbackTargets",
-    label: "被人举报的记录（只清 QQ 号）",
+    label: "被举报的记录（仅清除 QQ号）",
     where:
       "target_user_id = {{user}} OR (target_qq <> '' AND target_qq IN (" +
       "SELECT external_id FROM identity_bindings WHERE kind = 'user' AND official_id = {{user}}))",
@@ -170,7 +170,7 @@ const STEPS: readonly PrivacyStep[] = [
   },
   {
     key: "feedback",
-    label: "提交的举报和意见",
+    label: "提交的举报与意见",
     where: "user_id = {{user}}",
     assignments: "user_id = $1, content = '', note = ''",
   },

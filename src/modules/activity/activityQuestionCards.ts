@@ -75,7 +75,7 @@ export function renderQuestionCard(input: QuestionCardInput): RichMessage {
       `**${escapeCardText(question.label)}**${question.optional ? "（选填）" : ""}`,
       choice
         ? question.options.map((option) => escapeCardText(option)).join(" / ")
-        : "点「填写」，在输入框里补上答案再发送。",
+        : "点击「填写」，在输入框中补充答案后发送。",
     ],
     rows,
     footer: input.footer,
@@ -111,6 +111,6 @@ export function questionCard(
     choiceButton: (id, label, choice) =>
       activityButton(id, label, "answer", code, version, index, choice),
     answerCommand,
-    footer: [`答完才算报名成功。也可以发送：${answerCommand}<答案>`],
+    footer: [`回答全部问题后报名才会生效。也可发送：${answerCommand}<答案>`],
   });
 }

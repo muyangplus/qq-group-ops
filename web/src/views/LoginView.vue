@@ -27,7 +27,7 @@ const signedOutReason = computed(() => {
     case "1":
       return "登录已失效（到期、机器人重启或密钥更换），请重新登录。";
     case "access":
-      return "你现在没有可以管理的群，或者全局超管关闭了群管理员登录。需要的话请联系全局超管。";
+      return "当前账号没有可管理的群，或全局超管已关闭群管理员登录。如需使用，请联系全局超管。";
     default:
       return "";
   }
@@ -63,13 +63,13 @@ async function submit(): Promise<void> {
     <div class="panel login-form">
       <span class="brand-mark"><BrandMark :size="34" /></span>
       <div>
-        <h1 class="text-[26px] font-bold leading-tight tracking-tight">登录群管后台</h1>
-        <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。全局超管能看到所有群，群管理员和审核员只能看到自己的群。</p>
+        <h1 class="text-[26px] font-bold leading-tight tracking-tight">登录群管理后台</h1>
+        <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。全局超管可查看所有群，群管理员和审核员仅可查看有权限的群。</p>
       </div>
       <p v-if="signedOutReason" class="error">{{ signedOutReason }}</p>
       <ol class="grid list-decimal gap-1 pl-5">
         <li>私信机器人发送 <code>/admin login</code>。</li>
-        <li>点它回的链接就能登录；点不动时，把里面的令牌粘到下面。</li>
+        <li>点击回复中的链接即可登录；如链接无法打开，请将其中的令牌粘贴到下方。</li>
       </ol>
 
       <form class="grid gap-2" @submit.prevent="submit">
@@ -92,10 +92,10 @@ async function submit(): Promise<void> {
         {{ session.error }}
       </p>
       <p class="muted-text">
-        令牌只能用一次，默认 10 分钟内有效。登录后一直在用就不会掉线，闲置 12 小时需要重新登录。
+        令牌仅可使用一次，默认 10 分钟内有效。登录后持续使用时会话保持有效，闲置 12 小时后需重新登录。
       </p>
       <p class="muted-text">
-        能登录服务器的人也可以执行 <code>pnpm admin:token --user=&lt;openid&gt;</code> 拿令牌。
+        具有服务器访问权限的人员也可执行 <code>pnpm admin:token --user=&lt;openid&gt;</code> 获取令牌。
       </p>
     </div>
   </section>

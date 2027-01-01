@@ -31,7 +31,7 @@ export function renderMemberCard(view: CardView, input: ActivityCardInput): Rich
     `截止：${formatCloseAt(activity, view.now)}`,
     ...formatRules(activity),
     ...(activity.questions?.length
-      ? [`报名时要填：${activity.questions.map(({ label }) => escapeCardText(label)).join("、")}`]
+      ? [`报名时需填写：${activity.questions.map(({ label }) => escapeCardText(label)).join("、")}`]
       : []),
     ...formatLinks(activity),
   ];
@@ -118,7 +118,7 @@ export function renderFullCard(view: CardView, input: ActivityCardInput): RichMe
 export function renderStartReminderCard(activity: Activity, groupLabel: string): RichMessage {
   const code = codeOf(activity);
   return renderCard({
-    title: "活动快开始了",
+    title: "活动即将开始",
     lines: [
       `**${escapeCardText(activity.title)}**`,
       ...formatStart(activity),
@@ -138,7 +138,7 @@ export function renderStartReminderCard(activity: Activity, groupLabel: string):
         }),
       ],
     ],
-    footer: [`你报名了这个活动。来不了请取消报名：/activity quit ${code}`],
+    footer: [`你已报名该活动。如无法参加，请取消报名：/activity quit ${code}`],
   });
 }
 

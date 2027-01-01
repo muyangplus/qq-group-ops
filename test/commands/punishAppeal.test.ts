@@ -54,7 +54,7 @@ describe("CommandService · blacklist / punish / appeal", () => {
 
     const globalDenied = await service.handle("g1", "mod", "/blacklist add 全局 u3");
     expect(globalDenied.ok).toBe(false);
-    expect(globalDenied.text).toContain("仅超级管理员");
+    expect(globalDenied.text).toContain("仅全局超管");
 
     const globalAdded = await service.handle("g1", "root", "/blacklist add 全局 u3 跨群骚扰");
     expect(globalAdded.ok).toBe(true);
@@ -121,13 +121,13 @@ describe("CommandService · blacklist / punish / appeal", () => {
     api.removeGroupMember = fail;
     api.muteGroupMember = fail;
     const kicked = await punishCallbackCard(service.context, "kick", [record.recordId], "mod");
-    expect(kicked?.text).toContain("没有移出群");
+    expect(kicked?.text).toContain("移出群失败");
     expect(kicked?.text).not.toContain("已移出群");
     const muted = await punishCallbackCard(service.context, "setmute",
       [record.recordId, "3600"],
       "mod",
     );
-    expect(muted?.text).toContain("禁言时长没有改成");
+    expect(muted?.text).toContain("禁言时长修改失败");
   });
 
   it("lets reviewers adjust the mute duration from the card callbacks", async () => {
@@ -341,7 +341,7 @@ describe("CommandService · blacklist / punish / appeal", () => {
 
     const accepting = appealCallbackCard(service.context, "accept", [appeal.appealId], "mod");
     const rejected = await appealCallbackCard(service.context, "reject", [appeal.appealId], "mod");
-    expect(rejected?.text).toContain("正在处理这条申诉");
+    expect(rejected?.text).toContain("正在处理该申诉");
 
     release();
     expect((await accepting)?.text).toContain("申诉已通过");

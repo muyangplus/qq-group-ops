@@ -30,12 +30,12 @@ export class WriteFailureAlert {
     this.lastSentAt = now;
     await this.send(
       renderCard({
-        title: "有数据没存进数据库",
+        title: "部分数据写入数据库失败",
         lines: [
-          `**没存上**：${added} 条`,
+          `**写入失败**：${added} 条`,
           `**最近一次**：${escapeCardText(this.queue.lastError ?? "未知错误")}`,
           "",
-          "机器人还在正常回复，但这些改动重启后会丢。先看服务器磁盘是不是满了、数据库能不能写。",
+          "机器人仍可正常回复，但上述改动在重启后会丢失。请检查服务器磁盘空间和数据库写入权限。",
         ],
         rows: [[viewButton("status", "查看状态", "status", "proc")]],
       }),

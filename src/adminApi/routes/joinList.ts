@@ -21,7 +21,7 @@ export function registerJoinListRoutes(
     );
     const joinList = requireSource(
       ctx.options.readers?.joinList,
-      "入群名单未装配（只读巡检模式）：请用机器人进程内的管理监听口查看。",
+      "入群名单不可用（只读巡检模式）：请使用机器人进程内的管理监听口查看。",
     );
     return joinList(groupId);
   });
@@ -62,7 +62,7 @@ function entriesOf(value: unknown): JoinListEntry[] {
   return value.map((item: unknown, index) => {
     const { name, className = "" } = (item ?? {}) as Record<string, unknown>;
     if (typeof name !== "string" || typeof className !== "string") {
-      throw badRequest(`第 ${index + 1} 行格式不对：要有 name，className 可以不写。`);
+      throw badRequest(`第 ${index + 1} 行格式不正确：必须包含 name，className 可省略。`);
     }
     return { name, className };
   });

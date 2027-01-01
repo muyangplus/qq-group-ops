@@ -30,7 +30,7 @@ import {
 import { TEST_DATABASES } from "./helpers/testDatabases.js";
 
 const DAY_MS = 86_400_000;
-const CONTENT = "在群里反复发广告链接";
+const CONTENT = "在群内反复发广告链接";
 
 let now: Date;
 let feedback: FeedbackService;
@@ -111,8 +111,8 @@ const backend = () =>
     feedback,
   });
 
-describe("举报和意见 · 开关", () => {
-  it("默认关闭；只有群管理员能开关", async () => {
+describe("举报与意见 · 开关", () => {
+  it("默认关闭；仅群管理员能开关", async () => {
     expect((await dm("u1", `/举报 654321 ${CONTENT}`)).ok).toBe(false);
     expect((await service.handle("g1", "mod", "/report on")).text).toContain("权限不足");
     expect((await dm("u1", "/report on 654321")).text).toContain("权限不足");
@@ -125,10 +125,10 @@ describe("举报和意见 · 开关", () => {
   });
 });
 
-describe("举报和意见 · 提交", () => {
+describe("举报与意见 · 提交", () => {
   beforeEach(open);
 
-  it("私信提交，记下 QQ 号和经过，不处罚也不写进审计", async () => {
+  it("私信提交，记下 QQ号和经过，不处罚也不写进审计", async () => {
     const before = auditLog.all().length;
     const ticket = await report();
     expect(ticket).toMatchObject({
@@ -142,7 +142,7 @@ describe("举报和意见 · 提交", () => {
     expect(api.sentMessages).toHaveLength(0);
   });
 
-  it("QQ 号可以不写；意见里的数字不当成 QQ 号", async () => {
+  it("QQ号可以不写；意见里的数字不当成 QQ号", async () => {
     expect(await report(`/举报 ${CONTENT}`)).toMatchObject({ targetQq: "" });
     await dm("u2", "/意见 20260 年的活动可以早点通知");
     expect(feedback.submittedBy("u2")[0]).toMatchObject({
@@ -152,14 +152,14 @@ describe("举报和意见 · 提交", () => {
     });
   });
 
-  it("在群里发不收，也不重复内容", async () => {
+  it("在群内发不收，也不重复内容", async () => {
     const result = await service.handle("g1", "mod", `/举报 10009 ${CONTENT}`);
     expect(result.ok).toBe(false);
     expect(result.text).not.toContain(CONTENT);
     expect(feedback.list()).toEqual([]);
   });
 
-  it("开了多个群时按进群记录认；认不出来让本人写群号，不列出有哪些群", async () => {
+  it("开了多个群时按进群记录认；无法识别让本人写群号，不列出有哪些群", async () => {
     feedback.setEnabled("g2", true, "root");
     const unknown = await dm("u1", `/举报 ${CONTENT}`);
     expect(unknown.ok).toBe(false);
@@ -191,7 +191,7 @@ describe("举报和意见 · 提交", () => {
     expect((await dm("u1", `/意见 ${"长".repeat(501)}`)).ok).toBe(false);
   });
 
-  it("只能撤回自己还没处理的", async () => {
+  it("只能撤回自己还未处理的", async () => {
     const { code } = await report();
     await click(`cb:feedback:withdraw:${code}`, "u2");
     expect(feedback.list()).toHaveLength(1);
@@ -200,7 +200,7 @@ describe("举报和意见 · 提交", () => {
   });
 });
 
-describe("举报和意见 · 谁能看", () => {
+describe("举报与意见 · 谁能看", () => {
   beforeEach(() => {
     open();
     for (const userId of ["mod", "admin"]) {
@@ -218,7 +218,7 @@ describe("举报和意见 · 谁能看", () => {
     expect(text).not.toContain("u1");
   });
 
-  it("审核员看不到提交人，群管理员能看到；成员看不到这一条", async () => {
+  it("审核员无法查看提交人，群管理员能看到；成员无法查看这一条", async () => {
     const { code } = await report();
     await vi.waitFor(() => expect(api.sentPrivateMessages).toHaveLength(2));
     await click(`cb:feedback:view:${code}`, "mod");
@@ -236,7 +236,7 @@ describe("举报和意见 · 谁能看", () => {
     expect(asAdmin?.submitter?.officialId).toBe("u1");
   });
 
-  it("被举报的审核员收不到提醒，看不到，也处理不了", async () => {
+  it("被举报的审核员无法接收提醒，无法查看，也处理不了", async () => {
     const { code } = await report(`/举报 10002 ${CONTENT}`);
     await vi.waitFor(() => expect(api.sentPrivateMessages).toHaveLength(1));
     expect(api.sentPrivateMessages[0]?.userOpenid).toBe("admin");
@@ -249,30 +249,30 @@ describe("举报和意见 · 谁能看", () => {
     expect(view).toMatchObject({ items: [], pendingCount: 0 });
     await expect(
       backend().decideFeedback({ code, decision: "done", actorId: "mod" }),
-    ).rejects.toThrow("没有这一条");
+    ).rejects.toThrow("不存在");
   });
 
-  it("提交时没绑定、后来才绑定的，也看不到", async () => {
+  it("提交时未绑定、后来才绑定的，也无法查看", async () => {
     await report(`/举报 10088 ${CONTENT}`);
     expect(feedback.listFor("mod")).toHaveLength(1);
     await identityMap.bindUser("mod", "10088");
     expect(feedback.listFor("mod")).toHaveLength(0);
   });
 
-  it("群里伪造的按钮不回应", async () => {
+  it("群内伪造的按钮不回应", async () => {
     const { code } = await report();
     await click(`cb:feedback:view:${code}`, "admin", "g1");
     expect(api.sentMessages).toHaveLength(0);
   });
 });
 
-describe("举报和意见 · 处理", () => {
+describe("举报与意见 · 处理", () => {
   beforeEach(open);
 
   it("处理一次，私信提交人但不写结果；审计只有编号", async () => {
     const { code } = await report();
     await backend().decideFeedback({ code, decision: "dismissed", note: "查无此事", actorId: "mod" });
-    await vi.waitFor(() => expect(privateText("u1")).toContain("处理完了"));
+    await vi.waitFor(() => expect(privateText("u1")).toContain("已处理"));
     expect(privateText("u1")).not.toMatch(/查无此事|不处理/u);
 
     const entry = auditLog.all().at(-1)!;
@@ -280,7 +280,7 @@ describe("举报和意见 · 处理", () => {
     expect(JSON.stringify(entry)).not.toMatch(/u1|10009|广告|查无此事/u);
     await expect(
       backend().decideFeedback({ code, decision: "done", actorId: "admin" }),
-    ).rejects.toThrow("已经处理过");
+    ).rejects.toThrow("已处理");
   });
 
   it("后台开关要群管理员", async () => {
@@ -293,14 +293,14 @@ describe("举报和意见 · 处理", () => {
 });
 
 for (const { name, create } of TEST_DATABASES) {
-  describe(`举报和意见持久化 · ${name}`, () => {
+  describe(`举报与意见持久化 · ${name}`, () => {
     let database: Awaited<ReturnType<typeof create>>;
     beforeEach(async () => {
       database = await create();
     });
     afterEach(() => database.cleanup());
 
-    it("重启后开关和内容都在；处理完的过期清掉，待处理的留着", async () => {
+    it("重启后开关和内容都在；处理完的过期清除，待处理的留着", async () => {
       const queue = new WriteQueue();
       build(database.queryable, queue);
       open();
@@ -325,7 +325,7 @@ for (const { name, create } of TEST_DATABASES) {
       expect(queue.failures).toBe(0);
     });
 
-    it("匿名化提交人清掉内容，匿名化被举报人清掉 QQ 号；导出不告诉他是谁举报的", async () => {
+    it("匿名化提交人清除内容，匿名化被举报人清除 QQ号；导出不告诉他是谁举报的", async () => {
       const queue = new WriteQueue();
       build(database.queryable, queue);
       open();

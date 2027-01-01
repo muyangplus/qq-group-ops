@@ -198,7 +198,7 @@ export class CommandRouter {
       return undefined;
     }
     if (!bindings.getQq(userId)) {
-      return { ok: false, text: "请先绑定 QQ 号：/bind qq <QQ号>" };
+      return { ok: false, text: "请先绑定 QQ号：/bind qq <QQ号>" };
     }
     if (binding === "group" && groupId && !bindings.getGroupNumber(groupId)) {
       return { ok: false, text: "请先绑定本群：/bind group <群号>" };

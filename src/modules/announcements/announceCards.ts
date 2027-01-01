@@ -60,7 +60,7 @@ export function previewCard(
 export function listCard(deps: AnnounceDeps, groupId: string): CardResult {
   const tasks = deps.service.list(groupId);
   if (tasks.length === 0) {
-    return cardFromText("定时发言", `本群还没有定时发言。\n\n${ANNOUNCE_USAGE}`, {
+    return cardFromText("定时发言", `本群暂无定时发言。\n\n${ANNOUNCE_USAGE}`, {
       rows: [
         [
           viewButton("help", "帮助", "help", "topic", "announce"),
@@ -71,13 +71,13 @@ export function listCard(deps: AnnounceDeps, groupId: string): CardResult {
   }
   const lines = deps.globalEnabled
     ? []
-    : ["⚠️ 定时发言的**总开关**关着：下面这些任务都不会触发。", ""];
+    : ["⚠️ 定时发言**总开关**已关闭，以下任务均不会触发。", ""];
   for (const [position, task] of tasks.entries()) {
     lines.push(...taskLines(deps.service, task, position + 1));
   }
   lines.push(
     "",
-    `用 ${deps.command} show <编号> 看后 ${ANNOUNCEMENT_NEXT_TIMES} 次执行时间与完整预览；` +
+    `使用 ${deps.command} show <编号> 查看后 ${ANNOUNCEMENT_NEXT_TIMES} 次执行时间与完整预览；` +
       `${deps.command} on <编号> 启用（新建的任务默认停用）。`,
   );
   return cardFromText("定时发言", lines.join("\n"), {
@@ -107,7 +107,7 @@ function taskLines(
     `  ${shape} · ${content.text.split("\n")[0] ?? ""}`,
     next.length > 0
       ? `  下次：${next.join(" · ")}`
-      : "  下次：算不出来（cron 的日期组合不存在）",
+      : "  下次：无法计算（cron 的日期组合不存在）",
   ];
 }
 

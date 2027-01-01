@@ -49,7 +49,7 @@ async function open(path: string): Promise<Page> {
 }
 
 describe("useQuerySync", () => {
-  it("改了筛选就写进地址，只写和默认不同的；自己写的不会再拉一次", async () => {
+  it("已修改筛选就写进地址，只写和默认不同的；自定义的不会再拉一次", async () => {
     const view = await open("/list");
     view.group.value = "g2";
     view.page.value = 3;
@@ -87,7 +87,7 @@ describe("useQuerySync", () => {
     expect(view.reload).toHaveBeenCalledTimes(1);
   });
 
-  it("地址里写了看不到的群或不像页码的数：当作没写", async () => {
+  it("地址里写了无法查看的群或不像页码的数：当作未填写", async () => {
     const view = await open("/list?group=other&page=-2");
     expect([view.group.value, view.page.value]).toEqual(["", 1]);
   });

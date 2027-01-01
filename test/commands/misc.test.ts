@@ -47,7 +47,7 @@ describe("CommandService · misc", () => {
   it("denies platform level topics to group roles", async () => {
     const rulesAdmin = await service.handle("g1", "admin", "/help perm");
     expect(rulesAdmin.ok).toBe(false);
-    expect(rulesAdmin.text).toContain("仅全局超级管理员");
+    expect(rulesAdmin.text).toContain("仅全局超管");
 
     const perm = await service.handle("g1", "root", "/help perm");
     expect(perm.ok).toBe(true);
@@ -346,7 +346,7 @@ describe("CommandService · misc", () => {
     expect(api.sentMessages[3]?.content).toContain("<qqbot-at-everyone />");
 
     const again = await svc.handle("g1", "root", "/testat all card");
-    expect(again.text).toContain("本群今天已经 @ 过全体");
+    expect(again.text).toContain("本群今日已 @全体成员");
     expect(
       api.sentMessages.filter((message) =>
         JSON.stringify(message).includes("qqbot-at-everyone"),

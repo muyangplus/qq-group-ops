@@ -84,7 +84,7 @@ async function main(): Promise<void> {
       holderPid: instanceLock.holder.pid,
       holderStartedAt: instanceLock.holder.startedAt,
       holderVersion: instanceLock.holder.version,
-      hint: "同一个应用目录只能跑一份：ps -ef | grep dist/main.js 只留一行",
+      hint: "同一个应用目录只能运行一个进程：ps -ef | grep dist/main.js 仅保留一个",
     });
     writeDuplicateEvidence({
       holder: instanceLock.holder,

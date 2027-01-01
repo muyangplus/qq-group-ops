@@ -14,12 +14,12 @@ describe("cardTemplate", () => {
       title: "系统菜单",
       lines: ["**用户**：10001"],
       rows: [[{ id: "sys", label: "系统菜单", command: "/menu sys" }]],
-        footer: ["按钮不可用时可手输指令。"],
+        footer: ["按钮不可用时可手动输入指令。"],
     });
 
     expect(message.markdown).toContain("## 系统菜单");
     expect(message.markdown).toContain("**用户**：10001");
-    expect(message.markdown).toContain("按钮不可用时可手输指令。");
+    expect(message.markdown).toContain("按钮不可用时可手动输入指令。");
     expect(message.markdown).not.toContain("/menu sys");
 
     expect(message.keyboard?.content.rows[0]?.buttons[0]?.action).toMatchObject({

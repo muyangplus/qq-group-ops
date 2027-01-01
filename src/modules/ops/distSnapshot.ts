@@ -148,7 +148,7 @@ export function restoreDistFromBackup(
     return {
       ok: true,
       detail:
-        `坏构建已挪到 ${broken}，并从快照整目录还原 ${dist}` +
+        `异常构建已移至 ${broken}，并从快照整目录还原 ${dist}` +
         (removedState.length > 0
           ? `；已作废 FTP 同步状态（${removedState.join(" / ")}），下一轮 CD 会全量上传`
           : ""),

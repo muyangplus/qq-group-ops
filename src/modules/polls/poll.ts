@@ -54,10 +54,10 @@ export function parsePollDraft(text: string): PollDraftResult {
     segments.pop();
     const parsed = parseDurationMs(deadline[1] ?? "");
     if (parsed === undefined) {
-      return fail("截止要写成多久之后，例如「截止 30分钟」「截止 2小时」「截止 3天」。");
+      return fail("截止格式为距当前的时长，例如「截止 30分钟」「截止 2小时」「截止 3天」。");
     }
     if (parsed < POLL_MIN_DURATION_MS || parsed > POLL_MAX_DURATION_MS) {
-      return fail("截止时间要在 5 分钟到 30 天之间。");
+      return fail("截止时间必须在 5 分钟到 30 天之间。");
     }
     durationMs = parsed;
   }
@@ -74,17 +74,17 @@ function draftError(
   options: readonly string[],
 ): string | undefined {
   if (title.length === 0) {
-    return "还没写投票题目。";
+    return "请填写投票题目。";
   }
   if (title.length > POLL_TITLE_MAX) {
-    return `题目最多 ${POLL_TITLE_MAX} 个字（现在 ${title.length} 个）。`;
+    return `题目最多 ${POLL_TITLE_MAX} 个字（当前 ${title.length} 个）。`;
   }
   if (options.length < POLL_MIN_OPTIONS || options.length > POLL_MAX_OPTIONS) {
-    return `选项要有 ${POLL_MIN_OPTIONS}–${POLL_MAX_OPTIONS} 个（现在 ${options.length} 个），用 | 隔开。`;
+    return `选项数量必须为 ${POLL_MIN_OPTIONS}–${POLL_MAX_OPTIONS} 个（当前 ${options.length} 个），用 | 分隔。`;
   }
   const long = options.find((option) => option.length > POLL_OPTION_MAX);
   if (long !== undefined) {
-    return `每个选项最多 ${POLL_OPTION_MAX} 个字，「${long.slice(0, 10)}…」太长了。`;
+    return `每个选项最多 ${POLL_OPTION_MAX} 个字，「${long.slice(0, 10)}…」超出长度。`;
   }
   return new Set(options).size < options.length ? "有重复的选项。" : undefined;
 }

@@ -45,7 +45,7 @@ export function processDetailLines(ctx: OpsContext): string[] {
   if (!diagnostics) {
     return [
       ...base,
-      "**运行配置**：（未装配诊断依赖，只显示进程自身信息）",
+      "**运行配置**：（诊断依赖不可用，仅显示进程自身信息）",
       "",
       ...moduleStatusLines(ctx.health, undefined),
     ];
@@ -64,7 +64,7 @@ export function processDetailLines(ctx: OpsContext): string[] {
 function processLines(ctx: OpsContext): string[] {
   const mem = process.memoryUsage();
   return [
-    `**运行版本**：v${runningVersionOf()}（本进程启动时固化）· 已运行 ${formatUptime(process.uptime() * 1000)}`,
+    `**运行版本**：v${runningVersionOf()}（当前进程启动时固化）· 已运行 ${formatUptime(process.uptime() * 1000)}`,
     `**启动时间**：${formatDisplayTime(processStartedAt())}`,
     `**运行环境**：Node ${process.version} · ${process.platform}/${process.arch} · 进程号 ${process.pid}`,
     `**内存占用**：${formatBytes(mem.rss)}（堆 ${formatBytes(
@@ -91,7 +91,7 @@ function buildLines(): string[] {
   const diskVersion = onDiskVersion();
   if (!buildInfo) {
     return [
-      `**构建自证**：（没有 \`dist/build-info.json\`：源码运行或老产物包）`,
+      `**构建自证**：（没有 \`dist/build-info.json\`：源码运行或旧部署包）`,
       `**磁盘产物**：v${diskVersion}`,
     ];
   }
@@ -105,7 +105,7 @@ function buildLines(): string[] {
     `**构建自证**：指纹 ${buildInfo.distFingerprint ?? "unknown"}${commit}${builtAt}`,
     `**磁盘产物**：v${diskVersion} · ${
       diskFingerprint === undefined
-        ? "读不到 dist/ 指纹（源码运行？）"
+        ? "无法读取 dist/ 指纹（源码运行？）"
         : diskFingerprint === buildInfo.distFingerprint
           ? "指纹与运行中的一致"
           : "指纹与运行中的**不一致**（磁盘已被新版本替换，重启后才生效）"
@@ -124,15 +124,15 @@ function deployRecordLines(ctx: OpsContext): string[] {
   const lines: string[] = [];
   if (applied.length > 0 || target) {
     lines.push(
-      `**部署记账**：${applied.length > 0 ? `上次应用的包 v${applied}` : "没有记账"}${
+      `**部署记录**：${applied.length > 0 ? `上次应用的包 v${applied}` : "无部署记录"}${
         target ? ` · 可回滚到 v${target.version}（包在 \`data/packages/\`）` : ""
       }`,
     );
   }
   if (applied.length > 0 && applied !== runningVersion) {
     lines.push(
-      `⚠️ **记账与运行版本不一致**：正在跑的是 v${runningVersion}，记账是 v${applied} —— 常见两类：` +
-        `① 包应用了但**还没重启**；② 新版本**没起来、已被助手回滚**（看下一行与 \`data/restart-failed.json\`）。`,
+      `⚠️ **部署记录与运行版本不一致**：运行版本为 v${runningVersion}，部署记录为 v${applied}，常见原因：` +
+        `① 部署包已应用但**尚未重启**；② 新版本**启动失败，已自动回滚**（见下一行与 \`data/restart-failed.json\`）。`,
     );
   }
   return lines;
@@ -160,7 +160,7 @@ function lastFailureLines(): string[] {
       ? `${formatDisplayTime(new Date(failure.at))} —— `
       : "";
   return [
-    `**最近一次重启失败**：${at}${failure.reason}（留证 \`data/restart-failed.json\`）`,
+    `**最近一次重启失败**：${at}${failure.reason}（详见 \`data/restart-failed.json\`）`,
   ];
 }
 
@@ -253,7 +253,7 @@ function backupLabel(ctx: OpsContext, settings: DiagnosticsSettings): string {
   const latest = files[0];
   const summary = latest
     ? `最近一份 ${formatDisplayTime(latest.createdAt)}（${formatBytes(latest.sizeBytes)}）· 共 ${files.length} 份`
-    : "还没有备份";
+    : "暂无备份";
   if (hours <= 0) {
     return `已关闭 · ${summary}`;
   }

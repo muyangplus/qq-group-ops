@@ -37,7 +37,7 @@ function onInput(): void {
       <select :id="props.id" v-model="choice">
         <option value="">永久</option>
         <option v-for="days in PRESETS" :key="days" :value="days">{{ days }} 天</option>
-        <option value="custom">自己填</option>
+        <option value="custom">自定义</option>
       </select>
       <template v-if="isCustom">
         <input

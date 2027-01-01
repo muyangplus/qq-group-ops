@@ -89,7 +89,7 @@ describe("规则改动记录", () => {
     expect([...store.get("g1").keywords].sort()).toEqual(["丁", "乙", "甲"].sort());
   });
 
-  it("已经和改动前一样时什么都不做", () => {
+  it("已和改动前一样时什么都不做", () => {
     const { store, history, latest } = harness();
     store.setOverride({ groupId: "g1", blockLinks: true }, editor);
     const first = latest();
@@ -98,7 +98,7 @@ describe("规则改动记录", () => {
     expect(history.list("g1")).toHaveLength(2);
   });
 
-  it.each(TEST_DATABASES)("落库（$name）：重启后还能改回；超过条数和保留期的删掉", async ({ create }) => {
+  it.each(TEST_DATABASES)("落库（$name）：重启后还能改回；超过条数和保留期的删除", async ({ create }) => {
     const db = await create();
     const repository = new SqlRuleChangeRepository(db.queryable);
     const queue = new WriteQueue();

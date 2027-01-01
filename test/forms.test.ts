@@ -112,8 +112,8 @@ const backend = () =>
     forms,
   });
 
-describe("收集表 · 新建与发到群里", () => {
-  it("新建后不自动发群，点「发到群里」才发", async () => {
+describe("收集表 · 新建与发送到群", () => {
+  it("新建后不自动发群，点击「发送到群」才发", async () => {
     const { code } = await create();
     expect(api.sentMessages).toHaveLength(0);
 
@@ -155,16 +155,16 @@ describe("收集表 · 新建与发到群里", () => {
       await create();
     }
     const result = await service.handle("g1", "admin", NEW);
-    expect(result.text).toContain("请先停止一张");
+    expect(result.text).toContain("请先停止其中一张");
   });
 });
 
 describe("收集表 · 填写", () => {
-  it("群里点「填写」，逐题在私信里回答，答完才算交", async () => {
+  it("群内点击「填写」，逐题在私信中回答，答完才算交", async () => {
     const { code } = await create();
     await click(`cb:form:open:${code}`, "u1", "g1");
     expect(api.sentMessages).toHaveLength(0);
-    expect(privateText("u1")).toContain("本群群管理员和平台超管能看到你填的内容");
+    expect(privateText("u1")).toContain("本群群管理员和全局超管可查看你填写的内容");
     expect(privateText("u1")).toContain("90 天后自动删除");
 
     await click(buttonOf("u1", "M"), "u1");
@@ -181,21 +181,21 @@ describe("收集表 · 填写", () => {
     ]);
   });
 
-  it("重填会覆盖，撤回会删掉；停止后只能撤回", async () => {
+  it("重填会覆盖，撤回会删除；停止后只能撤回", async () => {
     const { code } = await create("/form new 登记 | 尺码=S/M/L");
     await service.handle(undefined, "u1", `/form answer #${code} 1 S`);
     await click(`cb:form:open:${code}`, "u1");
-    expect(privateText("u1")).toContain("你填过这张表");
-    await click(buttonOf("u1", "重填"), "u1");
+    expect(privateText("u1")).toContain("你已填写该收集表");
+    await click(buttonOf("u1", "重新填写"), "u1");
     await click(buttonOf("u1", "L"), "u1");
     expect(forms.countOf(code)).toBe(1);
     expect(forms.submissionBy(code, "u1")?.answers[0]?.answer).toBe("L");
 
     await service.handle(undefined, "admin", `/form close #${code}`);
     const late = await service.handle(undefined, "u2", `/form answer #${code} 1 S`);
-    expect(late.text).toContain("已经停止收集");
+    expect(late.text).toContain("已停止收集");
     await click(`cb:form:again:${code}`, "u1");
-    expect(privateText("u1")).toContain("已经停止收集");
+    expect(privateText("u1")).toContain("已停止收集");
     await click(`cb:form:withdraw:${code}`, "u1");
     expect(forms.countOf(code)).toBe(0);
   });
@@ -221,7 +221,7 @@ describe("收集表 · 填写", () => {
     expect(privateText("u1")).toContain("颜色");
   });
 
-  it("私信发不出去时，群里的提示不带题目和答案", async () => {
+  it("私信无法发送时，群内的提示不带题目和答案", async () => {
     const { code } = await create();
     api.sendPrivateMessage = async () => {
       throw new Error("not friend");
@@ -232,7 +232,7 @@ describe("收集表 · 填写", () => {
     expect(text).not.toContain("尺码");
   });
 
-  it("普通成员私信 /form 看自己填过的，不会看到群里有哪些表", async () => {
+  it("普通成员私信 /form 看自定义过的，不会看到群内有哪些表", async () => {
     const { code } = await create("/form new 登记 | 尺码=S/M");
     expect((await service.handle(undefined, "u1", "/form")).text).not.toContain(code);
     await service.handle(undefined, "u1", `/form answer #${code} 1 S`);
@@ -248,7 +248,7 @@ describe("收集表 · 输入校验", () => {
     ["登记", "题"],
     ["登记 | 身份证号", "身份证"],
     ["登记 | 银行卡", "银行卡"],
-    ["登记 | 尺码 | 截止 明天", "多久之后"],
+    ["登记 | 尺码 | 截止 明天", "格式为距当前的时长"],
     ["登记 | 尺码 | 截止 1分钟", "5 分钟到 180 天"],
     ["登记 | 尺码 | 颜色", "分号"],
   ])("%s → 报错", (text, message) => {
@@ -336,7 +336,7 @@ for (const { name, create: createDatabase } of TEST_DATABASES) {
     });
     afterEach(() => database.cleanup());
 
-    it("重启后不丢；停止后过了保留期连同内容一起清掉", async () => {
+    it("重启后不丢；停止后过了保留期连同内容一起清除", async () => {
       const queue = new WriteQueue();
       build(new SqlFormRepository(database.queryable), queue);
       const { code } = await create("/form new 登记 | 尺码=S/M | 截止 1天");
@@ -359,7 +359,7 @@ for (const { name, create: createDatabase } of TEST_DATABASES) {
       expect(queue.failures).toBe(0);
     });
 
-    it("匿名化后没有填写人和内容", async () => {
+    it("匿名化后未填写人和内容", async () => {
       const queue = new WriteQueue();
       const repository = new SqlFormRepository(database.queryable);
       build(repository, queue);

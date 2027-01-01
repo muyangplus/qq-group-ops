@@ -92,13 +92,13 @@ export async function mentionEveryoneForActivity(
     )
       ? await ctx.everyoneMention?.send(
           groupId,
-          `活动「${title}」开放报名了，点上面的卡片报名。`,
+          `活动「${title}」已开放报名，可点击上方卡片报名。`,
         )
-      : { status: "skipped" as const, reason: "你不是这个群的群管理员" };
+      : { status: "skipped" as const, reason: "操作人不是该群的群管理员" };
     if (result?.status === "sent") {
       report.mentioned.push(groupId);
     } else {
-      report.missed.push({ groupId, reason: result?.reason ?? "@全体 未装配" });
+      report.missed.push({ groupId, reason: result?.reason ?? "@全体 不可用" });
     }
   }
   return report;

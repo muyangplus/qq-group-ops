@@ -364,7 +364,7 @@ describe("ActivityStatsService", () => {
       const render = () => service.render(makeActivity(), [makeRegistration(1)], profiles);
 
       await expect(render()).resolves.toBeUndefined();
-      expect(service.problem).toContain("还在下载");
+      expect(service.problem).toContain("正在下载");
       finish(new Response(Uint8Array.from([1, 2, 3])));
       await expect(render()).resolves.toBeInstanceOf(Buffer);
     } finally {
@@ -416,7 +416,7 @@ describe("ActivityStatsService", () => {
       if (mirror === "gone.example.cn") {
         // 选的镜像不在清单里：不悄悄换，提示改回自动
         expect(image).toBeUndefined();
-        expect(service.problem).toContain("改回自动");
+        expect(service.problem).toContain("改为自动");
       } else {
         expect(image).toBeInstanceOf(Buffer);
       }
@@ -504,7 +504,7 @@ describe("ActivityStatsService", () => {
       Buffer.from([1]),
       "x.png",
     );
-    expect(sent).toEqual({ ok: false, detail: "未装配群图片发送通道" });
+    expect(sent).toEqual({ ok: false, detail: "群图片发送通道不可用" });
   });
 });
 

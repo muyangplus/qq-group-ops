@@ -65,7 +65,7 @@ const { pending: loading, run: runLoad } = useTask((text) => {
 async function load(): Promise<void> {
   if (groupFilter.value.length === 0) {
     view.value = null;
-    error.value = "你名下没有达到群管理员（130）的群，配不了定时发言。";
+    error.value = "当前账号没有具备群管理员（130）权限的群，无法配置定时发言。";
     return;
   }
   await runLoad(async () => {
@@ -123,7 +123,7 @@ async function saveImage(
     }
     return undefined;
   } catch (cause) {
-    return `文字已保存，图片没存上：${errorText(cause)}`;
+    return `文字已保存，图片保存失败：${errorText(cause)}`;
   }
 }
 
@@ -195,7 +195,7 @@ async function confirmSend(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="定时发言" sub="让机器人按时间表在群里发言。新建的默认停用，启用后才会发。">
+    <PageHead title="定时发言" sub="机器人按时间表在群内发言。新建后默认停用，启用后才会发送。">
       <GroupSelect
         id="announcement-group"
         v-model="groupFilter"
@@ -205,13 +205,13 @@ async function confirmSend(): Promise<void> {
       <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
-          按服务器所在时区算。每天、每周、每月直接选；更复杂的选「自己写」，写 5 段 cron：<code>分 时 日 月 周</code>，支持
+          按服务器所在时区计算。每天、每周、每月可直接选择；更复杂的时间请选「自定义」，填写 5 段 cron：<code>分 时 日 月 周</code>，支持
           <code>*</code>、区间 <code>1-5</code>、步长 <code>0-59/10</code>、列表
-          <code>8,20</code>。列表里会给出接下来五次的发送时间，写错了一眼就能看出来。
+          <code>8,20</code>。列表会显示接下来五次的发送时间，便于核对。
         </p>
-        <p>选「卡片」才能用引用块和按钮；点按钮等于发送对应指令，权限和手动输入一样。</p>
+        <p>引用块和按钮仅在「卡片」形式下可用。点击按钮等同于发送对应指令，权限与手动输入一致。</p>
         <p>
-          同一条同一分钟只发一次，重启不重发，错过的也不补发。发送失败只私信配置的人，群里不会显示。
+          同一条发言在同一分钟内仅发送一次，重启后不重发，错过的不补发。发送失败时仅私信配置人，群内不显示。
         </p>
         <p v-if="view">
           每群每小时最多 {{ view.hourlyLimit === 0 ? "不限" : `${view.hourlyLimit} 条` }}。
@@ -233,16 +233,16 @@ async function confirmSend(): Promise<void> {
       {{ notice }}
     </p>
     <p v-if="view && !view.enabled" id="announcement-switch-off" class="warning">
-      定时发言的总开关现在是<b>关</b>的，下面这些都不会触发。<RouterLink
+      定时发言总开关当前为<b>关闭</b>状态，以下任务均不会触发。<RouterLink
         v-if="session.isSuperAdmin"
         :to="{ name: 'settings', hash: '#scheduledAnnounceEnabled' }"
-        >去打开</RouterLink
-      ><template v-else>请平台超管在「配置」页打开。</template>
+        >前往开启</RouterLink
+      ><template v-else>请联系全局超管在「配置」页开启。</template>
     </p>
 
     <template v-if="view">
       <p v-if="view.items.length === 0" class="panel placeholder">
-        这个群还没有定时发言，在下面新建一条。
+        该群暂无定时发言，可在下方新建。
       </p>
       <AnnouncementList
         v-else
@@ -267,7 +267,7 @@ async function confirmSend(): Promise<void> {
 
     <ModalDialog
       :open="deleteTarget !== null"
-      title="删除这条定时发言？"
+      title="删除该定时发言？"
       confirm-text="确认删除"
       danger
       :busy="busy"
@@ -277,23 +277,23 @@ async function confirmSend(): Promise<void> {
       <p>
         <code>{{ deleteTarget?.cron }}</code> {{ deleteTarget?.text }}
       </p>
-      <p>删除后不能恢复。只是暂时不发的话，点「停用」就行。</p>
+      <p>删除后无法恢复。如仅需暂停发送，请点击「停用」。</p>
     </ModalDialog>
 
     <ModalDialog
       :open="sendTarget !== null"
-      title="现在往群里发一条？"
+      title="立即发送到群？"
       confirm-text="确认试发"
       :busy="busy"
       @close="sendTarget = null"
       @confirm="confirmSend"
     >
       <p>
-        会<b>真的发到群里</b>，不是预览，也算进每小时上限。
+        会<b>实际发送到群</b>，并非预览，且计入每小时上限。
         <template v-if="sendTarget && !sendTarget.enabled">
-          这条现在是停用的，试发不会把它打开。
+          该发言当前为停用状态，试发不会将其启用。
         </template>
-        <template v-if="sendTarget?.mentionAll">试发不会 @全体成员，到点才会。</template>
+        <template v-if="sendTarget?.mentionAll">试发不会 @全体成员，仅按时间表发送时才会。</template>
       </p>
     </ModalDialog>
   </section>

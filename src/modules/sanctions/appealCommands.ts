@@ -32,8 +32,8 @@ import type { PunishmentRecord } from "./punishmentRepository.js";
  */
 export const APPEAL_USAGE = [
   "用法：",
-  "  /appeal <#处罚短码> [理由]   对某条处罚提交申诉（只能申诉自己的处罚）",
-  "  /appeal list                 查看我提交过的申诉",
+  "  /appeal <#处罚短码> [理由]   对某条处罚提交申诉（仅可申诉本人的处罚）",
+  "  /appeal list                 查看我提交的申诉",
 ].join("\n");
 
 const log = getLogger("appeal-commands");
@@ -73,7 +73,7 @@ export async function handleAppeal(
     };
   }
   if (record.userId !== userId) {
-    return { ok: false, text: "只能对自己的处罚提交申诉。" };
+    return { ok: false, text: "只能对本人的处罚提交申诉。" };
   }
   // 群内静默：申诉是隐私动作，只走私信
   const silent = groupId !== undefined ? { silent: true } : {};
@@ -241,7 +241,7 @@ async function reviewAppeal(
   if (appeal.status !== "pending") {
     return cardFromText(
       "申诉处理",
-      `该申诉已经处理过了（${STATUS_LABELS[appeal.status]}）。`,
+      `该申诉已处理（${STATUS_LABELS[appeal.status]}）。`,
     );
   }
   const result = await services.appeals.whileReviewing(appeal.appealId, () =>
@@ -249,5 +249,5 @@ async function reviewAppeal(
       ? acceptAppeal(services, appeal, reviewerId)
       : rejectAppeal(services, appeal, reviewerId),
   );
-  return result ?? cardFromText("申诉处理", "其他审核员正在处理这条申诉，稍后再看结果。");
+  return result ?? cardFromText("申诉处理", "其他审核员正在处理该申诉，请稍后查看结果。");
 }

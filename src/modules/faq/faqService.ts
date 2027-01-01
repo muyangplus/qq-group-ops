@@ -69,7 +69,7 @@ export class PrivateFaqService {
   /** @throws 内容不合规或已经满了时抛中文原因。 */
   public create(input: PrivateFaqInput, actorId: string): PrivateFaq {
     if (this.faqs.length >= MAX_FAQS) {
-      throw new Error(`最多 ${MAX_FAQS} 条问答，先删掉不用的。`);
+      throw new Error(`最多 ${MAX_FAQS} 条问答，请先删除不使用的问答。`);
     }
     const at = this.now().toISOString();
     const faq: PrivateFaq = {
@@ -145,7 +145,7 @@ export class PrivateFaqService {
       (faq) => faq.id !== selfId && compact(faq.question) === compact(question),
     );
     if (same) {
-      throw new Error(`已经有「${same.question}」这一条了，直接改那条就行。`);
+      throw new Error(`问答「${same.question}」已存在，请直接修改该条。`);
     }
     const answer = input.answer.replace(/\r\n?/gu, "\n").trim();
     if (answer.length === 0) {
@@ -172,10 +172,10 @@ function checkedKeywords(raw: readonly string[]): string[] {
       continue;
     }
     if (key.length < MIN_FAQ_KEYWORD) {
-      throw new Error(`关键词「${keyword}」太短，至少 ${MIN_FAQ_KEYWORD} 个字。`);
+      throw new Error(`关键词「${keyword}」过短，至少 ${MIN_FAQ_KEYWORD} 个字。`);
     }
     if (keyword.length > MAX_FAQ_KEYWORD) {
-      throw new Error(`关键词「${keyword}」太长，最多 ${MAX_FAQ_KEYWORD} 个字。`);
+      throw new Error(`关键词「${keyword}」过长，最多 ${MAX_FAQ_KEYWORD} 个字。`);
     }
     unique.set(key, keyword);
   }

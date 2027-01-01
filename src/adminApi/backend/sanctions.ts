@@ -103,13 +103,13 @@ export function createSanctionsBackend(
   const requirePunishments = (): PunishmentService =>
     requireService(
       deps.punishments,
-      "处罚数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "处罚数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
 
   const requireAppeals = (): AppealService =>
     requireService(
       deps.appeals,
-      "申诉数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "申诉数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
 
   /** 申诉超时转派的时限（热配置；没装配时为 0 = 不转派）。 */
@@ -266,7 +266,7 @@ export function createSanctionsBackend(
       requireGroupModerator(input.actorId, appeal.groupId, "处理申诉");
       if (appeal.status !== "pending") {
         throw conflict(
-          `该申诉已经处理过了（${appeal.status === "accepted" ? "已通过" : "已驳回"}）。`,
+          `该申诉已处理（${appeal.status === "accepted" ? "已通过" : "已驳回"}）。`,
         );
       }
       const { actorId } = input;
@@ -288,7 +288,7 @@ export function createSanctionsBackend(
         return { updated: decided, message: note };
       });
       if (!outcome) {
-        throw conflict("其他审核员正在处理这条申诉，稍后再看结果。");
+        throw conflict("其他审核员正在处理该申诉，请稍后查看结果。");
       }
       const { updated, message } = outcome;
       if (punishment) {

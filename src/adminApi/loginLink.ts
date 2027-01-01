@@ -90,7 +90,7 @@ export class AdminApiLinkService {
   ): Promise<AdminApiLoginIssue> {
     const tokens = this.tokens;
     if (!tokens) {
-      throw new Error("管理 API 未装配令牌仓储（需要连接数据库）");
+      throw new Error("管理 API 令牌仓储不可用（需要连接数据库）");
     }
     const { token, expiresAt } = await tokens.issue({ userId, ttlMs });
     const link = adminLoginUrl(this.config, token);

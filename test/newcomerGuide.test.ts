@@ -30,7 +30,7 @@ describe("加好友、进群引导（ADR-0110）", () => {
     expect(sentTo("u2")).toBe("[]");
   });
 
-  it("打开后：私信加好友的人和拉机器人进群的人，群里不发", async () => {
+  it("打开后：私信加好友的人和拉机器人进群的人，群内不发", async () => {
     await runtime.platform.set("newcomerGuideEnabled", "on");
     await handleOfficialEvent(runtime, friendAdded);
     await handleOfficialEvent(runtime, botAdded);

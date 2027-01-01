@@ -26,14 +26,14 @@ export function newDeployCard(
         ? [
             `**自动重启**：${formatDisplayTime(new Date(pending.deadlineAt))}`,
             "",
-            "到点会自动重启加载新版本；重启期间机器人约几秒不可用，重启完成后会私信你一条回执。",
-            "想改期就点「取消自动重启」（同一版本不会再提醒），想马上生效就点「立即重启」。",
+            "届时将自动重启以加载新版本；重启期间机器人约数秒不可用，重启完成后会私信发送回执。",
+            "如需改期，请点击「取消自动重启」（同一版本不再提醒）；如需立即生效，请点击「立即重启」。",
           ]
         : [
-            "**自动重启已关闭**，到点**不会**自动重启 —— 请手动重启加载新版本。",
+            "**自动重启已关闭**，届时**不会**自动重启，请手动重启以加载新版本。",
             "",
-            "点下面的「立即重启」现在就能换到新版本；重启期间机器人约几秒不可用，完成后会私信你一条回执。",
-            "想先不动，就点「取消自动重启」（同一版本不会再提醒，部署了更新的版本才会重新提醒）。",
+            "点击下方的「立即重启」可立即切换到新版本；重启期间机器人约数秒不可用，完成后会私信发送回执。",
+            "如暂不更新，请点击「取消自动重启」（同一版本不再提醒，部署更新的版本后会重新提醒）。",
           ]),
     ],
     rows: [
@@ -49,11 +49,11 @@ export function newDeployCard(
 /** 自动重启没被受理（5 分钟后重试）。 */
 export function restartRejectedCard(targetVersion: string): RichMessage {
   return renderCard({
-    title: "自动重启没成功",
+    title: "自动重启失败",
     lines: [
       `**新版本**：v${targetVersion}（服务器上已就绪）`,
       "**自动重启失败了**：机器人仍在运行旧版本，会在 5 分钟后重试。",
-      "可以点下面的「立即重启」手动重试，或检查启动日志 / `data/restart-failed.json`。",
+      "可点击下方的「立即重启」手动重试，或检查启动日志 / `data/restart-failed.json`。",
     ],
     rows: [[viewButton("now", "立即重启", "deploy", "now"), procButton()]],
   });
@@ -68,16 +68,16 @@ export function restartRejectedCard(targetVersion: string): RichMessage {
  */
 export function buildUnchangedCard(targetVersion: string, currentVersion: string): RichMessage {
   return renderCard({
-    title: "版本号变了，但代码没变",
+    title: "版本号已变更，但代码未变更",
     lines: [
       `**服务器上的版本**：v${targetVersion}`,
       `**当前运行**：v${currentVersion}（dist/ 指纹与运行时完全一致）`,
       "",
-      "**可能是上传被跳过（回滚过？），请检查 `dist/`**：现在的 `dist/` 与当前进程加载的产物一模一样，",
-      "说明新版本的代码并没有真的落地（典型是「回滚过 + FTP 同步状态把上传跳过了」）。",
+      "**可能是上传被跳过（回滚过？），请检查 `dist/`**：当前的 `dist/` 与当前进程加载的内容完全一致，",
+      "说明新版本的代码未实际部署（常见原因为回滚后 FTP 同步状态跳过了上传）。",
       "",
-      "发现新版本的功能不会生效，**也不会**为它重启。请在服务器上确认 `dist/` 的内容与版本号对得上",
-      "（`grep -c` 三个关键词），必要时手工清掉 `ftp-sync-state-*.json` 再重新发布。",
+      "发现新版本的功能不会生效，**也不会**为它重启。请在服务器上确认 `dist/` 的内容与版本号一致",
+      "（`grep -c` 三个关键词），必要时手动清除 `ftp-sync-state-*.json` 再重新发布。",
     ],
     rows: [
       [procButton()],

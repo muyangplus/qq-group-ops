@@ -24,19 +24,19 @@ const log = getLogger("admin-api");
 
 /** 只改状态、不往群里发消息时的回执。 */
 const STATUS_MESSAGES: Record<AdminApiActivityAction, string> = {
-  open: "已开放报名，没有往群里发卡片。",
+  open: "已开放报名，未向群内发送卡片。",
   close: "已结束报名。",
-  cancel: "已取消活动，没有通知报名的人。",
+  cancel: "已取消活动，未通知报名成员。",
 };
 
 /** 取消并选了通知时的回执；`count` 为 undefined 表示通知服务没启用。 */
 function cancelMessage(count: number | undefined): string {
   if (count === undefined) {
-    return "已取消活动，但通知功能没有启用，没有私信报名的人。";
+    return "已取消活动，但通知功能未启用，未私信通知报名成员。";
   }
   return count === 0
-    ? "已取消活动，没有人报名，不用通知。"
-    : `已取消活动，正在私信 ${count} 名已报名和候补的人。`;
+    ? "已取消活动，无人报名，无需通知。"
+    : `已取消活动，正在私信通知 ${count} 名已报名和候补的成员。`;
 }
 
 export function createActivitiesBackend(
@@ -81,7 +81,7 @@ export function createActivitiesBackend(
   ): Promise<Pick<AdminApiActivityResult, "message" | "delivery">> => {
     const { sent, failed, mentions } = requireService(
       await send(activity.activityId, actorId),
-      "报名已开放，但活动模块没有启用，卡片没有发出去。",
+      "报名已开放，但活动模块未启用，卡片未发送。",
     );
     const names = (groupIds: readonly string[]): string =>
       groupIds.map((groupId) => entities.group(groupId).label).join("、");
@@ -96,13 +96,13 @@ export function createActivitiesBackend(
     return {
       message: [
         "已开放报名。",
-        sent.length > 0 ? `活动卡片已发到：${names(sent)}。` : "",
+        sent.length > 0 ? `活动卡片已发送到：${names(sent)}。` : "",
         failed.length > 0
-          ? `没有发成功：${names(failed)}。先到群里看一眼，确实没有再私信机器人发 /activity manage ${activity.code}，点「重发卡片」。`
+          ? `发送失败：${names(failed)}。请先在群内确认，如确未收到，再私信机器人发送 /activity manage ${activity.code}，点击「重发卡片」。`
           : "",
         mentioned.length > 0 ? `已 @全体：${names(mentioned)}。` : "",
         ...(mentions?.missed ?? []).map(
-          ({ groupId, reason }) => `没有 @全体：${names([groupId])}（${reason}）。`,
+          ({ groupId, reason }) => `未 @全体：${names([groupId])}（${reason}）。`,
         ),
       ].join(""),
       delivery: {
@@ -124,14 +124,14 @@ export function createActivitiesBackend(
         action === "open" && options?.sendCards
           ? requireService(
               deps.announceActivity,
-              "这个进程不能往群里发卡片（只读巡检模式）。可以改选「只开放，不发卡片」。",
+              "当前进程无法向群内发送卡片（只读巡检模式）。可改为选择「仅开放，不发送卡片」。",
             )
           : undefined;
       const notifyCancelled =
         action === "cancel" && options?.notify
           ? requireService(
               deps.notifyActivityCancelled,
-              "这个进程不能发私信（只读巡检模式）。可以改选「只取消，不通知」。",
+              "当前进程无法发送私信（只读巡检模式）。可改为选择「仅取消，不通知」。",
             )
           : undefined;
       const updated =
@@ -228,7 +228,7 @@ export function createActivitiesBackend(
         activity: activityItem(created.activityId),
         // 与指令层一致：创建活动自动绑定创建群，这里如实回读绑定集合。
         boundGroups: boundGroupsOf(created.activityId),
-        message: `已新建活动草稿 ${activityLabel(created)}「${created.title}」。默认只绑定创建群；需要发到别的群请再绑定，点「开放报名」时可以选择把卡片发到群里。`,
+        message: `已新建活动草稿 ${activityLabel(created)}「${created.title}」。默认仅绑定创建群；如需发送到其他群，请另行绑定。点击「开放报名」时可选择将卡片发送到群。`,
       };
     },
 
@@ -250,7 +250,7 @@ export function createActivitiesBackend(
       return {
         activity: activityItem(copy.activityId),
         boundGroups: boundGroupsOf(copy.activityId),
-        message: `已复制成新草稿 ${activityLabel(copy)}「${copy.title}」，没有带报名的人和时间。填好时间再开放报名。`,
+        message: `已复制为新草稿 ${activityLabel(copy)}「${copy.title}」，未包含报名名单和时间。请设置时间后再开放报名。`,
       };
     },
 
@@ -262,14 +262,14 @@ export function createActivitiesBackend(
       }
       const createLink = requireService(
         deps.createActivityShareLink,
-        "这个进程不能向 QQ 要链接（只读巡检模式）。",
+        "当前进程无法向 QQ 获取链接（只读巡检模式）。",
       );
       let url: string;
       try {
         url = await createLink(activity);
       } catch (error) {
         throw qqRejected(
-          `QQ 没有给出分享链接：${error instanceof QQOfficialAPIError ? error.reason : formatError(error)}`,
+          `QQ 未返回分享链接：${error instanceof QQOfficialAPIError ? error.reason : formatError(error)}`,
         );
       }
       audit({
@@ -286,7 +286,7 @@ export function createActivitiesBackend(
       requireGroupAdmin(input.actorId, activity.groupId, "修改活动信息");
       const apply = requireService(
         deps.updateActivitySetting,
-        "改活动字段需要机器人进程内的管理监听口（只读巡检模式不提供）。",
+        "修改活动字段需使用机器人进程内的管理监听口（只读巡检模式不提供）。",
       );
       const field = input.field.trim();
       const info = activitySettingField(field);
@@ -330,7 +330,7 @@ export function createActivitiesBackend(
       const activity = requireActivity(input.code);
       requireGroupAdmin(input.actorId, activity.groupId, "绑定活动发布群");
       // 开放报名会往发布群发卡片：目标群也必须归操作者管，不能把卡片发进别人的群（ADR-0093）
-      requireGroupAdmin(input.actorId, input.groupId, "把活动绑定到这个群");
+      requireGroupAdmin(input.actorId, input.groupId, "把活动绑定到该群");
       const added = deps.activity.bindGroup(activity.activityId, input.groupId);
       audit({
         groupId: activity.groupId,
@@ -348,8 +348,8 @@ export function createActivitiesBackend(
         activity: activityItem(activity.activityId),
         boundGroups: boundGroupsOf(activity.activityId),
         message: added
-          ? `已把 ${activityLabel(activity)} 绑定到该群：开放报名并选择发卡片时会发到它。`
-          : "这个群之前就已经绑定了，无需重复绑定。",
+          ? `已把 ${activityLabel(activity)} 绑定到该群：开放报名并选择发送卡片时会发送到该群。`
+          : "该群已绑定，无需重复绑定。",
       };
     },
 
@@ -367,14 +367,14 @@ export function createActivitiesBackend(
         ok: removed,
         reason: removed
           ? `活动 ${activityLabel(activity)} 解绑发布群 ${input.groupId}`
-          : `活动 ${activityLabel(activity)} 本来就没绑这个群：${input.groupId}`,
+          : `活动 ${activityLabel(activity)} 未绑定该群：${input.groupId}`,
       });
       return {
         activity: activityItem(activity.activityId),
         boundGroups: boundGroupsOf(activity.activityId),
         message: removed
-          ? "已解绑：之后再开放报名不会往那个群发卡。"
-          : "这个群本来就没绑定，无需解绑。",
+          ? "已解绑，后续开放报名时不再向该群发送卡片。"
+          : "该群未绑定，无需解绑。",
       };
     },
   };

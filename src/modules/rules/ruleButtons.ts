@@ -15,7 +15,7 @@ import {
 /** 规则「恢复继承 / 清空」类二次确认弹窗。 */
 function confirmRuleResetModal(scope: string): KeyboardModal {
   return {
-    content: `确认恢复继承？将清除「${scope}」的本群覆盖，改回继承上级规则。`,
+    content: `确认恢复继承？将清除「${scope}」的本群覆盖，恢复为继承上级规则。`,
     confirmText: "确认恢复",
     cancelText: "取消",
   };

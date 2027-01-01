@@ -59,7 +59,7 @@ function scheduleLines(ctx: RulesContext, groupId: string): string[] {
   return schedules.length > 0
     ? [
         `时段规则：${describeSchedules(schedules)}`,
-        `现在：${describeActiveSchedule(ctx.configStore.activeSchedule(groupId, new Date()))}`,
+        `当前：${describeActiveSchedule(ctx.configStore.activeSchedule(groupId, new Date()))}`,
       ]
     : [];
 }
@@ -109,7 +109,7 @@ export function rulesCard(
       rows: overviewRows(ctx, userId, targetGroupId),
       footer: [
         groupFooter(ctx, targetGroupId),
-        "「恢复本页继承」只清本页字段；「恢复全部继承」清空本群全部覆盖。",
+        "「恢复本页继承」仅清除本页字段；「恢复全部继承」清空本群全部覆盖。",
       ],
     },
   );
@@ -211,8 +211,8 @@ function globalRulesCard(
       ],
     ],
     footer: [
-      "只影响未单独覆盖该字段的群；单个群可用「恢复本页继承」回落到这里。",
-      "手输：/rules set all <字段> <值>",
+      "仅影响未单独覆盖该字段的群；单个群可用「恢复本页继承」恢复为此处的设置。",
+      "手动输入：/rules set all <字段> <值>",
     ],
   });
 }
@@ -237,7 +237,7 @@ export function ruleOverridesCard(
   return cardFromText(
     "规则覆盖率总览",
     [
-      "全局默认规则只影响**未覆盖**的群；下面是各群的字段级覆盖情况。",
+      "全局默认规则仅影响**未覆盖**的群；下面是各群的字段级覆盖情况。",
       `共 ${summaries.length} 个群有覆盖 · 第 ${page} / ${pageCount} 页`,
       "",
       ...(lines.length > 0

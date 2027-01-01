@@ -28,7 +28,7 @@ async function harness() {
 }
 
 describe("机器人权限变化", () => {
-  it("被取消管理员：私信超管，说明做不了什么和怎么恢复，不贴原始内容", async () => {
+  it("被取消管理员：私信超管，说明做不了什么和如何恢复，不贴原始内容", async () => {
     const { emit, sent } = await harness();
     await emit("GROUP_MEMBER_ROLE_CHANGE", {
       member_openid: "bot",
@@ -40,7 +40,7 @@ describe("机器人权限变化", () => {
     const text = sent[0]?.markdown ?? "";
     expect(text).toContain("机器人不再是群管理员");
     expect(text).toContain("审批入群");
-    expect(text).toContain("怎么恢复");
+    expect(text).toContain("恢复方法");
     expect(text).not.toContain("payload");
     expect(JSON.stringify(sent[0])).toContain("cb:notify:unsub:bot_access");
   });
@@ -56,10 +56,10 @@ describe("机器人权限变化", () => {
       ],
     });
     expect(change?.restored).toBe(false);
-    expect(change?.lines[0]).toBe("还没有允许它：撤回别人的消息、@全体成员。");
+    expect(change?.lines[0]).toBe("尚未授予的权限：撤回他人的消息、@全体成员。");
   });
 
-  it("一次改多项权限：关掉的和打开的都写", () => {
+  it("一次改多项权限：关闭的和打开的都写", () => {
     const change = describeBotAccessChange("GROUP_BOT_PERMISSION_CHANGE", {
       changes: [
         { permission: "remove_member", enabled: false },
@@ -68,8 +68,8 @@ describe("机器人权限变化", () => {
       ],
     });
     expect(change?.lines.slice(0, 2)).toEqual([
-      "现在不能：移出成员、some_new_permission。",
-      "现在可以：撤回别人的消息。",
+      "当前不可用：移出成员、some_new_permission。",
+      "当前可用：撤回他人的消息。",
     ]);
   });
 
@@ -80,16 +80,16 @@ describe("机器人权限变化", () => {
       previous_recv_msg_setting: "all",
     });
     expect(runtime.groupMessageMode.get(GROUP)).toBe("at_only");
-    expect(sent[0]?.markdown).toContain("机器人收不到所有消息了");
+    expect(sent[0]?.markdown).toContain("机器人无法接收所有消息");
     await emit("GROUP_BOT_RECV_SCOPE_CHANGE", {
       recv_msg_setting: "all",
       previous_recv_msg_setting: "only_mention",
     });
     expect(runtime.groupMessageMode.get(GROUP)).toBe("all");
-    expect(sent[1]?.markdown).toContain("机器人能收到所有消息了");
+    expect(sent[1]?.markdown).toContain("机器人已可接收所有消息");
   });
 
-  it("主动消息开关：关掉和恢复各说一次；没变化不算", () => {
+  it("主动消息开关：关闭和恢复各说一次；没变化不算", () => {
     const describeSwitch = (now: boolean, before: boolean) =>
       describeBotAccessChange("GROUP_BOT_PROACTIVE_MSG_CHANGE", {
         allow_proactive_msg: now,
@@ -100,7 +100,7 @@ describe("机器人权限变化", () => {
     expect(describeSwitch(true, true)).toBeUndefined();
   });
 
-  it("字段认不出来时退回通用卡片，附原始内容", async () => {
+  it("字段无法识别时退回通用卡片，附原始内容", async () => {
     const { emit, sent } = await harness();
     await emit("GROUP_BOT_PERMISSION_CHANGE", { surprise: 1 });
     expect(sent[0]?.markdown).toContain("机器人权限变化");

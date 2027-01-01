@@ -10,14 +10,14 @@ describe("界面明暗", () => {
     vi.unstubAllGlobals();
   });
 
-  it("没选过就跟随系统", () => {
+  it("未选过就跟随系统", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     applyTheme();
     expect(themeChoice()).toBe("auto");
     expect(current()).toBe("dark");
   });
 
-  it("手动选的记在本机并盖过系统；选回跟随系统就清掉", () => {
+  it("手动选的记在本机并盖过系统；选回跟随系统就清除", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     saveTheme("light");
     expect(themeChoice()).toBe("light");
@@ -54,7 +54,7 @@ describe("换样子时不卡", () => {
     localStorage.clear();
   });
 
-  it("切换那一下关掉过渡，画完再恢复；连着点时等最后一次", () => {
+  it("切换那一下关闭过渡，画完再恢复；连着点时等最后一次", () => {
     let frames: FrameRequestCallback[] = [];
     vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => frames.push(callback));
     const nextFrame = (): void => {
@@ -82,7 +82,7 @@ describe("界面配色", () => {
     localStorage.clear();
   });
 
-  it("默认素色；换成鲜艳后立即生效并记在本机，不影响外观和明暗；换回素色就清掉", () => {
+  it("默认素色；换成鲜艳后立即生效并记在本机，不影响外观和明暗；切换到素色就清除", () => {
     saveTheme("dark");
     saveLook("mono");
     expect(document.documentElement.dataset["color"]).toBe("calm");

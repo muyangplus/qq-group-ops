@@ -106,7 +106,7 @@ export class PrivateMenuService {
     }
     if (state === "other" && !replace) {
       throw new PrivateMenuConflictError(
-        "QQ 上已经有别处配的菜单，确认要替换后再启用。",
+        "QQ 上已有其他来源配置的菜单，请确认替换后再启用。",
       );
     }
     const backup = state === "other" ? current : previous;
@@ -127,7 +127,7 @@ export class PrivateMenuService {
     }
     if (state === "other") {
       throw new PrivateMenuConflictError(
-        "QQ 上的菜单已经在别处改过，不是机器人启用的那份，没有动它。",
+        "QQ 上的菜单已在其他位置修改，并非由机器人启用，未做更改。",
       );
     }
     await this.options.api.setPrivateMenu(previous ?? []);

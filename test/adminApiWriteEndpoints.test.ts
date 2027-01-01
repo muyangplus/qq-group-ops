@@ -95,7 +95,7 @@ function stubWriters(
       record("retryModule", {
         module: { key: "config", label: "群规则", state: "ready" },
         recovered: true,
-        message: "「群规则」已重新加载成功，功能立即恢复，不用重启进程。",
+        message: "「群规则」已重新加载成功，功能已恢复，无需重启进程。",
       }),
     rollbackDeploy:
       overrides.rollbackDeploy ??
@@ -261,7 +261,7 @@ describe("管理 API 写端点（HTTP 层）", () => {
       retryModule: async () => ({
         module: { key: "config", label: "群规则", state: "degraded", error: "bad row" },
         recovered: false,
-        message: "「群规则」仍然起不来：bad row。修好数据 / 环境后可再试一次。",
+        message: "「群规则」仍无法加载：bad row。请修复数据或环境后重试。",
       }),
     });
     const second = await loggedIn(still);
@@ -523,7 +523,7 @@ describe("管理 API 写端点（HTTP 层）", () => {
         throw new AdminApiRequestError(403, "forbidden", "权限不足。");
       },
       async rejectJoin() {
-        throw new AdminApiRequestError(409, "conflict", "已经被处理过了。");
+        throw new AdminApiRequestError(409, "conflict", "已被处理过了。");
       },
       async setActivityStatus() {
         throw new AdminApiRequestError(404, "not_found", "活动不存在。");

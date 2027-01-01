@@ -16,7 +16,7 @@ function actionRow(): CardButton[] {
 }
 
 function noPending(): CardResult {
-  return cardFromText("部署监测", "现在没有待上线的新版本。", {
+  return cardFromText("部署监测", "暂无待上线的新版本。", {
     rows: [procRow()],
   });
 }
@@ -27,7 +27,7 @@ export function deployCancelCard(
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("取消自动重启只有全局超管可以操作。");
+    return denied("取消自动重启仅全局超管可操作。");
   }
   const pending = ctx.deploy?.pending();
   if (!ctx.deploy || !pending) {
@@ -41,12 +41,12 @@ export function deployCancelCard(
     [
       `**新版本**：v${pending.targetVersion}（服务器上已就绪）`,
       isPackage
-        ? `**当前运行**：v${pending.currentVersion} —— 产物**一个字节都没动**，也不会自动应用。`
-        : `**当前运行**：v${pending.currentVersion} —— 机器人继续跑旧版本，**不会再自动重启**。`,
+        ? `**当前运行**：v${pending.currentVersion} —— 运行文件未改动，也不会自动应用。`
+        : `**当前运行**：v${pending.currentVersion} —— 机器人继续运行旧版本，**不会再自动重启**。`,
       "",
       isPackage
-        ? "这份投递已经被放弃（`incoming/` 里两个文件改名 `*.cancelled-<ts>` 留证）：想上线就**重新发布一次**，或按 `docs/OPERATIONS.md` 手工把改名后的包放回去。"
-        : "想上线时点「立即重启」；同一个版本不会再提醒你（部署了新版本才会重新提醒）。",
+        ? "本次更新已取消（`incoming/` 中的两个文件已重命名为 `*.cancelled-<ts>`）。如需上线，请**重新发布**，或按 `docs/OPERATIONS.md` 手动恢复重命名后的部署包。"
+        : "如需上线，请点击「立即重启」；同一版本不再提醒，部署新版本后会重新提醒。",
     ].join("\n"),
     { rows: [isPackage ? procRow() : actionRow()] },
   );
@@ -59,7 +59,7 @@ export function deployRestartNowCard(
   replyGroupId?: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("立即重启只有全局超管可以操作。");
+    return denied("立即重启仅全局超管可操作。");
   }
   const pending = ctx.deploy?.pending();
   if (!ctx.deploy || !pending) {
@@ -69,11 +69,11 @@ export function deployRestartNowCard(
   if (!ctx.deploy.restartNow()) {
     return {
       ...cardFromText(
-        "重启没成功",
+        "重启失败",
         [
-          `${notice}**自动重启没能启动**（自我重启助手没起来），机器人仍在运行 v${pending.currentVersion}。`,
+          `${notice}**自动重启失败**（重启助手未启动），机器人仍在运行 v${pending.currentVersion}。`,
           "",
-          "请查看启动日志或 `data/restart-failed.json`；也可以通过命令行手动重启一次。",
+          "请查看启动日志或 `data/restart-failed.json`；也可通过命令行手动重启。",
         ].join("\n"),
         { rows: [actionRow()] },
       ),
@@ -84,12 +84,12 @@ export function deployRestartNowCard(
     pending.mode === "package" ? "正在应用并重启" : "正在重启",
     [
       pending.mode === "package"
-        ? `${notice}正在**应用**产物包并重启到 **v${pending.targetVersion}**（当前 v${pending.currentVersion}）。`
-        : `${notice}马上重启到 **v${pending.targetVersion}**（当前 v${pending.currentVersion}）。`,
+        ? `${notice}正在**应用**部署包并重启到 **v${pending.targetVersion}**（当前 v${pending.currentVersion}）。`
+        : `${notice}即将重启到 **v${pending.targetVersion}**（当前 v${pending.currentVersion}）。`,
       "",
-      "几秒内机器人会离线再回来；完成后会私信你一条回执。",
+      "机器人将短暂离线数秒，完成后会私信发送回执。",
     ].join("\n"),
-    { rows: [procRow("重启后看进程")] },
+    { rows: [procRow("重启后查看进程")] },
   );
 }
 
@@ -107,7 +107,7 @@ export async function deployRollbackCard(
   userId: string,
 ): Promise<CardResult> {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("回滚只有全局超管可以操作。");
+    return denied("回滚仅全局超管可操作。");
   }
   const install = ctx.install;
   const target = install?.rollbackTarget();
@@ -115,27 +115,27 @@ export async function deployRollbackCard(
     return cardFromText(
       "没有可回滚的版本",
       [
-        "现在没有可回滚的上一个版本（`data/deploy-state.json` 里没有 `previousVersion`，",
-        "或 `data/packages/` 里已经没有那个包了）。",
+        "当前没有可回滚的上一个版本（`data/deploy-state.json` 里没有 `previousVersion`，",
+        "或 `data/packages/` 中不存在对应的部署包）。",
         "",
-        "运维手工路径见 `docs/OPERATIONS.md` 的「手工救急」。",
+        "手动处理方法见 `docs/OPERATIONS.md` 的「手工救急」。",
       ].join("\n"),
       { rows: [procRow()] },
     );
   }
 
   const result = await install.rollback();
-  const rows = [procRow("回滚后看进程")];
+  const rows = [procRow("回滚后查看进程")];
   if (!result.ok) {
     return {
       ...cardFromText(
-        "回滚没成功",
+        "回滚失败",
         [
           `**目标版本**：v${target.version}（当前 v${target.currentVersion}）`,
           `**原因**：${result.message}`,
           "",
-          "现役产物没有被改动（安装器在替换之前就拒绝了）；机器人继续按当前版本工作。",
-          "可以稍后再试，或按 `docs/OPERATIONS.md` 的「手工救急」处理。",
+          "运行文件未改动；机器人继续以当前版本运行。",
+          "请稍后重试，或按 `docs/OPERATIONS.md` 的「手动救急」处理。",
         ].join("\n"),
         { rows },
       ),
@@ -145,10 +145,10 @@ export async function deployRollbackCard(
   return cardFromText(
     "正在回滚",
     [
-      `**v${target.currentVersion} → v${target.version}**：上一个包已经重新应用并通过指纹自证。`,
-      `几秒内机器人会重启到 v${target.version}；重启完成后会私信你一条回执。`,
+      `**v${target.currentVersion} → v${target.version}**：上一个部署包已重新应用并通过校验。`,
+      `几秒内机器人会重启到 v${target.version}；重启完成后会私信发送回执。`,
       "",
-      "回滚不影响下次发布：每次发布上传的都是完整的包。",
+      "回滚不影响下次发布：每次发布均上传完整的部署包。",
     ].join("\n"),
     { rows },
   );

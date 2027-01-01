@@ -158,11 +158,11 @@ export class JoinRequestNotifier {
     return renderCard({
       title: "推送测试",
       lines: [
-        "能看到这张卡片说明入群申请推送通道正常。",
+        "收到此卡片表示入群申请推送通道正常。",
         ...(groupId ? [`- 群：${this.groupLabel(groupId)}`] : []),
         pendingCommand
           ? `- 按钮测试：点击下方按钮会发送 ${pendingCommand}`
-          : "- 还没有可审批的群：先在群里把自己设为群管理员或本群超管，才有待审批按钮",
+          : "- 暂无可审批的群：需先取得某个群的群管理员或本群超管权限，才会显示待审批按钮",
         "",
         "同意 / 拒绝按钮只出现在真实的入群申请卡片上。",
       ],

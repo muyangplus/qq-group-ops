@@ -116,7 +116,7 @@ describe("menu", () => {
   it("limits the super menu to private chat and global super admins", () => {
     const groupSuper = buildMenu("super", context("gsup"));
     expect(groupSuper.ok).toBe(false);
-    expect(groupSuper.message.text).toContain("本群超级管理员");
+    expect(groupSuper.message.text).toContain("本群超管");
 
     // §F2：全局超管在群里明确请求也只提示去私信，不在群里展示平台级入口
     const rootInGroup = buildMenu("super", context("root"));

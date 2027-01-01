@@ -93,7 +93,7 @@ describe("combineDeployControls", () => {
     expect(log).toEqual([]);
   });
 
-  it("忽略未装配的来源（假模式没有部署监测）", () => {
+  it("忽略不可用的来源（假模式没有部署监测）", () => {
     const log: string[] = [];
     const combined = combineDeployControls([
       undefined,

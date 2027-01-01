@@ -102,7 +102,7 @@ describe("入群申请超时提醒", () => {
     expect(pushes[0]!.markdown).not.toMatch(/张三|applicant-x/u);
   });
 
-  it("每条只提醒一次，重启后也不重复；新超时的一小时后再合成一张", async () => {
+  it("每条仅提醒一次，重启后也不重复；新超时的一小时后再合成一张", async () => {
     const h = harness();
     h.submit("r1", at("23T09:00"));
     await h.open().runOnce();
@@ -132,7 +132,7 @@ describe("入群申请超时提醒", () => {
     expect(await service.runOnce()).toBe(1);
   });
 
-  it("发之前先对账：已经在 QQ 里处理掉的不提醒；对账失败照样提醒", async () => {
+  it("发之前先对账：已在 QQ 里处理掉的不提醒；对账失败照样提醒", async () => {
     const h = harness();
     h.submit("r1", at("23T09:00"));
     h.state.onSync = () => h.requests.splice(0);

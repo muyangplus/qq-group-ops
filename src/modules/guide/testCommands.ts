@@ -26,7 +26,7 @@ export function handleTestMenu(
     if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
       return {
         ok: false,
-        text: "权限不足：/testmenu 需要全局超级管理员权限。",
+        text: "权限不足：/testmenu 需要全局超管权限。",
         noMention: true,
       };
     }
@@ -73,7 +73,7 @@ export async function handleTestAt(
     if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
       return {
         ok: false,
-        text: "权限不足：/testat 需要全局超级管理员权限。",
+        text: "权限不足：/testat 需要全局超管权限。",
         noMention: true,
       };
     }
@@ -85,8 +85,8 @@ export async function handleTestAt(
       return {
         ok: false,
         text:
-          "请在群里执行 /testat（要验证的是群消息里的 @ 渲染）。\n" +
-          "试 @全体成员：/testat all（会真的打扰全群，每群每天只能 1 次）。",
+          "请在群内执行 /testat（要验证的是群消息中的 @ 渲染）。\n" +
+          "测试 @全体成员：/testat all（会实际提醒全群，每群每天仅限 1 次）。",
         noMention: true,
       };
     }
@@ -120,7 +120,7 @@ export async function handleTestAt(
     await record("2. Markdown 卡片（首行 @，已知有效）", cardFirst);
 
     const cardMiddle = await sender.sendToGroup(groupId, {
-      markdown: `【@测试 3】这是 Markdown 卡片，提及放在**正文中间**：${mention} 后面还有字。`,
+      markdown: `【@测试 3】这是 Markdown 卡片，提及放在**正文中间**：${mention} 后方仍有文字。`,
       text: `【@测试 3】Markdown 卡片，提及在正文中间：${mention}`,
     });
     await record("3. Markdown 卡片（正文中间 @，已知有效）", cardMiddle);
@@ -129,14 +129,14 @@ export async function handleTestAt(
       const channel = normalize(parts[2]) === "card" ? "markdown" : "text";
       const result = await ctx.everyoneMention?.probe(
         groupId,
-        "【@测试 4】这条会 @全体成员。",
+        "【@测试 4】本条会 @全体成员。",
         channel,
       );
       const label = `4. @全体成员（${channel === "text" ? "纯文本" : "Markdown"}）`;
       if (result?.status === "sent") {
         lines.push(`${label}：已发送`);
       } else {
-        lines.push(`${label}：没有发出（${result?.reason ?? "未装配"}）`);
+        lines.push(`${label}：未发出（${result?.reason ?? "不可用"}）`);
         failures.push(label);
       }
     }
@@ -148,11 +148,11 @@ export async function handleTestAt(
         `测试了 ${sent} 条（本条是汇总）：`,
         ...lines,
         "",
-        "**请看：哪几条真的 @ 到了你 / 全体成员？**",
+        "**请确认：哪几条实际 @ 到了你 / 全体成员？**",
         "判断标准：昵称/「全体成员」被高亮、收到 @ 提醒、手机收到通知。",
         wantAll
-          ? "第 4 条提醒到了全群，就可以私信发 `/config set mentionEveryoneEnabled on` 打开总开关。没提醒到，换一个群（或明天）用 `/testat all card` 再试。"
-          : "想试 @全体成员：点下面按钮（会打扰全群，每群每天只能 1 次）。",
+          ? "如第 4 条成功提醒全群，可私信发送 `/config set mentionEveryoneEnabled on` 开启总开关。如未提醒，请更换群或于次日使用 `/testat all card` 重试。"
+          : "如需测试 @全体成员，请点击下方按钮（会提醒全群，每群每天仅限 1 次）。",
         failures.length > 0
           ? `发送失败的条目：${failures.join("、")}`
           : "",
@@ -161,11 +161,11 @@ export async function handleTestAt(
       ].filter((line) => line.length > 0),
       rows: [
         [
-          actionButton("again", "再测一次", "/testat"),
-          actionButton("all", "试 @全体", "/testat all", {
+          actionButton("again", "重新测试", "/testat"),
+          actionButton("all", "测试 @全体", "/testat all", {
             style: 3,
             modal: {
-              content: "会 @ 全群一次，并用掉本群今天的次数，确认？",
+              content: "将 @ 全群一次，并使用本群今日的次数，是否继续？",
               confirmText: "发送",
               cancelText: "取消",
             },

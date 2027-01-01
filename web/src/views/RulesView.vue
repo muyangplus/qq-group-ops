@@ -43,8 +43,8 @@ const page = useRulesPage();
 
 const TABS = [
   { value: "fields", label: "规则" },
-  { value: "schedules", label: "分时段" },
-  { value: "try", label: "试一试" },
+  { value: "schedules", label: "时段规则" },
+  { value: "try", label: "规则测试" },
   { value: "history", label: "改动记录" },
 ] as const;
 const tab = ref<(typeof TABS)[number]["value"]>("fields");
@@ -68,8 +68,8 @@ const activeNow = computed(() => {
     return "";
   }
   return Object.keys(active.rules).length > 0
-    ? `现在是「${active.time}」时段，临时改用：${rulesText(active.rules)}。`
-    : `现在是全局的「${active.time}」时段，但相关的项这个群都单独设置过，仍用这个群的。`;
+    ? `当前处于「${active.time}」时段，临时使用：${rulesText(active.rules)}。`
+    : `当前处于全局的「${active.time}」时段，但相关项在该群均有单独设置，仍使用该群设置。`;
 });
 
 /** 默认选中第一个自己能改的群；超管额外给一个「全局规则」。规则由下面的 watch 拉取。 */
@@ -105,7 +105,7 @@ watch(
 
 <template>
   <section>
-    <PageHead title="群规则" sub="入群怎么审、消息怎么管。没单独设置的项跟随全局默认。">
+    <PageHead title="群规则" sub="设置入群审核和消息管理规则。未单独设置的项跟随全局默认。">
       <GroupSelect id="rules-group" v-model="page.groupId" :group-ids="groupIds">
         <!-- `__default__` = 全局默认规则 -->
         <option v-if="session.isSuperAdmin" :value="GLOBAL_GROUP_ID">全局默认</option>
@@ -113,19 +113,19 @@ watch(
       <RefreshButton :busy="page.loading" @click="page.load" />
       <template #help>
         <p>
-          和在机器人里发 <code>/rules</code> 改的是同一份规则，保存后立即生效，并记一条
+          与在机器人中发送 <code>/rules</code> 使用同一份规则，保存后立即生效，并记入
           <code>admin_api:rule_update</code> 审计。
         </p>
-        <p>查看需要本群审核员（120），修改需要本群群管理员（130），全局默认只有平台超管（240）能改。</p>
-        <p>关键词会自动去掉首尾空格、去重并排序，单条最长 50 字；已存在或不存在的词会列为「跳过」。</p>
+        <p>查看需要本群审核员（120），修改需要本群群管理员（130），全局默认仅全局超管（240）可修改。</p>
+        <p>关键词会自动移除首尾空格、去重并排序，单条最长 50 字；已存在或不存在的词会列为「跳过」。</p>
       </template>
     </PageHead>
 
     <p v-if="page.view && !page.canEdit" class="warning">
-      你在这个群只能查看，修改需要群管理员（130）。
+      当前账号在该群仅可查看，修改需要群管理员（130）权限。
     </p>
     <p v-if="page.view && !page.view.effective" class="warning">
-      现在连的是只读巡检进程，只能看到单独设置过的项，其余显示为空。
+      当前连接的是只读巡检进程，仅显示单独设置的项，其余显示为空。
     </p>
 
     <PageFeedback
@@ -133,7 +133,7 @@ watch(
       :notice="page.notice"
       :loading="page.loading"
       :empty="page.view === null"
-      empty-text="你名下没有可以查看规则的群。"
+      empty-text="当前账号没有可查看规则的群。"
     />
 
     <SegmentTabs v-if="page.view" v-model="tab" class="mb-4" :options="TABS" label="群规则的内容" />

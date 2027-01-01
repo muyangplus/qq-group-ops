@@ -217,7 +217,7 @@ describe("ActivityService", () => {
     service.openActivity("a1");
     service.register({ activityId: "a1", userId: "u1" });
     expect(() => service.register({ activityId: "a1", userId: "u1" })).toThrow(
-      /已经报名/u,
+      /已报名/u,
     );
   });
 

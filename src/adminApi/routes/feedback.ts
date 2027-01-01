@@ -20,12 +20,12 @@ export function registerFeedbackRoutes(
   app.get("/api/feedback", async (request) => {
     const feedback = requireSource(
       ctx.options.readers?.feedback,
-      "举报和意见箱未装配（只读巡检模式）：请用机器人进程内的管理监听口查看。",
+      "举报与意见箱不可用（只读巡检模式）：请使用机器人进程内的管理监听口查看。",
     );
     const query = queryOf(request);
     const group = textOf(query.group);
     const scope = await ctx.readScope(request);
-    scope.requireGroupUnlessPlatform(group, "能看全部群的举报和意见");
+    scope.requireGroupUnlessPlatform(group, "查看全部群的举报与意见");
     const view = await feedback({
       group,
       status: textOf(query.status),

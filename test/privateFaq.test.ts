@@ -42,45 +42,45 @@ function questions(service: PrivateFaqService, message: string): string[] {
 
 describe("私信问答：匹配", () => {
   it("整句就是问题时直接命中，不看标点、空格和大小写", () => {
-    const service = serviceWith(faq("怎么报名？"), faq("怎么用 VPN", ["校外访问"]));
-    expect(questions(service, " 怎么 报名 ")).toEqual(["怎么报名？"]);
-    expect(questions(service, "怎么用vpn!")).toEqual(["怎么用 VPN"]);
+    const service = serviceWith(faq("如何报名？"), faq("如何用 VPN", ["校外访问"]));
+    expect(questions(service, " 如何 报名 ")).toEqual(["如何报名？"]);
+    expect(questions(service, "如何用vpn!")).toEqual(["如何用 VPN"]);
   });
 
   it("提问里出现关键词就命中，没出现就不回", () => {
-    const service = serviceWith(faq("怎么报名", ["报名"]));
-    expect(questions(service, "请问在哪里报名呀")).toEqual(["怎么报名"]);
+    const service = serviceWith(faq("如何报名", ["报名"]));
+    expect(questions(service, "请问在哪里报名呀")).toEqual(["如何报名"]);
     expect(questions(service, "今天天气不错")).toEqual([]);
     expect(questions(service, "？？？")).toEqual([]);
   });
 
   it("关键词更长的更具体；一样长时都给出来", () => {
     const service = serviceWith(
-      faq("怎么报名", ["报名"]),
+      faq("如何报名", ["报名"]),
       faq("报名费多少", ["报名费"]),
       faq("在哪交材料", ["材料"]),
     );
     expect(questions(service, "报名费要多少")).toEqual(["报名费多少"]);
-    expect(questions(service, "报名要什么材料")).toEqual(["怎么报名", "在哪交材料"]);
+    expect(questions(service, "报名要什么材料")).toEqual(["如何报名", "在哪交材料"]);
   });
 
   it("短字母关键词按整词匹配", () => {
     const service = serviceWith(faq("AD 是什么", ["ad"]));
     expect(questions(service, "download 不了")).toEqual([]);
-    expect(questions(service, "AD 怎么弄")).toEqual(["AD 是什么"]);
+    expect(questions(service, "AD 如何弄")).toEqual(["AD 是什么"]);
   });
 
   it("停用的不参与匹配", () => {
-    const service = serviceWith(faq("怎么报名", ["报名"], { enabled: false }));
+    const service = serviceWith(faq("如何报名", ["报名"], { enabled: false }));
     expect(questions(service, "报名")).toEqual([]);
   });
 });
 
 describe("私信问答：校验", () => {
   it("问题重复、关键词太短、内容为空都给中文原因", () => {
-    const service = serviceWith(faq("怎么报名"));
-    expect(() => service.create(faq("怎么报名？"), "boss")).toThrow("已经有");
-    expect(() => service.create(faq("别的", ["报"]), "boss")).toThrow("太短");
+    const service = serviceWith(faq("如何报名"));
+    expect(() => service.create(faq("如何报名？"), "boss")).toThrow("已存在");
+    expect(() => service.create(faq("别的", ["报"]), "boss")).toThrow("过短");
     expect(() => service.create(faq("别的", [], { answer: " \n" }), "boss")).toThrow(
       "回答不能为空",
     );
@@ -111,7 +111,7 @@ describe("私信问答：落库", () => {
         const queue = new WriteQueue();
         const service = new PrivateFaqService({ repository, queue });
         const kept = service.create(faq("留下的", ["关键词"]), "boss");
-        const gone = service.create(faq("删掉的"), "boss");
+        const gone = service.create(faq("删除的"), "boss");
         service.update(kept.id, { enabled: false }, "boss2");
         service.remove(gone.id);
         await queue.flush();
@@ -148,33 +148,33 @@ describe("私信问答：真实装配", () => {
   });
 
   it("私信提问回答案；没匹配时和原来一样不回", async () => {
-    const { router } = runtimeWith(faq("怎么报名", ["报名"]));
+    const { router } = runtimeWith(faq("如何报名", ["报名"]));
     const hit = await router.handle(ask("在哪报名"));
-    expect(hit.rich?.markdown).toContain("怎么报名的回答");
+    expect(hit.rich?.markdown).toContain("如何报名的回答");
     expect(await router.handle(ask("你好"))).toMatchObject({ text: "" });
     expect((await router.handle(ask("你好"))).rich).toBeUndefined();
   });
 
   it("指令优先于问答", async () => {
-    const { router } = runtimeWith(faq("怎么看帮助", ["help"]));
+    const { router } = runtimeWith(faq("如何看帮助", ["help"]));
     const result = await router.handle(ask("/help"));
-    expect(result.text).not.toContain("怎么看帮助的回答");
+    expect(result.text).not.toContain("如何看帮助的回答");
   });
 
-  it("群里成员提问不回应", async () => {
-    const { router } = runtimeWith(faq("怎么报名", ["报名"]));
+  it("群内成员提问不回应", async () => {
+    const { router } = runtimeWith(faq("如何报名", ["报名"]));
     const result = await router.handle({
       type: "group_message",
       groupId: "g1",
       userId: "member",
       messageId: "m1",
-      content: "怎么报名",
+      content: "如何报名",
     });
     expect(result.kind).toBe("message");
     expect(result.rich).toBeUndefined();
   });
 
-  it("/faq 列出问答并翻页，点序号看回答，停用后点旧卡片回列表", async () => {
+  it("/faq 列出问答并翻页，点击序号查看回答，停用后点旧卡片回列表", async () => {
     const runtime = runtimeWith(
       ...Array.from({ length: 12 }, (_, index) => faq(`问题${index + 1}`)),
     );
@@ -196,12 +196,12 @@ describe("私信问答：真实装配", () => {
     expect((await render("show", id))?.markdown).not.toContain("问题1的回答");
   });
 
-  it("有问答时私信菜单才出现入口，群里不出现", () => {
+  it("有问答时私信菜单才出现入口，群内不出现", () => {
     const { commandService, privateFaq } = runtimeWith();
     const menu = (groupId?: string) =>
       JSON.stringify(commandService.mainMenu(groupId, "member").keyboard);
     expect(menu()).not.toContain("常见问答");
-    privateFaq.create(faq("怎么报名"), "root");
+    privateFaq.create(faq("如何报名"), "root");
     expect(menu()).toContain("常见问答");
     expect(menu("g1")).not.toContain("常见问答");
   });
@@ -232,10 +232,10 @@ describe("私信问答：管理后台", () => {
     return { backend, auditLog };
   }
 
-  it("增、改、停用、删都写审计，审计里没有回答全文", async () => {
+  it("增、改、停用、删均写入审计，审计里没有回答全文", async () => {
     const { backend, auditLog } = harness();
     const created = await backend.createFaq({
-      ...faq("怎么报名", ["报名"], { answer: "回答全文" }),
+      ...faq("如何报名", ["报名"], { answer: "回答全文" }),
       keywords: ["报名"],
       actorId: "boss",
     });
@@ -252,7 +252,7 @@ describe("私信问答：管理后台", () => {
     expect(reasons.join()).not.toContain("回答");
   });
 
-  it("不是平台超管 403，不存在 404，内容不合规 400", async () => {
+  it("不是全局超管 403，不存在 404，内容不合规 400", async () => {
     const { backend } = harness();
     await expect(
       backend.createFaq({ ...faq("x问题"), keywords: [], actorId: "admin" }),

@@ -59,8 +59,8 @@ describe("parseAuditBound", () => {
     expect(parseAuditBound("2026-10-03T05:00:00.000Z", "from").toISOString()).toBe(
       "2026-10-03T05:00:00.000Z",
     );
-    expect(() => parseAuditBound("昨天", "from")).toThrow(/时间格式不认识/u);
-    expect(() => parseAuditBound("2026-13-99", "to")).toThrow(/时间格式不认识/u);
+    expect(() => parseAuditBound("昨天", "from")).toThrow(/无法识别的时间格式/u);
+    expect(() => parseAuditBound("2026-13-99", "to")).toThrow(/无法识别的时间格式/u);
   });
 });
 
@@ -101,7 +101,7 @@ describe("filterAuditRecords", () => {
     expect(filterAuditRecords(rows, { target: "10001" })).toHaveLength(0);
   });
 
-  it("群 / 动作 / 状态（只看被拒）逐项生效，且能叠加", () => {
+  it("群 / 动作 / 状态（仅显示被拒绝）逐项生效，且能叠加", () => {
     expect(filterAuditRecords(rows, { group: "g2" })).toHaveLength(1);
     expect(filterAuditRecords(rows, { action: "moderation:release" })).toHaveLength(1);
     expect(filterAuditRecords(rows, { status: "rejected" })).toHaveLength(1);

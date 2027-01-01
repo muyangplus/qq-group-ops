@@ -31,7 +31,7 @@ const allowed = (): boolean => session.levelIn(props.item.groupId) >= MODERATOR_
   <button
     type="button"
     :disabled="!allowed()"
-    :title="allowed() ? '撤销这条处罚' : '需要本群审核员（120）'"
+    :title="allowed() ? '撤销该处罚' : '需要本群审核员（120）'"
     @click="emit('approve')"
   >
     通过<span v-if="keys" class="key">A</span>

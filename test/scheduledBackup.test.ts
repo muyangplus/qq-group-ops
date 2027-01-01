@@ -56,7 +56,7 @@ describe("ScheduledBackupService（ADR-0083）", () => {
   };
   const names = (): string[] => readdirSync(scheduledBackupDir(source)).sort();
 
-  it("第一次就备份，热库里没落盘的提交也在里面；恢复后数据完整", async () => {
+  it("第一次就备份，热数据库中没落盘的提交也在里面；恢复后数据完整", async () => {
     const live = new DatabaseSync(source);
     live.exec("PRAGMA wal_autocheckpoint = 0");
     live.exec("INSERT INTO t (note) VALUES ('in wal')");
@@ -119,7 +119,7 @@ describe("ScheduledBackupService（ADR-0083）", () => {
     expect(names()).toEqual([basename(good!)]);
   });
 
-  it("时钟回拨后照常备份，且新的这份不会被清掉", async () => {
+  it("时钟回拨后照常备份，且新的这份不会被清除", async () => {
     keep = 1;
     advance(48 * HOUR);
     await service().runOnce();

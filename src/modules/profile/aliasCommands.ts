@@ -19,7 +19,7 @@ export function aliasCard(
     return { ok: false, text: "别名表未启用。" };
   }
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
-    return { ok: false, text: "权限不足：仅全局超级管理员可以维护别名表。" };
+    return { ok: false, text: "权限不足：仅全局超管可以维护别名表。" };
   }
   const action = normalize(parts[1]);
   if (!action || action === "list" || action === "列表" || action === "查看") {

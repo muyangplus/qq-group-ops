@@ -49,12 +49,12 @@ export function useRulesPage() {
   );
   const writeDisabledReason = computed((): string => {
     if (groupId.value === "") {
-      return "先选一个群";
+      return "请选择群";
     }
     if (isGlobal.value && !session.isSuperAdmin) {
-      return "改全局规则需要平台超管（240）";
+      return "修改全局规则需要全局超管（240）";
     }
-    return "改规则需要本群群管理员（130）";
+    return "修改规则需要本群群管理员（130）";
   });
 
   /**
@@ -97,7 +97,7 @@ export function useRulesPage() {
       return;
     }
     if (isGlobal.value && !session.isSuperAdmin) {
-      fail("全局规则需要平台超级管理员。");
+      fail("全局规则需要全局超管。");
       view.value = null;
       return;
     }

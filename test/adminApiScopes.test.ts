@@ -174,7 +174,7 @@ describe("parseMachineTokens：scope 里带冒号 + 到期时间两种写法", (
     expect(unknown.issues[0]).toContain("read:join");
 
     const short = parseMachineTokens("short:read");
-    expect(short.issues[0]).toContain("太短");
+    expect(short.issues[0]).toContain("过短");
 
     const empty = parseMachineTokens("abcdef0123456789:");
     expect(empty.issues[0]).toContain("缺少 scope");
@@ -187,7 +187,7 @@ describe("parseMachineTokens：scope 里带冒号 + 到期时间两种写法", (
         ADMIN_API_SESSION_SECRET: "m".repeat(40),
         ADMIN_API_TOKENS: "abcdef0123456789:read:nope",
       }),
-    ).toThrow(/管理 API 配置有问题/u);
+    ).toThrow(/管理 API 配置有误/u);
 
     const ok = loadAdminApiConfig({
       ADMIN_API_ENABLED: "true",

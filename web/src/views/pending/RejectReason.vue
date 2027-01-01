@@ -7,14 +7,14 @@ const REASONS = ["资料不完整，请补齐后重新申请", "不是本群的�
 </script>
 
 <template>
-  <label :for="id">拒绝理由（对方会看到；留空会自动写明原因）</label>
+  <label :for="id">拒绝理由（申请人可见；留空时自动说明原因）</label>
   <input
     :id="id"
     v-model="reason"
     type="text"
     maxlength="120"
     :disabled="disabled"
-    placeholder="可以自己写，也可以点下面的"
+    placeholder="可自行填写，或选择下方的常用理由"
   />
   <div class="chips">
     <button

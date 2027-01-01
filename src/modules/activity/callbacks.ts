@@ -175,8 +175,8 @@ export async function activityCallbackCard(
       {
         title: "活动操作",
         lines: [
-          `不认识的按钮动作：${escapeCardText(action) || "（空）"}`,
-          "请重新打开活动卡片再操作。",
+          `无法识别的按钮操作：${escapeCardText(action) || "（空）"}`,
+          "请重新打开活动卡片后操作。",
         ],
         rows: [[activityHelpButton()]],
       },

@@ -57,7 +57,7 @@ export class AnnouncementDelivery {
   ): Promise<AnnouncementDeliveryResult> {
     const { sender } = this.options;
     if (!sender) {
-      return { ok: false, detail: "发送通道未装配", mode: "none" };
+      return { ok: false, detail: "发送通道不可用", mode: "none" };
     }
     const imageError = await this.sendImage(sender, task);
     const mention =
@@ -87,7 +87,7 @@ export class AnnouncementDelivery {
       (await this.options.everyoneMention?.send(
         groupId,
         content.mode === "text" ? content.text : content.title,
-      )) ?? { status: "skipped", reason: "@全体 未装配" }
+      )) ?? { status: "skipped", reason: "@全体 不可用" }
     );
   }
 
@@ -102,7 +102,7 @@ export class AnnouncementDelivery {
     }
     const data = await this.options.images?.read(image);
     if (!data) {
-      return "图片文件不在了，请重新上传";
+      return "图片文件不存在，请重新上传";
     }
     const { ok, detail } = await sender.sendImageToGroup(
       groupId,
@@ -138,7 +138,7 @@ export class AnnouncementDelivery {
   public async notifyFailure(
     task: ScheduledAnnouncement,
     detail: string,
-    title = "定时发言没有发出去",
+    title = "定时发言发送失败",
   ): Promise<void> {
     const { sender, groupLabel } = this.options;
     const recipient = ownerOf(task);
@@ -182,7 +182,7 @@ function sentWithMention(mention: EveryoneMentionResult): RichSendResult {
     ? { ok: true, detail: "", mode: "text", messageId: mention.messageId }
     : {
         ok: false,
-        detail: `${mention.reason}（没等到响应，可能已经发出，没有重发）`,
+        detail: `${mention.reason}（未收到响应，可能已发送，未重发）`,
         mode: "none",
         outcomeUnknown: true,
       };

@@ -17,5 +17,5 @@ export function expiryText(expiresAt: string | undefined): string {
 
 /** 确认弹窗里的说法：`30 天后自动取消` / `永久`。 */
 export function expiryTermText(days: number | null | undefined): string {
-  return typeof days === "number" ? `${days} 天后自动取消` : "永久有效，直到手动取消";
+  return typeof days === "number" ? `${days} 天后自动到期` : "永久有效，直至手动撤销";
 }

@@ -306,7 +306,7 @@ describe("DeployInstaller", () => {
     ]);
   });
 
-  it("sha256 不符（半传）：拒绝这次部署、私信一次、坏包改名留证、不动运行中的产物", async () => {
+  it("sha256 不符（半传）：拒绝本次部署、私信一次、坏包改名留证、不动运行中的产物", async () => {
     h.deliver("0.28.0", buildFiles("a"), { sha256: "0".repeat(64) });
     const first = await h.installer.runOnce();
 
@@ -315,7 +315,7 @@ describe("DeployInstaller", () => {
     expect(h.restarts).toHaveLength(0);
     expect(h.notices).toHaveLength(1);
     expect(h.notices[0]?.card.kind).toBe("half-transferred");
-    expect(h.notices[0]?.card.lines.join("\n")).toContain("半传");
+    expect(h.notices[0]?.card.lines.join("\n")).toContain("上传不完整");
 
     // 坏包改名留证（`*.failed-<ts>`），同一份包不再被反复重试
     expect(readdirSync(h.incoming).some((name) => name.includes(".failed-"))).toBe(true);
@@ -327,7 +327,7 @@ describe("DeployInstaller", () => {
     expect(existsSync(join(h.root, "ftp-sync-state-code.json"))).toBe(true);
   });
 
-  it("自证不过（包内 dist 与 build-info 对不上）：拒绝并私信", async () => {
+  it("校验未通过（包内 dist 与 build-info 对不上）：拒绝并私信", async () => {
     const tgz = makeTarGz([
       { name: "dist/main.js", content: "real\n" },
       {
@@ -345,7 +345,7 @@ describe("DeployInstaller", () => {
     const result = await h.installer.runOnce();
     expect(result?.ok).toBe(false);
     expect(result?.code).toBe("self_check_failed");
-    expect(result?.message).toContain("指纹对不上");
+    expect(result?.message).toContain("指纹不一致");
     expect(h.at("dist/main.js")).toBe("old-main\n");
     expect(h.notices.map((item) => item.card.kind)).toEqual(["self-check-failed"]);
   });
@@ -392,7 +392,7 @@ describe("DeployInstaller", () => {
     expect(readdirSync(h.root).filter((name) => name.includes(".prev-"))).toEqual([]);
   });
 
-  it("产物包缺目标目录（web/dist / scripts）→ 拒绝，不再静默跳过（ADR-0073）", async () => {
+  it("部署包缺目标目录（web/dist / scripts）→ 拒绝，不再静默跳过（ADR-0073）", async () => {
     // 现役产物先落地
     h.deliver("0.28.0", buildFiles("a"));
     expect((await h.installer.runOnce())?.ok).toBe(true);
@@ -416,7 +416,7 @@ describe("DeployInstaller", () => {
     expect(h.restarts.map((item) => item.targetVersion)).toEqual(["0.28.0"]);
   });
 
-  it("归档只保留最近 3 个包", async () => {
+  it("归档仅保留最近 3 个包", async () => {
     for (const version of ["0.28.0", "0.28.1", "0.28.2", "0.28.3"]) {
       h.deliver(version, buildFiles(version));
       expect((await h.installer.runOnce())?.ok).toBe(true);
@@ -434,7 +434,7 @@ describe("DeployInstaller", () => {
     ]);
   });
 
-  it("incoming 只保留最近 3 个包（连对应的 .tgz 一起清）", () => {
+  it("incoming 仅保留最近 3 个包（连对应的 .tgz 一起清）", () => {
     for (const version of ["0.28.0", "0.28.1", "0.28.2", "0.28.3"]) {
       h.deliver(version, buildFiles(version));
       utimesSync(
@@ -570,7 +570,7 @@ describe("DeployInstaller", () => {
       rmSync(g.root, { recursive: true, force: true });
     });
 
-    it("宽限期内只提醒一次：产物一个字节都不动、不排重启、包还留着", async () => {
+    it("宽限期内仅提醒一次：产物一个字节都不动、不排重启、包还留着", async () => {
       g.deliver("0.28.0", buildFiles("a"));
       expect(await g.installer.runOnce()).toBeUndefined();
 
@@ -599,7 +599,7 @@ describe("DeployInstaller", () => {
       expect(g.notices).toHaveLength(1);
     });
 
-    it("安装包带变更日志时，提醒里附上更新内容，且不装到程序目录", async () => {
+    it("部署包带变更日志时，提醒里附上更新内容，且不装到程序目录", async () => {
       g.deliver("0.28.0", {
         ...buildFiles("a"),
         "CHANGELOG.md": "## [0.28.0]\n\n- 修了一个问题\n",
@@ -657,7 +657,7 @@ describe("DeployInstaller", () => {
       expect(g.installer.pending()?.targetVersion).toBe("0.28.0");
     });
 
-    it("AUTO_RESTART_ON_DEPLOY 关着：只提醒、到点也不应用；打开后下一轮按原计划应用", async () => {
+    it("AUTO_RESTART_ON_DEPLOY 关着：仅提醒、到点也不应用；打开后下一轮按原计划应用", async () => {
       g.setAutoApply(false);
       g.deliver("0.28.0", buildFiles("a"));
       await g.installer.runOnce();

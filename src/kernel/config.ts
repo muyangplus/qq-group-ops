@@ -213,7 +213,7 @@ export function resolveEventMode(value: string | undefined): EventMode {
   if (raw === "webhook" || raw === "http") {
     return "webhook";
   }
-  throw new Error(`EVENT_MODE 只支持 websocket / webhook，收到：${value}`);
+  throw new Error(`EVENT_MODE 仅支持 websocket / webhook，收到：${value}`);
 }
 
 function asBool(value: string | undefined, fallback = false): boolean {

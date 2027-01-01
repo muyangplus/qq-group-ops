@@ -317,7 +317,7 @@ describe("NotificationService", () => {
     expect(api.sentPrivateMessages).toHaveLength(1);
     const card = String(api.sentPrivateMessages[0]?.markdown ?? "");
     expect(card).toContain("推送测试");
-    expect(card).toContain("还没有可审批的群");
+    expect(card).toContain("暂无可审批的群");
   });
 
   it("unsubscribes and remembers the state", async () => {

@@ -56,7 +56,7 @@ describe("活动字段解析：字段表", () => {
     expect(new Set(lowered).size).toBe(lowered.length);
   });
 
-  it("认不出来 → usage（指令层回用法原文）", () => {
+  it("无法识别 → usage（指令层回用法原文）", () => {
     const { activities, activityId } = seed();
     const activity = activities.getActivity(activityId);
     const resolved = resolveActivitySetting(activity, "nope", "x");

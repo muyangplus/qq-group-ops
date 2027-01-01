@@ -218,7 +218,7 @@ describe("管理 API P1：处罚记录（只读）", () => {
     expect(await h.backend.punishments!({ status: "active" })).toHaveLength(1);
   });
 
-  it("没装配处罚服务：明确抛「未装配」而不是回空列表", async () => {
+  it("没装配处罚服务：明确抛「不可用」而不是回空列表", async () => {
     const h = harness();
     const bare = createAdminApiBackend({
       permissions: h.permissions,
@@ -241,7 +241,7 @@ describe("管理 API P1：处罚记录（只读）", () => {
 });
 
 describe("管理 API P1：黑名单（只读）", () => {
-  it("本群与全局分组返回；非平台超管拿不到全局那组（globalVisible=false）", async () => {
+  it("本群与全局分组返回；非全局超管无法获取全局那组（globalVisible=false）", async () => {
     const h = harness();
     await h.blacklist.add({
       scope: "group",
@@ -378,10 +378,10 @@ describe("管理 API P1：申请队列同步（写但幂等）", () => {
     return { ...h, backend };
   }
 
-  it("审核员 120 就能同步；重复同步不产生重复申请，且写审计", async () => {
+  it("审核员 120 即可同步；重复同步不产生重复申请，且写审计", async () => {
     const h = syncHarness();
     h.api.addJoinRequest("g1", "u1", "想加入", "r1");
-    h.api.addJoinRequest("g2", "u2", "别的群", "r2");
+    h.api.addJoinRequest("g2", "u2", "其他群", "r2");
 
     const first = await h.backend.syncJoinRequests("g1", "mod");
     const second = await h.backend.syncJoinRequests("g1", "mod");
@@ -436,7 +436,7 @@ describe("管理 API P1：审计导出（CSV）", () => {
     expect(actions).toContain("admin_api:audit_export");
   });
 
-  it("完整导出要平台超管；全量（不带 group）也要平台超管", async () => {
+  it("完整导出要全局超管；全量（不带 group）也要全局超管", async () => {
     const h = harness();
 
     await expect(

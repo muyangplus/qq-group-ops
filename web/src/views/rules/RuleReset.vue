@@ -36,8 +36,8 @@ async function confirmReset(): Promise<void> {
       <p class="hint">
         {{
           page.isGlobal
-            ? "全局规则改回内置默认值，没有单独设置的群会一起变。"
-            : `删掉这个群单独设置的 ${page.overriddenFields.length} 项，全部改用全局默认。`
+            ? "全局规则恢复为内置默认值，未单独设置的群将同步变更。"
+            : `删除该群单独设置的 ${page.overriddenFields.length} 项，全部使用全局默认。`
         }}
       </p>
     </div>
@@ -63,11 +63,11 @@ async function confirmReset(): Promise<void> {
     @confirm="confirmReset"
   >
     <p>
-      {{ page.groupName }}的全部设置会清空。想用回来，可以在「改动记录」里改回这一次。
+      {{ page.groupName }}的全部设置将清空。如需还原，可在「改动记录」中操作。
     </p>
-    <p v-if="page.isGlobal">所有没有单独设置的群会立刻跟着变。</p>
+    <p v-if="page.isGlobal">所有未单独设置的群将立即同步变更。</p>
     <p v-else-if="page.overriddenFields.length > 0">
-      会清掉：{{ page.overriddenFields.map(ruleLabel).join("、") }}。
+      将清除：{{ page.overriddenFields.map(ruleLabel).join("、") }}。
     </p>
   </ModalDialog>
 </template>

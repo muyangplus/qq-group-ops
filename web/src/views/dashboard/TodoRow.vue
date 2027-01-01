@@ -29,7 +29,7 @@ defineProps<{
         <span class="aside ml-auto flex flex-wrap justify-end gap-1.5 whitespace-nowrap text-[13px]"><slot name="aside" /></span>
       </p>
       <p class="truncate" :class="{ hint: !reason }" :title="reason">
-        {{ reason || "没有填写理由" }}
+        {{ reason || "未填写理由" }}
       </p>
     </div>
     <div class="do"><slot /></div>

@@ -167,14 +167,14 @@ describe("PunishmentService", () => {
     expect(guide.keyboard).toBeDefined();
     // 主按钮是回调（被禁言也能点），另有预填指令的「写理由提交」
     expect(JSON.stringify(guide.keyboard)).toContain("cb:appeal:submit");
-    expect(JSON.stringify(guide.keyboard)).toContain("写理由提交");
+    expect(JSON.stringify(guide.keyboard)).toContain("填写理由提交");
     const guideButtons = (guide.keyboard?.content.rows ?? []).flatMap(
       (row) => row.buttons,
     );
     // §B8 真机反馈：「写理由提交」必须只填入输入框（`enter: false`），
     // 否则客户端会把命令直接发出去，用户根本没机会补理由
     expect(
-      guideButtons.find((button) => button.label === "写理由提交")?.action,
+      guideButtons.find((button) => button.label === "填写理由提交")?.action,
     ).toMatchObject({ type: 2, enter: false });
     expect(
       guideButtons.find((button) => button.label === "直接提交")?.action,
@@ -579,7 +579,7 @@ describe("PunishmentService", () => {
     const result = await punishments.release({ code: record.recordId, actorId: "mod" });
     expect(result).toMatchObject({ ok: true, record: { status: "released" } });
     // 解禁没成功要说出来，不能当作一切正常
-    expect(result?.text).toContain("官方解禁没有成功");
+    expect(result?.text).toContain("官方解除禁言失败");
   });
 
   it("setMute updates the mute duration and records it", async () => {

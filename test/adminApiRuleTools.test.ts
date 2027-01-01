@@ -114,7 +114,7 @@ describe("改动记录与改回", () => {
     expect(again.status).toBe(400);
   });
 
-  it("群里发指令改的也记得到", async () => {
+  it("群内发指令改的也记得到", async () => {
     const { runtime, call } = build();
     runtime.identityMap.bindUser("admin", "10002");
     runtime.identityMap.bindGroup("g1", "654321");
@@ -126,7 +126,7 @@ describe("改动记录与改回", () => {
     });
   });
 
-  it("看和改回都要群管理员；全局的只有平台超管；不能拿别的群的记录来改", async () => {
+  it("看和改回都要群管理员；全局的仅全局超管；不能拿其他群的记录来改", async () => {
     const { runtime, call } = build();
     runtime.configStore.setOverride({ groupId: DEFAULT_GROUP_ID, blockLinks: true });
     const [change] = runtime.ruleHistory.list(DEFAULT_GROUP_ID);
@@ -144,8 +144,8 @@ describe("改动记录与改回", () => {
   });
 });
 
-describe("试一试", () => {
-  it("命中关键词：说明怎么处理和为什么，不留下任何记录", async () => {
+describe("规则测试", () => {
+  it("命中关键词：说明如何处理和为什么，不留下任何记录", async () => {
     const { runtime, tryRule } = build();
     runtime.configStore.setOverride({
       groupId: "g1",
@@ -178,7 +178,7 @@ describe("试一试", () => {
     expect((await tryRule("mod", { text, newcomer: true, offenses: 2 })).body).toMatchObject({
       outcome: "punish",
       handling: "撤回消息 + 禁言 1 天",
-      reasons: [expect.stringContaining("外部链接"), "按屡犯加重算，这是第 3 次"],
+      reasons: [expect.stringContaining("外部链接"), "按屡犯加重计算，为第 3 次"],
     });
   });
 

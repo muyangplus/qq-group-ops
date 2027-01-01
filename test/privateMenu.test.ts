@@ -46,7 +46,7 @@ describe("私信菜单的内容", () => {
     }
   });
 
-  it("每条指令普通成员在私信里都有回应，不是未知指令", async () => {
+  it("每条指令普通成员在私信中都有回应，不是未知指令", async () => {
     const runtime = createRuntime(loadSettings({ DATABASE_URL: "memory" }));
     runtime.identityMap.bindUser("member", "10001");
     const commands = PRIVATE_MENU.flatMap((item) => item.sub_menu_items ?? [item] as never).map(
@@ -87,7 +87,7 @@ describe("PrivateMenuService", () => {
   it("别处配的菜单：没确认不覆盖；确认后存起来，重启后停用也能恢复", async () => {
     const { api, repository, service } = setup();
     api.privateMenu = structuredClone(OTHERS);
-    await expect(service.enable(false)).rejects.toThrow("别处配的菜单");
+    await expect(service.enable(false)).rejects.toThrow("其他来源配置的菜单");
     expect(api.privateMenuWrites).toEqual([]);
     expect((await service.enable(true)).previous).toEqual(OTHERS);
 
@@ -97,7 +97,7 @@ describe("PrivateMenuService", () => {
     expect(api.privateMenu).toEqual(OTHERS);
   });
 
-  it("升级改了菜单：认得旧的是自己的，更新时不把它当成别人的存起来", async () => {
+  it("升级已修改菜单：认得旧的是自己的，更新时不把它当成别人的存起来", async () => {
     const { api, repository } = setup();
     const old: PrivateMenuItem[] = [
       { name: "旧菜单", type: "send_message", send_message: "/menu" },
@@ -127,7 +127,7 @@ describe("PrivateMenuService", () => {
     const { api, service } = setup();
     await service.enable(false);
     api.privateMenu = structuredClone(OTHERS);
-    await expect(service.disable()).rejects.toThrow("别处改过");
+    await expect(service.disable()).rejects.toThrow("其他位置修改");
     expect(api.privateMenu).toEqual(OTHERS);
   });
 });
@@ -166,7 +166,7 @@ describe("私信菜单：管理后台", () => {
     ]);
   });
 
-  it("不是平台超管 403；要先确认覆盖 409", async () => {
+  it("不是全局超管 403；要先确认覆盖 409", async () => {
     const { api, routes } = backend();
     api.privateMenu = structuredClone(OTHERS);
     await expect(
@@ -190,9 +190,9 @@ describe("私信菜单：管理后台", () => {
       new QQOfficialAPIError(400, "no permission", {}, { errorCode: 11253 }),
     );
     expect(denied.statusCode).toBe(424);
-    expect(denied.message).toContain("没有给这个机器人开通");
+    expect(denied.message).toContain("未为该机器人开通");
     expect((await failWith(new QQOfficialAPIError(400, "内容违规"))).message).toBe(
-      "QQ 没有接受：内容违规",
+      "QQ 未接受：内容违规",
     );
     expect(auditLog.all()).toEqual([]);
   });
@@ -223,7 +223,7 @@ describe("QQOfficialClient 私信菜单", () => {
     ]);
   });
 
-  it("GET /v2/menu：没配过时当成空菜单", async () => {
+  it("GET /v2/menu：未配过时当成空菜单", async () => {
     expect(await client({ jsonData: { version: 0 } }).api.getPrivateMenu()).toEqual([]);
     expect(await client({ jsonData: { menu: {} } }).api.getPrivateMenu()).toEqual([]);
     expect(

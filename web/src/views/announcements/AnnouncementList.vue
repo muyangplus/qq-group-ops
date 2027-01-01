@@ -46,7 +46,7 @@ function shapeOf(item: AdminApiAnnouncementItem): string {
           <p v-if="item.mode === 'card' && item.title" class="strong">{{ item.title }}</p>
           <p class="body">{{ item.text }}</p>
           <a v-if="item.image" :href="announcementImageUrl(item)" target="_blank" rel="noopener">
-            <img :src="announcementImageUrl(item)" alt="随发言一起发的图片" class="thumb" loading="lazy" />
+            <img :src="announcementImageUrl(item)" alt="随发言发送的图片" class="thumb" loading="lazy" />
           </a>
           <p class="muted-text">{{ shapeOf(item) }}</p>
         </div>
@@ -58,9 +58,9 @@ function shapeOf(item: AdminApiAnnouncementItem): string {
             <span v-if="scheduleText(item.cron)" class="strong" :title="item.cron">{{ scheduleText(item.cron) }}</span>
             <code v-else>{{ item.cron }}</code>
           </p>
-          <div v-if="item.cronError" class="error">时间表有问题：{{ item.cronError }}</div>
+          <div v-if="item.cronError" class="error">时间表无效：{{ item.cronError }}</div>
           <div v-else-if="item.nextTimes.length === 0" class="error">
-            这个日期不存在，永远不会发（例如 2 月 30 日）
+            该日期不存在，不会发送（例如 2 月 30 日）
           </div>
           <template v-else>
             <p>{{ item.enabled ? "下次" : "启用后下次" }} {{ item.nextTimes[0] }}</p>
@@ -95,7 +95,7 @@ function shapeOf(item: AdminApiAnnouncementItem): string {
               </dd>
             </template>
             <dt>上次触发</dt>
-            <dd>{{ item.lastFiredAt ?? "还没触发过" }}</dd>
+            <dd>{{ item.lastFiredAt ?? "尚未触发" }}</dd>
             <dt>最后修改</dt>
             <dd>{{ formatDateTime(item.updatedAt) }}</dd>
             <dt>配置者</dt>

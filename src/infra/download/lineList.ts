@@ -83,7 +83,7 @@ export class LineListStore {
       throw new Error(`HTTP ${response.status}`);
     }
     if (response.url && !response.url.startsWith("https://")) {
-      throw new Error("跳到了不是 https 的地址");
+      throw new Error("重定向到非 https 地址");
     }
     const text = await response.text();
     const { version } = readLineList(text);

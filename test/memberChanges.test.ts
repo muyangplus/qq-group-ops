@@ -81,7 +81,7 @@ describe.each(TEST_DATABASES)("进出记录落库（$name）", ({ create }) => {
   });
   afterEach(() => database.cleanup());
 
-  it("重启后还在，过期的会清掉，匿名化后认不出人", async () => {
+  it("重启后还在，过期的会清除，匿名化后无法识别人", async () => {
     const queue = new WriteQueue();
     const open = () =>
       new MemberChangeService({
@@ -121,7 +121,7 @@ describe("进出事件与再次申请的提示", () => {
     runtime.seedSuperAdminNotifications();
   });
 
-  it("被邀请进群的人也算新人，按「只查新人」拦广告", async () => {
+  it("被邀请进群的人也算新人，按「仅检查新成员」拦截广告", async () => {
     runtime.configStore.setOverride({
       groupId: "g1",
       blockLinks: true,
@@ -174,20 +174,20 @@ describe("进出事件与再次申请的提示", () => {
     await emit("GROUP_MEMBER_REMOVE", { group_openid: "g1", member_openid: "u1" });
     await emit("GROUP_MEMBER_REMOVE", { group_openid: "g1", member_openid: "u2" });
 
-    runtime.joinAudit.submit("g1", "u1", "再加一次", "r1");
-    runtime.joinAudit.submit("g1", "u2", "再加一次", "r2");
+    runtime.joinAudit.submit("g1", "u1", "再来一次", "r1");
+    runtime.joinAudit.submit("g1", "u2", "再来一次", "r2");
     runtime.joinAudit.submit("g1", "u3", "第一次来", "r3");
     const result = await runtime.commandService.handle("g1", "root", "/pending");
     const text = result.rich?.markdown ?? result.text;
     expect(text.match(/曾被机器人移出本群/gu)).toHaveLength(1);
-    expect(text.match(/QQ 不说明是自己退的还是被移出的/gu)).toHaveLength(1);
+    expect(text.match(/QQ 未提供是主动退群还是被移出/gu)).toHaveLength(1);
 
     runtime.notifications.subscribe("root", "g1", "join");
     await runtime.notifications.notifyJoinRequest({
       groupId: "g1",
       requestId: "r1",
       userId: "u1",
-      reason: "再加一次",
+      reason: "再来一次",
     });
     const cards = (runtime.api as FakeQQOfficialAPI).sentPrivateMessages;
     expect(cards.at(-1)?.markdown).toContain("曾被机器人移出本群");

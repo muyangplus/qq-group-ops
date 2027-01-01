@@ -40,14 +40,14 @@ function helpRow(): CardButton[] {
 function requireStop(
   ctx: OpsContext,
   userId: string,
-  deniedText = "停机 / 静默只有全局超管可以操作。",
+  deniedText = "停机 / 静默仅全局超管可操作。",
 ): { stop: StopService } | { card: CardResult } {
   if (!isSuperAdmin(ctx, userId)) {
     return { card: denied(deniedText) };
   }
   return ctx.stop
     ? { stop: ctx.stop }
-    : { card: denied("停机不可用：当前进程没有装配停机状态（纯测试环境）。") };
+    : { card: denied("停机不可用：当前进程不支持停机（测试环境）。") };
 }
 
 /** 平台级运维动作都写审计（不挂在任何群上）。 */
@@ -72,7 +72,7 @@ function writeAudit(
 export function confirmStopModal() {
   return {
     content:
-      "确认停止机器人？停下后不会再自动起来服务，要你来恢复。",
+      "确认停止机器人？停止后不会自动恢复，需手动恢复。",
     confirmText: "确认停止",
     cancelText: "取消",
   };
@@ -87,12 +87,12 @@ function silencedCard(state: StopState): CardResult {
     [
       `**静默到**：${until}`,
       forever
-        ? "**没有到期时间** —— 恢复用 `/start`。"
-        : "到点会自动恢复（不用手动操作）。",
+        ? "**无到期时间**，请使用 `/start` 恢复。"
+        : "到期后自动恢复，无需手动操作。",
       "",
-      "静默期间：**非超管的消息一律不处理**（不回复、不审核、不推送）；群里一条都不发，",
-      "私信只回超管；定时发言 / 活动提醒 / 申诉轮转 / 入群对账也停掉。",
-      "你的私信仍能正常用 `/start` 恢复，也能用 `/status proc` 看状态。",
+      "静默期间：**非超管的消息一律不处理**（不回复、不审核、不推送）；群内不发送任何消息，",
+      "私信仅回复全局超管；定时发言、活动提醒、申诉轮转和入群对账同时暂停。",
+      "全局超管仍可在私信中使用 `/start` 恢复，或使用 `/status proc` 查看状态。",
     ].join("\n"),
     { rows: [[viewButton("resume", "立即恢复", "stop", "resume"), ...helpRow()]] },
   );
@@ -139,11 +139,11 @@ export function stopCard(
       ? `**当前状态**：静默中（到 ${describeStopUntil(current)}）`
       : "**当前状态**：正常运行",
     "",
-    "**静默**（推荐用于突发 bug）：机器人不出声、也不处理非超管消息，但进程还在 ——",
-    "到点自动恢复，或者 `/start` 提前恢复。",
-    "**停机**：进程直接退出。服务器有守护进程时会被拉起来，但保持静默，发 `/start` 恢复；没有就要手动启动。",
+    "**静默**（推荐用于突发故障）：机器人不发送消息，也不处理非全局超管的消息，但进程保持运行，",
+    "到期后自动恢复，也可使用 `/start` 提前恢复。",
+    "**停机**：进程直接退出。服务器有守护进程时会重新启动并保持静默，发送 `/start` 恢复；没有守护进程时需手动启动。",
     "",
-    "选一个。「确认停止」会填入 `/stop now`，发送后才停机：",
+    "请选择操作。「确认停止」会填入 `/stop now`，发送后才停机：",
   ];
   const rows = [
     [
@@ -167,7 +167,7 @@ export function stopCard(
     ]);
   } else {
     lines.push(
-      "（当前进程没有装配停机钩子，「确认停止」不可用；静默不受影响。）",
+      "（当前进程不支持停机，「确认停止」不可用；静默不受影响。）",
     );
     rows.push(helpRow());
   }
@@ -189,7 +189,7 @@ export function stopSilenceCard(
   if (!parsed.ok) {
     return {
       ...cardFromText(
-        "时长没认出来",
+        "无法识别时长",
         [
           parsed.error,
           "",
@@ -208,18 +208,18 @@ export function stopResumeCard(
   ctx: OpsContext,
   userId: string,
 ): CardResult {
-  const access = requireStop(ctx, userId, "恢复只有全局超管可以操作。");
+  const access = requireStop(ctx, userId, "恢复仅全局超管可操作。");
   if ("card" in access) {
     return access.card;
   }
   const { stop } = access;
   if (!stop.silenced()) {
     return cardFromText(
-      "现在没有在静默",
+      "当前未处于静默状态",
       [
-        "机器人本来就在正常服务（可能已经到点自动恢复了）。",
+        "机器人正在正常运行（可能已到期自动恢复）。",
         "",
-        "要停机 / 静默请看 `/stop`。",
+        "如需停机或静默，请发送 `/stop`。",
       ].join("\n"),
       { rows: [helpRow()] },
     );
@@ -234,11 +234,11 @@ export function stopResumeCard(
   return cardFromText(
     "已恢复",
     [
-      "静默已解除：机器人从现在起正常处理群聊与私信。",
+      "静默已解除：机器人已恢复处理群聊与私信。",
       "",
       previous?.until === null
-        ? "（这次是**永久静默**被手动恢复的。）"
-        : "（下次要停就再发 `/stop <时长>`。）",
+        ? "（已手动解除**永久静默**。）"
+        : "（如需再次静默，请发送 `/stop <时长>`。）",
     ].join("\n"),
     { rows: [helpRow()] },
   );
@@ -250,21 +250,21 @@ export function stopGoCard(
   userId: string,
 ): CardResult {
   if (!isSuperAdmin(ctx, userId)) {
-    return denied("停机只有全局超管可以操作。");
+    return denied("停机仅全局超管可操作。");
   }
   const hook = ctx.stopProcess;
   if (!hook?.available) {
-    return denied("停机不可用：当前进程没有装配停机钩子（纯测试环境）。");
+    return denied("停机不可用：当前进程不支持停机（测试环境）。");
   }
   const accepted = hook.request({ requestedBy: userId, reason: "manual" });
   if (!accepted) {
     return {
       ...cardFromText(
-        "停机没成功",
+        "停机失败",
         [
-          "停机钩子拒绝了本次请求，进程仍在运行（详见启动日志）。",
+          "停机请求被拒绝，进程仍在运行（详见启动日志）。",
           "",
-          "可以用 `/stop <时长>` 先静默。",
+          "可先使用 `/stop <时长>` 静默。",
         ].join("\n"),
         { rows: [helpRow()] },
       ),
@@ -275,11 +275,11 @@ export function stopGoCard(
   return cardFromText(
     "正在停机",
     [
-      "机器人正在保存数据并优雅退出。",
+      "机器人正在保存数据并退出。",
       "",
-      "服务器有守护进程时，它会被拉起来但保持静默，到时会私信你，发 `/start` 恢复；",
-      "没有守护进程时**不会再自动起来**，要手动启动。",
-      "如果只是想让机器人先别说话，下次可以用 `/stop 30m` 这类**静默**，到点自动恢复。",
+      "服务器有守护进程时，机器人会重新启动并保持静默，届时会私信通知，发送 `/start` 恢复；",
+      "没有守护进程时**不会自动启动**，需手动启动。",
+      "如仅需暂停机器人发言，可使用 `/stop 30m` 等**静默**指令，到期后自动恢复。",
     ].join("\n"),
     { rows: [helpRow()] },
   );

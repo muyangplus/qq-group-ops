@@ -46,7 +46,7 @@ async function confirmRollback(): Promise<void> {
     <dt>当前版本</dt>
     <dd>
       <template v-if="deploy">{{ deploy.appliedVersion ? `v${deploy.appliedVersion}` : "—" }}</template>
-      <span v-else class="hint">没有部署状态（没装配包安装器）</span>
+      <span v-else class="hint">无部署状态（部署包安装器不可用）</span>
     </dd>
     <template v-if="deploy">
       <dt>回滚</dt>
@@ -60,7 +60,7 @@ async function confirmRollback(): Promise<void> {
         >
           回滚到 v{{ deploy.rollbackVersion }}
         </button>
-        <span v-else class="hint">没有可回滚的上一个包</span>
+        <span v-else class="hint">没有可回滚的部署包</span>
       </dd>
     </template>
   </dl>
@@ -83,9 +83,9 @@ async function confirmRollback(): Promise<void> {
     @close="confirming = false"
   >
     <p v-if="deploy?.rollbackVersion">
-      v{{ deploy.appliedVersion }} 换回 <b>v{{ deploy.rollbackVersion }}</b>。
+      v{{ deploy.appliedVersion }} 切换到 <b>v{{ deploy.rollbackVersion }}</b>。
     </p>
-    <p>会重新安装服务器上存着的上一个包，然后<b>重启机器人</b>，中间有几秒用不了。</p>
-    <p>下一次自动部署会重新上传全部文件，只此一次。</p>
+    <p>将重新安装服务器上保存的上一个部署包，然后<b>重启机器人</b>，期间约有几秒无法使用。</p>
+    <p>下一次自动部署会重新上传全部文件，仅此一次。</p>
   </ModalDialog>
 </template>

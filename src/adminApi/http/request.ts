@@ -72,7 +72,7 @@ export function optionalDays(value: unknown): number | undefined {
     return undefined;
   }
   if (!isExpiryDays(value)) {
-    throw badRequest(`days 不对：${EXPIRY_DAYS_ERROR}`);
+    throw badRequest(`days 无效：${EXPIRY_DAYS_ERROR}`);
   }
   return value;
 }

@@ -24,7 +24,7 @@ export function handleWhois(
     parts: readonly string[],
   ): CommandResult {
     if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
-      return { ok: false, text: "权限不足：仅超级管理员可以查询映射。" };
+      return { ok: false, text: "权限不足：仅全局超管可查询映射。" };
     }
     if (!ctx.identityMap) {
       return { ok: false, text: "映射服务未启用。" };
@@ -212,7 +212,7 @@ export async function whoisCard(
       title: "映射查询",
       lines: [
         ...(mention ? [mention] : []),
-        `**结果**：私信发送失败（${sent.detail}），请先私聊机器人再试。\n（/whois 的结果涉及隐私，不会在群里展示）`,
+        `**结果**：私信发送失败（${sent.detail}），请先私聊机器人再试。\n（/whois 的结果涉及隐私，不会在群内展示）`,
       ],
       rows,
     });

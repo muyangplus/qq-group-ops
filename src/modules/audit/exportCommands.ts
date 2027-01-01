@@ -19,9 +19,9 @@ import {
 export const EXPORT_USAGE = [
   "用法：",
   "  /export audit [数量]                     导出本群审核日志（默认 10 条，最多 50 条）",
-  "  /export audit <群号|#群短码> [数量]       私信里为指定群导出",
+  "  /export audit <群号|#群短码> [数量]       私信中为指定群导出",
   "",
-  "CSV 只私信给操作者本人（自动脱敏，不含 openid 原文），群里不回执。",
+  "CSV 仅私信给操作者本人（自动脱敏，不含 openid 原文），群内不回执。",
 ].join("\n");
 
 export async function handleExport(

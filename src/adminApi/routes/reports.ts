@@ -19,14 +19,14 @@ export function registerReportRoutes(
   app.get("/api/reports", async (request) => {
     const reports = requireSource(
       ctx.options.readers?.reports,
-      "统计报表数据源未装配（只读巡检模式 / 未装配）。",
+      "统计报表数据源不可用（只读巡检模式）。",
     );
     const query = queryOf(request);
     const group = textOf(query.group);
     const scope = await ctx.readScope(request);
     scope.requireGroupUnlessPlatform(
       group,
-      "能看全量报表",
+      "查看全部报表",
       PermissionLevel.GroupAdmin,
     );
     return reports({ group, days: reportDays(query.days) });

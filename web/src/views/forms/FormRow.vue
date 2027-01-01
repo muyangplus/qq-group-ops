@@ -33,13 +33,13 @@ const emit = defineEmits<{
     </div>
     <div class="actions">
       <button type="button" class="link" :disabled="busy" :aria-expanded="opened" @click="emit('open')">
-        {{ opened ? "收起内容" : "看内容" }}
+        {{ opened ? "收起内容" : "查看内容" }}
       </button>
       <button v-if="item.open" type="button" class="link" :disabled="busy" @click="emit('send')">
-        发到群里
+        发送到群
       </button>
       <PopMenu>
-        <a :href="adminApi.formExportUrl(item.code, false)" title="没有填写人，填空题只写「已填」">导出（不含个人信息）</a>
+        <a :href="adminApi.formExportUrl(item.code, false)" title="不含填写人，填空题仅显示「已填」">导出（不含个人信息）</a>
         <a :href="adminApi.formExportUrl(item.code, true)" title="含填写人和全部答案，会记入审计">导出完整内容</a>
         <button type="button" :disabled="busy" @click="emit('edit')">
           {{ item.open ? "修改" : "修改并重新开始" }}

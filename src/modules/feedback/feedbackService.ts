@@ -118,7 +118,7 @@ export class FeedbackService {
       groupId,
       actorId,
       "feedback_box",
-      enabled ? "打开举报和意见箱" : "关闭举报和意见箱",
+      enabled ? "启用举报与意见箱" : "停用举报与意见箱",
     );
   }
 
@@ -151,13 +151,13 @@ export class FeedbackService {
   }): FeedbackTicket {
     const { groupId, userId, kind, targetQq = "" } = input;
     if (!this.isEnabled(groupId)) {
-      throw new Error("这个群没有开举报和意见箱。");
+      throw new Error("该群未启用举报与意见箱。");
     }
     const content = checkContent(kind, input.content);
     const createdAt = this.now();
     if (this.recentOf(userId, createdAt).length >= FEEDBACK_DAILY_LIMIT) {
       throw new Error(
-        `24 小时内最多提交 ${FEEDBACK_DAILY_LIMIT} 条，请晚点再来。`,
+        `24 小时内最多提交 ${FEEDBACK_DAILY_LIMIT} 条，请稍后再提交。`,
       );
     }
     const ticket: FeedbackTicket = {
@@ -251,7 +251,7 @@ export class FeedbackService {
   ): FeedbackTicket {
     const current = this.tickets.get(ticket.code);
     if (current?.status !== "pending") {
-      throw new Error("这一条已经处理过了，或者提交人撤回了。");
+      throw new Error("该条记录已处理，或提交人已撤回。");
     }
     const trimmed = note.trim();
     if (trimmed.length > FEEDBACK_NOTE_MAX) {

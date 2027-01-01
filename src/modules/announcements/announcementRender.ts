@@ -88,10 +88,10 @@ export function renderAnnouncementPreview(
     ...nextTimeLines(options.nextTimes),
     ...(options.globalEnabled
       ? []
-      : ["", "⚠️ 定时发言的**总开关**关着，这条任务不会触发。"]),
+      : ["", "⚠️ 定时发言**总开关**已关闭，该任务不会触发。"]),
     "",
     "**即将发出的内容**：",
-    ...(content.image ? ["（先发一张图片）"] : []),
+    ...(content.image ? ["（先发送一张图片）"] : []),
     content.text,
     ...(content.quote !== undefined ? quoteCardLines(content.quote) : []),
   ];
@@ -106,11 +106,11 @@ function settingLines(options: AnnouncementPreviewOptions): string[] {
   const lines = [
     `**范围**：${options.groupLabel}`,
     `**时间表**：\`${cron}\`（本地时区）`,
-    `**形态**：${shape}${buttons.length > 0 ? ` + ${buttons.length} 个按钮` : ""}`,
+    `**形式**：${shape}${buttons.length > 0 ? ` + ${buttons.length} 个按钮` : ""}`,
     `**状态**：${enabled ? "已启用" : "已停用"}`,
   ];
   if (content.image) {
-    lines.push(`**图片**：${Math.ceil(content.image.bytes / 1_024)} KB，在管理后台看和换`);
+    lines.push(`**图片**：${Math.ceil(content.image.bytes / 1_024)} KB，可在管理后台查看和更换`);
   }
   if (quote !== undefined) {
     lines.push(`**引用块**：${quote.split("\n")[0] ?? ""}`);
@@ -119,10 +119,10 @@ function settingLines(options: AnnouncementPreviewOptions): string[] {
     lines.push(`**按钮**：${buttons.map(describeButton).join("、")}`);
   }
   if (content.mentionAll) {
-    lines.push("**@全体成员**：到点发送时 @（每群每天 1 次，要先打开总开关）");
+    lines.push("**@全体成员**：按时间表发送时 @（每群每天 1 次，需先开启总开关）");
   }
   if (content.reference) {
-    lines.push("**引用回复**：尽力而为（5 分钟内本群有机器人消息才带得上）");
+    lines.push("**引用回复**：不保证成功（仅当 5 分钟内本群有机器人消息时生效）");
   }
   return lines;
 }
@@ -134,7 +134,7 @@ function describeButton(button: AnnouncementButton): string {
 function nextTimeLines(times: readonly Date[]): string[] {
   if (times.length === 0) {
     return [
-      "**后五次执行时间**：算不出来（表达式的日期组合不存在，比如 2 月 30 日）",
+      "**后五次执行时间**：无法计算（表达式的日期组合不存在，例如 2 月 30 日）",
     ];
   }
   return [

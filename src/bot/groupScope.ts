@@ -111,7 +111,7 @@ function groupListCard(
           ...(request.extraButtons ?? []),
         ],
       ],
-      footer: [`手输：${command} <群号|#群短码>`],
+      footer: [`手动输入：${command} <群号|#群短码>`],
     },
   );
 }

@@ -66,7 +66,7 @@ describe("FormsView", () => {
   });
   afterEach(() => fetch.restore());
 
-  it("新建：没写题目时不带 clear，写了就按约定的写法提交", async () => {
+  it("新建：未填写题目时不带 clear，写了就按约定的写法提交", async () => {
     const { wrapper } = await mountPage();
     await wrapper.get("#form-title").setValue("登记");
     await wrapper.get('input[aria-label="第 1 题"]').setValue("姓名");
@@ -100,9 +100,9 @@ describe("FormsView", () => {
     });
   });
 
-  it("看内容按题目分列；完整导出和不含个人信息的导出是两个链接", async () => {
+  it("查看内容按题目分列；完整导出和不含个人信息的导出是两个链接", async () => {
     const { wrapper, click } = await mountPage();
-    await click("看内容");
+    await click("查看内容");
     expect(wrapper.findAll(".submissions th").map((cell) => cell.text())).toEqual([
       "填写人",
       "尺码",
@@ -117,7 +117,7 @@ describe("FormsView", () => {
   });
 
   it.each([
-    ["发到群里", "确认发送", "POST", "/api/forms/%23AB12CD/send"],
+    ["发送到群", "确认发送", "POST", "/api/forms/%23AB12CD/send"],
     ["删除", "确认删除", "DELETE", "/api/forms/%23AB12CD"],
   ])("%s要确认后才发请求", async (label, confirm, method, path) => {
     const { click } = await mountPage();

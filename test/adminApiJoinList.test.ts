@@ -61,7 +61,7 @@ function harness() {
 const imported = { groupId: "g1", entries: ENTRIES, keepDays: 30, actorId: "admin" };
 
 describe("入群名单：管理 API 后端", () => {
-  it("导入、改删除时间、删除都要本群群管理员", async () => {
+  it("导入、修改删除时间、删除都要本群群管理员", async () => {
     const { backend, auditLog } = harness();
     const input = { ...imported, actorId: "mod" };
     await expect(backend.replaceJoinList(input)).rejects.toMatchObject({ statusCode: 403 });
@@ -76,7 +76,7 @@ describe("入群名单：管理 API 后端", () => {
       ...imported,
       entries: [...ENTRIES, ENTRIES[0]!],
     });
-    expect(result.message).toContain("已导入 2 人（去掉 1 行重复的）");
+    expect(result.message).toContain("已导入 2 人（移除 1 行重复数据）");
     await backend.keepJoinList({ ...imported, keepDays: 7 });
     const removed = await backend.removeJoinList(imported);
     expect(removed.list).toBeNull();
@@ -155,7 +155,7 @@ describe("入群名单：HTTP", () => {
     return as;
   }
 
-  it("审核员看不到名单概况；群管理员看得到，但读不出里面的人", async () => {
+  it("审核员无法查看名单概况；群管理员看得到，但无法读取里面的人", async () => {
     const as = await open();
     const admin = await as("admin");
     const put = await admin("PUT", "/api/join/list", {
@@ -188,7 +188,7 @@ describe("入群名单：HTTP", () => {
     }
   });
 
-  it("试一试按名单判断，并写明核对结果", async () => {
+  it("规则测试按名单判断，并写明核对结果", async () => {
     const { backend, configStore } = harness();
     configStore.setOverride({
       groupId: "g1",
@@ -200,6 +200,6 @@ describe("入群名单：HTTP", () => {
     expect((await tryJoin("姓名：张三 班级：材化2211")).action).toBe("approve");
     const other = await tryJoin("姓名：王五 班级：材化2211");
     expect(other.action).toBe("manual");
-    expect(other.reasons.join("")).toContain("本群名单里没有这个姓名");
+    expect(other.reasons.join("")).toContain("本群名单中没有这个姓名");
   });
 });

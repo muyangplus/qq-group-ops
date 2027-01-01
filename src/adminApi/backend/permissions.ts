@@ -135,7 +135,7 @@ export function createPermissionsBackend(
       const userId = resolveUser(input.userId);
       if (action === "revoke" && typedRole === "super" && userId === input.actorId) {
         throw badRequest(
-          "不能撤销自己的全局超级管理员：改完你就没有权限再改回来了（要让另一个超管来撤）。",
+          "不能撤销自己的全局超管：撤销后将无法自行恢复，请由其他全局超管操作。",
         );
       }
       const before = listPermissionRole(deps.permissions, typedRole, groupId);
@@ -168,7 +168,7 @@ export function createPermissionsBackend(
         ok: changed,
         reason: `${roleLabel}（${scopeLabel}）${action === "grant" ? "授予" : "撤销"} ${
           target.label
-        }${term}${changed ? "" : "（未改动：本来就是这个状态）"}`,
+        }${term}${changed ? "" : "（未改动：当前已是该状态）"}`,
       });
       log.warn("admin api changed permission", {
         action,
@@ -210,9 +210,9 @@ function permissionChangeMessage(
   if (action === "grant") {
     return changed
       ? `已授予 ${target} ${role}${term}。`
-      : `${target} 本来就有 ${role}，未改动。`;
+      : `${target} 已有 ${role}，未改动。`;
   }
   return changed
     ? `已撤销 ${target} 的 ${role}。`
-    : `${target} 本来就没有 ${role}，未改动。`;
+    : `${target} 没有 ${role}，未改动。`;
 }

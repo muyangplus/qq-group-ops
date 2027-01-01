@@ -35,7 +35,7 @@ function confirm(): void {
     title="复制活动"
     :busy="busy"
     :error="error"
-    confirm-text="复制成草稿"
+    confirm-text="复制为草稿"
     @close="emit('close')"
     @confirm="confirm"
   >
@@ -49,8 +49,7 @@ function confirm(): void {
         @keyup.enter="confirm"
       />
       <p class="hint">
-        简介、链接、名额、报名限制、附加问题、发布群和提醒设置都会带过去。
-        报名的人，以及开始、截止和群里提醒的时间不带，要重新填。
+        简介、链接、名额、报名限制、附加问题、发布群和提醒设置均会复制。报名名单以及开始、截止和群内提醒时间不会复制，需重新设置。
       </p>
     </template>
   </ModalDialog>

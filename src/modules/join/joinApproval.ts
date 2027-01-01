@@ -24,11 +24,11 @@ const log = getLogger("join-approval");
 
 /** 官方已经处理过这条申请时，本地移出待审批的审计理由。 */
 export const ALREADY_HANDLED_REASON =
-  "官方侧提示该申请已被处理（其它管理员 / 群管理后台），自动移出待审批";
+  "官方侧提示该申请已被处理（其他管理员 / 群管理后台），自动移出待审批";
 
 /** 给操作者看的人话（审批/拒绝都会带这个前缀：审批失败：…）。 */
 export const ALREADY_HANDLED_MESSAGE =
-  "这条申请在 QQ 那边已经处理过了（可能是其它管理员或群管理后台），已从待审批里移除。";
+  "该申请已在 QQ 中处理（可能由其他管理员或 QQ 群管理后台处理），已从待审批中移除。";
 
 /**
  * 官方是不是在说「这条申请已经被处理了」。
@@ -374,7 +374,7 @@ export class JoinApprovalService {
       throw new Error("join request does not belong to this group");
     }
     if (request.status !== JoinRequestStatus.Pending) {
-      throw new JoinReviewConflictError("这条申请已经处理过了。");
+      throw new JoinReviewConflictError("该申请已处理。");
     }
     return request;
   }

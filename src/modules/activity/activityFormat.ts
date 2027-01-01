@@ -10,14 +10,14 @@ export const ACTIVITY_USAGE = [
   "  /activity list <群号|#群短码>             查看指定群活动",
   "  /activity create <标题>                   创建活动（群管理员+；私信需先写群号）",
   "  /activity set <#活动短码> <字段> <值>       配置（标题/简介/名额/群号/链接/学院/年级限制）",
-  "  /activity open <#活动短码>                 开放报名并把卡片发到所有绑定群",
-  "  /activity copy <#活动短码> [新标题]         复制成新草稿（不带报名和时间）",
-  "  /activity share <#活动短码>                 生成分享链接（扫码加机器人后收到活动卡）",
+  "  /activity open <#活动短码>                 开放报名并将卡片发送到所有绑定群",
+  "  /activity copy <#活动短码> [新标题]         复制为新草稿（不含报名名单和时间）",
+  "  /activity share <#活动短码>                 生成分享链接（扫码添加机器人后收到活动卡片）",
   "  /activity close|/activity cancel <#活动短码>  关闭 / 取消活动",
   "  /activity bind <#活动短码> <群号|#群短码>   绑定发布/广播的目标群（可多个）",
   "  /activity unbind <#活动短码> <群号|#群短码> 解绑目标群",
-  "  /activity join <#活动短码> [备注]           报名（需 /profile 完整；群里结果只私信）",
-  "  /activity quit <#活动短码>                 取消报名（群里结果只私信）",
+  "  /activity join <#活动短码> [备注]           报名（需 /profile 完整；群内结果仅私信）",
+  "  /activity quit <#活动短码>                 取消报名（群内结果仅私信）",
   "  /activity info <#活动短码>                 活动详情",
   "  /activity signups <#活动短码>              报名名单（群管理员/发布者）",
 ].join("\n");
@@ -32,10 +32,10 @@ export const ACTIVITY_SET_USAGE = [
   "  link <url> / link <说明=url>               追加一个链接（可多次）",
   "  links clear                               清空链接",
   "  startAt <MM-DD HH:mm>                     活动开始时间",
-  "  remindBefore <30分钟|2小时|1天>             开始前私信已报名的人（默认不提醒）",
+  "  remindBefore <30分钟|2小时|1天>             开始前私信已报名的成员（默认不提醒）",
   "  allowColleges / denyColleges <学院列表>     学院白名单 / 黑名单",
   "  allowYears / denyYears <年级列表>           年级白名单 / 黑名单（22/23/…）",
-  "  questions <题目>                          报名时多问几项，写法：",
+  "  questions <题目>                          报名附加问题，格式：",
   "      组别=A组/B组；尺码=S/M/L；备注（选填）",
   "",
   "绑定群（发布与满员广播的目标群，可多个）：",
@@ -114,7 +114,7 @@ export function parseCloseAt(value: string, label = "截止时间"): Date {
 export function parseStartAt(value: string): Date {
   const date = parseCloseAt(value, "开始时间");
   if (date.getTime() <= Date.now()) {
-    throw new Error("开始时间已经过去了；明年的活动请写上年份，例如 2027-01-05 19:00");
+    throw new Error("开始时间已过；如为明年的活动，请填写年份，例如 2027-01-05 19:00");
   }
   return date;
 }
@@ -129,7 +129,7 @@ const LEAD_MAX_MINUTES = 7 * MINUTES_PER_DAY;
 export function parseLeadMinutes(value: string): number {
   const match = /^(\d{1,5})\s*(分钟|分|m|min|小时|时|h|天|日|d)?$/iu.exec(value.trim());
   if (!match) {
-    throw new Error("提前多久请写成 30分钟、2小时 或 1天");
+    throw new Error("提前时间的格式为 30分钟、2小时 或 1天");
   }
   const unit = (match[2] ?? "m").toLowerCase();
   const scale = ["天", "日", "d"].includes(unit)
@@ -139,7 +139,7 @@ export function parseLeadMinutes(value: string): number {
       : 1;
   const minutes = Number.parseInt(match[1]!, 10) * scale;
   if (minutes < LEAD_MIN_MINUTES || minutes > LEAD_MAX_MINUTES) {
-    throw new Error("提前时间要在 5 分钟到 7 天之间");
+    throw new Error("提前时间须在 5 分钟到 7 天之间");
   }
   return minutes;
 }

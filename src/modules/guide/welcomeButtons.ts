@@ -24,9 +24,9 @@ export function welcomeButtonRows(options: {
     viewButton(`welcome-${action}`, label, WELCOME_NAMESPACE, action);
   return [
     [
-      ...(options.hasRules ? [button("rules", "看群规")] : []),
-      button("profile", "填资料"),
-      ...(options.hasActivity ? [button("activity", "看活动")] : []),
+      ...(options.hasRules ? [button("rules", "查看群规")] : []),
+      button("profile", "填写资料"),
+      ...(options.hasActivity ? [button("activity", "查看活动")] : []),
     ],
   ];
 }
@@ -76,7 +76,7 @@ const CARDS: Record<
       title: "群规",
       lines: text
         ? text.split("\n").map((line) => escapeCardText(line, Infinity))
-        : ["本群还没有写群规，有问题可以问管理员。"],
+        : ["本群尚未设置群规，如有疑问请联系管理员。"],
     });
     return { toUser: card, toGroup: card };
   },
@@ -93,24 +93,24 @@ const CARDS: Record<
           "资料用于核对身份和活动报名，随时可以用 `/profile clear` 清空。",
           ...(bound
             ? []
-            : ["先绑定 QQ 号：`/bind qq <QQ号>`，绑定后再填资料。"]),
-          "一条消息填完：`/profile set <学号> <班级> <姓名>`",
-          "填过的发 `/profile` 查看。",
+            : ["先绑定 QQ号：`/bind qq <QQ号>`，绑定后再填写资料。"]),
+          "单条消息填写：`/profile set <学号> <班级> <姓名>`",
+          "已填写的可发送 `/profile` 查看。",
         ],
         rows: [
           [
             ...(bound
               ? []
               : [actionButton("bind", "绑定QQ号", "/bind qq ", { fillOnly: true })]),
-            actionButton("profile", "填资料", "/profile set ", { fillOnly: true }),
+            actionButton("profile", "填写资料", "/profile set ", { fillOnly: true }),
           ],
         ],
       }),
       toGroup: renderCard({
         title: "填写个人资料",
         lines: [
-          "机器人没法给你发私信。请点机器人头像，先给它发一条「你好」，再回来点一次「填资料」。",
-          "资料只在私信里填，不要发在群里。",
+          "机器人无法向你发送私信。请点击机器人头像，向其发送任意一条消息，然后重新点击「填写资料」。",
+          "请仅在私信中填写资料，不要在群内发送。",
         ],
       }),
     };

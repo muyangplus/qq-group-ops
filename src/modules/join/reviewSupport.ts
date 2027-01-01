@@ -123,7 +123,7 @@ export async function runReview(
     detail,
   });
   if (!ctx.joinAudit.has(target.requestId)) {
-    return refuse("找不到这条申请：短码可能写错了，或记录已超过保留期。");
+    return refuse("未找到该申请：短码可能有误，或记录已超过保留期。");
   }
   const request = ctx.joinAudit.get(target.requestId);
   if (request.groupId !== target.groupId) {

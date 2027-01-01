@@ -53,7 +53,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   faq: "私信问答",
   poll: "群投票",
   form: "收集表",
-  feedback: "举报和意见",
+  feedback: "举报与意见",
   menu: "菜单推送",
 };
 
@@ -178,7 +178,7 @@ export class HealthRegistry {
     }
     return status.state === "degraded"
       ? `「${status.label}」初始化失败：${status.error ?? "未知错误"}`
-      : `「${status.label}」还没有完成初始化`;
+      : `「${status.label}」尚未完成初始化`;
   }
 
   private stateOf(key: ModuleKey): ModuleState {

@@ -375,7 +375,7 @@ describe("群管理员登录后台：每个接口都按群限制", () => {
     );
   });
 
-  it("碰别的群：全部被拒绝，或者响应里没有别的群的内容", async () => {
+  it("碰其他群：全部被拒绝，或者响应里没有其他群的内容", async () => {
     const cookie = await login("own-admin");
     const wrong: string[] = [];
     for (const [route, { path, body, status }] of Object.entries(cases())) {
@@ -449,7 +449,7 @@ describe("群管理员登录后台：每个接口都按群限制", () => {
     expect((await call(mod, "GET", `/api/reports?group=${OWN}`)).status).toBe(403);
   });
 
-  it("审核员看不到收集表内容；举报意见里看不到提交人", async () => {
+  it("审核员无法查看收集表内容；举报与意见里无法查看提交人", async () => {
     const mod = await login("own-mod");
     expect((await call(mod, "GET", `/api/forms?group=${OWN}`)).status).toBe(403);
     const forMod = await call(mod, "GET", `/api/feedback?group=${OWN}`);
@@ -514,7 +514,7 @@ describe("群管理员登录后台：谁能登录", () => {
     expect(response.headers.get("set-cookie")).toBeNull();
   });
 
-  it("权限被撤销后，已经登录的页面下一次请求就失效", async () => {
+  it("权限被撤销后，已登录的页面下一次请求就失效", async () => {
     runtime.permissions.grantModerator(OWN, "own-temp");
     const cookie = await login("own-temp");
     expect((await call(cookie, "GET", "/api/pending")).status).toBe(200);
@@ -529,7 +529,7 @@ describe("群管理员登录后台：谁能登录", () => {
     expect((await call(cookie, "GET", "/api/pending")).status).toBe(401);
   });
 
-  it("全局超管关掉开关后，群管理员立即登出，超管不受影响", async () => {
+  it("全局超管关闭开关后，群管理员立即登出，超管不受影响", async () => {
     const admin = await login("own-admin");
     const root = await login("root");
     await runtime.platform.set("adminApiGroupLogin", "off");

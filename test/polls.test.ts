@@ -94,13 +94,13 @@ const labels = (poll: Poll): string[][] =>
 const lastGroupCard = (): string => String(api.sentMessages.at(-1)?.markdown);
 
 describe("群投票 · 发起", () => {
-  it("把带选项按钮的卡片发到群里，群里不再多回一条", async () => {
+  it("把带选项按钮的卡片发送到群，群内不再多回一条", async () => {
     const poll = await start();
 
     expect(api.sentMessages).toHaveLength(1);
     expect(lastGroupCard()).toContain("**周末去哪**");
     expect(lastGroupCard()).toContain("12-23 12:00 截止");
-    expect(labels(poll)).toEqual([["爬山", "看电影", "烧烤"], ["看票数"]]);
+    expect(labels(poll)).toEqual([["爬山", "看电影", "烧烤"], ["查看票数"]]);
     expect(auditLog.all().at(-1)).toMatchObject({
       action: "poll_create",
       actorId: "admin",
@@ -114,12 +114,12 @@ describe("群投票 · 发起", () => {
     expect(labels(poll)).toEqual([
       ["选1", "选2", "选3", "选4", "选5"],
       ["选6", "选7", "选8"],
-      ["看票数"],
+      ["查看票数"],
     ]);
     expect(lastGroupCard()).toContain("8. 第8个比较长的选项文字");
   });
 
-  it("只有群管理员能发起", async () => {
+  it("仅群管理员能发起", async () => {
     for (const userId of ["mod", "member"]) {
       const result = await service.handle("g1", userId, NEW);
       expect(result.ok).toBe(false);
@@ -128,11 +128,11 @@ describe("群投票 · 发起", () => {
     expect(api.sentMessages).toHaveLength(0);
   });
 
-  it("私信里只管一个群时直接发到那个群，并回执", async () => {
+  it("私信中只管一个群时直接发到那个群，并回执", async () => {
     const result = await service.handle(undefined, "admin", NEW);
 
     expect(result.silent).toBeUndefined();
-    expect(result.text).toContain("投票已发到群里");
+    expect(result.text).toContain("投票已发送到群");
     expect(api.sentMessages[0]?.groupId).toBe("g1");
   });
 
@@ -168,8 +168,8 @@ describe("群投票 · 发起", () => {
   });
 });
 
-describe("群投票 · 点按钮", () => {
-  it("每人一票，可以改选；群里不为投票发消息", async () => {
+describe("群投票 · 点击按钮", () => {
+  it("每人一票，可以改选；群内不为投票发消息", async () => {
     const { code } = await start();
 
     expect(await click(`cb:poll:vote:${code}:0`, "u1")).toBe(0);
@@ -185,7 +185,7 @@ describe("群投票 · 点按钮", () => {
     expect(api.sentMessages).toHaveLength(1);
   });
 
-  it("拒绝伪造的选项、别的群和私信里的投票", async () => {
+  it("拒绝伪造的选项、其他群和私信中的投票", async () => {
     const { code } = await start();
 
     expect(await click(`cb:poll:vote:${code}:9`, "u1")).toBe(1);
@@ -202,7 +202,7 @@ describe("群投票 · 点按钮", () => {
     expect(polls.tally(polls.find(code)!).total).toBe(0);
   });
 
-  it("看票数 30 秒内只在群里发一次", async () => {
+  it("查看票数 30 秒内仅在群内发一次", async () => {
     const { code } = await start();
     await click(`cb:poll:vote:${code}:2`, "u1");
 
@@ -221,13 +221,13 @@ describe("群投票 · 点按钮", () => {
     expect(await click(`cb:poll:end:${code}`, "mod")).toBe(5);
     expect(await click(`cb:poll:end:${code}`, "admin")).toBe(0);
     expect(lastGroupCard()).toContain("投票结果");
-    expect(lastGroupCard()).toContain("没有人投票");
+    expect(lastGroupCard()).toContain("无人投票");
     expect(await click(`cb:poll:vote:${code}:0`, "u1")).toBe(1);
   });
 });
 
 describe("群投票 · 截止与管理", () => {
-  it("到期后立刻停止收票，结果只公布一次", async () => {
+  it("到期后立即停止收票，结果只公布一次", async () => {
     const { code } = await start(`${NEW} | 截止 2小时`);
     await click(`cb:poll:vote:${code}:0`, "u1");
     await click(`cb:poll:vote:${code}:1`, "u2");
@@ -243,7 +243,7 @@ describe("群投票 · 截止与管理", () => {
     expect(lastGroupCard()).toContain("并列最多：爬山、看电影");
   });
 
-  it("私信里提前结束时，结果也发到群里", async () => {
+  it("私信中提前结束时，结果也发送到群", async () => {
     const { code } = await start();
 
     const result = await service.handle(undefined, "admin", `/vote end #${code}`);
@@ -251,7 +251,7 @@ describe("群投票 · 截止与管理", () => {
     expect(result.text).toContain("投票结果");
     expect(lastGroupCard()).toContain("投票结果");
     const again = await service.handle(undefined, "admin", `/vote end #${code}`);
-    expect(again.text).toContain("已经结束");
+    expect(again.text).toContain("已结束");
   });
 
   it("列表列出进行中的投票和操作按钮", async () => {
@@ -268,9 +268,9 @@ describe("parsePollDraft", () => {
     ["题目 | 甲", "2–8 个"],
     ["| 甲 | 乙", "题目"],
     ["题目 | 甲 | 甲", "重复"],
-    ["题目 | 甲 | 乙 | 截止 明天", "多久之后"],
+    ["题目 | 甲 | 乙 | 截止 明天", "格式为距当前的时长"],
     ["题目 | 甲 | 乙 | 截止 1分钟", "5 分钟到 30 天"],
-    [`题目 | 甲 | ${"长".repeat(31)}`, "太长"],
+    [`题目 | 甲 | ${"长".repeat(31)}`, "超出长度"],
   ])("%s → 报错", (text, message) => {
     const result = parsePollDraft(text);
     expect(result.ok ? "" : result.error).toContain(message);
@@ -292,7 +292,7 @@ for (const { name, create } of TEST_DATABASES) {
     });
     afterEach(() => database.cleanup());
 
-    it("重启后票数不丢、结果不重复公布，过期数据能清掉", async () => {
+    it("重启后票数不丢、结果不重复公布，过期数据能清除", async () => {
       const queue = new WriteQueue();
       build(new SqlPollRepository(database.queryable), queue);
       const { code } = await start();
@@ -322,7 +322,7 @@ for (const { name, create } of TEST_DATABASES) {
       expect(queue.failures).toBe(0);
     });
 
-    it("匿名化后认不出投票人，票数不变", async () => {
+    it("匿名化后无法识别投票人，票数不变", async () => {
       const queue = new WriteQueue();
       const repository = new SqlPollRepository(database.queryable);
       build(repository, queue);

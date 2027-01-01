@@ -51,13 +51,13 @@ export function verifyPackage(
 function verifyChecksum({ archive, meta }: PackageJob): PackageFailure | undefined {
   const actual = sha256OfFile(archive);
   if (actual === undefined) {
-    return { code: "read_failed", message: `读不到 ${basename(archive)}` };
+    return { code: "read_failed", message: `无法读取 ${basename(archive)}` };
   }
   const expected = meta.sha256.trim().toLowerCase();
   if (expected.length > 0 && actual !== expected) {
     return {
       code: "sha_mismatch",
-      message: `sha256 不符（半传可能）：标记 ${expected}，实际 ${actual}`,
+      message: `sha256 不符（上传可能不完整）：标记 ${expected}，实际 ${actual}`,
     };
   }
   return undefined;
@@ -69,12 +69,12 @@ function verifyContents(meta: DeployPackage, dist: string): PackageFailure | und
   if (!buildInfo || buildInfo.version !== meta.version) {
     return {
       code: "version_mismatch",
-      message: `包内 build-info.json 的版本是 ${buildInfo?.version ?? "（读不到）"}，标记是 ${meta.version}`,
+      message: `包内 build-info.json 的版本是 ${buildInfo?.version ?? "（无法读取）"}，标记是 ${meta.version}`,
     };
   }
   const check = verifyBuildInfo(dist);
   if (!check.ok) {
-    return { code: "self_check_failed", message: `dist 自证不过：${check.detail}` };
+    return { code: "self_check_failed", message: `dist 校验未通过：${check.detail}` };
   }
   if (meta.distFingerprint.length > 0 && buildInfo.distFingerprint !== meta.distFingerprint) {
     return {

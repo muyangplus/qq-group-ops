@@ -42,7 +42,7 @@ class FakeRepository implements PlatformSettingsRepository {
  * 而且**密钥类不回传值** —— 浏览器只需要知道「配没配」。
  */
 describe("buildEnvItems", () => {
-  it("非敏感键给值，密钥类只给「配没配」", () => {
+  it("非敏感键给值，密钥类只给「配未配」", () => {
     const items = buildEnvItems({
       EVENT_MODE: "webhook",
       WEBHOOK_PORT: "8786",
@@ -73,7 +73,7 @@ describe("buildEnvItems", () => {
     }
   });
 
-  it("没配置的项 configured=false（空串也算没配）", () => {
+  it("未配置的项 configured=false（空串也算未配）", () => {
     const items = buildEnvItems({ EVENT_MODE: "", WEBHOOK_PORT: "   " });
     const byKey = new Map(items.map((item) => [item.key, item]));
 

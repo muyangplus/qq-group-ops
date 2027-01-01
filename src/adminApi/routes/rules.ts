@@ -14,8 +14,8 @@ import {
 } from "../http/request.js";
 import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
 
-const HISTORY_UNAVAILABLE = "规则改动记录未装配（只读巡检模式）。";
-const TRY_UNAVAILABLE = "规则试一试未装配（只读巡检模式）。";
+const HISTORY_UNAVAILABLE = "规则改动记录不可用（只读巡检模式）。";
+const TRY_UNAVAILABLE = "规则测试不可用（只读巡检模式）。";
 
 /** QQ 单条消息再长也到不了这么多字。 */
 const TRY_TEXT_MAX = 5000;
@@ -36,7 +36,7 @@ export function registerRuleRoutes(
    * `group` 用**内部群 ID**，不接受 `#群短码`；全局规则只有平台超管能读，单群要审核员 120。
    */
   app.get("/api/rules", async (request) => {
-    const readers = requireSource(options.readers, "数据源未装配（缺少数据库）。");
+    const readers = requireSource(options.readers, "数据源不可用（缺少数据库）。");
     const group = requireText(queryOf(request).group, "需要 ?group=<群 ID>。");
     const scope = await ctx.readScope(request);
     if (group === DEFAULT_GROUP_ID) {
@@ -52,7 +52,7 @@ export function registerRuleRoutes(
     (await ctx.readScope(request)).requirePlatform();
     const overrides = requireSource(
       options.readers?.ruleOverrides,
-      "规则覆盖率数据源未装配（只读巡检模式 / 未装配规则存储）。",
+      "规则覆盖率数据源不可用（只读巡检模式 / 规则存储不可用）。",
     );
     return overrides();
   });
@@ -162,7 +162,7 @@ export function registerRuleRoutes(
         ? [body.word]
         : stringItems(body.words);
     if (words.length === 0) {
-      throw badRequest("需要 words（要加 / 要删的词，至少一个）。");
+      throw badRequest("需要 words（要添加或删除的词，至少一个）。");
     }
     const input = { groupId, words, actorId: ctx.actorOf(request) };
     const result =
@@ -205,7 +205,7 @@ function parseTryTime(day: unknown, time: unknown): Date | undefined {
     throw badRequest("day 必须是 0（周日）到 6（周六）。");
   }
   if (!isClockTime(time)) {
-    throw badRequest("time 要写成 23:00 这样。");
+    throw badRequest("time 的格式应为 HH:MM，例如 23:00。");
   }
   const now = new Date();
   const ahead = (day - displayClock(now).weekday + 7) % 7;

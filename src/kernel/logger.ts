@@ -67,7 +67,7 @@ export class FileTransport implements LogTransport {
     this.stream = createWriteStream(path, { flags: "a" });
     // 没人接的 error 事件会让整个进程退出：磁盘满了宁可不写日志
     this.stream.on("error", (error) => {
-      console.error(`日志文件写不进去，之后只输出到终端：${path}：${formatError(error)}`);
+      console.error(`日志文件写入失败，后续仅输出到终端：${path}：${formatError(error)}`);
     });
   }
 

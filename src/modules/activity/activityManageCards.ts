@@ -93,7 +93,7 @@ export function renderManageCard(view: CardView, input: ActivityCardInput): Rich
       [
         activityButton("copy", "复制", "copy", code, {
           modal: {
-            content: "复制成一个新草稿？报名和时间不会带过去。",
+            content: "复制为新草稿？报名名单和时间不会复制。",
             confirmText: "复制",
             cancelText: "返回",
           },

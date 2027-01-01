@@ -57,7 +57,7 @@ describe("UserProfileService", () => {
     expect(() => yearFromStudentId("20123456789")).toThrow(/前两位/u);
     // 年级只接受两位：四位完整年份一律拒绝
     expect(normalizeYear("23")).toBe("23");
-    expect(() => normalizeYear("2024")).toThrow(/只写两位/u);
+    expect(() => normalizeYear("2024")).toThrow(/仅填写两位/u);
     expect(() => normalizeYear("2024")).toThrow(/四位/u);
     expect(() => normalizeYear("7")).toThrow(UserProfileError);
     // 班级库里的四位年份会被转换成两位

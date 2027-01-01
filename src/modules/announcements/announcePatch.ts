@@ -49,7 +49,7 @@ export function toPatch(
   const parser = FIELD_PARSERS.get(field);
   if (!parser) {
     return fail(
-      `不认识的字段「${field}」。可用：cron / text / title / quote / mode / ref / btn / image / atall` +
+      `无法识别的字段「${field}」。可用：cron / text / title / quote / mode / ref / btn / image / atall` +
         `（例：/announce set 1 cron=0 9 * * *）`,
     );
   }
@@ -66,7 +66,7 @@ function parseMode(value: string): PatchResult {
     case "文本":
       return content({ mode: "text" });
     default:
-      return fail("形态只能写 card（卡片）或 text（纯文本）。");
+      return fail("形式只能为 card（卡片）或 text（纯文本）。");
   }
 }
 
@@ -78,7 +78,7 @@ function parseReference(value: string): PatchResult {
   if (TOGGLE_OFF.has(word)) {
     return content({ reference: false });
   }
-  return fail("引用回复要写 on / off。");
+  return fail("引用回复只能为 on 或 off。");
 }
 
 function parseMentionAll(value: string): PatchResult {
@@ -88,14 +88,14 @@ function parseMentionAll(value: string): PatchResult {
   }
   return TOGGLE_OFF.has(word)
     ? content({ mentionAll: false })
-    : fail("@全体 要写 on / off。");
+    : fail("@全体 只能为 on 或 off。");
 }
 
 /** 指令里收不到图片文件，只能去掉。 */
 function parseImage(value: string): PatchResult {
   return CLEAR_WORDS.has(value.toLowerCase())
     ? content({ image: null })
-    : fail("图片要在管理后台「定时发言」页上传；这里只能用 image=clear 去掉。");
+    : fail("图片需在管理后台「定时发言」页上传；此处仅支持用 image=clear 移除。");
 }
 
 /** `btn=` 的值：`<按钮文字> <指令>` 追加一个；`clear` / `-` 清空。 */
@@ -107,12 +107,12 @@ function parseButtons(value: string, task: ScheduledAnnouncement): PatchResult {
   // 值已去掉首尾空白，所以只要中间有空白，两边就都非空
   const separator = trimmed.search(/\s/u);
   if (separator < 0) {
-    return fail("按钮要写成「按钮文字 指令」，例如：btn=查看 /activity");
+    return fail("按钮格式为「按钮文字 指令」，例如：btn=查看 /activity");
   }
   const existing = task.content.buttons;
   if (existing.length >= MAX_ANNOUNCEMENT_BUTTONS) {
     return fail(
-      `按钮最多 ${MAX_ANNOUNCEMENT_BUTTONS} 个（先用 btn=clear 清空再加）。`,
+      `按钮最多 ${MAX_ANNOUNCEMENT_BUTTONS} 个（请先用 btn=clear 清空后再添加）。`,
     );
   }
   const button: AnnouncementButton = {

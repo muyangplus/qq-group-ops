@@ -148,7 +148,7 @@ describe("备份 → 恢复演练（D8-a）", () => {
     return db;
   }
 
-  it("热库备份：单个文件就含 WAL 里的提交，原库删掉后拷回去能拿回全部数据", async () => {
+  it("热库备份：单个文件就含 WAL 里的提交，原库删除后拷回去能拿回全部数据", async () => {
     const dir = mkdtempSync(join(tmpdir(), "qqops-restore-"));
     const source = join(dir, "qq-group-ops.db");
     try {

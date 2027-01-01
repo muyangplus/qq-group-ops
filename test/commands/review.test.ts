@@ -279,7 +279,7 @@ describe("CommandService · review", () => {
     const again = await service.handle("g1", "admin", "/reject r1");
 
     expect(again.ok).toBe(false);
-    expect(again.text).toContain("已经通过了，处理人：10003");
+    expect(again.text).toContain("已通过，处理人：10003");
     expect(api.joinRequestReviews).toHaveLength(1);
   });
 
@@ -312,7 +312,7 @@ describe("CommandService · review", () => {
     expect(result.text).toContain("学院黑名单（化学学院）");
   });
 
-  it("点「拒绝」不写理由时，按入群规则告诉申请人缺什么", async () => {
+  it("点击「拒绝」不写理由时，按入群规则告诉申请人缺什么", async () => {
     const rules = new JoinRuleEvaluator(
       MemberRoster.fromIndex({ classes: ["材化2211"] }),
     );
@@ -339,12 +339,12 @@ describe("CommandService · review", () => {
       "admin",
       `/reject r1 ${DEFAULT_REJECT_REASON}`,
     );
-    expect(card.text).toContain("理由：没有识别到姓名");
+    expect(card.text).toContain("理由：未识别到姓名");
     await localService.handle("g1", "admin", "/reject r2 人数已满");
     await localService.handle("g1", "admin", "/reject r3");
 
     expect(api.joinRequestReviews.map(({ reason }) => reason)).toEqual([
-      "没有识别到姓名。请补上姓名后重新申请。",
+      "未识别到姓名。请补充姓名后重新申请。",
       "人数已满",
       DEFAULT_REJECT_REASON,
     ]);

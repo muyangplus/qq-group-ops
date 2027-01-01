@@ -118,7 +118,7 @@ async function confirmAction(): Promise<void> {
 
       <template v-if="target.action === 'release'">
         <p class="hint">
-          会<b>逐项撤销</b>这项处罚（解除禁言 / 解除拉黑等）。
+          会<b>逐项撤销</b>该处罚（解除禁言 / 解除拉黑等）。
           <b>撤回消息与移出群不可逆</b>，不会恢复。
         </p>
         <label for="punish-note">解除说明（可选，写进记录）</label>
@@ -127,7 +127,7 @@ async function confirmAction(): Promise<void> {
 
       <template v-else-if="target.action === 'mute'">
         <p class="hint">
-          从现在起重新算。选好后点「确认修改」才生效。
+          自当前时间起重新计算。选择后点击「确认修改」生效。
         </p>
         <div class="chips">
           <button
@@ -141,24 +141,24 @@ async function confirmAction(): Promise<void> {
             {{ preset.label }}
           </button>
         </div>
-        <label for="punish-seconds">或者自己填</label>
+        <label for="punish-seconds">或自定义</label>
         <DurationInput id="punish-seconds" v-model="secondsInput" />
       </template>
 
       <template v-else-if="target.action === 'kick'">
         <p class="hint">
-          <b>不可逆</b>：会把当事人移出本群，移出后不会自动拉回来。
+          <b>不可逆</b>：将把当事人移出本群，移出后不会自动恢复。
         </p>
       </template>
 
       <template v-else>
         <p v-if="target.scope === 'global'" class="hint">
-          会影响<b>所有已绑定群</b>，并把人从这些群移出；<b>不可逆</b>。
-          只有平台超管能操作。
+          会影响<b>所有已绑定群</b>，并将其从这些群移出；<b>不可逆</b>。
+          仅全局超管可操作。
         </p>
         <p v-else class="hint">
-          默认会同时把人移出本群并加入本群黑名单（<b>不可逆</b>）；
-          本群黑名单只影响本群。
+          默认会同时将其移出本群并加入本群黑名单（<b>不可逆</b>）；
+          本群黑名单仅影响本群。
         </p>
         <label for="punish-reason">拉黑理由（可选）</label>
         <input id="punish-reason" v-model="note" type="text" maxlength="120" />
@@ -167,13 +167,13 @@ async function confirmAction(): Promise<void> {
           id="punish-days"
           :key="target.record.recordId"
           v-model="days"
-          label="拉黑多久"
+          label="拉黑期限"
         />
       </template>
 
       <p v-if="inputError" class="error">{{ inputError }}</p>
       <p class="hint">
-        如果对方正在对这条处罚申诉，申诉会一起判为已通过。
+        如当事人正在对该处罚申诉，该申诉会一并标记为已通过。
       </p>
     </template>
   </ModalDialog>

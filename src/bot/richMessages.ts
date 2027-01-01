@@ -216,7 +216,7 @@ export class RichMessageSender {
       return {
         ok: false,
         detail: isUnknownOutcomeError(error)
-          ? `${text}（没等到响应，图片可能已经发出）`
+          ? `${text}（未收到响应，图片可能已发送）`
           : text,
       };
     }
@@ -341,7 +341,7 @@ export class RichMessageSender {
           });
           return {
             ok: false,
-            detail: `${lastError}（结果未知：没等到响应，未重试以免重复发送）`,
+            detail: `${lastError}（结果未知：未收到响应，为避免重复发送未重试）`,
             mode: "none",
             outcomeUnknown: true,
           };

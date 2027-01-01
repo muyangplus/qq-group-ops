@@ -154,7 +154,7 @@ export function loadAdminApiConfig(env: NodeJS.ProcessEnv = process.env): AdminA
   problems.push(...parseMachineTokens(env.ADMIN_API_TOKENS).issues);
   if (problems.length > 0) {
     // fail-closed：配置坏了就不启动管理 API，而不是带着半套凭据跑
-    throw new Error(`管理 API 配置有问题：\n- ${problems.join("\n- ")}`);
+    throw new Error(`管理 API 配置有误：\n- ${problems.join("\n- ")}`);
   }
   return config;
 }
@@ -196,7 +196,7 @@ export function parseMachineTokens(
       .filter((scope) => scope.length > 0);
     const label = `${token.slice(0, 4)}…`;
     if (token.length < 16) {
-      issues.push(`机器令牌太短（至少 16 字符）：${label}`);
+      issues.push(`机器令牌过短（至少 16 字符）：${label}`);
       continue;
     }
     if (scopes.length === 0) {

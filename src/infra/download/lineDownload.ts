@@ -24,7 +24,7 @@ export interface DownloadOptions {
 
 class TooSlow extends Error {
   public constructor(public readonly speed: number) {
-    super("太慢，换下一条线路");
+    super("速度过慢，切换到下一条线路");
   }
 }
 
@@ -53,10 +53,10 @@ async function requestPart(
     throw new Error(`HTTP ${response.status}`);
   }
   if (response.url && !response.url.startsWith("https://")) {
-    throw new Error("跳到了不是 https 的地址");
+    throw new Error("重定向到非 https 地址");
   }
   if (totalSize(response) !== size) {
-    throw new Error("文件大小不对");
+    throw new Error("文件大小不一致");
   }
   return response as Response & { body: ReadableStream<Uint8Array> };
 }
@@ -194,7 +194,7 @@ async function receive(
       // 不认 Range：从头下
       received.clear();
     } else if (Number(start) !== received.length) {
-      throw new Error("续传的位置不对");
+      throw new Error("续传位置不正确");
     }
     for await (const chunk of response.body) {
       clearTimeout(idle);
@@ -203,11 +203,11 @@ async function receive(
       windowBytes += chunk.byteLength;
       if (received.length > size) {
         received.clear();
-        throw new Error("下到的比文件还大");
+        throw new Error("下载内容超出文件大小");
       }
     }
     if (received.length < size) {
-      throw new Error("中途断开");
+      throw new Error("下载中断");
     }
   } catch (error) {
     throw tooSlow ?? error;
@@ -258,7 +258,7 @@ export async function downloadFromLines(
         data = takeVerified(received, file.sha256);
       }
       if (!data) {
-        throw new Error("SHA-256 对不上");
+        throw new Error("SHA-256 不一致");
       }
       log.info("download finished", { line: line.id, bytes: data.byteLength });
       return data;
@@ -288,5 +288,5 @@ export async function downloadFromLines(
     }
   }
   log.warn("download failed on every line", { problems });
-  throw new Error("每条下载线路都没下成，请稍后再试");
+  throw new Error("所有下载线路均失败，请稍后重试");
 }

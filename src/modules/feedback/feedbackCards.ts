@@ -24,18 +24,18 @@ export function feedbackReceiptCard(
     title: `${FEEDBACK_KIND_LABELS[ticket.kind]}已提交`,
     lines: [
       `**编号**：#${ticket.code}`,
-      `**交给**：${escapeCardText(groupLabel)}`,
+      `**提交到**：${escapeCardText(groupLabel)}`,
       ...(ticket.targetQq === ""
         ? []
-        : [`**被举报的 QQ 号**：${ticket.targetQq}`]),
+        : [`**被举报的 QQ号**：${ticket.targetQq}`]),
       "",
-      "本群审核员能看到内容，看不到是谁交的；群管理员和平台超管能看到是谁交的。机器人不会因此自动处罚谁。",
+      "本群审核员可查看内容，但无法查看提交人；群管理员和全局超管可查看提交人。机器人不会因此自动处罚任何人。",
       ...(ticket.targetQq === ""
         ? []
         : [
-            "对方如果也是审核员或管理员，他看不到这一条；但他没绑定过这个 QQ 号的话，机器人认不出来。",
+            "被举报人如为审核员或管理员，无法查看该举报；但如其未绑定该 QQ号，机器人无法识别。",
           ]),
-      "处理完会私信告诉你。",
+      "处理完成后会私信通知你。",
     ],
     rows: [[withdrawButton("withdraw", "撤回", ticket)]],
   });
@@ -47,13 +47,13 @@ export function feedbackListCard(
   usage: string,
 ): RichMessage {
   return renderCard({
-    title: "我的举报和意见",
+    title: "我的举报与意见",
     lines:
       tickets.length === 0
-        ? ["你还没有提交过。", "", ...usage.split("\n")]
+        ? ["暂无提交记录。", "", ...usage.split("\n")]
         : tickets.map(
             (ticket, index) =>
-              `${index + 1}. ${FEEDBACK_KIND_LABELS[ticket.kind]} #${ticket.code} · ${formatDisplayTime(ticket.createdAt)} · ${ticket.status === "pending" ? "待处理" : "处理完了"}`,
+              `${index + 1}. ${FEEDBACK_KIND_LABELS[ticket.kind]} #${ticket.code} · ${formatDisplayTime(ticket.createdAt)} · ${ticket.status === "pending" ? "待处理" : "已处理"}`,
           ),
     rows: [
       tickets.flatMap((ticket, index) =>
@@ -74,7 +74,7 @@ export function feedbackNoticeCard(
     title: `有新的${FEEDBACK_KIND_LABELS[kind]}`,
     lines: [`**群**：${escapeCardText(groupLabel)}`, `**编号**：#${code}`],
     rows: [[viewButton("view", "查看", FEEDBACK_NAMESPACE, "view", code)]],
-    footer: ["也可以在管理后台「举报意见」里处理"],
+    footer: ["也可以在管理后台「举报与意见」中处理"],
   });
 }
 
@@ -99,7 +99,7 @@ export function feedbackTicketCard(
       `**时间**：${formatDisplayTime(ticket.createdAt)}`,
       ...(ticket.targetQq === ""
         ? []
-        : [`**被举报的 QQ 号**：${ticket.targetQq}（提交人填的，没有核实）`]),
+        : [`**被举报的 QQ号**：${ticket.targetQq}（由提交人填写，未核实）`]),
       ...(view.submitter === undefined
         ? []
         : [`**提交人**：${escapeCardText(view.submitter)}`]),
@@ -120,7 +120,7 @@ export function feedbackTicketCard(
               ),
             ],
           ],
-          footer: ["按钮只标记结果并告诉提交人，处罚要另外操作"],
+          footer: ["按钮仅标记结果并通知提交人，如需处罚请另行操作"],
         }
       : {}),
   });
@@ -131,11 +131,11 @@ export function feedbackHandledCard(
   groupLabel: string,
 ): RichMessage {
   return renderCard({
-    title: `你的${FEEDBACK_KIND_LABELS[kind]}处理完了`,
+    title: `你的${FEEDBACK_KIND_LABELS[kind]}已处理`,
     lines: [
       `**编号**：#${code}`,
       `**群**：${escapeCardText(groupLabel)}`,
-      "管理员已经看过并处理完了。谢谢你告诉我们。",
+      "管理员已处理完毕，感谢你的反馈。",
     ],
   });
 }
@@ -153,7 +153,7 @@ function withdrawButton(id: string, label: string, { code }: FeedbackTicket) {
     encodeCallback(FEEDBACK_NAMESPACE, "withdraw", code),
     {
       modal: {
-        content: `撤回 #${code} 后，审核员就看不到了。`,
+        content: `撤回 #${code} 后，审核员将无法查看该内容。`,
         confirmText: "撤回",
         cancelText: "取消",
       },

@@ -4,7 +4,7 @@ import { formatDisplayTime } from "./timeFormat.js";
 
 export const EXPIRY_DAYS_MAX = 3650;
 
-export const EXPIRY_DAYS_ERROR = `天数要是 1 到 ${EXPIRY_DAYS_MAX} 的整数，不填就是永久。`;
+export const EXPIRY_DAYS_ERROR = `天数必须为 1 到 ${EXPIRY_DAYS_MAX} 的整数，不填表示永久。`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

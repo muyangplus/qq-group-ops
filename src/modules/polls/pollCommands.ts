@@ -13,11 +13,11 @@ import { MAX_OPEN_POLLS_PER_GROUP, type PollService } from "./pollService.js";
 export const VOTE_USAGE = [
   "用法（本群群管理员）：",
   "  /vote new 题目 | 选项一 | 选项二          发起投票，默认 24 小时后截止",
-  "  /vote new 题目 | 选项一 | 选项二 | 截止 2小时   自己定多久后截止",
+  "  /vote new 题目 | 选项一 | 选项二 | 截止 2小时   自定义截止时间",
   "  /vote                                本群的投票",
-  "  /vote show <#编号>                     看票数",
+  "  /vote show <#编号>                     查看票数",
   "  /vote end <#编号>                      提前结束并公布结果",
-  "  /vote <群号|#群短码> <动作> …            私信里指定群（只管一个群时可省略）",
+  "  /vote <群号|#群短码> <动作> …            在私信中指定群（仅管理一个群时可省略）",
 ].join("\n");
 
 type PollAction = "list" | "new" | "show" | "end";
@@ -78,7 +78,7 @@ export async function handleVote(
         command: "/vote",
         intro: () =>
           startsWithAction
-            ? "你管理多个群，请把群号写在动作前面，或先选群："
+            ? "你管理多个群，请在操作前填写群号，或先选择群："
             : "请选择要管理投票的群：",
       });
       if (scope.kind === "card") {
@@ -88,7 +88,7 @@ export async function handleVote(
     }
   }
   if (target === undefined) {
-    return failure(`请在群里使用，或在私信里写明群号。\n\n${VOTE_USAGE}`);
+    return failure(`请在群内使用，或在私信中写明群号。\n\n${VOTE_USAGE}`);
   }
   if (!ctx.permissions.meetsInGroup(userId, target, PermissionLevel.GroupAdmin)) {
     return failure("权限不足：群投票由本群群管理员发起和管理。");
@@ -154,10 +154,10 @@ async function startPoll(
   const { poll, unconfirmed } = started;
   if (unconfirmed) {
     return failure(
-      `没等到 QQ 的回应，不确定投票卡发出去没有。群里能看到就不用管；看不到请发 /vote end #${poll.code} 后重新发起。`,
+      `未收到 QQ 的响应，无法确定投票卡片是否发送成功。如群内已显示，则无需处理；如未显示，请发送 /vote end #${poll.code} 后重新发起。`,
     );
   }
-  const card = cardFromText("群投票", `投票已发到群里，编号 #${poll.code}。`);
+  const card = cardFromText("群投票", `投票已发送到群，编号 #${poll.code}。`);
   // 群里已经有投票卡了，不再多回一条
   return inGroup ? { ...card, silent: true } : card;
 }
@@ -170,7 +170,7 @@ function withPoll(
   const poll = service.find(code);
   return poll?.groupId === groupId
     ? action(poll)
-    : failure("本群没有这个编号的投票，发 /vote 查看列表。");
+    : failure("本群不存在该编号的投票，请发送 /vote 查看列表。");
 }
 
 /** 结束并公布：在群里操作时结果卡就是回复，在私信里操作时另外发到群里。 */
@@ -180,12 +180,12 @@ export async function endPoll(
 ): Promise<CommandResult> {
   const ended = service.end(poll, userId);
   if (!ended) {
-    return failure("这个投票已经结束了。");
+    return failure("该投票已结束。");
   }
   if (!inGroup) {
     const sent = await service.announceResult(ended);
     if (!sent.ok) {
-      return failure(`投票已结束，但结果没能发到群里：${sent.detail}`);
+      return failure(`投票已结束，但结果未能发送到群：${sent.detail}`);
     }
   }
   const card = pollResultCard(ended, service.tally(ended), false);
