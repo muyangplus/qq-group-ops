@@ -356,6 +356,7 @@ export function createServices(
     repositories.activityNotifications,
     // 满员广播是**群消息**：直接复用富消息发送器发到绑定群（不占用户私信额度）。
     {
+      queue: writeQueue,
       dailyLimit: () => platform.get("activityNotifyDailyLimit"),
       ratePerSecond: () => platform.get("activityNotifyRatePerSecond"),
       groupSender: richMessages,
@@ -404,7 +405,9 @@ export function createServices(
       activity.load(),
     ]);
   };
+  const flush = () => writeQueue.flush();
   const dataMigration = new DataMigrationService({
+    flush,
     settings: repositories.groupSettings,
     profiles: repositories.userProfiles,
     activityDetails: repositories.activityDetails,
@@ -417,11 +420,15 @@ export function createServices(
   // （绑定、订阅、活动通知去重），否则本地还认得出被匿名化的人
   const privacy = new PrivacyService({
     repository: repositories.privacy,
+    flush,
     reload: async () => {
       await Promise.all([
         reloadPersistedState(),
         identityMap.reload(),
         publicProfiles.load(),
+        joinAudit.load(),
+        punishments.load(),
+        appeals.load(),
         notifications.load(),
         activityNotifications.load(),
         memberChanges.load(),
@@ -479,6 +486,7 @@ export function createServices(
     joinApproval,
     activityNotifications,
     activityStats,
+    lineLists,
     activityExport,
     dataMigration,
     privacy,

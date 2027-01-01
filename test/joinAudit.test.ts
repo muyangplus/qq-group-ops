@@ -2,7 +2,8 @@ import { describe, expect, it, beforeEach } from "vitest";
 
 import { AuditStatus, JoinRequestStatus } from "../src/kernel/enums.js";
 import { AuditLogStore } from "../src/modules/audit/audit.js";
-import { JoinAuditService } from "../src/modules/join/joinAudit.js";
+import { JoinAuditService, type JoinRequest } from "../src/modules/join/joinAudit.js";
+import type { JoinRequestRepository } from "../src/modules/join/joinRequestRepository.js";
 
 describe("JoinAuditService", () => {
   let auditLog: AuditLogStore;
@@ -99,5 +100,31 @@ describe("JoinAuditService", () => {
     ).toBe(1);
     expect(service.pending("g1")).toEqual([]);
     expect(service.get("r1").status).toBe(JoinRequestStatus.Expired);
+  });
+
+  it("从数据库载入后，待审批只有还没处理的；处理和重新载入后都跟着变", async () => {
+    const at = new Date();
+    let rows: JoinRequest[] = [
+      { requestId: "r1", groupId: "g1", userId: "u1", reason: "", status: JoinRequestStatus.Pending, createdAt: at },
+      { requestId: "r2", groupId: "g1", userId: "u2", reason: "", status: JoinRequestStatus.Approved, createdAt: at },
+      { requestId: "r3", groupId: "g2", userId: "u3", reason: "", status: JoinRequestStatus.Pending, createdAt: at },
+    ];
+    const loaded = new JoinAuditService(auditLog, {
+      upsert: async () => {},
+      get: async () => null,
+      listPending: async () => [],
+      findAll: async () => rows,
+      deleteReviewedOlderThan: async () => {},
+    } as unknown as JoinRequestRepository);
+    await loaded.load();
+    expect(loaded.listPending().map(({ requestId }) => requestId)).toEqual(["r1", "r3"]);
+
+    loaded.approve("r1", "admin");
+    expect(loaded.pendingCount()).toBe(1);
+    expect(loaded.pending("g1")).toEqual([]);
+
+    rows = rows.slice(0, 1);
+    await loaded.load();
+    expect(loaded.listPending().map(({ requestId }) => requestId)).toEqual(["r1"]);
   });
 });

@@ -51,6 +51,8 @@ export interface ActivityNotifyOptions {
   /** 令牌桶速率（条/秒）；`0` = 不限制。默认 0，由 runtime 按配置传入。可传取值函数（热配置）。 */
   ratePerSecond?: Provider<number>;
   now?: () => Date;
+  /** 写队列；不传就自己建一个（单测用）。 */
+  queue?: WriteQueue | undefined;
   /**
    * 群消息发送器（§B4 满员广播用）。
    *
@@ -92,7 +94,7 @@ export class ActivityNotificationService {
     options: ActivityNotifyOptions = {},
   ) {
     this.notificationRepository = notifications;
-    this.queue = notifications ? new WriteQueue() : undefined;
+    this.queue = notifications ? (options.queue ?? new WriteQueue()) : undefined;
     this.dailyLimit = options.dailyLimit;
     this.now = options.now ?? (() => utcNow());
     this.groupSender = options.groupSender;

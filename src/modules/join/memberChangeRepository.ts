@@ -1,4 +1,5 @@
 import type { Queryable } from "../../infra/db/queryable.js";
+import { textSharer } from "../../infra/db/rows.js";
 
 /** `leave` 是 QQ 通知的离开，分不清自己退还是被人移出；`removed` 是机器人自己移出的。 */
 export type MemberChangeKind = "join" | "leave" | "removed";
@@ -42,10 +43,11 @@ export class SqlMemberChangeRepository implements MemberChangeRepository {
 
   public async findAll(): Promise<MemberChange[]> {
     const { rows } = await this.db.query<MemberChangeRow>(SELECT_SQL);
+    const share = textSharer();
     return rows.map((row) => ({
-      groupId: row.group_id,
-      userId: row.user_id,
-      kind: row.kind,
+      groupId: share(row.group_id),
+      userId: share(row.user_id),
+      kind: share(row.kind),
       at: new Date(row.at),
     }));
   }

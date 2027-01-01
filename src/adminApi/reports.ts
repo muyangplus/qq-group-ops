@@ -222,9 +222,19 @@ interface ReportBuckets {
 }
 
 export function buildAdminApiReports(
-  input: AdminApiReportsInput,
+  source: AdminApiReportsInput,
 ): AdminApiReportsView {
-  const window = reportWindow(input);
+  const window = reportWindow(source);
+  // 下面各项统计都只看范围内的，先筛一次，不必每项各扫一遍全部历史
+  const covers = (groupId: string, at: Date): boolean =>
+    window.inScope(groupId) && window.inRange(at);
+  const input: AdminApiReportsInput = {
+    ...source,
+    audit: source.audit.filter((item) => covers(item.groupId, item.createdAt)),
+    punishments: source.punishments.filter((item) => covers(item.groupId, item.createdAt)),
+    deliveries: source.deliveries.filter((item) => covers(item.groupId, item.createdAt)),
+    memberChanges: source.memberChanges.filter((item) => covers(item.groupId, item.at)),
+  };
   const buckets = collectBuckets(input, window);
   const daily = dailyPointsOf(buckets.daily);
   const groups = groupRowsOf(buckets.perGroup, input.entities);
@@ -241,10 +251,7 @@ export function buildAdminApiReports(
     daily,
     totals: totalsOf(input, window, groups, daily),
     activities: activityRowsOf(input, window),
-    handlers: buildReportHandlers(
-      input,
-      (groupId, at) => window.inScope(groupId) && window.inRange(at),
-    ),
+    handlers: buildReportHandlers(input, covers),
   };
 }
 
@@ -293,9 +300,6 @@ function collectBuckets(
   };
 
   for (const record of input.audit) {
-    if (!window.inScope(record.groupId) || !window.inRange(record.createdAt)) {
-      continue;
-    }
     if (APPROVE_ACTIONS.has(record.action)) {
       add(record.createdAt, record.groupId, "approvals");
     } else if (REJECT_ACTIONS.has(record.action)) {
@@ -305,9 +309,7 @@ function collectBuckets(
     }
   }
   for (const record of input.punishments) {
-    if (window.inScope(record.groupId) && window.inRange(record.createdAt)) {
-      add(record.createdAt, record.groupId, "punishments");
-    }
+    add(record.createdAt, record.groupId, "punishments");
   }
   for (const registration of input.registrations) {
     if (window.inScope(registration.groupId) && window.inRange(registration.createdAt)) {
@@ -315,14 +317,10 @@ function collectBuckets(
     }
   }
   for (const delivery of input.deliveries) {
-    if (window.inScope(delivery.groupId) && window.inRange(delivery.createdAt)) {
-      add(delivery.createdAt, delivery.groupId, "deliveries");
-    }
+    add(delivery.createdAt, delivery.groupId, "deliveries");
   }
   for (const change of input.memberChanges) {
-    if (window.inScope(change.groupId) && window.inRange(change.at)) {
-      add(change.at, change.groupId, change.kind === "join" ? "joined" : "left");
-    }
+    add(change.at, change.groupId, change.kind === "join" ? "joined" : "left");
   }
   return { daily, perGroup };
 }
@@ -409,20 +407,10 @@ function totalsOf(
       scopedActivities.has(entry.activityId),
     ).length,
     deliveries: groups.reduce((sum, row) => sum + row.deliveries, 0),
-    deliveryFailed: input.deliveries.filter(
-      (delivery) =>
-        window.inScope(delivery.groupId) &&
-        window.inRange(delivery.createdAt) &&
-        delivery.status === "failed",
-    ).length,
+    deliveryFailed: input.deliveries.filter((delivery) => delivery.status === "failed").length,
     joined: groups.reduce((sum, row) => sum + row.joined, 0),
     left: groups.reduce((sum, row) => sum + row.left, 0),
-    removed: input.memberChanges.filter(
-      (change) =>
-        change.kind === "removed" &&
-        window.inScope(change.groupId) &&
-        window.inRange(change.at),
-    ).length,
+    removed: input.memberChanges.filter((change) => change.kind === "removed").length,
     newActivities: input.activities.filter(
       (activity) => window.inScope(activity.groupId) && window.inRange(activity.createdAt),
     ).length,

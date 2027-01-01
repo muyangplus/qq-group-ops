@@ -60,6 +60,8 @@ interface CloseInput {
 
 export class JoinAuditService {
   private readonly requests = new Map<string, JoinRequest>();
+  /** `requests` 里还待审批的那些：历史申请有几万条，不能每次查待审批都扫一遍。 */
+  private readonly pendingById = new Map<string, JoinRequest>();
   /** 正在等官方审批接口返回的申请。 */
   private readonly reviewing = new Set<string>();
   private readonly repository: JoinRequestRepository | undefined;
@@ -91,7 +93,7 @@ export class JoinAuditService {
 
   /** 全局待审批条数（所有群合计，`/status proc` 诊断用）。 */
   public pendingCount(): number {
-    return this.pendingRequests().length;
+    return this.pendingById.size;
   }
 
   public async load(): Promise<void> {
@@ -100,8 +102,9 @@ export class JoinAuditService {
     }
     const requests = await this.repository.findAll();
     this.requests.clear();
+    this.pendingById.clear();
     for (const request of requests) {
-      this.requests.set(request.requestId, request);
+      this.store(request);
     }
   }
 
@@ -127,7 +130,7 @@ export class JoinAuditService {
       status: JoinRequestStatus.Pending,
       createdAt: utcNow(),
     };
-    this.requests.set(requestId, request);
+    this.store(request);
     const repository = this.repository;
     if (repository) {
       this.queue?.enqueue("join-request.submit", () => repository.upsert(request));
@@ -206,7 +209,7 @@ export class JoinAuditService {
    */
   public listPending(): JoinRequest[] {
     this.expireStalePending();
-    return this.pendingRequests().map((request) => ({ ...request }));
+    return [...this.pendingById.values()].map((request) => ({ ...request }));
   }
 
   /** 已经通过或拒绝的申请（处理统计用；过期的不算有人处理）。 */
@@ -218,10 +221,14 @@ export class JoinAuditService {
     );
   }
 
-  private pendingRequests(): JoinRequest[] {
-    return [...this.requests.values()].filter(
-      (request) => request.status === JoinRequestStatus.Pending,
-    );
+  /** 改内存的唯一入口：两张表一起更新。 */
+  private store(request: JoinRequest): void {
+    this.requests.set(request.requestId, request);
+    if (request.status === JoinRequestStatus.Pending) {
+      this.pendingById.set(request.requestId, request);
+    } else {
+      this.pendingById.delete(request.requestId);
+    }
   }
 
   /**
@@ -283,7 +290,7 @@ export class JoinAuditService {
     predicate: (request: JoinRequest) => boolean,
     reason: string,
   ): number {
-    const matched = this.pendingRequests().filter(
+    const matched = [...this.pendingById.values()].filter(
       (request) => !this.reviewing.has(request.requestId) && predicate(request),
     );
     for (const request of matched) {
@@ -313,7 +320,7 @@ export class JoinAuditService {
     const { status, reviewerId, reason } = input;
     const reviewedAt = utcNow();
     const updated: JoinRequest = { ...request, status, reviewerId, reviewedAt };
-    this.requests.set(request.requestId, updated);
+    this.store(updated);
     const repository = this.repository;
     if (repository) {
       this.queue?.enqueue(input.operation, () =>

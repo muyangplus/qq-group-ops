@@ -85,6 +85,7 @@ import type { PunishmentRepository } from "../modules/sanctions/punishmentReposi
 import { PunishmentService } from "../modules/sanctions/punishments.js";
 import { PlatformSettingsStore } from "../modules/settings/platformSettings.js";
 import type { PlatformSettingsRepository } from "../modules/settings/platformSettingsRepository.js";
+import type { LineListStore } from "../infra/download/lineList.js";
 import { CommandService } from "./commandService.js";
 import { EventRouter } from "./eventRouter.js";
 import type { RepositorySet } from "./persistence.js";
@@ -161,6 +162,8 @@ export interface Runtime {
   commandService: CommandService;
   /** 富消息发送器（Markdown + 按钮，含被动回复与三级降级）。 */
   richMessages: RichMessageSender;
+  /** 下载线路清单：全程序共用一份。 */
+  lineLists: LineListStore;
   /** 个人数据匿名化 / 导出（`/data`，D7）：暴露出来便于诊断「是否装了仓储」（`configured`）。 */
   privacy: PrivacyService;
   /** 私信首次交互主菜单的去重状态（dev 内存 / 正式入库）。 */

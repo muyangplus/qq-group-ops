@@ -4,6 +4,7 @@ import { formatError } from "../../bot/commandKit.js";
 import type { QQOfficialAPI } from "../../infra/qq/qqOfficial.js";
 import { formatDuration } from "../../kernel/duration.js";
 import { AuditStatus } from "../../kernel/enums.js";
+import { KeyedQueue } from "../../kernel/keyedQueue.js";
 import { getLogger } from "../../kernel/logger.js";
 import { utcNow } from "../../kernel/models.js";
 import { newestFirst } from "../../kernel/ordering.js";
@@ -63,6 +64,7 @@ export interface PunishmentActionResult {
  */
 export class PunishmentService {
   private readonly records = new Map<string, PunishmentRecord>();
+  private readonly turns = new KeyedQueue(Number.POSITIVE_INFINITY);
   private readonly repository: PunishmentRepository | undefined;
   private readonly queue: WriteQueue | undefined;
   private readonly auditLog: AuditLog | undefined;
@@ -220,46 +222,44 @@ export class PunishmentService {
     actorId: string;
     note?: string | undefined;
   }): Promise<PunishmentActionResult | undefined> {
-    const record = this.get(input.code);
-    if (!record) {
-      return undefined;
-    }
-    if (record.status === "released") {
-      return { ok: false, text: `处罚 ${label(record)} 已经解除过了。`, record };
-    }
-    const { undone, unmuteError } = await this.undo(record, input.actorId);
-    if (unmuteError !== undefined && !muteMayBeGone(record, this.now())) {
-      // 官方没解禁成功：记录保持「生效中」，可以重试；已撤销的黑名单如实记下
-      const kept =
-        record.actions.blacklist === ""
-          ? record
-          : this.update(record, { actions: { ...record.actions, blacklist: "" } });
+    return this.inTurn(input.code, async (record) => {
+      if (record.status === "released") {
+        return { ok: false, text: `处罚 ${label(record)} 已经解除过了。`, record };
+      }
+      const { undone, unmuteError } = await this.undo(record, input.actorId);
+      if (unmuteError !== undefined && !muteMayBeGone(record, this.now())) {
+        // 官方没解禁成功：记录保持「生效中」，可以重试；已撤销的黑名单如实记下
+        const kept =
+          record.actions.blacklist === ""
+            ? record
+            : this.update(record, { actions: { ...record.actions, blacklist: "" } });
+        return {
+          ok: false,
+          text:
+            `解除禁言失败：${unmuteError}。处罚 ${label(kept)} 仍在生效，请稍后重试，或在群里手动解除禁言。` +
+            (undone.length > 0 ? `（已完成：${undone.join("、")}）` : ""),
+          record: kept,
+        };
+      }
+      const updated = this.update(record, {
+        actions: { ...record.actions, muted: false, blacklist: "" },
+        status: "released",
+      });
+      this.audit(updated, input.actorId, "release", input.note?.trim() ?? "");
       return {
-        ok: false,
+        ok: true,
         text:
-          `解除禁言失败：${unmuteError}。处罚 ${label(kept)} 仍在生效，请稍后重试，或在群里手动解除禁言。` +
-          (undone.length > 0 ? `（已完成：${undone.join("、")}）` : ""),
-        record: kept,
+          `已解除处罚 ${label(updated)}` +
+          (undone.length > 0 ? `：${undone.join("、")}` : "") +
+          (record.actions.recalled || record.actions.kicked
+            ? "（已撤回的消息与已移出的成员无法恢复）"
+            : "。") +
+          (unmuteError !== undefined
+            ? "官方解禁没有成功；当事人如仍在群里且被禁言，需要管理员手动解除。"
+            : ""),
+        record: updated,
       };
-    }
-    const updated = this.update(record, {
-      actions: { ...record.actions, muted: false, blacklist: "" },
-      status: "released",
     });
-    this.audit(updated, input.actorId, "release", input.note?.trim() ?? "");
-    return {
-      ok: true,
-      text:
-        `已解除处罚 ${label(updated)}` +
-        (undone.length > 0 ? `：${undone.join("、")}` : "") +
-        (record.actions.recalled || record.actions.kicked
-          ? "（已撤回的消息与已移出的成员无法恢复）"
-          : "。") +
-        (unmuteError !== undefined
-          ? "官方解禁没有成功；当事人如仍在群里且被禁言，需要管理员手动解除。"
-          : ""),
-      record: updated,
-    };
   }
 
   /** 逐项撤销能撤销的动作：返回撤销成功的那些，以及官方解禁失败的原因。 */
@@ -302,36 +302,34 @@ export class PunishmentService {
     seconds: number;
     actorId: string;
   }): Promise<PunishmentActionResult | undefined> {
-    const record = this.get(input.code);
-    if (!record) {
-      return undefined;
-    }
-    try {
-      await this.api.muteGroupMember(record.groupId, record.userId, input.seconds);
-    } catch (error) {
-      const message = formatError(error);
-      log.warn("update mute duration failed", {
-        recordId: record.recordId,
-        error: message,
+    return this.inTurn(input.code, async (record) => {
+      try {
+        await this.api.muteGroupMember(record.groupId, record.userId, input.seconds);
+      } catch (error) {
+        const message = formatError(error);
+        log.warn("update mute duration failed", {
+          recordId: record.recordId,
+          error: message,
+        });
+        return { ok: false, text: `修改禁言时长失败：${message}`, record };
+      }
+      const updated = this.update(record, {
+        actions: {
+          ...record.actions,
+          muted: input.seconds > 0,
+          muteDurationSeconds: Math.max(0, input.seconds),
+        },
       });
-      return { ok: false, text: `修改禁言时长失败：${message}`, record };
-    }
-    const updated = this.update(record, {
-      actions: {
-        ...record.actions,
-        muted: input.seconds > 0,
-        muteDurationSeconds: Math.max(0, input.seconds),
-      },
+      this.audit(updated, input.actorId, "mute", `${input.seconds} 秒`);
+      return {
+        ok: true,
+        text:
+          input.seconds > 0
+            ? `已把处罚 ${label(updated)} 的禁言时长改为 ${formatDuration(input.seconds)}。`
+            : `已解除处罚 ${label(updated)} 的禁言。`,
+        record: updated,
+      };
     });
-    this.audit(updated, input.actorId, "mute", `${input.seconds} 秒`);
-    return {
-      ok: true,
-      text:
-        input.seconds > 0
-          ? `已把处罚 ${label(updated)} 的禁言时长改为 ${formatDuration(input.seconds)}。`
-          : `已解除处罚 ${label(updated)} 的禁言。`,
-      record: updated,
-    };
   }
 
   /** 卡片动作：把当事人移出群。 */
@@ -339,29 +337,27 @@ export class PunishmentService {
     code: string;
     actorId: string;
   }): Promise<PunishmentActionResult | undefined> {
-    const record = this.get(input.code);
-    if (!record) {
-      return undefined;
-    }
-    try {
-      await this.api.removeGroupMember(record.groupId, record.userId);
-    } catch (error) {
-      const message = formatError(error);
-      log.warn("punishment kick failed", {
-        recordId: record.recordId,
-        error: message,
+    return this.inTurn(input.code, async (record) => {
+      try {
+        await this.api.removeGroupMember(record.groupId, record.userId);
+      } catch (error) {
+        const message = formatError(error);
+        log.warn("punishment kick failed", {
+          recordId: record.recordId,
+          error: message,
+        });
+        return { ok: false, text: `移出群失败：${message}`, record };
+      }
+      const updated = this.update(record, {
+        actions: { ...record.actions, kicked: true },
       });
-      return { ok: false, text: `移出群失败：${message}`, record };
-    }
-    const updated = this.update(record, {
-      actions: { ...record.actions, kicked: true },
+      this.audit(updated, input.actorId, "kick", "");
+      return {
+        ok: true,
+        text: `已把处罚 ${label(updated)} 的当事人移出群。`,
+        record: updated,
+      };
     });
-    this.audit(updated, input.actorId, "kick", "");
-    return {
-      ok: true,
-      text: `已把处罚 ${label(updated)} 的当事人移出群。`,
-      record: updated,
-    };
   }
 
   /** 卡片动作：拉黑（本群 / 全局，走 §A5）。 */
@@ -372,31 +368,29 @@ export class PunishmentService {
     reason?: string | undefined;
     expiresAt?: Date | undefined;
   }): Promise<PunishmentActionResult | undefined> {
-    const record = this.get(input.code);
-    if (!record) {
-      return undefined;
-    }
-    const added = await this.blacklist.add({
-      scope: input.scope,
-      groupId: record.groupId,
-      userId: record.userId,
-      actorId: input.actorId,
-      reason: input.reason ?? `处罚 ${label(record)}`,
-      source: "card",
-      expiresAt: input.expiresAt,
+    return this.inTurn(input.code, async (record) => {
+      const added = await this.blacklist.add({
+        scope: input.scope,
+        groupId: record.groupId,
+        userId: record.userId,
+        actorId: input.actorId,
+        reason: input.reason ?? `处罚 ${label(record)}`,
+        source: "card",
+        expiresAt: input.expiresAt,
+      });
+      const updated = this.update(record, {
+        actions: {
+          ...record.actions,
+          blacklist: input.scope,
+          kicked: record.actions.kicked || added.kicked.includes(record.groupId),
+        },
+      });
+      return {
+        ok: true,
+        text: `处罚 ${label(updated)} 的当事人${added.detail}。`,
+        record: updated,
+      };
     });
-    const updated = this.update(record, {
-      actions: {
-        ...record.actions,
-        blacklist: input.scope,
-        kicked: record.actions.kicked || added.kicked.includes(record.groupId),
-      },
-    });
-    return {
-      ok: true,
-      text: `处罚 ${label(updated)} 的当事人${added.detail}。`,
-      record: updated,
-    };
   }
 
   /** 还有消息原文的群（原文保留期按群算，必须先知道有哪些群要处理）。 */
@@ -473,6 +467,24 @@ export class PunishmentService {
         error: formatError(error),
       });
     }
+  }
+
+  /**
+   * 同一条记录的处置一个一个来，轮到时再取当前内容。
+   *
+   * 处置要等 QQ 回应；同时进行的话，后完成的会拿旧内容盖掉先完成的（刚解除的又变回生效中）。
+   */
+  private async inTurn(
+    code: string,
+    act: (record: PunishmentRecord) => Promise<PunishmentActionResult>,
+  ): Promise<PunishmentActionResult | undefined> {
+    const recordId = this.get(code)?.recordId;
+    return recordId === undefined
+      ? undefined
+      : this.turns.run(recordId, async () => {
+          const record = this.records.get(recordId);
+          return record && act(record);
+        });
   }
 
   /** 改一条记录：更新内存并写穿透。 */

@@ -264,6 +264,7 @@ export function createRuntime(
     writeQueue,
     commandService,
     richMessages,
+    lineLists: services.lineLists,
     privacy,
     menuState,
     testMenu,
