@@ -135,7 +135,7 @@ For content keywords cannot describe. A match is handled like a keyword match.
 - At most 50, each up to 200 characters.
 - They are JavaScript regular expressions and ignore case. Do not write `(?i)`; it causes an error.
 - When saved, the syntax is checked and the expression is given a trial run. Expressions that are too slow, such as `(a+)+$`, are rejected, because a particular long message could freeze the bot.
-- The group only sees how many there are. Press 「看正则」 to have the bot send them to you privately.
+- The group only sees how many there are. Press 「查看正则」 to have the bot send them to you privately.
 
 > **Note**: join answers use a different field, `joinAnswerPattern`. See [Join review](#join-review).
 
