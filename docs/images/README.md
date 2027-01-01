@@ -10,3 +10,5 @@
 | 规则试一试 | 输入一句话，先看机器人会怎么处理、为什么，不会真的处罚 | [浅色](./rule-try-light.png)、[深色](./rule-try-dark.png) | [浅色](./phone-rule-try-light.png)、[深色](./phone-rule-try-dark.png) |
 | 活动 | 新建活动，看报名进度，开放或结束报名 | [浅色](./activities-light.png)、[深色](./activities-dark.png) | — |
 | 报表 | 每天处理了多少入群申请、处罚和报名，多少人进群、离群 | [浅色](./reports-light.png)、[深色](./reports-dark.png) | [浅色](./phone-reports-light.png)、[深色](./phone-reports-dark.png) |
+
+[程序图标](./icon.png)（`icon.png`）用在中英文 README。图形源文件是 `web/public/favicon.svg`，后台里的图形在 `web/src/components/BrandMark.vue`。

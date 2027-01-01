@@ -644,6 +644,11 @@
     color: var(--on-primary);
   }
 
+  [data-look="mono"] .sidebar .brand-glyph {
+    width: 21px;
+    height: 21px;
+  }
+
   .sidebar-close {
     display: none;
   }

@@ -22,7 +22,6 @@ import {
   Menu,
   MessageCircleReply,
   MessageSquareWarning,
-  MessagesSquare,
   Palette,
   RefreshCw,
   ScrollText,
@@ -41,7 +40,6 @@ import {
 
 /** 用到的图标都在这里起个业务名，页面不直接引图标库。 */
 const ICONS = {
-  logo: MessagesSquare,
   home: House,
   join: UserCheck,
   appeal: MessageSquareWarning,
