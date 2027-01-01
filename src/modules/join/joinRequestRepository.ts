@@ -1,6 +1,7 @@
 import { JoinRequestStatus } from "../../kernel/enums.js";
 import type { JoinRequest } from "./joinAudit.js";
 import type { Queryable } from "../../infra/db/queryable.js";
+import { keepText, textSharer, type TextSharer } from "../../infra/db/rows.js";
 
 export interface JoinRequestRepository {
   upsert(request: JoinRequest): Promise<void>;
@@ -90,7 +91,7 @@ export class SqlJoinRequestRepository implements JoinRequestRepository {
       groupId,
       "pending",
     ]);
-    return result.rows.map(rowToJoinRequest);
+    return result.rows.map((row) => rowToJoinRequest(row));
   }
 
   public async findById(requestId: string): Promise<JoinRequest | null> {
@@ -101,7 +102,8 @@ export class SqlJoinRequestRepository implements JoinRequestRepository {
 
   public async findAll(): Promise<JoinRequest[]> {
     const result = await this.db.query<JoinRequestRow>(SELECT_ALL_SQL);
-    return result.rows.map(rowToJoinRequest);
+    const share = textSharer();
+    return result.rows.map((row) => rowToJoinRequest(row, share));
   }
 
   public async deleteReviewedOlderThan(cutoff: Date): Promise<void> {
@@ -126,13 +128,16 @@ export class SqlJoinRequestRepository implements JoinRequestRepository {
   }
 }
 
-function rowToJoinRequest(row: JoinRequestRow): JoinRequest {
+function rowToJoinRequest(
+  row: JoinRequestRow,
+  share: TextSharer = keepText,
+): JoinRequest {
   return {
     requestId: row.request_id,
-    groupId: row.group_id,
-    userId: row.user_id,
+    groupId: share(row.group_id),
+    userId: share(row.user_id),
     reason: row.reason,
-    status: row.status as JoinRequestStatus,
+    status: share(row.status) as JoinRequestStatus,
     createdAt:
       row.created_at instanceof Date ? row.created_at : new Date(row.created_at),
     ...(row.reviewed_at
@@ -143,6 +148,6 @@ function rowToJoinRequest(row: JoinRequestRow): JoinRequest {
               : new Date(row.reviewed_at),
         }
       : {}),
-    ...(row.reviewer_id ? { reviewerId: row.reviewer_id } : {}),
+    ...(row.reviewer_id ? { reviewerId: share(row.reviewer_id) } : {}),
   };
 }

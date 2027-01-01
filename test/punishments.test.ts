@@ -515,6 +515,45 @@ describe("PunishmentService", () => {
     expect(retried).toMatchObject({ ok: true, record: { status: "released" } });
   });
 
+  it("两个管理员同时处理同一条：移出等解除做完，不会把已解除的改回生效中", async () => {
+    const { api, punishments } = setup();
+    const record = await punishments.create({
+      groupId: "g1",
+      userId: "u1",
+      ruleReason: "广告",
+      actions: {
+        recalled: true,
+        muted: true,
+        muteDurationSeconds: 600,
+        kicked: false,
+        blacklist: "",
+      },
+    });
+    const order: string[] = [];
+    api.muteGroupMember = async () => {
+      order.push("unmute-start");
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      order.push("unmute-end");
+    };
+    api.removeGroupMember = async () => {
+      order.push("kick");
+    };
+
+    const input = { code: record.recordId, actorId: "mod" };
+    const [released, kicked] = await Promise.all([
+      punishments.release(input),
+      punishments.kick(input),
+    ]);
+
+    expect(released?.ok).toBe(true);
+    expect(kicked?.ok).toBe(true);
+    expect(order).toEqual(["unmute-start", "unmute-end", "kick"]);
+    expect(punishments.get(record.recordId)).toMatchObject({
+      status: "released",
+      actions: { muted: false, kicked: true },
+    });
+  });
+
   it.each([
     { name: "已被移出群", kicked: true, seconds: 600, detail: "mute+remove" },
     { name: "当时就没禁成功", kicked: false, seconds: 600, detail: "mute_failed" },

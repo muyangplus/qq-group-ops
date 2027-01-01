@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { formatError } from "../../bot/commandKit.js";
@@ -90,17 +90,17 @@ export class ReleasePuller {
       this.remember(found);
       return;
     }
-    let data: Uint8Array;
     try {
-      data = await this.download(found);
+      const data = await this.download(found);
+      // 下载期间 SSH 可能已经传到了
+      if (!this.delivered(found.version)) {
+        this.deliver(found, data);
+        log.info("release package pulled", { version: found.version, bytes: found.size });
+      }
     } catch (error) {
+      // 存不下（磁盘满了）也算没下成：不说的话每轮都整包重下一遍，没人知道
       await this.reportFailure(found, error);
       return;
-    }
-    // 下载期间 SSH 可能已经传到了
-    if (!this.delivered(found.version)) {
-      this.deliver(found, data);
-      log.info("release package pulled", { version: found.version, bytes: found.size });
     }
     this.remember(found);
   }
@@ -197,8 +197,13 @@ export class ReleasePuller {
 
 function replaceFile(path: string, data: Uint8Array | string): void {
   const temporary = `${path}.pull`;
-  writeFileSync(temporary, data);
-  renameSync(temporary, path);
+  try {
+    writeFileSync(temporary, data);
+    renameSync(temporary, path);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    throw error;
+  }
 }
 
 /** 从接口返回里读出安装包；还没传完、没有 SHA-256 或地址不对的都不算。 */

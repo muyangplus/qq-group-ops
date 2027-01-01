@@ -1,5 +1,6 @@
 import type { NotificationDeliveryStatus } from "../../kernel/enums.js";
 import type { Queryable } from "../../infra/db/queryable.js";
+import { textSharer } from "../../infra/db/rows.js";
 
 /**
  * 入群申请推送的两张表：
@@ -122,11 +123,12 @@ export class SqlNotificationDeliveryRepository
 
   public async findAll(): Promise<NotificationDelivery[]> {
     const result = await this.db.query<DeliveryRow>(SELECT_DELIVERIES_SQL);
+    const share = textSharer();
     return result.rows.map((row) => ({
-      groupId: row.group_id,
+      groupId: share(row.group_id),
       requestId: row.request_id,
-      userId: row.user_id,
-      status: row.status as NotificationDeliveryStatus,
+      userId: share(row.user_id),
+      status: share(row.status) as NotificationDeliveryStatus,
       detail: row.detail,
       createdAt:
         row.created_at instanceof Date

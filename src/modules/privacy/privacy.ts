@@ -15,7 +15,9 @@ const log = getLogger("privacy");
 export interface PrivacyServiceOptions {
   /** 存储层（按表匿名化 / 导出取数）；缺省表示功能未装配。 */
   repository?: PrivacyRepository | undefined;
-  /** 匿名化后重载内存态（资料 / 报名 / 短码 / 订阅）——不重载则内存里还认得出这个人。 */
+  /** 等排队的写入都落库：改写前后各等一次，免得漏改，也免得重载时把还没写的丢掉。 */
+  flush?: (() => Promise<void>) | undefined;
+  /** 匿名化后重载内存态（资料 / 报名 / 短码 / 订阅 / 申请 / 处罚 / 申诉）——不重载则内存里还认得出这个人。 */
   reload?: (() => Promise<void>) | undefined;
   /** 私信通道（导出 CSV 用）；未装配时导出只给文案。 */
   sender?: RichMessageSender | undefined;
@@ -52,6 +54,7 @@ export interface PrivacyExportResult {
  */
 export class PrivacyService {
   private readonly repository: PrivacyRepository | undefined;
+  private readonly flush: (() => Promise<void>) | undefined;
   private readonly reload: (() => Promise<void>) | undefined;
   private readonly sender: RichMessageSender | undefined;
   private readonly generateAnonId: () => string;
@@ -59,6 +62,7 @@ export class PrivacyService {
 
   public constructor(options: PrivacyServiceOptions = {}) {
     this.repository = options.repository;
+    this.flush = options.flush;
     this.reload = options.reload;
     this.sender = options.sender;
     this.generateAnonId =
@@ -79,6 +83,7 @@ export class PrivacyService {
   /** 执行匿名化（幂等：没有可匿名化的行时不做任何写入）。 */
   public async anonymize(userId: string): Promise<PrivacyResult> {
     const repository = this.requireRepository();
+    await this.flush?.();
     const counts = await repository.scan(userId);
     const total = totalPrivacyCounts(counts);
     if (total === 0) {
@@ -86,6 +91,7 @@ export class PrivacyService {
     }
     const anonId = this.generateAnonId();
     await repository.anonymize(userId, anonId);
+    await this.flush?.();
     await this.reload?.();
     log.info("user data anonymized", { anonId, total });
     return { anonId, counts, total };

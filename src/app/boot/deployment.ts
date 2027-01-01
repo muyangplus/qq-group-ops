@@ -7,7 +7,6 @@ import {
   type InstallNotice,
 } from "../../modules/ops/deployInstaller.js";
 import { ReleasePuller } from "../../modules/ops/releasePuller.js";
-import { LineListStore } from "../../infra/download/lineList.js";
 import {
   distFingerprint,
   onDiskVersion,
@@ -88,7 +87,11 @@ export function createDeployment(
     runningVersion: runningVersionOf,
     pendingVersion: () => deployInstaller.pending()?.targetVersion,
     mirror: () => runtime().platform.get("downloadMirror"),
-    lineLists: new LineListStore(),
+    // 和设置页、字体下载用同一份：各建一份的话，这边取到新清单，设置页列的镜像还是旧的
+    lineLists: {
+      current: () => runtime().lineLists.current(),
+      refresh: () => runtime().lineLists.refresh(),
+    },
     notify: async (notice) => {
       for (const userId of runtime().permissions.listSuperAdmins()) {
         try {

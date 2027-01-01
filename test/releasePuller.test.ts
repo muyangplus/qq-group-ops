@@ -182,4 +182,30 @@ describe("ReleasePuller", () => {
     await puller.runOnce();
     expect(files()).toHaveLength(2);
   });
+
+  it("下好了但存不下：同样算失败，第三次私信，不留半个文件；能存了就继续", async () => {
+    // 正式文件名被一个目录占着，改名一定失败
+    mkdirSync(join(incoming, "deploy-1.10.0.tgz", "x"), { recursive: true });
+    const puller = new ReleasePuller({
+      runningVersion: () => running,
+      pendingVersion: () => undefined,
+      mirror: () => "direct",
+      lineLists: new LineListStore({ fetchImpl, cacheFile: join(dir, "lines.json") }),
+      notify: async (notice) => {
+        notices.push(notice);
+      },
+      incomingDir: incoming,
+      stateFile: join(dir, "state.json"),
+      fetchImpl,
+    });
+    for (let time = 0; time < 4; time += 1) {
+      await puller.runOnce();
+    }
+    expect(notices.map(({ kind }) => kind)).toEqual(["download-failed"]);
+    expect(files()).toEqual(["deploy-1.10.0.tgz"]);
+
+    rmSync(join(incoming, "deploy-1.10.0.tgz"), { recursive: true });
+    await puller.runOnce();
+    expect(files()).toEqual(["deploy-1.10.0.json", "deploy-1.10.0.tgz"]);
+  });
 });

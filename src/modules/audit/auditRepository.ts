@@ -1,6 +1,7 @@
 import type { AuditRecord } from "../../kernel/models.js";
 import type { AuditStatus } from "../../kernel/enums.js";
 import type { Queryable } from "../../infra/db/queryable.js";
+import { keepText, textSharer, type TextSharer } from "../../infra/db/rows.js";
 
 export interface AuditRepository {
   append(record: AuditRecord): Promise<void>;
@@ -66,12 +67,13 @@ export class SqlAuditRepository implements AuditRepository {
 
   public async findByGroup(groupId: string): Promise<AuditRecord[]> {
     const result = await this.db.query<AuditRow>(SELECT_BY_GROUP_SQL, [groupId]);
-    return result.rows.map(rowToAuditRecord);
+    return result.rows.map((row) => rowToAuditRecord(row));
   }
 
   public async findAll(): Promise<AuditRecord[]> {
     const result = await this.db.query<AuditRow>(SELECT_ALL_SQL);
-    return result.rows.map(rowToAuditRecord);
+    const share = textSharer();
+    return result.rows.map((row) => rowToAuditRecord(row, share));
   }
 
   public async deleteOlderThan(cutoff: Date): Promise<void> {
@@ -79,14 +81,14 @@ export class SqlAuditRepository implements AuditRepository {
   }
 }
 
-function rowToAuditRecord(row: AuditRow): AuditRecord {
+function rowToAuditRecord(row: AuditRow, share: TextSharer = keepText): AuditRecord {
   return {
     recordId: row.record_id,
-    groupId: row.group_id,
-    actorId: row.actor_id,
-    ...(row.target_user_id ? { targetUserId: row.target_user_id } : {}),
-    action: row.action,
-    status: row.status as AuditStatus,
+    groupId: share(row.group_id),
+    actorId: share(row.actor_id),
+    ...(row.target_user_id ? { targetUserId: share(row.target_user_id) } : {}),
+    action: share(row.action),
+    status: share(row.status) as AuditStatus,
     reason: row.reason,
     createdAt:
       row.created_at instanceof Date ? row.created_at : new Date(row.created_at),

@@ -50,6 +50,8 @@ export interface DataMigrationDeps {
   backup?: (() => Promise<BackupResult> | BackupResult) | undefined;
   /** 新短码 / 活动码生成器：线上用与业务同一份全局码池，保证不与现有码重码。 */
   generateCode: () => string;
+  /** 等排队的写入都落库：改写前后各等一次，免得重载时把还没写的丢掉。 */
+  flush?: (() => Promise<void>) | undefined;
   /** 迁移完成后重载内存态（配置 / 个人资料 / 短码 / 活动）。 */
   reload?: (() => Promise<void>) | undefined;
 }
@@ -94,6 +96,7 @@ export class DataMigrationService {
     if (!this.persistent) {
       throw new Error("数据迁移需要已连接的数据库");
     }
+    await this.deps.flush?.();
     const scan = await scanLegacyData(this.deps);
     const counts = countsOf(scan);
     if (totalPending(counts) === 0) {
@@ -102,6 +105,7 @@ export class DataMigrationService {
     // 先备份再改写：备份失败只警告，不拦住迁移（卡片上如实显示）
     this.backupResult = await this.runBackup();
     await this.apply(scan);
+    await this.deps.flush?.();
     await this.deps.reload?.();
     log.info("legacy data migrated", { ...counts });
     return counts;
