@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vu
 import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
 import AppIcon, { type IconName } from "@/components/AppIcon.vue";
+import BrandMark from "@/components/BrandMark.vue";
 import EntityLabel from "@/components/EntityLabel.vue";
 import LookSettings from "@/components/LookSettings.vue";
 import PopMenu from "@/components/PopMenu.vue";
@@ -267,7 +268,7 @@ async function signOut(): Promise<void> {
     <aside v-if="session.signedIn" id="sidebar" class="sidebar" :class="{ open: menuOpen }">
       <div class="brand">
         <RouterLink :to="{ name: 'dashboard' }">
-          <span class="brand-mark"><AppIcon name="logo" /></span>
+          <span class="brand-mark"><BrandMark /></span>
           群管后台
         </RouterLink>
         <button type="button" class="sidebar-close" aria-label="关闭菜单" @click="menuOpen = false">

@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" alt="QQ Group Ops 图标" width="96">
+
 # QQ Group Ops
 
 中文 | [English](README.en.md) | [项目主页](https://www.muyangplus.top/projects/qq-group-ops/)
