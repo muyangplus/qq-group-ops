@@ -88,12 +88,14 @@ Match all
 
 ### 让机器人自己下载
 
-每次发布 Release，工作流都会把安装包 `deploy-<版本>.tgz` 附在 Release 上。打开热改项 `pullReleases` 后，机器人每 10 分钟查一次最新的 Release：
+每次发布 Release，工作流都会把部署包 `deploy-<版本>.tgz` 附在 Release 上。打开热改项 `pullReleases` 后，机器人每 10 分钟查一次最新的 Release：
 
 - 版本比正在运行的新，就下载到 `incoming/`，之后的校验、提醒、等待和 SSH 上传时一样；
 - 下载走 `downloadMirror` 选的线路。版本号、大小和 SHA-256 只从 GitHub 官方接口取，镜像给的文件对不上就不用；
-- 同一个安装包只处理一次。取消或回滚之后不会再拉回来，重新运行发布工作流才会；
+- 同一个部署包只处理一次。取消或回滚之后不会再拉回来，重新运行发布工作流才会；
 - 连着 3 次没下成会私信超管，之后继续每 10 分钟试一次。
+
+没有改过代码、也没有配过 SSH 上传的，不用在 GitHub 上配置任何东西，做下面的前两步就行。用 Docker 安装的不适用，见[升级](./OPERATIONS.md#升级)。
 
 从 SSH 上传换过来：
 
@@ -147,7 +149,7 @@ CHANGELOG.md        变更日志，新版本提醒从里面取更新内容
 
 `test/workflows.test.ts` 会检查其中的关键约束：
 
-- 工作流只有 `contents: read`，CD 另有 `actions: read` 用来查询 CI 结论。只有把安装包附到 Release 的那个任务能写仓库内容；
+- 工作流只有 `contents: read`，CD 另有 `actions: read` 用来查询 CI 结论。只有把部署包附到 Release 的那个任务能写仓库内容；
 - checkout 不保留凭据，SSH 凭据只从 Secrets 读取，主机指纹对不上就拒绝连接；
 - 部署前必须通过检查；
 - 同一 ref 的部署排队执行；

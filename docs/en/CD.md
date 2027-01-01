@@ -94,6 +94,8 @@ Every time a Release is published, the workflow attaches the package `deploy-<ve
 - Each package is handled once. It does not come back after you cancel or roll back, unless you run the release workflow again.
 - After 3 failed downloads in a row the global super admins are told. The bot keeps trying every 10 minutes.
 
+If you run unmodified code and never set up SSH uploads, there is nothing to configure on GitHub: the first two steps below are enough. This does not apply to Docker installations, see [Upgrade](./OPERATIONS.md#upgrade).
+
 To switch from SSH uploads:
 
 1. Make sure that the server can reach `https://api.github.com/`.

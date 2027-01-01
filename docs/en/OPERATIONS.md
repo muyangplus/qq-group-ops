@@ -246,11 +246,19 @@ The console disconnects for a few seconds during a restart or automatic update. 
 
 ## Upgrade
 
-With automatic releases set up, publishing a GitHub Release updates the server, see [Automatic releases](./CD.md). Otherwise update by hand:
+There are two ways to update automatically. Both tell you privately before replacing the program and restarting:
+
+- **Download from this project**: if you run unmodified code, send the bot `/config set pullReleases on` privately. It then downloads new versions by itself, see [Let the bot download it](./CD.md#let-the-bot-download-it).
+- **Publish your own**: if you changed the code, set up [automatic releases](./CD.md) in your own repository. Publishing a Release then updates the server.
+
+Do not use either with Docker: recreating the container goes back to the version in the image. Pull the new code and run `docker compose up -d --build bot` again.
+
+To update by hand:
 
 ```bash
 git fetch --tags && git checkout v<version>
 pnpm install --frozen-lockfile
+rm -f dist/build-info.json     # left by automatic updates; if kept, the old version number is shown
 pnpm build
 node dist/main.js --check      # only checks that it can start
 sudo systemctl restart qqops
@@ -259,6 +267,7 @@ sudo systemctl restart qqops
 If you use the console, also run `pnpm web:install && pnpm web:build` when building.
 
 - Back up the database first. Going back to the old program does not undo changes to the data.
+- Automatic updates do not update dependencies. When a new version changes them, install them separately, see [What is in the package and how it takes effect](./CD.md#3-what-is-in-the-package-and-how-it-takes-effect).
 - The [changelog](../../CHANGELOG.md) (Chinese) lists what to watch for in each version.
 - After upgrading from a very old version, send `/migrate` once in a private message to see whether old data needs converting.
 
@@ -380,9 +389,11 @@ All periodic tasks share one timer that checks every 60 seconds by default. Chan
 
 | Task | How often |
 |---|---|
-| Event reminders, scheduled messages, poll deadlines, appeal hand-over, expiry and overdue reminders of requests | Every check |
+| Event reminders, scheduled messages, poll deadlines, daily and weekly summaries, appeal hand-over, expiry and overdue reminders of requests | Every check |
+| Lift expired blacklist entries and roles, delete expired join lists | Every check |
 | Tell subscribers of 「启动报告」 when data cannot be written to the database (ADR-0112) | Every check, at most once every 6 hours |
-| Look for a new version | Every 60 seconds, `deployCheckIntervalMs` |
+| Look for a new version delivered to the server | Every 60 seconds, `deployCheckIntervalMs` |
+| Download a new version from the GitHub Release | Every 10 minutes, only with `pullReleases` on |
 | Compare join requests with QQ | Every 10 minutes, `joinSyncIntervalMs` |
 | Back up SQLite | Every 24 hours, `dbBackupIntervalHours` |
 | Clean up expired data | Every 24 hours |
@@ -410,7 +421,7 @@ The program looks for a Chinese font on the system first. If there is none, it d
 
 ## Manual recovery of package deployments
 
-An automatic release uploads two files to `incoming/` on the server, and the bot verifies, replaces and restarts. How it works is in [What is in the package and how it takes effect](./CD.md#3-what-is-in-the-package-and-how-it-takes-effect).
+An automatic release uploads two files to `incoming/` on the server, or the bot downloads them there itself. The bot then verifies, replaces and restarts. How it works is in [What is in the package and how it takes effect](./CD.md#3-what-is-in-the-package-and-how-it-takes-effect).
 This section covers what to do by hand when that process is unavailable.
 
 The files involved are all in the program directory:
@@ -424,10 +435,11 @@ The files involved are all in the program directory:
 | `data/packages/` | The last 3 packages used, for rollback |
 | `data/deploy-state.json` | Current and previous version |
 | `data/deploy-receipt.json` | Result of the latest update and the reason for any failure |
+| `data/release-pull.json` | The last package handled when the bot downloads by itself; the same package is not downloaded again |
 
 ### First install, or upgrading from before 0.29.0
 
-If the server does not yet have a program that can update itself, unpack by hand the first time:
+If the server does not yet have a program that can update itself, unpack by hand the first time. Download `deploy-<version>.tgz` from the Release page into `incoming/` first:
 
 ```bash
 cd /path/to/qq-group-ops
@@ -452,6 +464,12 @@ node dist/main.js --check          # if it passes, start the bot the usual way
    grep -o '"sha256":[^,]*' incoming/deploy-<version>.json
    ```
 
+   The Release page only has the `.tgz`. Compare the computed value with the SHA-256 shown there for the file, then write the `.json` yourself:
+
+   ```json
+   { "version": "<version>", "sha256": "<sha256>" }
+   ```
+
 3. Within about a minute the bot messages you 「发现新版本」 (new version found). Press 「立即应用」 (apply now) to update at once, or 「取消自动应用」 (cancel) to drop the package.
 4. Check the result:
 
@@ -463,7 +481,7 @@ To use a cancelled package after all, publish it again or rename both files back
 
 ### Roll back by hand
 
-**Try the button first**: 「回滚上一版」 (roll back) on the `/status proc` card, or the button of the same name on the console's 「运行状态」 (Status) page. It applies the previous package in `data/packages/` with the same verification.
+**Try the button first**: 「回滚上一版」 (roll back) on the `/status proc` card, or 「回滚到 vX」 (roll back to vX) on the console's 「运行状态」 (Status) page. It applies the previous package in `data/packages/` with the same verification.
 
 If the bot no longer starts and there is no button to press, follow [First install](#first-install-or-upgrading-from-before-0290) with the previous version's package from `data/packages/`.
 Both ways replace only the program. They do not revert the database.

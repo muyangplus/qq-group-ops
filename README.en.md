@@ -29,7 +29,7 @@ The bot's replies and the admin console are in Chinese only. The English docs qu
 | Notifications | Subscribe to private messages by topic: join requests, punishments, events, and daily or weekly summaries |
 | FAQ | Answers common questions in private messages by keyword. Content is maintained in the console |
 | Admin console | Approve requests, edit rules, read audit records and reports, manage events and change settings in a browser. Two looks, light and dark |
-| Operations | Self-check, deployment watching, rollback on failure, temporary silence, data migration, personal data export and anonymization |
+| Operations | Self-check, automatic updates, rollback on failure, daily backups, temporary silence, data migration, personal data export and anonymization |
 
 In a group, the bot **only responds to commands from moderators and above**. Ordinary members should message the bot privately. Keyword checks still apply to every member.
 
