@@ -8,6 +8,7 @@ import {
   type CommandResult,
 } from "../bot/commandKit.js";
 import { CommandRouter } from "../bot/commandRouter.js";
+import type { ManualCommandResolver } from "../bot/manualCommands.js";
 import type { RichMessage, RichMessageSender } from "../bot/richMessages.js";
 import { activityListCard } from "../modules/activity/activityCardCommands.js";
 import type {
@@ -115,6 +116,15 @@ export class CommandService {
       return (await this.handle(event.groupId, event.userId, command)).rich;
     });
     return renderers;
+  }
+
+  /** 回调按钮的等价指令（`cb:cmd:run:…` 本来就是一条指令）。 */
+  public manualCommands(): ManualCommandResolver {
+    const resolve = this.router.manualCommands();
+    return (parsed, groupId) =>
+      parsed.namespace === "cmd"
+        ? parsed.args.join(":")
+        : resolve(parsed, groupId);
   }
 
   /** 私信里不是指令的话：有匹配的常见问答就回答，没有返回 `undefined`。 */

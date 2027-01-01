@@ -32,6 +32,7 @@ export const FEEDBACK_USAGE = [
   "  /意见 <内容>                   给管理员提意见",
   "  /举报 <群号> <QQ号> <经过>      你在多个群时，把群号写在最前面",
   "  /report list                  我提交过的",
+  "  /report withdraw <#编号>       撤回还没处理的",
 ].join("\n");
 
 export const FEEDBACK_ADMIN_USAGE = [
@@ -82,6 +83,13 @@ export function handleFeedback(
       FEEDBACK_USAGE,
     );
     return { ok: true, text: rich.text, rich };
+  }
+  if (
+    (action === "withdraw" || action === "撤回") &&
+    args.length === 2 &&
+    args[1]!.startsWith("#")
+  ) {
+    return withdrawTicket(service, userId, args[1]!.slice(1));
   }
   return submit(ctx, service, { kind: request.kind, userId, args });
 }

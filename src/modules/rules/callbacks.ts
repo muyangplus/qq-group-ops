@@ -1,5 +1,6 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
 import type { CardResult } from "../../bot/commandKit.js";
+import { ruleManualCommand } from "./ruleManualCommands.js";
 import type { RulesContext } from "./context.js";
 import { DEFAULT_GROUP_ID } from "./groupConfigCore.js";
 import {
@@ -155,6 +156,8 @@ export const rulesCallbacks = (ctx: RulesContext): CallbackDefinition[] => [
   {
     namespace: "rules",
     health: "config",
+    manualCommand: (action, args, groupId) =>
+      ruleManualCommand(ctx, action, args, groupId),
     render: async ({ action, args, userId, groupId }) => {
       const handler = ACTIONS.get(action) ?? openOverview;
       return (await handler(ctx, args, { userId, groupId }))?.rich;

@@ -3,6 +3,7 @@ import { getLogger } from "../kernel/logger.js";
 import type { BotModule, CommandDefinition } from "./botModule.js";
 import type { CallbackDecider, CallbackRenderer } from "./callbackRouter.js";
 import { ensureCard, type CommandResult } from "./commandKit.js";
+import type { ManualCommandResolver } from "./manualCommands.js";
 import type { RichMessage } from "./richMessages.js";
 
 const log = getLogger("command-router");
@@ -166,6 +167,17 @@ export class CommandRouter {
       }
     }
     return deciders;
+  }
+
+  /** 回调的等价指令，交给 `RichMessageSender` 在发送前替换按钮。 */
+  public manualCommands(): ManualCommandResolver {
+    const definitions = new Map(
+      this.options.modules
+        .flatMap((module) => module.callbacks ?? [])
+        .map((definition) => [definition.namespace, definition]),
+    );
+    return ({ namespace, action, args }, groupId) =>
+      definitions.get(namespace)?.manualCommand?.(action, args, groupId);
   }
 
   private blockedModule(key: ModuleKey | undefined): ModuleKey | undefined {

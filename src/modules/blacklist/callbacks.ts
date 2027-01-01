@@ -1,4 +1,5 @@
 import type { CallbackDefinition } from "../../bot/botModule.js";
+import { withPage } from "../../bot/manualCommands.js";
 import { blacklistCard, blacklistTarget } from "./blacklistCard.js";
 import { blacklistDeleteCard } from "./blacklistCommands.js";
 import type { BlacklistContext } from "./context.js";
@@ -14,6 +15,18 @@ export const blacklistCallbacks = (
   {
     namespace: "blacklist",
     health: "blacklist",
+    manualCommand: (action, [scope, target, third], groupId) => {
+      const isGlobal = scope === "global";
+      // 本群名单只能在群里改
+      if (!isGlobal && (groupId === undefined || target !== groupId)) {
+        return undefined;
+      }
+      const suffix = isGlobal ? " 全局" : "";
+      if (action === "del") {
+        return third && `/blacklist del ${ctx.helpers.displayUser(third)}${suffix}`;
+      }
+      return withPage(`/blacklist list${suffix}`, third);
+    },
     render: async ({ action, args, userId, groupId }) => {
       if (action === "del") {
         const [scope, targetGroupId, targetUserId, page] = args;

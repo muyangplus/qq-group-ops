@@ -61,7 +61,7 @@ In a private message, put the group number first. `#group short code` works too:
 | 更多设置 (More) | Main switch, auto-approve, notifications, texts, regular expressions, message retention, welcome |
 
 - A switch shows its **current state**, for example 「过滤 开」 (filter on). Press it to toggle.
-- 「恢复本页继承」 clears only this page's own settings. 「恢复全部继承」 clears all of the group's own settings. Both ask for confirmation.
+- 「恢复本页继承」 clears only this page's own settings. 「恢复全部继承」 clears all of the group's own settings. Both buttons only fill in `/rules reset …`; nothing changes until you send it.
 
 ## Global rules and inheritance
 
@@ -83,6 +83,7 @@ There are two layers, global and group. Inheritance works **per field**: if the 
 /rules set keywords clear            # empty the list
 /rules add keyword 广告               # add one, at most 50 characters
 /rules del keyword 广告               # remove one
+/rules del keyword #2                # remove by number, so the word does not appear in the group
 /rules keyword +2                    # open page 2 of the keyword card
 ```
 

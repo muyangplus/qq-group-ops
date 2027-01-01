@@ -7,7 +7,20 @@
 
 ## [Unreleased]
 
-（暂无未发布改动）
+### 新增
+
+- **原来只能点按钮的操作有了指令**：`/rules panel`、`/rules reset`、`/rules del keyword #序号`、`/notify on|off`、
+  `/restart now|check|force|rollback`、`/stop now`、`/report withdraw`，以及 `/activity` 的 `preview`、`resend`、`release`、`stats`、`export`。
+
+### 变更
+
+- **群里的管理按钮改成填入指令，由本人发送**（ADR-0116）：审批、处罚、规则、活动管理、菜单和翻页按钮不再点了就执行，
+  群里能看到是谁发的。成员点的报名、投票、填表、申诉和欢迎卡不变。
+- **私信里要确认的按钮不再弹窗**：同意、拒绝、踢出、拉黑、重启等改成填入指令，按发送就是确认。
+
+### 备注
+
+- 已经发出去的旧卡片仍按原来的方式工作。
 
 ## [1.9.0] - 2027-01-01
 

@@ -27,6 +27,8 @@ import {
 export const opsCallbacks = (ctx: OpsContext): CallbackDefinition[] => [
   {
     namespace: "deploy",
+    manualCommand: (action) =>
+      action === "rollback" ? "/restart rollback" : undefined,
     render: async ({ action, userId, groupId }) => {
       if (action === "cancel") {
         return deployCancelCard(ctx, userId).rich;
@@ -42,6 +44,10 @@ export const opsCallbacks = (ctx: OpsContext): CallbackDefinition[] => [
   },
   {
     namespace: "restart",
+    manualCommand: (action) => {
+      const verb = { go: "now", force: "force", again: "check" }[action];
+      return verb && `/restart ${verb}`;
+    },
     render: async ({ action, userId, groupId }) => {
       if (action === "go") {
         return restartNowCard(ctx, userId, groupId).rich;
@@ -62,6 +68,7 @@ export const opsCallbacks = (ctx: OpsContext): CallbackDefinition[] => [
   },
   {
     namespace: "stop",
+    manualCommand: (action) => (action === "go" ? "/stop now" : undefined),
     render: async ({ action, args, userId }) => {
       // 停机 / 静默（ADR-0070）：`cb:stop:go` / `cb:stop:silence:<spec>` / `cb:stop:resume`
       if (action === "go") {
@@ -78,6 +85,8 @@ export const opsCallbacks = (ctx: OpsContext): CallbackDefinition[] => [
   },
   {
     namespace: "migrate",
+    manualCommand: (action) =>
+      action === "run" ? "/migrate run" : "/migrate check",
     render: async ({ action, userId, groupId }) => {
       if (action === "run") {
         const card = await migrateRunCard(ctx, userId, groupId);
@@ -92,6 +101,12 @@ export const opsCallbacks = (ctx: OpsContext): CallbackDefinition[] => [
   },
   {
     namespace: "status",
+    manualCommand: (action, [target], groupId) =>
+      action === "proc"
+        ? "/status proc"
+        : target === groupId
+          ? "/status"
+          : undefined,
     render: async ({ action, args, userId, groupId }) => {
       // `cb:status:proc` → 进程全套详情（仅全局超管）；`cb:status:view:<群>` → 群状态卡
       if (action === "proc") {

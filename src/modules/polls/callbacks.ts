@@ -86,6 +86,9 @@ export const pollCallbacks = (ctx: PollsContext): CallbackDefinition[] => [
   {
     namespace: POLL_NAMESPACE,
     health: "poll",
+    // 投票和看结果是成员点的，留着回调
+    manualCommand: (action, [code = ""]) =>
+      action === "end" ? `/vote end #${code}` : undefined,
     decide: (request) => decidePollCallback(ctx, request),
   },
 ];

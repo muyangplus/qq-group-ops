@@ -122,7 +122,7 @@ grep -E "gateway ready|identify|ERROR|WARN" logs/qq-group-ops.log | tail -40   #
 
 ### ⑩ R15 全量 J 系列（可选，时间充裕再做）
 
-按 [ACCEPTANCE.md](./ACCEPTANCE.md) 的 **J1–J99** 逐条过；优先顺序建议：
+按 [ACCEPTANCE.md](./ACCEPTANCE.md) 的 **J1–J100** 逐条过；优先顺序建议：
 
 1. **J32–J38**（活动：列表 / 配置卡 / 报名落点 / 候补）
 2. **J45–J48**（群内静默 / 多群发布 / 满员广播）

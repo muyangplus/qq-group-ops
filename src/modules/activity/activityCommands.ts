@@ -7,6 +7,7 @@ import {
   activityInfoCard,
   activityListCard,
   activityManageCard,
+  activityPreviewCard,
 } from "./activityCardCommands.js";
 import { ACTIVITY_USAGE, parseSignupPage } from "./activityFormat.js";
 import {
@@ -15,8 +16,10 @@ import {
   copyActivity,
   handleActivityCreate,
   publishActivity,
+  releaseSlot,
+  resendActivityCard,
 } from "./activityLifecycleCommands.js";
-import { signupsCard } from "./activityReportCommands.js";
+import { exportSignups, sendStatsImage, signupsCard } from "./activityReportCommands.js";
 import { handleActivitySet } from "./activitySettingCommands.js";
 import { shareActivity } from "./activityShare.js";
 import {
@@ -120,6 +123,17 @@ export async function handleActivity(
       return activityManageCard(ctx, request);
     case "config":
       return activityConfigCard(ctx, request);
+    // 下面几个是管理卡按钮的等价指令（ADR-0116）
+    case "preview":
+      return activityPreviewCard(ctx, request);
+    case "resend":
+      return resendActivityCard(ctx, request);
+    case "release":
+      return releaseSlot(ctx, request);
+    case "stats":
+      return sendStatsImage(ctx, request);
+    case "export":
+      return exportSignups(ctx, request);
     default:
       return { ok: false, text: ACTIVITY_USAGE };
   }

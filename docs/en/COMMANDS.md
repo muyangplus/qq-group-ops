@@ -131,13 +131,24 @@ QQ only gives the bot an internal ID. The bot cannot look up the QQ number behin
 | Member | A message that matches a keyword, regular expression, flood or ad rule | Handled according to the [group rules](./GROUP-RULES.md) |
 
 - **Members should message the bot privately.** `/help`, `/profile`, `/appeal`, `/activity` and others work there (ADR-0074).
-- Buttons on cards are not affected. Members can sign up from an event card in the group.
+- Members can sign up, vote and appeal with buttons in the group; these take effect at once. For other buttons see [What buttons do](#what-buttons-do).
 - What counts is the role granted with `/perm`, not the person's status in QQ.
 - One message gets at most one card. Images, files, voice messages and @everyone never trigger a reply.
 - The first time a member messages the bot privately, they receive the common menu once.
 
 **Commands without an @ do nothing in the group?** A QQ group administrator has to turn on 「接收所有消息」 (receive all messages) on the bot's profile page. Send `/status` and look at 「全量消息模式」 (all-messages mode):
 「已开启」 means messages without an @ are received, 「未开启」 means only messages with an @ are, and 「未知」 means the bot has not received a switch event yet.
+
+### What buttons do
+
+| Where | Buttons | What happens |
+|---|---|---|
+| Group | Requests, punishments, rules, managing events, menus, paging | Fills the command into the input box; you send it yourself, so the group sees who did it (ADR-0116) |
+| Group | Sign up, cancel, event details, subscribe, vote, fill in a form, appeal, welcome card | Takes effect at once, also for members |
+| Private | Anything that needs confirmation: remove, blacklist, restart, reset rules | Fills in the command; sending it is the confirmation |
+| Private | Everything else, including sign up and cancel | Takes effect at once; signing up and cancelling ask first |
+
+A few buttons with no matching command, such as 「看词表」 (view the keyword list), still act at once in the group. The reply mentions the person who pressed.
 
 ### Leaving out the group number in private messages
 
@@ -281,8 +292,8 @@ Group admins subscribed to 「入群申请」 (join requests) in `/notify` recei
 
 | Button | Effect |
 |---|---|
-| 同意 (Approve) | Approves after confirmation |
-| 拒绝 (Reject) | Rejects after confirmation and states what is missing |
+| 同意 (Approve) | Fills in `/approve #M7K2Q9`; approves once you send it |
+| 拒绝 (Reject) | Fills in `/reject`; once sent, rejects and states what is missing |
 | 自定义理由 (Own reason) | Fills `/reject #M7K2Q9 ` into the input box; add your reason and send |
 
 By default only requests that need a person are sent. To hear about those the bot handled itself, use `/rules set notifyAutoApproved on`.
@@ -325,9 +336,9 @@ The notice card sent to moderators has the same actions:
 |---|---|
 | 解除处罚 (Release) | Ends the mute and the blacklisting. Recalled messages and removals cannot be undone |
 | 禁言时长 (Mute duration) | 10 minutes, 1 hour, 1 day or 7 days |
-| 踢出 (Kick) | Removes the person after confirmation |
-| 拉黑本群 (Blacklist here) | After confirmation, removes the person and adds them to the group blacklist |
-| 拉黑全局 (Blacklist everywhere) | After confirmation, removes the person from every bound group and adds them to the global blacklist. Only global super admins see it |
+| 踢出 (Kick) | Fills in the command; removes the person once you send it |
+| 拉黑本群 (Blacklist here) | Fills in the command; once sent, removes the person and adds them to the group blacklist |
+| 拉黑全局 (Blacklist everywhere) | Fills in the command; once sent, removes the person from every bound group and adds them to the global blacklist. Only global super admins see it |
 | 详情 (Details) | Shows the card again |
 
 Every adjustment is audited. A record stores only the rule that matched and the actions, not the message text by default, see [The notice in the group](./GROUP-RULES.md#the-notice-in-the-group).
@@ -378,6 +389,11 @@ Group admins publish events and members sign up with a button.
 /activity signups #A7K2Q9 [+page] [full]      # sign-up list; full adds student ID and college
 /activity copy #A7K2Q9 [new title]            # copy into a new draft without sign-ups and times
 /activity share #A7K2Q9                       # get a share link
+/activity preview #A7K2Q9                     # preview the card
+/activity resend #A7K2Q9                      # send the card again to every group
+/activity release #A7K2Q9                     # release one place
+/activity stats #A7K2Q9                       # statistics image
+/activity export #A7K2Q9                      # CSV list, sent only to you
 ```
 
 Creating and managing needs a group admin or above. The creator can also manage their own event.
@@ -479,6 +495,7 @@ Choose what the bot tells you privately.
 
 ```text
 /notify                      # open the panel; each topic has this group, all groups and test
+/notify on|off <topic> [all] # subscribe or unsubscribe, e.g. /notify on join; in a group the default is that group
 /notify test [topic]         # send yourself a test card
 /notify level                # see the level each topic needs (global super admin)
 /notify level <topic> <number>  # change it for all groups (global super admin); -1 for no limit
@@ -588,6 +605,7 @@ The deadline must start with the Chinese word `截止`; the time can be written 
 /feedback <text>                               # give feedback to the admins
 /report <group number> <QQ number> <what happened>  # if you are in several groups, put the group first
 /report list                                   # what you submitted; unhandled ones can be withdrawn
+/report withdraw <#number>                     # withdraw one
 /report on|off [group number|#group code]      # turn it on or off (group admin); off by default
 ```
 
@@ -667,13 +685,17 @@ For moderators and above, in private messages. Except for global super admins, p
 /status                              # status of this group (moderator)
 /status <group number|#group code>   # another group, in a private message
 /status proc                         # process details (global super admin)
-/restart                             # restart after confirmation (global super admin)
+/restart                             # open the restart card (global super admin)
+/restart now                         # restart
+/restart check                       # only check that the new program can start
+/restart force                       # restart without the check
+/restart rollback                    # go back to the previous version
 ```
 
 - `/status` shows whether the bot, the message filter and join review are on, the all-messages mode, the mute duration, the version and the uptime.
 - `/status proc` shows the version, memory, database, latest backup, pending writes, whether each feature works, whether the bot is silent, and whether it can roll back.
 
-After you confirm `/restart`, the bot checks that the new program can start, and only then exits and starts again, usually within seconds. It then sends you a receipt.
+After you send `/restart now`, the bot checks that the new program can start, and only then exits and starts again, usually within seconds. It then sends you a receipt.
 
 If the check fails, the bot **does not exit**. It keeps running the current version and tells you 「重启已取消」 (restart cancelled):
 
@@ -695,6 +717,7 @@ If the bot sends wrong messages or punishes by mistake, make it stop first. Only
 | `/stop 30m`, `/stop 2h`, `/stop 1d` | Silent for a while, then resumes by itself. A plain number means minutes; at most 30 days |
 | `/stop forever` | Silent until you send `/start` |
 | `/stop` | Opens a card: silent for 1 hour, 1 day or permanently, or stop the process |
+| `/stop now` | Stops the process |
 | `/start` | Resumes now |
 
 - While silent, **the bot handles nobody's messages except those of global super admins**: no replies, no checks, no punishments, no scheduled messages and no reminders.

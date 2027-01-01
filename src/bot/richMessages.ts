@@ -2,6 +2,7 @@ import type { KeyboardPayload, QQOfficialAPI } from "../infra/qq/qqOfficial.js";
 import { isUnknownOutcomeError } from "../infra/qq/qqOfficialError.js";
 import { formatError } from "../kernel/errors.js";
 import { getLogger } from "../kernel/logger.js";
+import { type ManualCommandResolver, preferManualCommands } from "./manualCommands.js";
 
 const log = getLogger("rich-messages");
 
@@ -97,6 +98,13 @@ export class RichMessageSender {
     private readonly api: QQOfficialAPI,
     private readonly options: RichMessageSenderOptions = {},
   ) {}
+
+  private manualCommands: ManualCommandResolver | undefined;
+
+  /** 指令层比发送器晚装配，所以建好之后再接上；没接时按钮保持原样。 */
+  public setManualCommands(resolve: ManualCommandResolver): void {
+    this.manualCommands = resolve;
+  }
 
   /**
    * 出站守卫：静默时直接「按策略不发」（见 `RichSendGuard`）。
@@ -262,9 +270,16 @@ export class RichMessageSender {
   private async run(
     target: "user" | "group",
     targetId: string,
-    message: RichMessage,
+    original: RichMessage,
     options: RichReplyOptions,
   ): Promise<RichSendResult> {
+    const message = this.manualCommands
+      ? preferManualCommands(
+          original,
+          target === "group" ? targetId : undefined,
+          this.manualCommands,
+        )
+      : original;
     const msgId = options.msgId?.trim() ? options.msgId : undefined;
     const activeFallback = options.activeFallback ?? true;
 
