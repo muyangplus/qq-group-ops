@@ -37,7 +37,7 @@ export function createRouteContext(input: {
     uptimeMs,
     actorOf,
     writers: () =>
-      requireSource(options.writers, "写端点未装配（只读巡检模式）。"),
+      requireSource(options.writers, "写端点不可用（只读巡检模式）。"),
     // 权限范围在鉴权时就取好了；机器令牌和未装配 `readAccessOf` 时为 undefined = 不限制
     readScope: async (request) =>
       new ReadScope(request.adminAccess, ({ reason, groupId }) => {

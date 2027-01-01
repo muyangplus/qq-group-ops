@@ -28,8 +28,8 @@ export async function handleBind(
         "用法：\n" +
         "/bind qq <QQ号>\n" +
         "/bind group <群号>\n" +
-        "/bind user <userId> <QQ号>（超管）\n" +
-        "/bind groupid <group_openid> <群号>（超管）",
+        "/bind user <userId> <QQ号>（全局超管）\n" +
+        "/bind groupid <group_openid> <群号>（全局超管）",
     };
   }
 
@@ -86,7 +86,7 @@ export async function handleBind(
 
   if (target === "user") {
     if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
-      return { ok: false, text: "权限不足：仅超级管理员可以绑定任意用户。" };
+      return { ok: false, text: "权限不足：仅全局超管可以绑定任意用户。" };
     }
     const officialId = parts[2]?.trim();
     const qq = parts[3]?.trim();
@@ -112,7 +112,7 @@ export async function handleBind(
 
   if (target === "groupid") {
     if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
-      return { ok: false, text: "权限不足：仅超级管理员可以绑定任意群。" };
+      return { ok: false, text: "权限不足：仅全局超管可以绑定任意群。" };
     }
     const officialId = parts[2]?.trim();
     const groupNumber = parts[3]?.trim();
@@ -146,7 +146,7 @@ export async function handleBind(
       "未知绑定类型。用法：\n" +
       "/bind qq <QQ号>\n" +
       "/bind group <群号>\n" +
-      "/bind user <userId> <QQ号>（超管）\n" +
-      "/bind groupid <group_openid> <群号>（超管）",
+      "/bind user <userId> <QQ号>（全局超管）\n" +
+      "/bind groupid <group_openid> <群号>（全局超管）",
   };
 }

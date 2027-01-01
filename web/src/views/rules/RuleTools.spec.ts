@@ -75,7 +75,7 @@ async function open(tab: string, level = 130) {
       return { body: HISTORY };
     }
     if (call.path === "/api/rules/revert") {
-      return { body: { message: "已改回：关键词。" } };
+      return { body: { message: "已还原：关键词。" } };
     }
     if (call.path === "/api/rules/try") {
       return {
@@ -83,7 +83,7 @@ async function open(tab: string, level = 130) {
           outcome: "punish",
           handling: "撤回消息",
           reasons: ["命中关键词：甲"],
-          notes: ["刷屏要看连续发了多少条，单条试不出来。"],
+          notes: ["刷屏按连续消息数判断，无法通过单条消息测试。"],
         },
       };
     }
@@ -107,17 +107,17 @@ async function click(wrapper: VueWrapper, label: string): Promise<void> {
   await flushPromises();
 }
 
-describe("分时段", () => {
+describe("时段规则", () => {
   it("正在时段里时，规则表单上方写明临时改用了什么", async () => {
     const { wrapper } = await open("规则");
     expect(wrapper.get("#rule-active-schedule").text()).toContain(
-      "「每天 23:00 到次日 07:00」时段，临时改用：发满多少条算刷屏：5 条",
+      "「每天 23:00 到次日 07:00」时段，临时使用：刷屏消息数：5 条",
     );
   });
 
   it("加一项开关时填和平时相反的值，提交的写法和单独设置时一样", async () => {
-    const { wrapper, fetch } = await open("分时段");
-    await wrapper.get('[aria-label="第 1 个时段要换的规则"]').setValue("blockLinks");
+    const { wrapper, fetch } = await open("时段规则");
+    await wrapper.get('[aria-label="第 1 个时段的规则"]').setValue("blockLinks");
     await click(wrapper, "周六");
     await click(wrapper, "保存时段");
     const put = fetch.calls.find((call) => call.method === "PUT")!;
@@ -134,14 +134,14 @@ describe("分时段", () => {
   });
 });
 
-describe("试一试", () => {
-  it("显示怎么处理和原因；换了内容旧结果就收起来", async () => {
-    const { wrapper, fetch } = await open("试一试");
+describe("规则测试", () => {
+  it("显示如何处理和原因；换了内容旧结果就收起来", async () => {
+    const { wrapper, fetch } = await open("规则测试");
     await wrapper.get("#rule-try-text").setValue("甲");
     await wrapper.get("form.try").trigger("submit");
     await flushPromises();
     const result = wrapper.get("#rule-try-result").text();
-    expect(result).toContain("会处理：撤回消息");
+    expect(result).toContain("处理方式：撤回消息");
     expect(result).toContain("命中关键词：甲");
     expect(fetch.calls.at(-1)!.body).toEqual({
       group: "g1",
@@ -159,25 +159,25 @@ describe("改动记录", () => {
   it("名单只写加减；后来又改过的不能点改回；确认后才提交", async () => {
     const { wrapper, fetch } = await open("改动记录");
     const list = wrapper.get("#rule-history");
-    expect(list.text()).toContain("关键词：加了 乙");
+    expect(list.text()).toContain("关键词：新增 乙");
     expect(list.text()).toContain("跟随全局（12 条） → 20 条");
-    expect(list.text()).toContain("后来又改过");
+    expect(list.text()).toContain("之后另有改动");
     expect(list.findAll("button")).toHaveLength(1);
 
-    await click(wrapper, "改回");
-    expect(wrapper.get("#rule-revert-diff").text()).toContain("删了 乙");
+    await click(wrapper, "还原");
+    expect(wrapper.get("#rule-revert-diff").text()).toContain("删除 乙");
     expect(fetch.calls.some((call) => call.path === "/api/rules/revert")).toBe(false);
-    await click(wrapper, "确认改回");
+    await click(wrapper, "确认还原");
     expect(fetch.calls.find((call) => call.path === "/api/rules/revert")!.body).toEqual({
       group: "g1",
       changeId: "c2",
     });
-    expect(wrapper.text()).toContain("已改回：关键词。");
+    expect(wrapper.text()).toContain("已还原：关键词。");
   });
 
   it("只能查看的人不去请求记录", async () => {
     const { wrapper, fetch } = await open("改动记录", 120);
     expect(fetch.calls.some((call) => call.path.startsWith("/api/rules/history"))).toBe(false);
-    expect(wrapper.text()).toContain("改规则需要本群群管理员（130）");
+    expect(wrapper.text()).toContain("修改规则需要本群群管理员（130）");
   });
 });

@@ -11,9 +11,9 @@ export function registerFailureHandlers(app: FastifyInstance, log: Logger): void
     reply.code(404).send(
       errorBody(
         "not_found",
-        "管理 API 没有这个接口。管理后台页面（`/`、`/login` 等）默认由本服务托管 web/dist；" +
-          "如果这里是 404，多半是没部署前端或 ADMIN_API_WEB_DIR 留空了 ——" +
-          "把整个域名反代到这个端口是对的做法，页面由本服务提供。",
+        "管理 API 不存在该接口。管理后台页面（`/`、`/login` 等）默认由本服务托管 web/dist；" +
+          "如返回 404，通常是未部署前端或 ADMIN_API_WEB_DIR 留空。" +
+          "请将整个域名反向代理到该端口，页面由本服务提供。",
       ),
     ),
   );

@@ -73,7 +73,7 @@ describe("定时发言带图片", () => {
     expect(sender.images).toHaveLength(2);
   });
 
-  it("图片发不出去：正文照发，私信说明，不重试", async () => {
+  it("图片无法发送：正文照发，私信说明，不重试", async () => {
     const { sender, audit, service, id } = setup();
     await service.setImage(id, PNG, "admin");
     sender.failImage = true;
@@ -83,9 +83,9 @@ describe("定时发言带图片", () => {
 
     expect(sender.plainMessages).toHaveLength(1);
     expect(sender.directMessages).toHaveLength(1);
-    expect(sender.directMessages[0]?.message.markdown).toContain("图片没有发出去");
+    expect(sender.directMessages[0]?.message.markdown).toContain("图片发送失败");
     expect(sender.directMessages[0]?.message.markdown).toContain("fake image failure");
-    expect(audit.all().at(-1)?.reason).toContain("图片没发出去");
+    expect(audit.all().at(-1)?.reason).toContain("图片发送失败");
   });
 
   it("图片文件丢了：正文照发，提示重新上传", async () => {
@@ -99,11 +99,11 @@ describe("定时发言带图片", () => {
     expect(sender.directMessages[0]?.message.text).toContain("请重新上传");
   });
 
-  it("按文件头认格式；换图、去掉、删任务都会清掉旧文件", async () => {
+  it("按文件头认格式；换图、移除、删任务都会清除旧文件", async () => {
     const { service, id } = setup();
     expect(await service.setImage(id, Uint8Array.of(0x47, 0x49, 0x46), "admin")).toMatchObject({
       ok: false,
-      error: "只支持 png 和 jpg 图片",
+      error: "仅支持 png 和 jpg 图片",
     });
     expect(await service.setImage(id, new Uint8Array(5 * 1024 * 1024 + 1), "admin")).toMatchObject({
       ok: false,
@@ -117,7 +117,7 @@ describe("定时发言带图片", () => {
     expect((await readdir(dir))[0]).toMatch(/\.jpg$/u);
 
     // 改正文不影响图片
-    service.update(id, { content: { text: "换个说法" } }, "admin");
+    service.update(id, { content: { text: "修改内容后重试" } }, "admin");
     expect((await service.readImage(id))?.file).toMatch(/\.jpg$/u);
 
     const task = service.find(id)!;
@@ -131,7 +131,7 @@ describe("定时发言带图片", () => {
     await expect.poll(() => readdir(dir)).toEqual([]);
   });
 
-  it("库里的文件名不合规就当没有图片，读不到目录外的文件", () => {
+  it("数据库中的文件名不合规就当没有图片，无法读取目录外的文件", () => {
     const stored = (file: string) =>
       parseStoredAnnouncements(
         "g1",

@@ -42,7 +42,7 @@ export function planRollback(
       ok: false,
       version,
       code: "no_package",
-      message: `归档里找不到 v${version} 的包（data/packages/ 只保留最近 ${PACKAGE_KEEP} 个）。`,
+      message: `归档中未找到 v${version} 的包（data/packages/ 仅保留最近 ${PACKAGE_KEEP} 个）。`,
     };
   }
   const buildInfo = readArchivedBuildInfo(archive, join(workDir, `.probe-${process.pid}`));
@@ -51,7 +51,7 @@ export function planRollback(
       ok: false,
       version,
       code: "self_check_failed",
-      message: `归档包 v${version} 读不到 build-info.json 的 distFingerprint，拒绝回滚。`,
+      message: `归档包 v${version} 无法读取 build-info.json 的 distFingerprint，拒绝回滚。`,
     };
   }
   return {

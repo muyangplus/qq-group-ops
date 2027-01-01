@@ -29,7 +29,7 @@ describe("展示层格式化", () => {
     expect(orDash(" 刷屏 ")).toBe("刷屏");
   });
 
-  it("正文里的时间：近的说今天、昨天、明天，远的给日期", () => {
+  it("正文中的时间：近的说今天、昨天、明天，远的给日期", () => {
     const at = (days: number): string => {
       const date = new Date();
       date.setDate(date.getDate() + days);

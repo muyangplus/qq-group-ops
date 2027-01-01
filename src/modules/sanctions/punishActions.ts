@@ -25,7 +25,7 @@ export function adjustmentDenial(
   return adjustment.kind === "blacklist" &&
     adjustment.scope === "global" &&
     !ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)
-    ? "权限不足：全局拉黑仅超级管理员可操作。"
+    ? "权限不足：全局拉黑仅全局超管可操作。"
     : undefined;
 }
 
@@ -92,13 +92,13 @@ function describe(adjustment: PunishmentAdjustment): {
     case "mute":
       return {
         title: "已调整禁言时长",
-        failedTitle: "禁言时长没有改成",
+        failedTitle: "禁言时长修改失败",
         appealNote: "已调整禁言时长",
       };
     case "kick":
       return {
         title: "已移出群",
-        failedTitle: "没有移出群",
+        failedTitle: "移出群失败",
         appealNote: "已移出群",
       };
     case "blacklist":

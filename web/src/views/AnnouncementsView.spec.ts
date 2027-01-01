@@ -105,7 +105,7 @@ describe("AnnouncementsView", () => {
     const wrapper = mount(AnnouncementsView);
     await flushPromises();
 
-    expect(wrapper.get("#announcement-switch-off").text()).toContain("都不会触发");
+    expect(wrapper.get("#announcement-switch-off").text()).toContain("均不会触发");
     fetch.restore();
   });
 
@@ -116,7 +116,7 @@ describe("AnnouncementsView", () => {
         ? {
             body: written({
               ok: true,
-              message: "已新建定时发言（默认停用；确认内容与时间表后再启用）。",
+              message: "已新建定时发言（默认停用；请确认内容与时间表后启用）。",
               announcements: VIEW,
             }),
           }
@@ -133,7 +133,7 @@ describe("AnnouncementsView", () => {
     await wrapper.get("#announcement-buttons").setValue("查看 /activity");
     await wrapper.get("#announcement-reference").setValue(true);
     await wrapper.get("#announcement-mention-all").setValue(true);
-    expect(wrapper.get("#announcement-mention-off").text()).toContain("到点只发正文");
+    expect(wrapper.get("#announcement-mention-off").text()).toContain("届时仅发送正文");
     await wrapper.get("#announcement-form").trigger("submit");
     await flushPromises();
 
@@ -187,7 +187,7 @@ describe("AnnouncementsView", () => {
     const fetch = stubFetch((call) => {
       if (call.method === "PUT") {
         return {
-          body: written({ ok: true, message: "已停用：不会触发（任务保留）。", announcements: VIEW }),
+          body: written({ ok: true, message: "已停用，任务保留但不会触发。", announcements: VIEW }),
         };
       }
       if (call.method === "DELETE") {
@@ -321,11 +321,11 @@ describe("AnnouncementsView", () => {
     fetch.restore();
   });
 
-  it("图片没存上：说清文字已保存，再保存是修改而不是又新建一条", async () => {
+  it("图片没存上：说清文字已保存，再保存是修改而不是又新建", async () => {
     signIn([{ groupId: "g1", level: 130 }]);
     const fetch = stubFetch((call) => {
       if (call.path.endsWith("/image")) {
-        return { status: 400, body: { error: "bad_request", message: "只支持 png 和 jpg 图片" } };
+        return { status: 400, body: { error: "bad_request", message: "仅支持 png 和 jpg 图片" } };
       }
       return call.method === "GET"
         ? { body: { ...VIEW, items: [], total: 0 } }
@@ -341,7 +341,7 @@ describe("AnnouncementsView", () => {
     await wrapper.get("#announcement-form").trigger("submit");
     await flushPromises();
     expect(wrapper.get("#announcement-notice").text()).toBe(
-      "文字已保存，图片没存上：只支持 png 和 jpg 图片",
+      "文字已保存，图片保存失败：仅支持 png 和 jpg 图片",
     );
 
     await wrapper.get("#announcement-form").trigger("submit");

@@ -278,7 +278,7 @@ describe("WebhookEventGateway", () => {
     }
   });
 
-  it("一个人的指令还没处理完，不挡别人的消息；同一个人的仍按顺序", async () => {
+  it("一个人的指令还未处理完，不挡别人的消息；同一个人的仍按顺序", async () => {
     const keyPair = deriveWebhookKeyPair(SECRET);
     const events: string[] = [];
     let finishFirst = (): void => undefined;

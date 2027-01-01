@@ -148,7 +148,7 @@ QQ only gives the bot an internal ID. The bot cannot look up the QQ number behin
 | Private | Anything that needs confirmation: remove, blacklist, restart, reset rules | Fills in the command; sending it is the confirmation |
 | Private | Everything else, including sign up and cancel | Takes effect at once; signing up and cancelling ask first |
 
-A few buttons with no matching command, such as 「看词表」 (view the keyword list), still act at once in the group. The reply mentions the person who pressed.
+A few buttons with no matching command, such as 「词表」 (view the keyword list), still act at once in the group. The reply mentions the person who pressed.
 
 ### Leaving out the group number in private messages
 
@@ -336,7 +336,7 @@ The notice card sent to moderators has the same actions:
 |---|---|
 | 解除处罚 (Release) | Ends the mute and the blacklisting. Recalled messages and removals cannot be undone |
 | 禁言时长 (Mute duration) | 10 minutes, 1 hour, 1 day or 7 days |
-| 踢出 (Kick) | Fills in the command; removes the person once you send it |
+| 移出群 (Kick) | Fills in the command; removes the person once you send it |
 | 拉黑本群 (Blacklist here) | Fills in the command; once sent, removes the person and adds them to the group blacklist |
 | 拉黑全局 (Blacklist everywhere) | Fills in the command; once sent, removes the person from every bound group and adds them to the global blacklist. Only global super admins see it |
 | 详情 (Details) | Shows the card again |
@@ -571,7 +571,7 @@ The deadline must start with the Chinese word `截止`; the time can be written 
 
 - The question can have 60 characters, with 2–8 options of up to 30 characters. The deadline can be 5 minutes to 30 days away. A group can have 4 polls open at once.
 - Everyone has one vote. Choosing another option before the deadline changes it. Cards show only the counts, never who voted for what.
-- QQ cannot edit a card after it is sent, so the numbers on the original card do not change. 「看票数」 (see votes) posts the current result, at most once every 30 seconds.
+- QQ cannot edit a card after it is sent, so the numbers on the original card do not change. 「查看票数」 (see votes) posts the current result, at most once every 30 seconds.
 - A poll ends by itself at the deadline and the result is announced in the group. If the bot is down at that time, it is announced afterwards.
 - The bot needs QQ's custom button permission. Without it the poll is not started and the reason is given.
 
@@ -593,7 +593,7 @@ The deadline must start with the Chinese word `截止`; the time can be written 
 ```
 
 - At most 10 questions, written like [sign-up questions](#sign-up-questions). The deadline is 5 minutes to 180 days away and must start with `截止`. A group can have 10 forms open at once.
-- A new form is not posted automatically. Press 「发到群里」 or send `/form send`.
+- A new form is not posted automatically. Press 「发送到群」 or send `/form send`.
 - One submission per person. It can be changed until the deadline and withdrawn at any time. Anyone with the number can fill it in; the bot cannot confirm that they are in the group.
 - Reading answers, editing questions and exporting happen on the console's 「收集表」 (Forms) page, for this group's admins and above.
 - A form cannot be created if a question mentions things like identity cards, bank cards, passwords or verification codes.

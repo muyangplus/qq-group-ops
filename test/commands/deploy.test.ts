@@ -91,7 +91,7 @@ describe("部署监测的回调卡", () => {
     const h = context({ pending: undefined });
     const card = deployCancelCard(h.ctx, "root");
     expect(card.ok).toBe(true);
-    expect(card.rich.markdown).toContain("没有待上线的新版本");
+    expect(card.rich.markdown).toContain("暂无待上线的新版本");
     expect(h.cancelled()).toBe(0);
   });
 
@@ -103,7 +103,7 @@ describe("部署监测的回调卡", () => {
     expect(h.restarted()).toBe(0);
   });
 
-  it("立即重启：马上触发，并说清新旧版本", () => {
+  it("立即重启：立即触发，并说清新旧版本", () => {
     const h = context({ pending: PENDING });
     const card = deployRestartNowCard(h.ctx, "root", "g1");
 
@@ -118,36 +118,36 @@ describe("部署监测的回调卡", () => {
     const card = deployRestartNowCard(h.ctx, "root");
 
     expect(card.ok).toBe(false);
-    expect(card.rich.markdown).toContain("重启没成功");
+    expect(card.rich.markdown).toContain("重启失败");
     expect(card.rich.markdown).toContain("仍在运行");
     expect(card.rich.markdown).toContain("data/restart-failed.json");
   });
 
   /** 包模式（ADR-0065 后续修正）：产物包还没应用，「取消」= 放弃投递、「立即」= 应用并重启。 */
-  describe("包模式的新版本（产物包等宽限期）", () => {
+  describe("包模式的新版本（部署包等宽限期）", () => {
     const PKG: DeployPending = { ...PENDING, mode: "package" };
 
-    it("取消：说清「产物一个字节都没动」+ 怎么重新上线", () => {
+    it("取消：说清「产物一个字节都没动」+ 如何重新上线", () => {
       const h = context({ pending: PKG });
       const card = deployCancelCard(h.ctx, "root");
 
       expect(card.ok).toBe(true);
       expect(h.cancelled()).toBe(1);
       expect(card.rich.markdown).toContain("已取消自动应用");
-      expect(card.rich.markdown).toContain("一个字节都没动");
-      expect(card.rich.markdown).toContain("重新发布一次");
+      expect(card.rich.markdown).toContain("运行文件未改动");
+      expect(card.rich.markdown).toContain("重新发布");
       // 投递已经被放弃 → 不再给「立即重启」按钮（点它只会回「没有待上线的新版本」）
       expect(JSON.stringify(card.rich.keyboard)).not.toContain("cb:deploy:now");
     });
 
-    it("立即应用：文案改成「应用产物包并重启」", () => {
+    it("立即应用：文案改为「应用部署包并重启」", () => {
       const h = context({ pending: PKG });
       const card = deployRestartNowCard(h.ctx, "root");
 
       expect(card.ok).toBe(true);
       expect(h.restarted()).toBe(1);
       expect(card.rich.markdown).toContain("正在应用并重启");
-      expect(card.rich.markdown).toContain("应用**产物包并重启");
+      expect(card.rich.markdown).toContain("应用**部署包并重启");
       expect(card.rich.markdown).toContain("v0.21.0");
     });
   });
@@ -163,7 +163,7 @@ describe("部署监测的回调卡", () => {
       expect(card.ok).toBe(true);
       expect(h.rollbacks()).toBe(1);
       expect(card.rich.markdown).toContain("v0.21.0 → v0.20.0");
-      expect(card.rich.markdown).toContain("指纹自证");
+      expect(card.rich.markdown).toContain("通过校验");
       expect(card.rich.markdown).toContain("不影响下次发布");
     });
 
@@ -175,17 +175,17 @@ describe("部署监测的回调卡", () => {
       expect(card.rich.markdown).toContain("没有可回滚");
     });
 
-    it("回滚失败时保留原话 + 明确「现役产物没有被改动」", async () => {
+    it("回滚失败时保留原文 + 明确「现役产物没有被改动」", async () => {
       const h = context({
         rollback: { version: "0.20.0", currentVersion: "0.21.0", sha256: "abc" },
-        rollbackResult: { ok: false, message: "归档里找不到 v0.20.0 的包。" },
+        rollbackResult: { ok: false, message: "归档中未找到 v0.20.0 的包。" },
       });
       const card = await deployRollbackCard(h.ctx, "root");
 
       expect(card.ok).toBe(false);
-      expect(card.rich.markdown).toContain("回滚没成功");
-      expect(card.rich.markdown).toContain("归档里找不到");
-      expect(card.rich.markdown).toContain("没有被改动");
+      expect(card.rich.markdown).toContain("回滚失败");
+      expect(card.rich.markdown).toContain("归档中未找到");
+      expect(card.rich.markdown).toContain("运行文件未改动");
     });
 
     it("非超管不能回滚", async () => {

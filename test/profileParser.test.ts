@@ -121,7 +121,7 @@ describe("parseProfileInput", () => {
   });
 
   it("errors on empty input", () => {
-    expect(parseProfileInput("   ", { roster }).error).toContain("没有识别到");
+    expect(parseProfileInput("   ", { roster }).error).toContain("未识别到");
     expect(
       parseProfileInput("bilibili", { roster }).error,
     ).toContain("无法识别");

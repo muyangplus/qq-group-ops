@@ -68,7 +68,7 @@ describe("swapTargets", () => {
     expectLive("new");
   });
 
-  it.each([...DEPLOY_TARGETS])("新的 %s 移不到正位：连同它自己一起换回旧产物", (target) => {
+  it.each([...DEPLOY_TARGETS])("新的 %s 移不到正位：连同它自己一起切换到旧产物", (target) => {
     failing.source = join(unpackDir, target);
     expect(() => swapTargets(root, unpackDir)).toThrow("EXDEV");
     expectLive("old");

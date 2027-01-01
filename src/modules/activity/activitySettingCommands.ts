@@ -83,7 +83,7 @@ export async function handleActivitySet(
   return withManagedActivity(
     ctx,
     request,
-    "只有群管理员或活动发布者可以修改活动。",
+    "仅群管理员或活动发布者可修改活动。",
     async (activity): Promise<CommandResult> => {
       const field = normalize(args[0]);
       const value = args.slice(1).join(" ").trim();
@@ -221,7 +221,7 @@ function toggleRule(
   option: string,
 ): string | undefined {
   if (option.length === 0) {
-    return "没有识别到要切换的取值。";
+    return "未识别到要切换的选项。";
   }
   const field = ruleField(kind, mode);
   const selected = new Set(activity[field]);

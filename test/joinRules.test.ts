@@ -327,11 +327,11 @@ describe("JoinRuleEvaluator", () => {
 
     // 关掉审核意见也有理由
     expect(evaluator.evaluate("你好", settings).rejectReason).toBe(
-      "没有写班级。请补上班级后重新申请。",
+      "未填写班级。请补充班级后重新申请。",
     );
     const wrongPattern = evaluator.evaluate("材化2211", settings);
     expect(wrongPattern.action).toBe("reject");
-    expect(wrongPattern.rejectReason).toBe("回答不符合入群问题的要求，请看清问题后重新申请。");
+    expect(wrongPattern.rejectReason).toBe("回答不符合入群问题的要求，请确认问题后重新申请。");
     // 不拒绝就没有理由
     expect(evaluator.evaluate("材化2211 暗号1", settings).rejectReason).toBe("");
   });
@@ -361,7 +361,7 @@ describe("JoinRuleEvaluator", () => {
       expect(result.opinion).toContain("按「软工2301」推断");
     });
 
-    it("拿不准的班级不自动拒绝，也不自动通过", () => {
+    it("无法确定的班级不自动拒绝，也不自动通过", () => {
       for (const mode of [
         JoinDecisionMode.RejectOnMismatch,
         JoinDecisionMode.ApproveOnMatch,
@@ -371,7 +371,7 @@ describe("JoinRuleEvaluator", () => {
           mode,
         });
         expect(result.action, mode).toBe("manual");
-        expect(result.opinion).toContain("写的是「材花2211」");
+        expect(result.opinion).toContain("填写为「材花2211」");
       }
     });
 
@@ -396,11 +396,11 @@ describe("JoinRuleEvaluator", () => {
     });
 
     it.each([
-      ["", "没有填写回答，请写明班级和姓名后重新申请。"],
-      ["让我进去", "没有写班级。请补上班级后重新申请。"],
-      ["材料化学 张三", "只写了专业或学院，没有写班级。请补上班级后重新申请。"],
-      ["材化0911 张三", "没有找到你写的班级。请写对班级后重新申请。"],
-      ["材化2211", "没有识别到姓名。请补上姓名后重新申请。"],
+      ["", "未填写回答，请写明班级和姓名后重新申请。"],
+      ["让我进去", "未填写班级。请补充班级后重新申请。"],
+      ["材料化学 张三", "仅填写了专业或学院，未填写班级。请补充班级后重新申请。"],
+      ["材化0911 张三", "未找到填写的班级。请正确填写班级后重新申请。"],
+      ["材化2211", "未识别到姓名。请补充姓名后重新申请。"],
     ])("拒绝理由写明具体原因：%s", (answer, reason) => {
       const result = flexible.evaluate(answer, strict);
       expect(result.action).toBe("reject");

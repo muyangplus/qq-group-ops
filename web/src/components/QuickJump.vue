@@ -39,8 +39,8 @@ const results = computed((): JumpTarget[] => {
       : [
           {
             icon: "people",
-            label: `查「${query}」这个人`,
-            group: "查人",
+            label: `查询成员「${query}」`,
+            group: "成员查询",
             // 只有一个人对得上时直接进他的记录（见 `PeopleView`）
             to: { name: "people", query: { q: query }, state: { jump: true } },
           },
@@ -102,7 +102,7 @@ const shortcut = /Mac|iPhone|iPad/u.test(navigator.userAgent) ? "⌘ K" : "Ctrl 
 <template>
   <button type="button" class="jump-open" aria-haspopup="dialog" @click="open">
     <AppIcon name="people" />
-    <span>搜页面或查人</span>
+    <span>搜索页面或成员</span>
     <kbd>{{ shortcut }}</kbd>
   </button>
   <Teleport to="body">
@@ -112,8 +112,8 @@ const shortcut = /Mac|iPhone|iPad/u.test(navigator.userAgent) ? "⌘ K" : "Ctrl 
         v-model="text"
         type="search"
         autofocus
-        placeholder="要做什么，或者 QQ号、昵称"
-        aria-label="搜页面或查人"
+        placeholder="功能名称、QQ号或昵称"
+        aria-label="搜索页面或成员"
         role="combobox"
         aria-expanded="true"
         aria-controls="jump-results"

@@ -244,7 +244,7 @@ describe("downloadFromLines", () => {
     expect(asked.at(-1)).toEqual(["b", "bytes=0-"]);
   });
 
-  it("大小不对的当作不通（多半是一页报错）", async () => {
+  it("大小不对的当作不通（可能是一页报错）", async () => {
     const page: RequestListener = (_request, response) => {
       response.end("<html>");
     };
@@ -252,7 +252,7 @@ describe("downloadFromLines", () => {
     expect(asked.at(-1)).toEqual(["b", "bytes=0-"]);
   });
 
-  it("中途断开就换一条，从断的地方接着下", async () => {
+  it("下载中断就切换条目，从断的地方接着下", async () => {
     // 用很大的差距保证先走 a：b 测不通但真下载能用
     let calls = 0;
     const lateGood: RequestListener = (request, response) => {
@@ -264,7 +264,7 @@ describe("downloadFromLines", () => {
     expect(asked.at(-1)).toEqual(["b", "bytes=5000-"]);
   });
 
-  it("太慢就换一条，别的都不行时回到它", async () => {
+  it("太慢就切换条目，别的都不行时回到它", async () => {
     const got = run([await line("a", stalls), await line("b", fails(500))]);
     // a 换掉、b 不通之后回到 a：从已经下到的地方接着要
     await vi.waitFor(() =>
@@ -273,7 +273,7 @@ describe("downloadFromLines", () => {
     for (const server of servers) {
       server.closeAllConnections();
     }
-    await expect(got).rejects.toThrow("每条下载线路都没下成");
+    await expect(got).rejects.toThrow("所有下载线路均失败");
   });
 
   it("前一条给了坏内容又断开：后一条接着下对不上，就从头再下一次", async () => {
@@ -293,7 +293,7 @@ describe("downloadFromLines", () => {
 
   it("内容对不上 SHA-256 就不收", async () => {
     const bad = Buffer.alloc(data.length, 7);
-    await expect(run([await line("a", good(bad))])).rejects.toThrow("每条下载线路都没下成");
+    await expect(run([await line("a", good(bad))])).rejects.toThrow("所有下载线路均失败");
   });
 
   it("不认 Range 的线路也能下，从头来", async () => {

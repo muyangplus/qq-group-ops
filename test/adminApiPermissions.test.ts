@@ -30,7 +30,7 @@ function groupRef(groupId: string): {
 }
 
 describe("describePermissions", () => {
-  it("平台超管：平台档 240，群内档按折算生效", () => {
+  it("全局超管：平台档 240，群内档按折算生效", () => {
     const permissions = new PermissionService({
       superAdminIds: new Set(["root"]),
     });

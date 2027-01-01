@@ -18,7 +18,7 @@ export function createSettingsBackend(
   const requirePlatform = (): PlatformSettingsStore =>
     requireService(
       deps.platform,
-      "本进程没有内存态配置存储：请用机器人进程内的管理监听口改配置。",
+      "当前进程无法修改配置：请使用机器人进程内的管理监听口。",
     );
 
   return {
@@ -26,7 +26,7 @@ export function createSettingsBackend(
       deps.platform ? buildSettingsView(deps.platform) : undefined,
 
     updateSetting: async (key, value, actorId) => {
-      requireGlobalSuperAdmin(actorId, "改平台配置");
+      requireGlobalSuperAdmin(actorId, "修改平台配置");
       const platform = requirePlatform();
       const trimmed = key.trim();
       const before = platform.valueOf(trimmed);
@@ -64,7 +64,7 @@ export function createSettingsBackend(
         .list()
         .find((item) => item.definition.key === trimmed);
       if (!view) {
-        throw badRequest(`没有叫「${trimmed}」的可改配置项`);
+        throw badRequest(`不存在名为「${trimmed}」的可修改配置项`);
       }
       const item = toSettingItem(view);
       audit({

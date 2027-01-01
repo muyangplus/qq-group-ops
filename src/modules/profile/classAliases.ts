@@ -120,7 +120,7 @@ export class ClassAliasService {
     const kind = this.kindOf(trimmedTarget, roster);
     if (!kind) {
       throw new ClassAliasError(
-        `目标「${trimmedTarget}」不在班级库里，必须是班级 / 学院 / 专业之一`,
+        `目标「${trimmedTarget}」不在班级库中，必须是班级 / 学院 / 专业之一`,
       );
     }
     if (compactText(trimmedTarget) === key) {

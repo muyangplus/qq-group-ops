@@ -165,7 +165,7 @@ describe("管理 API 一次改多项（先全解析、再落库，回执带 diff
     expect(single.changes[0]?.after).toBe("单字段");
   });
 
-  it("全局规则（__default__）只有平台超管能改", async () => {
+  it("全局规则（__default__）仅全局超管能改", async () => {
     const h = harness();
 
     const denied = await h.backend

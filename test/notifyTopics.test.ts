@@ -162,7 +162,7 @@ describe("notifyTopics · 门槛判据（两轴）", () => {
 });
 
 describe("notifyTopics · 全局存储", () => {
-  it("从库里的 __default__ 行读取，缺项回落默认", async () => {
+  it("从数据库中的 __default__ 行读取，缺项回落默认", async () => {
     const repository = new FakeGroupSettingsRepository();
     await repository.save({
       groupId: DEFAULT_GROUP_ID,
@@ -436,7 +436,7 @@ describe("NotificationService · 卡片底部的「取消订阅此通知」", ()
     );
   });
 
-  it("键盘已满 5 行时不追加（宁可少按钮，也不能让卡片发不出去）", async () => {
+  it("键盘已满 5 行时不追加（宁可少按钮，也不能让卡片无法发送）", async () => {
     const { api, notifications } = await createHarness();
     notifications.subscribe("mod", "g2", "punish");
     const full = {

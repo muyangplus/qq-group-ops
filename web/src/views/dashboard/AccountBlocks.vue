@@ -28,7 +28,7 @@ const platformIssues = computed((): string[] => {
   const deploy = props.tasks?.deploy;
   return [
     ...down.map((module) => `「${module.label}」已降级：${module.error ?? "原因未知"}`),
-    view.queue.failures > 0 ? `写队列有 ${view.queue.failures} 条失败` : "",
+    view.queue.failures > 0 ? `写入队列有 ${view.queue.failures} 条失败` : "",
     view.database.migrationIssues.length > 0
       ? `数据库迁移有 ${view.database.migrationIssues.length} 个问题`
       : "",
@@ -53,7 +53,7 @@ function levelName(level: number): string {
   <div>
     <DashBlock
       v-if="session.isSuperAdmin"
-      title="机器人运行"
+      title="机器人运行状态"
       to="status"
       link="查看详情"
       :error="error"
@@ -86,11 +86,11 @@ function levelName(level: number): string {
         </dd>
         <template v-if="session.platformLevel">
           <dt>平台</dt>
-          <dd>{{ session.isSuperAdmin ? "平台超管" : "平台角色" }}（{{ session.platformLevel }}）</dd>
+          <dd>{{ session.isSuperAdmin ? "全局超管" : "平台角色" }}（{{ session.platformLevel }}）</dd>
         </template>
         <dt>群</dt>
         <dd>
-          <span v-if="groups.length === 0" class="hint">没有任何群的管理权限</span>
+          <span v-if="groups.length === 0" class="hint">暂无群管理权限</span>
           <ul v-else class="groups grid gap-1">
             <li v-for="group in groups" :key="group.groupId" class="flex flex-wrap gap-x-2.5">
               <EntityLabel :entity="group.group" :fallback="group.groupId" />

@@ -57,7 +57,7 @@ export function normalizeYear(value: string): string {
   const trimmed = value.trim();
   if (/^\d{4}$/u.test(trimmed)) {
     throw new UserProfileError(
-      `年级只写两位，如 ${PROFILE_ENTRY_YEARS.join(" / ")}（不要写 ${trimmed} 这种四位年份）`,
+      `年级仅填写两位，如 ${PROFILE_ENTRY_YEARS.join(" / ")}（请勿填写 ${trimmed} 等四位年份）`,
     );
   }
   if (!(PROFILE_ENTRY_YEARS as readonly string[]).includes(trimmed)) {

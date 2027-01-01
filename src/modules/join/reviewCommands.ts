@@ -34,7 +34,7 @@ const APPROVE_USAGE =
 const REJECT_USAGE =
   "用法：\n" +
   "  /reject <#申请短码> [原因]   群内 / 私信都可以（短码已定位该申请所属群）\n" +
-  `  不写原因时按入群规则说明缺什么；看不出问题时用「${DEFAULT_REJECT_REASON}」`;
+  `  不填原因时按入群规则说明缺少的内容；无法判断时使用「${DEFAULT_REJECT_REASON}」`;
 
 export function handlePending(
   ctx: JoinContext,

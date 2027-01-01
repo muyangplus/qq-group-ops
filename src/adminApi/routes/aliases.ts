@@ -12,7 +12,7 @@ export function registerAliasRoutes(
     (await ctx.readScope(request)).requirePlatform();
     const aliases = requireSource(
       ctx.options.readers?.aliases,
-      "别名服务未启用（只读巡检模式 / 未装配）。",
+      "别名服务未启用（只读巡检模式）。",
     );
     return { aliases: await aliases() };
   });

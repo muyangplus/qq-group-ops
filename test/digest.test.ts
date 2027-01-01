@@ -69,7 +69,7 @@ async function harness(now: Date) {
 }
 
 describe("小结发送时间", () => {
-  it("只在设定钟点后 3 小时内发；周一多一份每周小结", () => {
+  it("仅在设定钟点后 3 小时内发；周一多一份每周小结", () => {
     const ids = (text: string): string[] =>
       dueDigests(at(text), 9).map((due) => due.dedupeId);
     expect(ids("2026-12-22T08:59:59")).toEqual([]);

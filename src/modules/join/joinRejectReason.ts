@@ -26,7 +26,7 @@ export function applicantRejectReason(input: RejectReasonInput): string {
     ...(needName ? ["姓名"] : []),
   ].join("和");
   if (input.answer.trim().length === 0 && required) {
-    return `没有填写回答，请写明${required}后重新申请。`;
+    return `未填写回答，请写明${required}后重新申请。`;
   }
 
   const noClass = needClass && !detail?.className;
@@ -34,7 +34,7 @@ export function applicantRejectReason(input: RejectReasonInput): string {
   if (noClass || noName) {
     const problems = [
       ...(noClass ? [classProblem(detail)] : []),
-      ...(noName ? ["没有识别到姓名"] : []),
+      ...(noName ? ["未识别到姓名"] : []),
     ].join("，");
     const missing = [
       ...(noClass ? ["班级"] : []),
@@ -44,30 +44,30 @@ export function applicantRejectReason(input: RejectReasonInput): string {
     const wrong =
       noClass &&
       (detail?.certainty === "uncertain" || detail?.hint === "not_found");
-    return `${problems}。请${wrong ? "写对" : "补上"}${missing}后重新申请。`;
+    return `${problems}。请${wrong ? "正确填写" : "补充"}${missing}后重新申请。`;
   }
   if (input.violated.length > 0) {
     return `按你填写的班级，${input.violated.join("和")}不在本群允许范围内。`;
   }
   if (input.patternFailed) {
-    return "回答不符合入群问题的要求，请看清问题后重新申请。";
+    return "回答不符合入群问题的要求，请确认问题后重新申请。";
   }
   if (input.listFailed) {
-    return "填写的信息和本群名单对不上，请核对姓名和班级后重新申请。";
+    return "填写的信息与本群名单不一致，请核对姓名和班级后重新申请。";
   }
   return "回答符合本群设置的拒绝条件。";
 }
 
 function classProblem(detail: RecognizedAnswer | undefined): string {
   if (detail?.certainty === "uncertain") {
-    return "班级写得不完整或有误，无法确认是哪个班";
+    return "班级填写不完整或有误，无法确认具体班级";
   }
   switch (detail?.hint) {
     case "not_found":
-      return "没有找到你写的班级";
+      return "未找到填写的班级";
     case "major_only":
-      return "只写了专业或学院，没有写班级";
+      return "仅填写了专业或学院，未填写班级";
     default:
-      return "没有写班级";
+      return "未填写班级";
   }
 }

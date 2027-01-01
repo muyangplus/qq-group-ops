@@ -20,7 +20,7 @@ export function faqListCard(ctx: FaqContext, page = 1): CardResult {
       false,
       renderCard({
         title: "常见问答",
-        lines: ["还没有常见问答。"],
+        lines: ["暂无常见问答。"],
         rows: [[menuButton()]],
       }),
     );
@@ -40,7 +40,7 @@ export function faqListCard(ctx: FaqContext, page = 1): CardResult {
     true,
     choiceCard(
       pageCount > 1 ? `常见问答（${current}/${pageCount}）` : "常见问答",
-      "点序号看回答，也可以直接把问题发给我。",
+      "点击序号查看回答，也可直接发送问题。",
       faqs.slice(start, start + PAGE_SIZE),
       navigation,
       start,
@@ -69,7 +69,7 @@ export function answerPrivateQuestion(
   }
   return matches.length === 1
     ? faqAnswerCard(first)
-    : choiceCard("你想问哪一个？", "点序号看回答。", matches, [
+    : choiceCard("请选择问题", "点击序号查看回答。", matches, [
         viewButton("list", "更多问答", "faq", "page", 1),
       ]);
 }

@@ -37,7 +37,7 @@ export function swapTargets(root: string, unpackDir: string, targets = DEPLOY_TA
   const missing = targets.filter((target) => !existsSync(join(unpackDir, target)));
   if (missing.length > 0) {
     throw new Error(
-      `产物包缺少 ${missing.join(" / ")}（包必须包含 ${targets.join(" / ")}）`,
+      `部署包缺少 ${missing.join(" / ")}（包必须包含 ${targets.join(" / ")}）`,
     );
   }
   const done: Array<{ target: string; hadPrev: boolean }> = [];

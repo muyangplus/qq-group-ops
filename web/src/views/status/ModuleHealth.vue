@@ -41,7 +41,7 @@ async function retryModule(key: string): Promise<void> {
 <template>
   <h2 class="section-title">功能模块</h2>
   <p class="section-sub">
-    某个模块出错时，它负责的功能会停用。修好数据或环境后点「重试加载」就能恢复，<b>不用重启机器人</b>。
+    模块出错时，对应功能会停用。修复数据或环境后点击「重试加载」即可恢复，<b>无需重启机器人</b>。
   </p>
   <p
     v-if="notice"
@@ -51,7 +51,7 @@ async function retryModule(key: string): Promise<void> {
   >
     {{ notice.text }}
   </p>
-  <p v-if="modules.length === 0" class="panel placeholder">没有可展示的模块。</p>
+  <p v-if="modules.length === 0" class="panel placeholder">暂无模块信息。</p>
   <div v-else class="table-wrap fold">
     <table id="health-modules" class="table cards">
       <thead>

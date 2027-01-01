@@ -23,12 +23,12 @@ describe("定时发言的时间", () => {
     "0 9 * * 5-1",
     "99 9 * * *",
     "0 9 * *",
-  ])("%s 认不出来就留给自己写", (cron) => {
+  ])("%s 无法识别就留给自定义", (cron) => {
     expect(parseSchedule(cron).kind).toBe("custom");
     expect(scheduleText(cron)).toBe("");
   });
 
-  it("没填时间或一天都没选：不给出半截的时间表", () => {
+  it("未填时间或一天都未选：不给出半截的时间表", () => {
     const empty = parseSchedule("");
     expect(empty.kind).toBe("daily");
     expect(scheduleToCron(empty)).toBe("");

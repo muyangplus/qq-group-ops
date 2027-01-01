@@ -66,8 +66,8 @@ export function keywordPanel(
   });
   rows.push(
     [
-      actionButton("add-keyword", "加词", "/rules add keyword "),
-      viewButton("list-keywords", "看词表", "rules", "keywords", groupId, page),
+      actionButton("add-keyword", "添加", "/rules add keyword "),
+      viewButton("list-keywords", "词表", "rules", "keywords", groupId, page),
       ...rulePagingButtons(paged, "panelPage", (target) => [
         groupId,
         "keyword",
@@ -87,14 +87,14 @@ export function keywordPanel(
     keywords.length > 0
       ? [
           `**关键词**：共 ${keywords.length} 条 · 第 ${page} / ${pageCount} 页`,
-          "词表**只走私信**：群内不列出词条（明文列出违规词会被平台判「消息内容违规」，也不该摊给全群看），",
-          "点下方「看词表」会把完整编号列表私信给你。",
+          "词表**仅通过私信发送**：群内不列出词条，以避免触发平台内容审核，",
+          "点下方「词表」可通过私信接收完整编号列表。",
           `本页序号：#${offset + 1} ~ #${offset + items.length}`,
         ]
       : [
           "**关键词**：（未配置）",
           "",
-          "暂无关键词：点「加词」发送 `/rules add keyword <词>`，或手输 `/rules set keywords 广告,刷屏`。",
+          "暂无关键词：点击「添加」发送 `/rules add keyword <词>`，或手动输入 `/rules set keywords 广告,刷屏`。",
         ];
   return cardFromText(
     "群规则 · 关键词",
@@ -139,25 +139,25 @@ export function regexPanel(
     [
       `**正则规则**：${regexRules.length > 0 ? `${regexRules.length} 条` : "（未配置）"}`,
       ...(regexRules.length > 0
-        ? ["正则内容**只走私信**：点「看正则」查看编号，再用 `/rules del regex <序号>` 删除。"]
+        ? ["正则内容**仅通过私信发送**：点击「查看正则」查看编号，再使用 `/rules del regex <序号>` 删除。"]
         : []),
       `**用户白名单**：${userWhitelist.length > 0 ? `${userWhitelist.length} 人` : "（未配置）"}`,
       ...preview(userWhitelist.map((id) => ctx.helpers.displayUser(id))),
       "",
-      "正则命中与关键词**同一条处罚管道**：按本群「命中处罚」执行，多个命中取最高动作。",
+      "正则命中后的处理与关键词相同：按本群「违规处理」执行，多个命中取最高动作。",
       "白名单内用户与审核员一样豁免判断（不警告、不撤回、不处罚、不写审计）。",
       "多条正则用顿号分隔；含顿号的正则请逐条 `/rules add regex <pattern>` 添加。",
     ],
     [
       [
-        actionButton("add-regex", "加正则", "/rules add regex "),
-        actionButton("add-whitelist", "加白名单", "/rules add whitelist "),
-        viewButton("list-regex", "看正则", "rules", "regexes", groupId),
+        actionButton("add-regex", "添加正则", "/rules add regex "),
+        actionButton("add-whitelist", "添加白名单", "/rules add whitelist "),
       ],
       [
+        viewButton("list-regex", "查看正则", "rules", "regexes", groupId),
         clear("clear-regex", "清空正则", "本群正则规则", "regexRules"),
-        clear("clear-whitelist", "清空白名单", "本群用户白名单", "userWhitelist"),
       ],
+      [clear("clear-whitelist", "清空白名单", "本群用户白名单", "userWhitelist")],
       [ruleRestoreButton(groupId, "regex"), ruleBackButton(groupId)],
     ],
   );
@@ -192,7 +192,7 @@ export function rosterPanel(
           [
             actionButton(
               "college-manual",
-              "手输学院",
+              "手动输入",
               `/rules set ${fields.college} `,
             ),
           ],
@@ -203,7 +203,7 @@ export function rosterPanel(
       ...ctx.helpers.renderNotice(notice),
       `**当前模式**：${mode === "allow" ? "白名单（允许）" : "黑名单（禁止）"}`,
       `**学院**：${rosterSummary(config, mode, "college", "学院")} · 第 ${page} / ${pageCount} 页`,
-      `**年级**：${rosterSummary(config, mode, "year", "年级")}（点一下切换选中，高亮 = 已选）`,
+      `**年级**：${rosterSummary(config, mode, "year", "年级")}（点击切换选中状态，高亮 = 已选）`,
       "",
       ruleInheritanceLine(ctx, groupId, "allowColleges"),
     ].join("\n"),
@@ -228,7 +228,7 @@ export function rosterPanel(
       ],
       footer: [
         groupFooter(ctx, groupId),
-        "学院来自班级库点选；班级库缺失时可用指令按钮手输。",
+        "学院来自班级库点选；班级库缺失时可用指令按钮手动输入。",
       ],
     },
   );

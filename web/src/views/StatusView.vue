@@ -86,12 +86,12 @@ async function refreshTokens(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="运行状态" sub="机器人现在是否正常，哪里出了问题。">
+    <PageHead title="运行状态" sub="查看机器人的运行情况和异常。">
       <RefreshButton v-if="session.isSuperAdmin" :busy="loading" @click="load" />
     </PageHead>
 
     <p v-if="!session.isSuperAdmin" class="panel placeholder hint">
-      需要平台超级管理员（240）才能查看运行状态。
+      需要全局超管（240）才能查看运行状态。
     </p>
     <template v-else>
       <PageFeedback
@@ -114,12 +114,12 @@ async function refreshTokens(): Promise<void> {
             <dd>{{ status.sessions }}</dd>
           </div>
           <div>
-            <dt>没用过的登录链接</dt>
+            <dt>未使用的登录链接</dt>
             <dd>{{ status.activeTokens }}</dd>
           </div>
         </dl>
         <p v-if="status.migrationIssues > 0" class="error migration">
-          数据库升级有 {{ status.migrationIssues }} 个问题，私信机器人 <code>/status proc</code> 看详情。
+          数据库升级有 {{ status.migrationIssues }} 个问题，私信机器人 <code>/status proc</code> 查看详情。
         </p>
       </section>
 
@@ -132,18 +132,18 @@ async function refreshTokens(): Promise<void> {
         :refresh-health="refreshHealth"
       />
       <p v-else-if="status && !loading" class="panel placeholder">
-        现在是只读巡检模式，看不到模块和部署状态。
+        当前为只读巡检模式，无法查看模块和部署状态。
       </p>
 
       <TaskMonitor v-if="tasks" :tasks="tasks" />
       <p v-else-if="status && !loading" class="panel placeholder">
-        现在是只读巡检模式，没有定时任务在跑。
+        当前为只读巡检模式，没有运行中的定时任务。
       </p>
 
       <!-- 登录令牌（只读 + 吊销，平台超管 240）：回答「我发的登录链接还能不能被用掉」 -->
       <LoginTokens v-if="tokens" :tokens="tokens" :refresh="refreshTokens" />
       <p v-else-if="status && !loading" class="panel placeholder">
-        没有接数据库，看不到登录链接。
+        未连接数据库，无法查看登录链接。
       </p>
     </template>
   </section>

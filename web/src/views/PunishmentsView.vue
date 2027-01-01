@@ -29,7 +29,7 @@ const session = useSessionStore();
 const { groupIds } = useGroupScope();
 const { groupFilter, ensureGroup } = useRequiredGroupFilter(
   MODERATOR_LEVEL,
-  "你在任何群里都没有审核员（120）权限，看不到处罚记录。",
+  "当前账号在所有群中均无审核员（120）权限，无法查看处罚记录。",
 );
 const STATUS_OPTIONS = [
   { value: "", label: "全部" },
@@ -68,7 +68,7 @@ async function onDone(message: string): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="处罚" sub="谁在什么时候因为什么被处罚，按时间倒序；可以解除、改时长或加重。">
+    <PageHead title="处罚" sub="处罚记录，按时间倒序排列；可解除、修改时长或加重。">
       <GroupSelect
         id="punish-group"
         v-model="groupFilter"
@@ -80,8 +80,7 @@ async function onDone(message: string): Promise<void> {
       <template #help>
         <p>处罚按群记录。解除后记录仍保留，状态变成「已解除」。</p>
         <p>
-          这里的动作和在机器人里发 <code>/punish …</code> 效果一样，当事人收到的通知也一样；
-          成功后，这条处罚下「待处理」的申诉会一并判为已通过。
+          此处的操作与在机器人中发送 <code>/punish …</code> 效果相同，当事人收到的通知也相同。操作成功后，该处罚下「待处理」的申诉会一并标记为已通过。
         </p>
       </template>
     </PageHead>

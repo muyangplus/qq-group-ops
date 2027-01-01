@@ -177,8 +177,8 @@ export async function answerQuestion(
         request,
         activity,
         questions.length === 0
-          ? "这个活动没有附加问题，直接报名即可。"
-          : `题号要填 1–${questions.length}。`,
+          ? "该活动没有附加问题，可直接报名。"
+          : `题号必须为 1–${questions.length}。`,
       );
     }
     try {
@@ -222,7 +222,7 @@ export async function quitActivity(
     return replyPrivately(
       ctx,
       request,
-      renderCard({ title: "取消报名", lines: ["**结果**：你还没有报名这个活动。"] }),
+      renderCard({ title: "取消报名", lines: ["**结果**：你尚未报名该活动。"] }),
     );
   }
 

@@ -122,7 +122,7 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     kind: "datetime",
     aliases: ["startat", "开始", "开始时间"],
     clearable: true,
-    hint: "活动什么时候开始，MM-DD HH:mm 或 YYYY-MM-DD HH:mm；clear = 不写",
+    hint: "活动开始时间，MM-DD HH:mm 或 YYYY-MM-DD HH:mm；clear = 清除",
     notifiesParticipants: true,
   },
   {
@@ -131,7 +131,7 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     kind: "lead",
     aliases: ["remindbefore", "提前提醒", "开始前提醒"],
     clearable: true,
-    hint: "提前多久私信已报名的人，例如 30分钟、2小时、1天；clear = 不提醒",
+    hint: "提前多长时间私信已报名的成员，例如 30分钟、2小时、1天；clear = 不提醒",
     notifiesParticipants: false,
   },
   {
@@ -140,7 +140,7 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     kind: "link",
     aliases: ["link", "链接"],
     clearable: true,
-    hint: "http(s) 链接，可写 说明=url；只追加一条；clear = 清空全部链接",
+    hint: "http(s) 链接，可写 说明=url；仅追加一条；clear = 清空全部链接",
     notifiesParticipants: true,
   },
   {
@@ -158,7 +158,7 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     kind: "questions",
     aliases: ["questions", "问题", "附加问题"],
     clearable: true,
-    hint: "例：组别=A组/B组；尺码=S/M/L；备注（选填）。clear = 不问",
+    hint: "例：组别=A组/B组；尺码=S/M/L；备注（选填）。clear = 不提问",
     notifiesParticipants: false,
   },
   {
@@ -167,7 +167,7 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     kind: "datetime",
     aliases: ["remindat", "提醒", "提醒时间"],
     clearable: true,
-    hint: "到点在所有发布群广播一次报名提醒；clear = 取消提醒",
+    hint: "按设定时间在所有发布群发送一次报名提醒；clear = 取消提醒",
     notifiesParticipants: false,
   },
   {
@@ -185,7 +185,7 @@ export const ACTIVITY_SETTING_FIELDS: readonly ActivitySettingField[] = [
     kind: "toggle",
     aliases: ["mentionall", "提醒全体"],
     clearable: false,
-    hint: "开放报名时 @全体成员（每群每天 1 次，要先打开总开关）；开 / 关",
+    hint: "开放报名时 @全体成员（每群每天 1 次，需先开启总开关）；开 / 关",
     notifiesParticipants: false,
   },
   {
@@ -375,9 +375,9 @@ export function resolveActivitySetting(
             successText:
               minutes === undefined
                 ? "**结果**：开始前不私信提醒。"
-                : `**结果**：开始前 ${formatLead(minutes)}私信已报名的人。${
+                : `**结果**：开始前 ${formatLead(minutes)}私信已报名的成员。${
                     activity.startAt === undefined
-                      ? "还没填开始时间，填了才会提醒。"
+                      ? "尚未设置开始时间，设置后才会提醒。"
                       : ""
                   }`,
           },
@@ -504,7 +504,7 @@ export async function applyActivitySettingValue(
   options.notifyPromoted?.(updated, promoted);
   return {
     ok: true,
-    text: `${resolved.successText}已递补 ${promoted.length} 位候补同学。`,
+    text: `${resolved.successText}已递补 ${promoted.length} 位候补成员。`,
   };
 }
 

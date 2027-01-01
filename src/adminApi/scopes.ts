@@ -63,7 +63,7 @@ export const ADMIN_API_SCOPE_DOMAINS: readonly AdminApiScopeDomainMeta[] = [
   { domain: "announce", label: "定时发言（查看 / 增删改 / 试发）", writable: true, platformOnly: false },
   { domain: "private", label: "私信（常见问答、菜单）", writable: true, platformOnly: true },
   { domain: "form", label: "收集表（含填写内容、导出）", writable: true, platformOnly: false },
-  { domain: "feedback", label: "举报和意见（查看 / 处理 / 开关）", writable: true, platformOnly: false },
+  { domain: "feedback", label: "举报与意见（查看 / 处理 / 开关）", writable: true, platformOnly: false },
   { domain: "deploy", label: "部署（回滚到上一个包）", writable: true, platformOnly: true },
 ];
 

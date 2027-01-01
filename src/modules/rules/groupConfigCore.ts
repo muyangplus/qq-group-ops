@@ -38,7 +38,7 @@ export const PUNISH_ACTION_LABELS: Record<PunishActionKey, string> = {
   warn: "警告",
   recall: "撤回",
   mute: "禁言",
-  kick: "踢出",
+  kick: "移出群",
   blacklist: "拉黑",
 };
 
@@ -92,7 +92,7 @@ export function describeEscalationSteps(steps: readonly string[]): string {
         step === ESCALATION_WARN
           ? "警告"
           : step === ESCALATION_KICK
-            ? "踢出"
+            ? "移出群"
             : `禁言 ${formatDuration(Number(step))}`;
       const last = index === steps.length - 1 && index > 0;
       return `第 ${index + 1} 次${last ? "起" : ""}${label}`;
@@ -301,7 +301,7 @@ export const DEFAULT_CONFIG: EffectiveGroupConfig = {
   allowYears: [],
   denyYears: [],
   welcomeEnabled: false,
-  welcomeMessage: "欢迎 {成员} 加入本群！请先看看群规则，有问题可以问管理员。",
+  welcomeMessage: "欢迎 {成员} 加入本群！请先阅读群规则，如有疑问请联系管理员。",
   welcomeButtons: false,
   groupRulesText: "",
   schedules: [],

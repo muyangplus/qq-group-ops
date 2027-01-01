@@ -26,9 +26,9 @@ export function pollCard(poll: Poll): RichMessage {
         (option, index) => `${index + 1}. ${escapeCardText(option)}`,
       ),
       "",
-      `每人一票，截止前可以改选。${deadline(poll)}`,
+      `每人一票，截止前可更改选择。${deadline(poll)}`,
     ],
-    rows: [...optionRows(poll), [resultButton(poll, "看票数")]],
+    rows: [...optionRows(poll), [resultButton(poll, "查看票数")]],
     footer: [`投票编号：#${poll.code}`],
   });
 }
@@ -54,7 +54,7 @@ export function pollResultCard(
       `共 ${tally.total} 票。${open ? deadline(poll) : verdict(poll, tally)}`,
     ],
     ...(open
-      ? { rows: [...optionRows(poll), [resultButton(poll, "看票数")]] }
+      ? { rows: [...optionRows(poll), [resultButton(poll, "查看票数")]] }
       : {}),
     footer: [`投票编号：#${poll.code}`],
   });
@@ -67,7 +67,7 @@ export function pollListCard(
 ): CardResult {
   const help = [viewButton("help", "帮助", "help", "topic", "vote")];
   if (polls.length === 0) {
-    return cardFromText("群投票", `本群还没有投票。\n\n${usage}`, { rows: [help] });
+    return cardFromText("群投票", `本群暂无投票。\n\n${usage}`, { rows: [help] });
   }
   return cardFromText(
     "群投票",
@@ -80,7 +80,7 @@ export function pollListCard(
     {
       rows: [
         ...polls.map(({ poll, open }, index) => [
-          resultButton(poll, `看票数${index + 1}`, `result-${index}`),
+          resultButton(poll, `查看票数${index + 1}`, `result-${index}`),
           ...(open ? [endButton(poll, `结束${index + 1}`, `end-${index}`)] : []),
         ]),
         help,
@@ -142,7 +142,7 @@ function endButton(poll: Poll, label: string, id: string): CardButton {
   return {
     ...viewButton(id, label, POLL_NAMESPACE, "end", poll.code),
     modal: {
-      content: "结束后不能再投票，结果会发到群里。",
+      content: "结束后无法继续投票，结果将发送到群。",
       confirmText: "结束",
       cancelText: "取消",
     },
@@ -156,7 +156,7 @@ function deadline({ endsAt }: Poll): string {
 
 function verdict(poll: Poll, { leaders }: PollTally): string {
   if (leaders.length === 0) {
-    return "没有人投票。";
+    return "无人投票。";
   }
   const names = leaders
     .map((index) => escapeCardText(poll.options[index] ?? ""))

@@ -33,10 +33,10 @@ describe("关键词：碰巧包含的不算", () => {
   it.each([
     ["代考", "近代考古学讲座"],
     ["代写", "现代写作课"],
-    ["加微", "怎么添加微软输入法"],
+    ["加微", "如何添加微软输入法"],
     // 真的违规也可能被切成这样，所以只标疑似、留给人看
     ["办证", "代办证书"],
-  ])("%s 在「%s」里只算疑似", (keyword, content) => {
+  ])("%s 在「%s」中只算疑似", (keyword, content) => {
     expect(verdict(keyword, content)).toBe("suspect");
   });
 });
@@ -61,7 +61,7 @@ describe("关键词：原来能认出的写法照样命中", () => {
     ["<@", "<@!abc> 在吗"],
     ["加微", "添加微信"],
     ["加威", "添加威信"],
-    ["代考", "近代考古群里有代考吗"],
+    ["代考", "近代考古群内有代考吗"],
     ["代考", "专业代考研究生英语"],
     ["代写", "大学代写作业"],
     ["刷单", "招人刷单位不限"],
@@ -82,7 +82,7 @@ describe("例外词", () => {
     expect(verdict("ab", "XABY", ["xaby"])).toBe("none");
   });
 
-  it("改了例外词马上生效，回执不带内容", async () => {
+  it("已修改例外词立即生效，回执不带内容", async () => {
     configStore.setOverride({ groupId: "g1", keywords: ["操"] });
     const guard = new MessageGuardService(api, new RuleEngine(), configStore);
     const send = async () =>

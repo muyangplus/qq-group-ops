@@ -47,14 +47,14 @@ describe("附加问题的写法", () => {
   });
 
   it.each([
-    ["；", "至少写一道题"],
+    ["；", "请至少填写一道题"],
     ["一；二；三；四；五；六", "最多 5 道题"],
     ["组别；组别", "题目不能重复"],
-    ["组别=A", "至少要两个选项"],
+    ["组别=A", "至少需要两个选项"],
     ["组别=A/A", "选项不能重复"],
     ["组别=一二三四五六七八九十一/B", "选项最多 10 个字"],
     ["=A/B", "题目不能为空"],
-    [`组别=${Array.from({ length: 5 }, (_, i) => `很长的选项名字${i}`).join("/")}`, "选项太多"],
+    [`组别=${Array.from({ length: 5 }, (_, i) => `很长的选项名字${i}`).join("/")}`, "选项过多"],
   ])("拒绝 %s", (value, message) => {
     expect(() => parseQuestions(value)).toThrow(message);
   });
@@ -62,7 +62,7 @@ describe("附加问题的写法", () => {
   it("答案按题目校验", () => {
     const [group, size, note] = parseQuestions(QUESTIONS);
     expect(checkAnswer(group!, " a组 ")).toBe("A组");
-    expect(() => checkAnswer(group!, "C组")).toThrow("只能选：A组、B组");
+    expect(() => checkAnswer(group!, "C组")).toThrow("仅可选：A组、B组");
     expect(() => checkAnswer(size!, "  ")).toThrow("必须填写");
     expect(() => checkAnswer(size!, "长".repeat(51))).toThrow("最多 50 个字");
     expect(checkAnswer(note!, "")).toBe("");
@@ -146,7 +146,7 @@ describe("带附加问题的报名", () => {
   const version = (): string => questionsVersion(activity.findByCode("ACT001")!.questions!);
   const lastPrivate = (): string => String(api.sentPrivateMessages.at(-1)?.markdown ?? "");
 
-  it("群里点报名：题目私信给本人，群里不出现；答完才报名", async () => {
+  it("群内点报名：题目私信给本人，群内不出现；答完才报名", async () => {
     expect(await click("member", "g1", "join", "#ACT001")).toBe("");
     expect(lastPrivate()).toContain("报名问题 1 / 3");
     expect(api.sentMessages).toHaveLength(0);
@@ -171,9 +171,9 @@ describe("带附加问题的报名", () => {
   it("一条指令写完全部答案", async () => {
     const wrong = await service.handle(undefined, "member", "/activity join #ACT001 C组 | L");
     expect(wrong.ok).toBe(false);
-    expect(wrong.text).toContain("只能选");
+    expect(wrong.text).toContain("仅可选");
     const extra = await service.handle(undefined, "member", "/activity join #ACT001 A组|L|无|多");
-    expect(extra.text).toContain("只有 3 道题");
+    expect(extra.text).toContain("共 3 道题");
     const done = await service.handle(undefined, "member", "/activity join #ACT001 A组 | L | ");
     expect(done.text).toContain("报名成功");
     expect(activity.findRegistration(id(), "member")?.note).toBe("");
@@ -182,7 +182,7 @@ describe("带附加问题的报名", () => {
   it("答案不合格：重新问同一题并说明原因", async () => {
     const reply = await service.handle(undefined, "member", "/activity answer #ACT001 1 C组");
     expect(reply.ok).toBe(false);
-    expect(reply.text).toContain("只能选");
+    expect(reply.text).toContain("仅可选");
     expect(reply.text).toContain("报名问题 1 / 3");
   });
 
@@ -200,7 +200,7 @@ describe("带附加问题的报名", () => {
     expect(await click("member", undefined, "join", "#ACT001")).toContain("未开放报名");
   });
 
-  it("候补转正保留答案，取消报名删掉答案", async () => {
+  it("候补转正保留答案，取消报名删除答案", async () => {
     await service.handle("g1", "admin", "/activity set #ACT001 capacity 1");
     await service.handle("g1", "admin", "/activity set #ACT001 waitlistPromotion auto");
     await service.handle(undefined, "member", "/activity join #ACT001 A组|L|");

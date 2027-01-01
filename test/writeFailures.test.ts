@@ -38,7 +38,7 @@ describe("写库失败提醒", () => {
   });
 });
 
-describe("读不出来的行", () => {
+describe("无法读取的行", () => {
   const dbWith = (rows: unknown[]): Queryable =>
     ({ query: async () => ({ rows }) }) as unknown as Queryable;
   const at = "2026-12-24T00:00:00.000Z";
@@ -66,7 +66,7 @@ describe("读不出来的行", () => {
   });
 });
 
-describe("日志文件写不进去", () => {
+describe("日志文件写入失败", () => {
   it("不抛错，关闭也能完成", async () => {
     const transport = new FileTransport("/dev/full");
     const entry = { timestamp: "", level: "info", scope: "t", message: "m" };

@@ -89,7 +89,7 @@ export function buildTestMenuCard(page: number): RichMessage {
     ],
     rows,
     footer: [
-      "点按钮后机器人会发出新的一页（官方不支持更新原卡片，旧卡片会留在聊天记录里）。",
+      "点击按钮后机器人会发出新的一页（官方不支持更新原卡片，旧卡片会留在聊天记录里）。",
     ],
   });
 }
@@ -141,7 +141,7 @@ export class TestMenuService {
       log.debug("testmenu callback denied", { userId });
       return renderCard({
         title: "权限不足",
-        lines: ["仅全局超级管理员可以翻页：/testmenu"],
+        lines: ["仅全局超管可以翻页：/testmenu"],
       });
     }
     return buildTestMenuCard(page);

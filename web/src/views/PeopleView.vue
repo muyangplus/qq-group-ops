@@ -73,26 +73,26 @@ function submit(): void {
 
 function summary(match: AdminApiPersonMatch): string {
   const parts = [
-    match.blacklisted ? "在黑名单里" : "",
+    match.blacklisted ? "在黑名单中" : "",
     match.punishments > 0
       ? `被处罚 ${match.punishments} 次${
-          match.activePunishments > 0 ? `（${match.activePunishments} 次还在生效）` : ""
+          match.activePunishments > 0 ? `（${match.activePunishments} 次仍在生效）` : ""
         }`
       : "",
     match.appeals > 0 ? `申诉 ${match.appeals} 次` : "",
-    match.pending > 0 ? "有入群申请等审批" : "",
+    match.pending > 0 ? "有待审批的入群申请" : "",
   ].filter((part) => part !== "");
-  return parts.join("，") || "没有被处罚过";
+  return parts.join("，") || "无处罚记录";
 }
 </script>
 
 <template>
   <section>
-    <PageHead title="查人" sub="输入 QQ号或昵称，看这个人的入群申请、处罚、申诉和黑名单。">
+    <PageHead title="成员查询" sub="输入 QQ号或昵称，查看成员的入群申请、处罚、申诉和黑名单记录。">
       <template #help>
-        <p>也可以输 <code>#短码</code> 或完整 ID。昵称只要写一部分；机器人没见过这个人发言时查不到昵称。</p>
+        <p>也可输入 <code>#短码</code> 或完整 ID。昵称支持部分匹配；机器人未收到过该成员的发言时，无法按昵称查询。</p>
         <p>
-          只查得到在你管的群里有过记录的人。想看某个管理员做过什么，去「审计」按操作人查。
+          仅可查询在有权限的群中有记录的成员。如需查看管理员的操作，请在「审计」中按操作人查询。
         </p>
       </template>
     </PageHead>
@@ -107,42 +107,42 @@ function summary(match: AdminApiPersonMatch): string {
         aria-label="QQ号、昵称或短码"
         placeholder="QQ号、昵称或 #短码"
       />
-      <button type="submit" :disabled="loading || text.trim() === ''">查找</button>
+      <button type="submit" :disabled="loading || text.trim() === ''">查询</button>
     </form>
 
     <PageFeedback
       :error="error"
       :loading="loading"
       :empty="matches === null ? loading : matches.length === 0"
-      empty-text="没找到。换个写法试试，或者这个人在你管的群里还没有过记录。"
+      empty-text="未找到匹配的成员。请更换关键词重试，或该成员在有权限的群中暂无记录。"
     />
 
-    <p v-if="matches === null && !loading && !error" class="placeholder">查到的人会列在这里。</p>
+    <p v-if="matches === null && !loading && !error" class="placeholder">查询结果将显示在此处。</p>
 
     <RecordList
       v-if="matches && matches.length > 0"
       v-slot="{ item: match }"
       :items="matches"
       :key-of="(item) => item.userId"
-      label="找到的人"
+      label="查询结果"
     >
       <RecordRow :user-id="match.userId" :person="match.user">
         <template #text>{{ summary(match) }}</template>
         <template #meta>
-          <time :title="formatDateTime(match.lastAt)">最近一条 {{ formatAgo(match.lastAt) }}</time>
+          <time :title="formatDateTime(match.lastAt)">最近记录 {{ formatAgo(match.lastAt) }}</time>
         </template>
         <template #actions>
           <RouterLink
             class="link button"
             :to="{ name: 'person', params: { userId: match.userId } }"
           >
-            看记录
+            查看记录
           </RouterLink>
         </template>
       </RecordRow>
     </RecordList>
     <p v-if="matches && matches.length >= 20" class="hint mt-3">
-      只列了最接近的 20 个，写得再具体一点能找得更准。
+      仅显示最接近的 20 个结果，请输入更具体的内容以缩小范围。
     </p>
   </section>
 </template>

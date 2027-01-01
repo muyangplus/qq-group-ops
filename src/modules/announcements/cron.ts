@@ -61,15 +61,15 @@ const fail = (error: string): Failure => ({ ok: false, error });
 export function parseCronExpression(expression: string): CronParseResult {
   const raw = expression.trim();
   if (raw.length === 0) {
-    return fail("cron 不能为空，要写 5 段：分 时 日 月 周");
+    return fail("cron 不能为空，需填写 5 段：分 时 日 月 周");
   }
   if (raw.startsWith("@")) {
-    return fail(`不支持 ${raw} 这类宏，请写 5 段：分 时 日 月 周`);
+    return fail(`不支持 ${raw} 这类宏，请填写 5 段：分 时 日 月 周`);
   }
   const fields = raw.split(/\s+/u);
   if (fields.length !== 5) {
     return fail(
-      `cron 要正好 5 段（分 时 日 月 周），收到 ${fields.length} 段：${raw}`,
+      `cron 必须为 5 段（分 时 日 月 周），收到 ${fields.length} 段：${raw}`,
     );
   }
   const [minuteText, hourText, dayText, monthText, weekText] = fields as [
@@ -125,7 +125,7 @@ function parseField(raw: string, field: CronField): FieldResult {
   for (const piece of raw.split(",")) {
     const part = piece.trim();
     if (part.length === 0) {
-      return fail(`${field.name}字段里有空的项：${raw}`);
+      return fail(`${field.name}字段中存在空项：${raw}`);
     }
     const slash = part.indexOf("/");
     const hasStep = slash >= 0;
@@ -147,10 +147,10 @@ function parseField(raw: string, field: CronField): FieldResult {
 
 function parseStep(text: string, field: CronField): number | Failure {
   if (!/^\d+$/u.test(text)) {
-    return fail(`${field.name}字段的步长要写正整数（收到：${text}）`);
+    return fail(`${field.name}字段的步长必须为正整数（收到：${text}）`);
   }
   const step = Number.parseInt(text, 10);
-  return step > 0 ? step : fail(`${field.name}字段的步长要 ≥1（收到：${text}）`);
+  return step > 0 ? step : fail(`${field.name}字段的步长必须 ≥1（收到：${text}）`);
 }
 
 /** 步长前面的那一段：`*` / `a-b` / 单值。 */
@@ -164,18 +164,18 @@ function parseRange(
   }
   const bounds = body.split("-");
   if (bounds.length > 2) {
-    return fail(`${field.name}字段的区间写法不对：${body}`);
+    return fail(`${field.name}字段的区间格式不正确：${body}`);
   }
   const numbers = bounds.map((text) => parseIntInRange(text, field));
   const start = numbers[0];
   const last = numbers[numbers.length - 1];
   if (start === undefined || last === undefined) {
     return fail(
-      `${field.name}字段要写 ${field.min}–${field.max} 之间的整数（收到：${body}）`,
+      `${field.name}字段必须为 ${field.min}–${field.max} 之间的整数（收到：${body}）`,
     );
   }
   if (start > last) {
-    return fail(`${field.name}字段的区间要从小到大（收到：${body}）`);
+    return fail(`${field.name}字段的区间必须从小到大（收到：${body}）`);
   }
   // `5/10` = 从 5 开始、每 10 一个，直到字段上限（标准 cron 的写法）
   const end = bounds.length === 1 && hasStep ? field.max : last;

@@ -43,7 +43,7 @@ watch(rows, (drafts) => (value.value = toText(drafts)), { deep: true, immediate:
       <input
         v-model="row.options"
         :aria-label="`第 ${index + 1} 题的选项`"
-        placeholder="选项用 / 分开；不填就是填空题"
+        placeholder="选项用 / 分隔；留空则为填空题"
         :disabled="disabled"
       />
       <label class="optional">
@@ -67,10 +67,10 @@ watch(rows, (drafts) => (value.value = toText(drafts)), { deep: true, immediate:
       :disabled="disabled"
       @click="rows.push(blank())"
     >
-      加一道题
+      添加题目
     </button>
     <p class="muted-text">
-      <slot name="hint">全部删掉再保存，就是不再问。</slot>不要收身份证号、银行卡号这类信息。
+      <slot name="hint">删除全部题目并保存后，报名时不再提问。</slot>请勿收集身份证号、银行卡号等信息。
     </p>
   </div>
 </template>

@@ -277,17 +277,17 @@ export class PollService {
 /** 投票卡没发出去的原因，用管理员看得懂的话说。 */
 function explainSendFailure({ detail }: RichSendResult): string {
   if (detail === SILENCED_DETAIL) {
-    return "机器人正在静默中，投票没有发起。";
+    return "机器人处于静默状态，投票未发起。";
   }
   switch (classifyKeyboardFailure(detail)) {
     case "content":
-      return "投票没有发起：QQ 判定内容违规，请换个说法再试。";
+      return "投票未发起：QQ 判定内容违规，请修改内容后重试。";
     case "sandbox":
-      return "投票没有发起：机器人还在沙箱环境，不能往这个群发消息。";
+      return "投票未发起：机器人仍处于沙箱环境，无法向该群发送消息。";
     default:
       return [
-        "投票没有发起：QQ 没有接受带按钮的消息，而投票只能靠点按钮。",
-        "最常见的原因是机器人没有「自定义按钮」权限，请到 QQ 开放平台为机器人申请开通，再重新发起。",
+        "投票未发起：QQ 未接受带按钮的消息，而投票必须通过按钮进行。",
+        "常见原因为机器人没有「自定义按钮」权限，请到 QQ 开放平台为机器人申请开通，再重新发起。",
         `QQ 返回：${detail}`,
       ].join("\n");
   }

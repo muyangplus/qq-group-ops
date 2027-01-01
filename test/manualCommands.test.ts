@@ -56,7 +56,7 @@ const join: CardButton = {
 const approve: CardButton = { id: "ok", label: "同意", command: "/approve #ABC234", modal };
 
 describe("发送前替换按钮", () => {
-  it("群里：有等价指令的都只填入，不弹窗；成员点的报名保持回调", async () => {
+  it("群内：有等价指令的都仅填入，不弹窗；成员点的报名保持回调", async () => {
     const { runtime, sent, card } = setup();
     await runtime.richMessages.sendToGroup("g1", card(kick, view, join, approve));
 
@@ -67,7 +67,7 @@ describe("发送前替换按钮", () => {
     expect([sent[0], sent[1], sent[3]].every((action) => !action?.modal)).toBe(true);
   });
 
-  it("私信里：只替换要确认的按钮", async () => {
+  it("私信中：只替换要确认的按钮", async () => {
     const { runtime, sent, card } = setup();
     await runtime.richMessages.sendToUser("root", card(kick, view, join, approve));
 
@@ -82,7 +82,7 @@ describe("发送前替换按钮", () => {
 });
 
 describe("等价指令", () => {
-  it("成员在群里点的按钮没有等价指令", () => {
+  it("成员在群内点的按钮没有等价指令", () => {
     const { commandOf } = setup();
     for (const data of [
       "cb:activity:join:#A",
@@ -99,7 +99,7 @@ describe("等价指令", () => {
     }
   });
 
-  it("目标是别的群时不转换，免得改错群", () => {
+  it("目标是其他群时不转换，免得改错群", () => {
     const { commandOf } = setup();
     for (const data of [
       "cb:rules:toggle:g2:enabled:off",
@@ -202,7 +202,7 @@ describe("等价指令", () => {
     expect(privately("cb:migrate:run")).toBe("/migrate run");
   });
 
-  it("填入的拉黑指令没写理由时，来由记成处罚短码", async () => {
+  it("填入的拉黑指令未填写理由时，来由记成处罚短码", async () => {
     const { runtime, commandOf } = setup();
     const record = await runtime.punishments.create({
       groupId: "g1",

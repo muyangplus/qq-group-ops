@@ -187,7 +187,7 @@ export async function connectPersistence(
   const target = settings.databaseTarget;
 
   if (target.driver === "memory") {
-    log.warn("内存模式：所有状态只保存在内存中，进程重启后会丢失。");
+    log.warn("内存模式：所有状态仅保存在内存中，进程重启后会丢失。");
     return undefined;
   }
 

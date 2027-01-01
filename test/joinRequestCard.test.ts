@@ -156,7 +156,7 @@ describe("join request card", () => {
       `拒绝（默认理由）：/reject r1 ${DEFAULT_REJECT_REASON}`,
     );
     // 自定义理由只给模板，审核员照着补自己的文案
-    expect(card.markdown).toContain("自定义理由：/reject r1 <你的拒绝理由>");
+    expect(card.markdown).toContain("自定义理由：/reject r1 <拒绝理由>");
     expect(card.markdown).not.toContain("/reject 654321");
   });
 

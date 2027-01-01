@@ -49,10 +49,10 @@ defineExpose({ focus });
 
 <template>
   <section ref="panel" class="panel pad">
-    <h2 class="panel-title">{{ editing ? "修改这一条" : "新建一条" }}</h2>
+    <h2 class="panel-title">{{ editing ? "修改" : "新建" }}</h2>
     <form id="announcement-form" class="form" @submit.prevent="emit('submit')">
       <div class="field">
-        <span class="field-label">什么时候发</span>
+        <span class="field-label">发送时间</span>
         <SchedulePicker v-model="draft.cron" />
       </div>
 
@@ -60,8 +60,8 @@ defineExpose({ focus });
         <span class="field">
           <label for="announcement-mode">形式</label>
           <select id="announcement-mode" v-model="draft.mode">
-            <option value="text">纯文本（能 @ 人）</option>
-            <option value="card">卡片（能加引用块和按钮）</option>
+            <option value="text">纯文本（支持 @ 成员）</option>
+            <option value="card">卡片（支持引用块和按钮）</option>
           </select>
         </span>
       </div>
@@ -77,8 +77,8 @@ defineExpose({ focus });
       </span>
 
       <div class="field">
-        <label for="announcement-image">图片（可不加，png 或 jpg，最大 5 MB）</label>
-        <img v-if="draft.image.url" :src="draft.image.url" alt="要发的图片" class="preview" />
+        <label for="announcement-image">图片（选填，png 或 jpg，最大 5 MB）</label>
+        <img v-if="draft.image.url" :src="draft.image.url" alt="待发送的图片" class="preview" />
         <div class="actions">
           <input
             id="announcement-image"
@@ -94,16 +94,16 @@ defineExpose({ focus });
             :disabled="busy"
             @click="draft.image = { url: '' }"
           >
-            去掉图片
+            移除图片
           </button>
         </div>
         <span v-if="imageError" id="announcement-image-error" class="error">{{ imageError }}</span>
-        <span class="muted-text">图片单独成一条，先于正文发出。</span>
+        <span class="muted-text">图片作为单独一条消息，先于正文发送。</span>
       </div>
 
       <div v-show="draft.mode === 'card'" class="pair">
         <span class="field">
-          <label for="announcement-quote">引用块（可不填）</label>
+          <label for="announcement-quote">引用块（选填）</label>
           <textarea id="announcement-quote" v-model="draft.quote" rows="3" />
         </span>
         <span class="field">
@@ -119,15 +119,15 @@ defineExpose({ focus });
 
       <label class="checkbox">
         <input id="announcement-reference" v-model="draft.reference" type="checkbox" />
-        引用机器人的上一条消息（5 分钟内发过才引用得上）
+        引用机器人的上一条消息（仅限 5 分钟内的消息）
       </label>
 
       <label class="checkbox">
         <input id="announcement-mention-all" v-model="draft.mentionAll" type="checkbox" />
-        到点时 @全体成员（每群每天 1 次，机器人要是群管理员）
+        发送时 @全体成员（每群每天 1 次，机器人须为群管理员）
       </label>
       <p v-if="draft.mentionAll && !mentionAllowed" id="announcement-mention-off" class="warning">
-        @全体成员的总开关还关着，到点只发正文。平台超管试通后可以在「配置」页打开。
+        @全体成员总开关未开启，届时仅发送正文。全局超管测试通过后可在「配置」页开启。
       </p>
 
       <div class="actions">

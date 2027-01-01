@@ -35,7 +35,7 @@ describe("PublicProfileService", () => {
     expect(new PublicProfileService().avatarUrlOf(OPENID)).toBeUndefined();
   });
 
-  it("不接受非 https 的头像地址，昵称去掉控制字符", () => {
+  it("不接受非 https 的头像地址，昵称移除控制字符", () => {
     const service = new PublicProfileService();
     service.observe(OPENID, {
       nickname: " 小\u202E明\n",
@@ -45,7 +45,7 @@ describe("PublicProfileService", () => {
     expect(service.avatarUrlOf(OPENID)).toBeUndefined();
   });
 
-  it("没变化时一天最多写一次库；改名立即写；重启后还在；过期清掉", async () => {
+  it("没变化时一天最多写一次库；改名立即写；重启后还在；过期清除", async () => {
     const repositories = await openRepositories();
     let writes = 0;
     let now = Date.parse("2026-12-01T00:00:00Z");

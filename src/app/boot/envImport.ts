@@ -137,7 +137,7 @@ function envImportCard(
   const lines: string[] = [];
   if (result.imported.length > 0) {
     lines.push(
-      `**已从 \`.env\` 导入 ${result.imported.length} 项**（写进了系统配置，以后以库为准）：`,
+      `**已从 \`.env\` 导入 ${result.imported.length} 项**（写进了系统配置，此后以数据库为准）：`,
     );
     for (const item of result.imported) {
       lines.push(`· ${item.label}：\`${item.envKey}=${item.raw}\``);
@@ -146,7 +146,7 @@ function envImportCard(
   if (result.problems.length > 0) {
     lines.push(
       "",
-      `⚠️ **${result.problems.length} 项没导入**（\`.env\` 里的值不合法，已按内置默认值跑）：`,
+      `⚠️ **${result.problems.length} 项未导入**（\`.env\` 中的值不合法，已使用内置默认值）：`,
     );
     for (const problem of result.problems) {
       lines.push(`· ${problem}`);
@@ -155,13 +155,13 @@ function envImportCard(
   if (result.overridden.length > 0) {
     lines.push(
       "",
-      `**${result.overridden.length} 项被忽略**（库里已经有覆盖值，仍以库为准）：\`${result.overridden.join("、")}\``,
+      `**${result.overridden.length} 项被忽略**（数据库中已有覆盖值，仍以库为准）：\`${result.overridden.join("、")}\``,
     );
   }
   if (result.alreadyImported.length > 0) {
     lines.push(
       "",
-      `**${result.alreadyImported.length} 项之前已经导入过**（\`.env\` 里再改它们不会生效）：\`${result.alreadyImported.join("、")}\``,
+      `**${result.alreadyImported.length} 项之前已导入过**（\`.env\` 中的后续修改不会生效）：\`${result.alreadyImported.join("、")}\``,
     );
   }
   if (result.sameAsDefault.length > 0) {
@@ -172,7 +172,7 @@ function envImportCard(
   }
   lines.push(
     "",
-    "以后改这些项：私信 `/config set <项> <值>`，或管理后台「配置」页 —— **改完立即生效、不用重启**。",
+    "后续修改：私信 `/config set <项> <值>`，或管理后台「配置」页 —— **修改后立即生效，无需重启**。",
   );
   if (!persistent) {
     lines.push(
@@ -180,7 +180,7 @@ function envImportCard(
     );
   } else if (result.imported.length > 0 || result.sameAsDefault.length > 0) {
     lines.push(
-      "`data/.env` 里这些行现在可以删掉了（删之前先备份一份，见 OPERATIONS.md「配置搬家」）。",
+      "`data/.env` 中的这些行可以删除（删除前请先备份，见 OPERATIONS.md「配置搬家」）。",
     );
   }
   return renderCard({
@@ -190,7 +190,7 @@ function envImportCard(
       [
         {
           id: "config",
-          label: "看配置",
+          label: "查看配置",
           callbackData: encodeCallback("config", "view", 1),
         },
       ],

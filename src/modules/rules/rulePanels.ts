@@ -135,7 +135,7 @@ function decisionPanel(
     [
       ruleInheritanceLine(ctx, groupId, "joinDecision"),
       `**回答正则**：${config.joinAnswerPattern || "（未设置，用指令按钮设置）"}`,
-      "**要求在名单**：和后台「群规则」里导入的本群名单核对，对不上的转人工。",
+      "**要求在名单**：和后台「群规则」中导入的本群名单核对，不一致的转人工审批。",
     ],
     [
       [
@@ -209,9 +209,9 @@ function punishPanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
     "群规则 · 违规处理",
     [
       ruleInheritanceLine(ctx, groupId, "punishActions"),
-      `**当前动作**：${describePunishActions(punishActions)}（点按钮切换，可多选）`,
+      `**当前动作**：${describePunishActions(punishActions)}（点击按钮切换，可多选）`,
       `**禁言时长**：${formatDuration(muteDurationSeconds)}`,
-      "**拉黑**：只落本群黑名单并尝试官方拉黑，**不会自动踢人**（官方要求目标不在群中）。",
+      "**拉黑**：仅加入本群黑名单并尝试官方拉黑，**不会自动移出群**（官方要求目标不在群中）。",
     ],
     [
       [action("warn"), action("recall"), action("mute")],
@@ -239,9 +239,9 @@ function welcomePanel(ctx: RulesContext, request: RulePanelRequest): CardResult 
     [
       `**迎新**：${welcomeEnabled ? "开" : "关"}（仅群内欢迎，不发私信）`,
       `**欢迎语**：${welcomeMessage || "（未设置）"}`,
-      "`{成员}` 会替换成 @ 该成员；发送时先走纯文本通道，再补一张欢迎卡（两条都失败只记日志）。",
-      `**按钮**：${welcomeButtons ? "开" : "关"}（欢迎卡带「看群规 / 填资料 / 看活动」）`,
-      `**群规内容**：${groupRulesText ? `已填 ${groupRulesText.length} 字` : "（未设置，不显示「看群规」）"}`,
+      "`{成员}` 会替换为 @ 该成员；发送时先发送纯文本，再发送欢迎卡片（均失败时仅记录日志）。",
+      `**按钮**：${welcomeButtons ? "开" : "关"}（欢迎卡片带「查看群规 / 填写资料 / 查看活动」）`,
+      `**群规内容**：${groupRulesText ? `已填 ${groupRulesText.length} 字` : "（未设置，不显示「查看群规」）"}`,
     ],
     [
       [
@@ -302,9 +302,9 @@ function guardPanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
     "群规则 · 刷屏广告",
     [
       `**刷屏**：${config.floodWindowSeconds} 秒内发满 ${config.floodMaxMessages} 条${repeats} → ${describePunishActions(config.floodActions)}`,
-      `**广告**：${config.adNewcomerDays > 0 ? `只查进群不满 ${config.adNewcomerDays} 天的人` : "查所有成员"} → ${describePunishActions(config.adActions)} · 放行 ${config.allowedHosts.length} 个网址`,
+      `**广告**：${config.adNewcomerDays > 0 ? `仅检查入群不满 ${config.adNewcomerDays} 天的人` : "检查所有成员"} → ${describePunishActions(config.adActions)} · 放行 ${config.allowedHosts.length} 个网址`,
       `**屡犯加重**：${config.escalationDays} 天内 ${describeEscalationSteps(config.escalationSteps)}`,
-      "审核员、QQ 群管理员和用户白名单不受影响。条数、时长、放行网址在管理后台「群规则」里改。",
+      "审核员、QQ 群管理员和用户白名单不受影响。条数、时长和允许的网址在管理后台「群规则」中修改。",
     ],
     [
       [toggle("刷屏", "floodEnabled"), toggle("加重", "escalationEnabled")],
@@ -341,8 +341,8 @@ function morePanel(ctx: RulesContext, request: RulePanelRequest): CardResult {
           ? `${config.rawMessageRetentionDays} 天`
           : "不保留原始消息"
       }`,
-      `**申请超时提醒**：${config.joinRemindHours > 0 ? `${config.joinRemindHours} 小时没处理就私信审核员` : "关"}（\`/rules set joinRemindHours <小时>\`）`,
-      "要求班级 / 要求姓名在「入群审核」子卡；关键词在「关键词」子卡；迎新在「迎新」子卡。",
+      `**申请超时提醒**：${config.joinRemindHours > 0 ? `${config.joinRemindHours} 小时未处理时私信提醒审核员` : "关"}（\`/rules set joinRemindHours <小时>\`）`,
+      "要求班级 / 要求姓名见「入群审核」子卡；关键词见「关键词」子卡；迎新见「迎新」子卡。",
     ],
     [
       [

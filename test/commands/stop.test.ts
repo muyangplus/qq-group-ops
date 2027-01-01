@@ -23,17 +23,17 @@ import {
  * 只有全局超管、只在私信，每个动作写审计。
  */
 describe("CommandService · /stop 与 /start", () => {
-  it("只有全局超管能用", async () => {
+  it("仅全局超管能用", async () => {
     for (const userId of ["member", "mod", "admin"]) {
       const result = await service.handle(undefined, userId, "/stop");
       expect(result.ok, userId).toBe(false);
-      expect(result.text).toContain("只有全局超管");
+      expect(result.text).toContain("仅全局超管");
     }
     const start = await service.handle(undefined, "member", "/start");
     expect(start.ok).toBe(false);
   });
 
-  it("只能在私信里用（群里发 → 群里静默、结果私信）", async () => {
+  it("仅可在私信中用（群内发 → 群内静默、结果私信）", async () => {
     const result = await service.handle("g1", "root", "/stop");
     expect(result.silent).toBe(true);
     expect(result.text).toContain("结果已私信发送");
@@ -49,7 +49,7 @@ describe("CommandService · /stop 与 /start", () => {
     expect(keyboard).toContain("cb:stop:silence:forever");
     expect(keyboard).toContain("cb:stop:resume");
     // 二次确认弹窗必须写明「不会再自动起来」
-    expect(keyboard).toContain("不会再自动起来");
+    expect(keyboard).toContain("不会自动恢复");
   });
 
   it("`/stop 30m` → 立即静默 + 写审计", async () => {
@@ -75,7 +75,7 @@ describe("CommandService · /stop 与 /start", () => {
     const result = await service.handle(undefined, "root", "/stop 一会儿");
 
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("认不出时长");
+    expect(result.text).toContain("无法识别时长");
     expect(stopService.silenced()).toBe(false);
     expect(auditLog.all()).toHaveLength(0);
   });
@@ -85,7 +85,7 @@ describe("CommandService · /stop 与 /start", () => {
 
     expect(result.ok).toBe(true);
     expect(result.text).toContain("正在停机");
-    expect(result.text).toContain("不会再自动起来");
+    expect(result.text).toContain("不会自动启动");
     expect(stopRequests).toEqual([{ requestedBy: "root", reason: "manual" }]);
     expect(auditLog.all().map((record) => record.action)).toEqual([
       "platform_stop",
@@ -106,11 +106,11 @@ describe("CommandService · /stop 与 /start", () => {
     ]);
   });
 
-  it("没在静默时 `/start` 如实说（不假装改了什么）", async () => {
+  it("没在静默时 `/start` 如实说（不假装已修改什么）", async () => {
     const result = await service.handle(undefined, "root", "/start");
 
     expect(result.ok).toBe(true);
-    expect(result.text).toContain("现在没有在静默");
+    expect(result.text).toContain("当前未处于静默状态");
     expect(auditLog.all()).toHaveLength(0);
   });
 
@@ -124,7 +124,7 @@ describe("CommandService · /stop 与 /start", () => {
     expect(stopService.silenced()).toBe(false);
   });
 
-  it("`/status proc` 写明「静默中」（排查「机器人怎么不理人」的第一线索）", async () => {
+  it("`/status proc` 写明「静默中」（排查「机器人如何不理人」的第一线索）", async () => {
     await service.handle(undefined, "root", "/stop 10m");
 
     const status = await service.handle(undefined, "root", "/status proc");
@@ -147,7 +147,7 @@ describe("CommandService · /stop 与 /start", () => {
 
     const result = await bare.handle(undefined, "root", "/stop");
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("没有装配停机状态");
+    expect(result.text).toContain("不支持停机");
   });
 
   it("没装配停机钩子时：仍然能静默，但卡片上没有「确认停止」", async () => {
@@ -165,7 +165,7 @@ describe("CommandService · /stop 与 /start", () => {
     const result = await bare.handle(undefined, "root", "/stop");
     expect(result.ok).toBe(true);
     expect(JSON.stringify(result.rich!.keyboard)).not.toContain("cb:stop:go");
-    expect(result.text).toContain("没有装配停机钩子");
+    expect(result.text).toContain("不支持停机");
     // 静默按钮仍然在（静默不依赖进程管理器）
     expect(JSON.stringify(result.rich!.keyboard)).toContain("cb:stop:silence:1h");
   });

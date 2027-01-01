@@ -20,7 +20,7 @@ export function createTokensBackend(
     tokens: async () => {
       const repository = requireService(
         deps.adminTokens,
-        "登录令牌仓储未装配（内存模式 / 纯测试）：令牌列表看不了。",
+        "登录令牌仓储不可用（内存模式 / 纯测试）：无法查看令牌列表。",
       );
       return aggregateActiveAdminTokens(await repository.listActive(), entities);
     },
@@ -36,7 +36,7 @@ export function createTokensBackend(
       requireGlobalSuperAdmin(input.actorId, "吊销登录令牌");
       const repository = requireService(
         deps.adminTokens,
-        "登录令牌仓储未装配（内存模式 / 纯测试）：吊销不了。",
+        "登录令牌仓储不可用（内存模式 / 纯测试）：无法吊销。",
       );
       // 目标接受 openid / 已绑定的 QQ号 / #短码（与权限目标同一套解析）
       const userId = resolveUser(input.userId);
@@ -59,7 +59,7 @@ export function createTokensBackend(
         message:
           revoked > 0
             ? `已作废 ${revoked} 张未用的登录令牌（已建立的会话不受影响）。`
-            : "该成员没有未用的登录令牌（可能已经兑换或已过期）。",
+            : "该成员没有未用的登录令牌（可能已兑换或已过期）。",
       };
     },
   };

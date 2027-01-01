@@ -31,8 +31,8 @@ import { useSessionStore } from "@/stores/session";
 const session = useSessionStore();
 
 const ROLE_OPTIONS = [
-  { role: "super", label: "全局超级管理员", needsGroup: false },
-  { role: "group_super", label: "本群超级管理员", needsGroup: true },
+  { role: "super", label: "全局超管", needsGroup: false },
+  { role: "group_super", label: "本群超管", needsGroup: true },
   { role: "group_admin", label: "群管理员", needsGroup: true },
   { role: "moderator", label: "审核员", needsGroup: true },
 ];
@@ -115,7 +115,7 @@ const confirmText = computed(() => {
       }。`
     : `撤销后，${targetLabel.value} 会失去「${selectedRoleLabel.value}」（${scopeLabel.value}）。${
         role.value === "super"
-          ? "注意：撤销全局超管会立刻失去管理后台的全部权限。"
+          ? "注意：撤销全局超管会立即失去管理后台的全部权限。"
           : ""
       }`;
 });
@@ -124,15 +124,15 @@ function ask(action: "grant" | "revoke"): void {
   notice.value = "";
   error.value = "";
   if (needsGroup.value && groupFilter.value.length === 0) {
-    error.value = "群角色需要先选一个群。";
+    error.value = "设置群角色前请选择一个群。";
     return;
   }
   if (target.value.trim().length === 0) {
-    error.value = "填上目标用户的 openid 或 QQ号。";
+    error.value = "请填写目标用户的 openid 或 QQ号。";
     return;
   }
   if (action === "grant" && needsGroup.value && days.value === null) {
-    error.value = "期限要填 1 到 3650 之间的整数天。";
+    error.value = "期限必须为 1 到 3650 之间的整数天。";
     return;
   }
   pending.value = { action };
@@ -161,25 +161,25 @@ async function confirm(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="权限" sub="谁是超管、群管理员和审核员。每次修改都会记入审计。">
+    <PageHead title="权限" sub="管理超管、群管理员和审核员。每次修改均会记入审计。">
       <template v-if="allowed">
         <GroupSelect
           id="perm-group"
           v-model="groupFilter"
           :remember="false"
           :group-ids="grantedGroups"
-          empty-label="只看全局超管"
+          empty-label="仅显示全局超管"
           @change="load"
         />
         <RefreshButton :busy="loading" @click="load" />
       </template>
       <template v-if="allowed" #help>
-        <p>和机器人里 <code>/perm</code> 改的是同一份，只有平台超管（240）能改。</p>
-        <p>不能撤销自己的全局超管，也不能撤掉最后一个超管，免得没人能改回来。</p>
+        <p>与机器人中的 <code>/perm</code> 使用同一份数据，仅全局超管（240）可修改。</p>
+        <p>不能撤销自己的全局超管权限，也不能撤销最后一个全局超管，以避免无人可管理。</p>
       </template>
     </PageHead>
 
-    <p v-if="!allowed" class="panel placeholder">需要平台超管（240）才能看这个页面。</p>
+    <p v-if="!allowed" class="panel placeholder">查看此页面需要全局超管（240）权限。</p>
 
     <template v-else>
       <PageFeedback
@@ -193,7 +193,7 @@ async function confirm(): Promise<void> {
         <h2 class="panel-title">授予或撤销</h2>
         <div class="filters change">
           <span class="field grow">
-            <label for="perm-target">谁</label>
+            <label for="perm-target">用户</label>
             <input id="perm-target" v-model="target" placeholder="QQ号或 openid" />
           </span>
           <span class="field">
@@ -204,7 +204,7 @@ async function confirm(): Promise<void> {
               </option>
             </select>
           </span>
-          <ExpirySelect v-if="needsGroup" id="perm-days" v-model="days" label="多久" />
+          <ExpirySelect v-if="needsGroup" id="perm-days" v-model="days" label="期限" />
           <span class="inline-flex items-center gap-3">
             <button type="button" :disabled="saving" @click="ask('grant')">授予</button>
             <button type="button" class="link danger" :disabled="saving" @click="ask('revoke')">
@@ -215,15 +215,15 @@ async function confirm(): Promise<void> {
         <p class="muted-text">
           <template v-if="!needsGroup">对所有群生效。</template>
           <template v-else-if="groupFilter">
-            只对群 {{ scopeLabel }} 生效。已经有这个角色的人再授予一次，会改成新的期限。
+            仅对群 {{ scopeLabel }} 生效。对已有该角色的成员再次授予，将更新为新的期限。
           </template>
-          <template v-else>群里的角色要先在右上角选一个群。</template>
+          <template v-else>设置群角色前，请在右上角选择一个群。</template>
         </p>
       </section>
 
       <div v-if="view" class="panel pad">
         <dl class="roles">
-          <dt>全局超级管理员</dt>
+          <dt>全局超管</dt>
           <dd>
             <ul class="chips members">
               <li v-for="member in roleListOf('super')?.members ?? []" :key="member.userId">
@@ -238,7 +238,7 @@ async function confirm(): Promise<void> {
                 <span class="muted-text">群 {{ entityLabel(view.group.group, groupFilter) }}</span>
               </dt>
               <dd>
-                <span v-if="list.members.length === 0" class="hint">没有人</span>
+                <span v-if="list.members.length === 0" class="hint">暂无成员</span>
                 <ul v-else class="chips members">
                   <li v-for="member in list.members" :key="member.userId">
                     <EntityLabel avatar :entity="member.user" :fallback="member.userId" />
@@ -256,7 +256,7 @@ async function confirm(): Promise<void> {
 
     <ModalDialog
       :open="pending !== null"
-      :title="pending?.action === 'revoke' ? '撤销这个角色？' : '授予这个角色？'"
+      :title="pending?.action === 'revoke' ? '撤销该角色？' : '授予该角色？'"
       :confirm-text="pending?.action === 'revoke' ? '确认撤销' : '确认授予'"
       :danger="pending?.action === 'revoke'"
       :busy="saving"

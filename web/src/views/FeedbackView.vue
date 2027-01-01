@@ -33,7 +33,7 @@ const queue = useQueueStore();
 const { groupIds } = useGroupScope();
 const { groupFilter, ensureGroup } = useRequiredGroupFilter(
   MODERATOR_LEVEL,
-  "你在任何群里都没有审核员（120）权限，看不到举报和意见。",
+  "当前账号在所有群中均无审核员（120）权限，无法查看举报与意见。",
 );
 const statusFilter = ref("pending");
 const statusOptions = computed(() => [
@@ -124,7 +124,7 @@ const headline = (item: AdminApiFeedbackItem): string =>
 
 <template>
   <section>
-    <PageHead title="举报意见" sub="成员私信机器人交来的举报和意见。处理后会私信告诉提交人已经看过了。">
+    <PageHead title="举报与意见" sub="成员通过私信机器人提交的举报与意见。处理后会私信通知提交人。">
       <GroupSelect
         id="feedback-group"
         v-model="groupFilter"
@@ -135,23 +135,23 @@ const headline = (item: AdminApiFeedbackItem): string =>
       <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
-          成员私信机器人发 <code>/举报 QQ号 经过</code> 或 <code>/意见 内容</code>。QQ 号是提交人自己填的，机器人没有核实。
+          成员私信机器人发 <code>/举报 QQ号 经过</code> 或 <code>/意见 内容</code>。QQ号由提交人填写，机器人未核实。
         </p>
         <p>
-          这里只记录结果，<b>不会自动处罚</b>，要处罚请另外操作。提交人是谁只有群管理员和平台超管能看到。
+          此处仅记录处理结果，<b>不会自动处罚</b>，如需处罚请另行操作。提交人信息仅群管理员和全局超管可见。
         </p>
         <p>
-          针对你自己的举报不会显示。被举报的人没绑定过 QQ 号时认不出来，他如果是审核员就能看到。
+          针对当前账号的举报不会显示。被举报人未绑定 QQ号时无法识别；如其为审核员，仍可看到该举报。
         </p>
-        <p>想在有新举报时收到私信，在机器人里用 <code>/notify</code> 订阅「处罚与申诉」。</p>
+        <p>如需在有新举报时收到私信，请在机器人中使用 <code>/notify</code> 订阅「处罚与申诉」。</p>
       </template>
     </PageHead>
 
     <div v-if="view && groupFilter" id="feedback-box" class="panel pad box">
       <p>
-        <span class="strong">这个群的举报和意见箱：{{ boxOpen ? "已打开" : "已关闭" }}</span><br />
+        <span class="strong">该群的举报与意见箱：{{ boxOpen ? "已打开" : "已关闭" }}</span><br />
         <span class="muted-text">
-          {{ boxOpen ? "机器人不会自己在群里宣布，请告诉大家怎么提交。" : "打开后成员才能提交。" }}
+          {{ boxOpen ? "机器人不会在群内发布通知，请自行告知成员提交方式。" : "启用后成员才能提交。" }}
         </span>
       </p>
       <button
@@ -174,14 +174,14 @@ const headline = (item: AdminApiFeedbackItem): string =>
       :notice="notice"
       :loading="loading"
       :empty="items.length === 0"
-      :empty-text="statusFilter === 'pending' ? '没有待处理的举报和意见。' : '没有符合条件的举报和意见。'"
+      :empty-text="statusFilter === 'pending' ? '没有待处理的举报与意见。' : '没有符合条件的举报与意见。'"
     />
 
     <QueueBoard
       v-if="items.length > 0"
       :items="items"
       :key-of="(item) => item.code"
-      label="举报和意见"
+      label="举报与意见"
       @accept="(item) => decide(item, 'done')"
       @reject="(item) => decide(item, 'dismiss')"
     >
@@ -200,16 +200,16 @@ const headline = (item: AdminApiFeedbackItem): string =>
         </span>
       </template>
       <template #text="{ item }">
-        <span :class="{ hint: !item.content }">{{ item.content || "内容已按本人要求删除" }}</span>
+        <span :class="{ hint: !item.content }">{{ item.content || "内容已应本人要求删除" }}</span>
       </template>
       <template #extra="{ item }">
         <div class="muted-text lines">
           <p v-if="item.target">
-            被举报的人：<EntityLabel :entity="item.target" :fallback="item.target.officialId" :details="false" />，<PersonLink
+            被举报人：<EntityLabel :entity="item.target" :fallback="item.target.officialId" :details="false" />，<PersonLink
               :user-id="item.target.officialId"
             >全部记录</PersonLink>
           </p>
-          <p v-else-if="item.targetQq">这个 QQ 号没绑定过，查不到他的记录。</p>
+          <p v-else-if="item.targetQq">该 QQ号未绑定，无法查询相关记录。</p>
           <p v-if="item.submitter">
             提交人：<EntityLabel :entity="item.submitter" :fallback="item.submitter.officialId" :details="false" />
           </p>
@@ -251,8 +251,8 @@ const headline = (item: AdminApiFeedbackItem): string =>
       @close="target = null"
       @confirm="confirmDecision"
     >
-      <p>会私信告诉提交人「已经看过并处理完了」，不写结果，也不写是谁处理的。这里不会处罚任何人。</p>
-      <label for="feedback-note">备注（可不填，只有审核员能看到）</label>
+      <p>将私信通知提交人已处理完毕，不包含处理结果和处理人。此操作不会处罚任何人。</p>
+      <label for="feedback-note">备注（选填，仅审核员可见）</label>
       <input id="feedback-note" v-model="note" type="text" maxlength="200" />
     </ModalDialog>
   </section>

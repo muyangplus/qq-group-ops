@@ -13,7 +13,7 @@ defineProps<{ left: AdminApiDeparture | undefined }>();
     :title="
       left.byBot
         ? `${formatDateTime(left.at)} 被机器人移出`
-        : `${formatDateTime(left.at)} 离开；QQ 不说明是自己退的还是被移出的`
+        : `${formatDateTime(left.at)} 离开；QQ 未提供是主动退群还是被移出`
     "
   >
     {{ left.byBot ? "曾被机器人移出" : "曾离开本群" }}（{{ formatAgo(left.at) }}）

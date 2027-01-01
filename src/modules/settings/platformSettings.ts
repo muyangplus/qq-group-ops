@@ -201,7 +201,7 @@ export class PlatformSettingsStore {
   ): Promise<{ ok: true; view: SettingView } | { ok: false; error: string }> {
     const definition = findDefinition(key);
     if (!definition) {
-      return { ok: false, error: `没有叫「${key}」的可改配置项` };
+      return { ok: false, error: `不存在名为「${key}」的可修改配置项` };
     }
     const parsed = definition.parse(raw);
     if (!parsed.ok) {
@@ -210,7 +210,7 @@ export class PlatformSettingsStore {
     const choices = this.choices.get(definition.key)?.();
     if (choices && !choices.some((choice) => choice.value === parsed.value)) {
       const names = choices.map((choice) => choice.value).join("、");
-      return { ok: false, error: `${definition.label}只能选：${names}` };
+      return { ok: false, error: `${definition.label}仅可选：${names}` };
     }
     const stored = JSON.stringify(parsed.value);
     this.overrides.set(definition.key, stored);
@@ -226,7 +226,7 @@ export class PlatformSettingsStore {
   public async clear(key: string): Promise<{ ok: boolean; error?: string }> {
     const definition = findDefinition(key);
     if (!definition) {
-      return { ok: false, error: `没有叫「${key}」的可改配置项` };
+      return { ok: false, error: `不存在名为「${key}」的可修改配置项` };
     }
     if (!this.overrides.has(definition.key)) {
       return { ok: true };

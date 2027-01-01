@@ -41,7 +41,7 @@ export class DeployReporter {
     await this.reportFailure(
       "read_failed",
       { version: name, commit: "", sha256: "unknown", distFingerprint: "", builtAt: "" },
-      `${name} 读不出（坏 JSON 或缺少 version / sha256）`,
+      `${name} 无法读取（JSON 无效或缺少 version / sha256）`,
     );
     if (!this.firstTime(`marker:${jsonPath}`)) {
       return;

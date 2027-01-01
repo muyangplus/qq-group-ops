@@ -23,10 +23,10 @@ function weekday(date: string): string {
   <DashBlock
     title="近 7 天处理量"
     to="reports"
-    link="看报表"
+    link="查看报表"
     :error="error"
     :loading="days === null"
-    :empty="days?.length === 0 ? '还没有数据。' : undefined"
+    :empty="days?.length === 0 ? '暂无数据。' : undefined"
   >
     <ol class="week">
       <li v-for="day in days ?? []" :key="day.date" :title="day.date">

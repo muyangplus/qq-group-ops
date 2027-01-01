@@ -94,7 +94,7 @@ export function subscribeCard(
       {
         title: "新活动订阅",
         lines: [
-          "没拿到要操作的群：请在活动卡片上点「订阅」按钮，或用 `/notify` 打开通知中心。",
+          "无法确定要操作的群：请点击活动卡片上的「订阅」按钮，或使用 `/notify` 打开通知中心。",
           "（老指令 `/activity subscribe` 已删除。）",
         ],
         rows: [[activityHelpButton("指令帮助")]],
@@ -121,7 +121,7 @@ export function subscribeCard(
       ? `**结果**：已${after ? "订阅" : "取消订阅"}新活动通知`
       : "**结果**：订阅状态未变化",
     "",
-    "订阅后：该群发布新活动时会私信发你一张活动卡；不会再往群里发通知。",
+    "订阅后，该群发布新活动时会通过私信发送活动卡片，不会在群内发送通知。",
     `**已订阅的群**：${groups.map((id) => ctx.helpers.groupLabel(id)).join("、") || "无"}`,
     "",
     "说明：主动私信有人数限额，因此只推送给订阅者与当事人。",

@@ -144,7 +144,7 @@ export function rosterToggleCard(
   }
   const value = option.trim();
   if (value.length === 0) {
-    return ruleDeniedCard(targetGroupId, "没有识别到要切换的取值。");
+    return ruleDeniedCard(targetGroupId, "未识别到要切换的选项。");
   }
   const current = ctx.configStore.get(targetGroupId)[field];
   const selected = !current.includes(value);
@@ -196,7 +196,7 @@ export function delKeywordCard(
   if (!Number.isInteger(serial) || serial < 0 || serial >= keywords.length) {
     return ruleDeniedCard(
       targetGroupId,
-      "该关键词已不存在，可能已被其它操作删除。",
+      "该关键词已不存在，可能已被其他操作删除。",
     );
   }
   const removed = keywords[serial];
@@ -408,7 +408,7 @@ async function sendRuleListPrivately(
     );
 
   if (items.length === 0) {
-    return reply(`本群还没有${noun}。`);
+    return reply(`本群暂无${noun}。`);
   }
   log.info("rule list sent privately", {
     targetGroupId,
@@ -423,17 +423,17 @@ async function sendRuleListPrivately(
       "",
       ...items.map((item, index) => `${index + 1}. ${item}`),
     ].join("\n"),
-    { footer: [`${listName}只在私信里展示；群内卡片不列内容，避免触发平台内容审核。`] },
+    { footer: [`${listName}仅在私信中显示；群内卡片不列内容，避免触发平台内容审核。`] },
   );
   const sent = ctx.richMessages
     ? await ctx.richMessages.sendToUser(userId, card.rich)
-    : { ok: false, detail: "未装配私信发送通道" };
+    : { ok: false, detail: "私信发送通道不可用" };
   return sent.ok
     ? reply(`已私信发送${listName}（共 ${items.length} 条），请查看私聊。`)
     : {
         ...reply(
           `私信发送失败：${sent.detail}`,
-          "请先在私聊里给机器人发一条消息（打开会话窗口）后再点一次。",
+          "请先向机器人发送一条私信以建立会话，然后重试。",
         ),
         ok: false,
       };

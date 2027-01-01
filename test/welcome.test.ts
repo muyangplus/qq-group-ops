@@ -78,20 +78,20 @@ describe("sendWelcome", () => {
     expect(markdown).toContain("加入本群");
   });
 
-  it("欢迎语没写 {成员} 时自动在开头 @ 他", async () => {
+  it("欢迎语未填写 {成员} 时自动在开头 @ 他", async () => {
     const { deps, calls, configStore } = createDeps();
     configStore.setOverride({
       groupId: "g1",
       welcomeEnabled: true,
-      welcomeMessage: "请先看群规则。",
+      welcomeMessage: "请先查看群规则。",
     });
 
     await sendWelcome(deps, "g1", "newbie");
 
-    expect(calls.plain[0]?.content).toBe("<@!newbie> 请先看群规则。");
+    expect(calls.plain[0]?.content).toBe("<@!newbie> 请先查看群规则。");
     // 卡片：@ 单独一行，插在标题下面
     expect(calls.rich[0]?.message.markdown).toContain(
-      "## 欢迎新成员\n<@!newbie>\n请先看群规则。",
+      "## 欢迎新成员\n<@!newbie>\n请先查看群规则。",
     );
   });
 
@@ -107,7 +107,7 @@ describe("sendWelcome", () => {
     expect(calls.rich).toHaveLength(0);
   });
 
-  it("只开一个群：别的群不受影响", async () => {
+  it("只开一个群：其他群不受影响", async () => {
     const { deps, calls, configStore } = createDeps();
     configStore.setOverride({
       groupId: "g1",
@@ -119,7 +119,7 @@ describe("sendWelcome", () => {
     expect(calls.plain).toHaveLength(0);
   });
 
-  it("两条通道都失败时返回 failed（但已有其它通道时算成功）", async () => {
+  it("两条通道都失败时返回 failed（但已有其他通道时算成功）", async () => {
     const { deps, configStore } = createDeps({ failRich: true });
     configStore.setOverride({
       groupId: "g1",

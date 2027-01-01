@@ -64,13 +64,13 @@ describe("CommandService · bindWhois", () => {
       "/bind user openid-user 111111",
     );
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("仅超级管理员");
+    expect(result.text).toContain("仅全局超管");
   });
 
   it("requires QQ binding before using commands", async () => {
     const denied = await service.handle("g1", "unbound", "/myperm");
     expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("请先绑定 QQ 号");
+    expect(denied.text).toContain("请先绑定 QQ号");
 
     const bind = await service.handle("g1", "unbound", "/bind qq 999999");
     expect(bind.ok).toBe(true);
@@ -166,7 +166,7 @@ describe("CommandService · bindWhois", () => {
     // 非超管照旧被拒（A4 起这类提示也走私信，群里静默）
     const denied = await service.handle("g1", "member", "/whois");
     expect(denied.silent).toBe(true);
-    expect(privateText("member")).toContain("仅超级管理员");
+    expect(privateText("member")).toContain("仅全局超管");
   });
 
   it("delivers /whois results privately and never falls back to the group", async () => {

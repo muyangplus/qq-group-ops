@@ -67,7 +67,7 @@ export class EveryoneMentionService {
   ): Promise<EveryoneMentionResult> {
     return this.enabled
       ? this.sendOnce(groupId, text, "text")
-      : { status: "skipped", reason: "@全体 的总开关关着" };
+      : { status: "skipped", reason: "@全体成员总开关已关闭" };
   }
 
   /** `/testat all`：不看总开关（要先试通才会打开），但同样占用当天这一次。 */
@@ -89,7 +89,7 @@ export class EveryoneMentionService {
       .toISOString()
       .slice(0, 10);
     if (previous === today) {
-      return { status: "skipped", reason: "本群今天已经 @ 过全体" };
+      return { status: "skipped", reason: "本群今日已 @全体成员" };
     }
     this.record(groupId, today);
     const content = `${EVERYONE_TAG} ${text}`;

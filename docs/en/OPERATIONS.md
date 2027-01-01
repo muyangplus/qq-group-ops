@@ -481,7 +481,7 @@ To use a cancelled package after all, publish it again or rename both files back
 
 ### Roll back by hand
 
-**Try the button first**: 「回滚上一版」 (roll back) on the `/status proc` card, or 「回滚到 vX」 (roll back to vX) on the console's 「运行状态」 (Status) page. It applies the previous package in `data/packages/` with the same verification.
+**Try the button first**: 「回滚上一版本」 (roll back) on the `/status proc` card, or 「回滚到 vX」 (roll back to vX) on the console's 「运行状态」 (Status) page. It applies the previous package in `data/packages/` with the same verification.
 
 If the bot no longer starts and there is no button to press, follow [First install](#first-install-or-upgrading-from-before-0290) with the previous version's package from `data/packages/`.
 Both ways replace only the program. They do not revert the database.
@@ -506,7 +506,7 @@ You only need this when upgrading from a version **before 0.29.0**. Retention pe
    - 「已导入」 (imported): the value is in the database and works as before.
    - 「与内置默认值相同」 (same as the built-in default): nothing to store.
    - 「已忽略」 (ignored): the database already had a changed value, which wins.
-   - 「没导入」 (not imported): the value was invalid and the default is in use. Set it again.
+   - 「未导入」 (not imported): the value was invalid and the default is in use. Set it again.
 3. Once everything looks right, delete those lines from `.env`. The items are listed in [Platform settings](./CONFIGURATION.md#platform-settings-hot-settings-config).
 
 - Keep `TZ` in `.env`. It decides the time zone of the log.

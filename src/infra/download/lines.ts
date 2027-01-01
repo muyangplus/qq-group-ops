@@ -125,7 +125,7 @@ function readProbe(value: unknown): ProbeOptions {
 /** 读一份清单；不认得就抛错。不认识的键跳过，写坏的镜像只跳过它自己。 */
 export function readLineList(text: string): LineList {
   if (text.length > MAX_LIST_LENGTH) {
-    throw new Error("线路清单太大");
+    throw new Error("线路清单过大");
   }
   const raw: unknown = JSON.parse(text);
   if (
@@ -134,7 +134,7 @@ export function readLineList(text: string): LineList {
     !Number.isInteger(raw.version) ||
     !Array.isArray(raw.sources)
   ) {
-    throw new Error("不认得这份线路清单");
+    throw new Error("无法识别线路清单");
   }
   const sources: LineSource[] = [];
   const seen = new Set(["auto"]);
@@ -176,7 +176,7 @@ export function bestLineList(
   }
   const readable = kept.map(tryRead).filter((list) => list !== undefined);
   if (readable.length === 0) {
-    throw new Error("没有能用的线路清单");
+    throw new Error("没有可用的线路清单");
   }
   return readable.reduce((best, list) => (list.version > best.version ? list : best));
 }
@@ -255,7 +255,7 @@ export function chooseLines(
     mine = mine.filter((line) => line.id === wanted);
   }
   if (mine.length === 0) {
-    throw new Error("选的下载镜像现在用不了，请把「下载镜像」改回自动再试");
+    throw new Error("所选下载镜像当前不可用，请将「下载镜像」改为自动后重试");
   }
   return mine;
 }

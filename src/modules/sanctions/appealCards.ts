@@ -136,7 +136,7 @@ export function buildAppealGuideCard(input: {
         ? []
         : [
             "",
-            "私聊机器人发送下面这条即可提交（可以补一句理由）：",
+            "向机器人私信发送以下指令即可提交（可补充理由）：",
             `/appeal ${record} <理由>`,
           ]),
     ],
@@ -156,7 +156,7 @@ export function buildAppealGuideCard(input: {
               },
               {
                 id: "appeal",
-                label: "写理由提交",
+                label: "填写理由提交",
                 command: `/appeal ${record} `,
                 fillOnly: true,
                 unsupportTips: `请直接发送 /appeal ${record} <理由>`,
@@ -228,7 +228,7 @@ export function buildDuplicateAppealCard(pending: AppealRecord): RichMessage {
       `**处罚记录**：#${pending.punishmentId}`,
       `**已提交理由**：${pending.reason.length > 0 ? escapeCardText(pending.reason) : "（未填写）"}`,
       "",
-      "审核员还没处理，处理结果会私信通知你；在那之前不能重复提交或补充理由。",
+      "审核员尚未处理，处理结果会私信通知你；处理前不能重复提交或补充理由。",
     ],
   });
 }
@@ -239,7 +239,7 @@ export function buildReasonlessAppealGroupCard(userId: string): RichMessage {
     title: "申诉已提交",
     lines: [
       `<@!${userId}>`,
-      "私信暂时发不出去，已按**无理由**提交申诉，审核员会处理。",
+      "私信暂时无法发送，已按**无理由**提交申诉，审核员会处理。",
     ],
   });
 }
@@ -293,6 +293,6 @@ export function buildAppealAcceptedCard(
       ...(releaseText !== undefined ? [releaseText] : []),
     ],
     rows: [[punishButton("view", "查看处罚", "view", [appeal.punishmentId])]],
-    footer: ["已按处罚记录逐项撤销（撤回与踢出无法恢复）。"],
+    footer: ["已按处罚记录逐项撤销（撤回与移出群无法恢复）。"],
   });
 }

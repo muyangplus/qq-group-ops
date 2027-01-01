@@ -81,8 +81,8 @@ describe("JoinRequestSyncService", () => {
         found.push(item);
       },
     });
-    joinAudit.submit("g1", "u1", "事件里已经收到", "r1");
-    api.addJoinRequest("g1", "u1", "事件里已经收到", "r1");
+    joinAudit.submit("g1", "u1", "事件里已收到", "r1");
+    api.addJoinRequest("g1", "u1", "事件里已收到", "r1");
     api.joinRequests.set("official", {
       group_id: "g1",
       join_request_id: "r9",

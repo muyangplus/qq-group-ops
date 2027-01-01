@@ -43,12 +43,12 @@ async function confirmRevoke(): Promise<void> {
 </script>
 
 <template>
-  <h2 class="section-title">没用过的登录链接</h2>
+  <h2 class="section-title">未使用的登录链接</h2>
   <p class="section-sub">
-    私信 <code>/admin login</code> 拿到的链接只能用一次，默认 10 分钟过期。发错人了就在这里吊销，<b>已经登录的人不受影响</b>。
+    私信 <code>/admin login</code> 获取的链接仅可使用一次，默认 10 分钟后过期。如误发他人，可在此处吊销，<b>已登录的人不受影响</b>。
   </p>
   <p v-if="notice" :class="notice.ok ? 'ok' : 'error'" role="status">{{ notice.text }}</p>
-  <p v-if="tokens.items.length === 0" class="panel placeholder">现在没有没用过的登录链接。</p>
+  <p v-if="tokens.items.length === 0" class="panel placeholder">暂无未使用的登录链接。</p>
   <div v-else class="table-wrap fold">
     <table id="admin-tokens" class="table cards">
       <thead>
@@ -80,11 +80,11 @@ async function confirmRevoke(): Promise<void> {
     </table>
   </div>
 
-  <h2 class="section-title">给程序用的令牌</h2>
+  <h2 class="section-title">机器令牌</h2>
   <p class="section-sub">
-    写在服务器的 <code>ADMIN_API_TOKENS</code> 里，要吊销得登服务器改。这里只显示权限范围和到期时间。
+    配置在服务器的 <code>ADMIN_API_TOKENS</code> 中，如需吊销请在服务器上修改。此处仅显示权限范围和到期时间。
   </p>
-  <p v-if="tokens.machine.length === 0" class="panel placeholder">没有配置。</p>
+  <p v-if="tokens.machine.length === 0" class="panel placeholder">未配置。</p>
   <div v-else class="table-wrap fold">
     <table id="admin-machine-tokens" class="table cards">
       <thead>
@@ -116,8 +116,8 @@ async function confirmRevoke(): Promise<void> {
   >
     <p v-if="target">
       <EntityLabel class="strong" :entity="target.user" :fallback="target.userId" :details="false" />
-      手上 {{ target.count }} 张没用过的登录链接会<b>立刻失效</b>。
+      持有的 {{ target.count }} 张未使用的登录链接将<b>立即失效</b>。
     </p>
-    <p>如果对方已经登录，不会被踢下线。</p>
+    <p>已登录的会话不受影响。</p>
   </ModalDialog>
 </template>

@@ -27,12 +27,12 @@ export function registerSanctionRoutes(
   app.get("/api/punishments", async (request) => {
     const punishments = requireSource(
       options.readers?.punishments,
-      "处罚数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "处罚数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
     const query = queryOf(request);
     const group = textOf(query.group);
     const scope = await ctx.readScope(request);
-    scope.requireGroupUnlessPlatform(group, "能看全量处罚记录");
+    scope.requireGroupUnlessPlatform(group, "查看全部处罚记录");
     const filters = { group, status: textOf(query.status) };
     const page = options.readers?.punishmentPage;
     return page
@@ -50,7 +50,7 @@ export function registerSanctionRoutes(
     const body = bodyOf(request);
     const seconds = parseSeconds(body.seconds);
     if (action === "mute" && seconds === undefined) {
-      throw badRequest("改禁言时长需要 seconds（整数秒；0 = 解除禁言）。");
+      throw badRequest("修改禁言时长需要 seconds（整数秒；0 = 解除禁言）。");
     }
     const result = await writers.punish({
       code: code.trim(),
@@ -72,12 +72,12 @@ export function registerSanctionRoutes(
   app.get("/api/appeals", async (request) => {
     const appeals = requireSource(
       options.readers?.appeals,
-      "申诉数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "申诉数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
     const query = queryOf(request);
     const group = textOf(query.group);
     const scope = await ctx.readScope(request);
-    scope.requireGroupUnlessPlatform(group, "能看全量申诉");
+    scope.requireGroupUnlessPlatform(group, "查看全部申诉");
     return appeals({ group, status: textOf(query.status) });
   });
 

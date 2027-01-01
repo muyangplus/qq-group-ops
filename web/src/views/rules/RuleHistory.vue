@@ -99,9 +99,9 @@ function diffText(
     return `${stateText(field, before)} → ${stateText(field, after)}`;
   }
   return [
-    diff.added.length > 0 ? `加了 ${diff.added.join("、")}` : "",
-    diff.removed.length > 0 ? `删了 ${diff.removed.join("、")}` : "",
-    after.own ? "" : props.page.isGlobal ? "改回内置默认" : "改为跟随全局",
+    diff.added.length > 0 ? `新增 ${diff.added.join("、")}` : "",
+    diff.removed.length > 0 ? `删除 ${diff.removed.join("、")}` : "",
+    after.own ? "" : props.page.isGlobal ? "恢复为内置默认" : "改为跟随全局",
   ]
     .filter((part) => part !== "")
     .join("；");
@@ -112,8 +112,8 @@ function blockedReason(item: AdminApiRuleHistoryItem): string {
     return "";
   }
   return item.revert.conflicts.length > 0
-    ? "后来又改过，先改回后面的"
-    : "现在已经和改动前一样";
+    ? "之后另有改动，请先还原较新的改动"
+    : "当前已与改动前一致";
 }
 
 // —— 改回
@@ -145,11 +145,11 @@ async function confirmRevert(): Promise<void> {
   <section v-if="page.view" class="panel pad">
     <h2 class="panel-title">改动记录</h2>
     <p class="hint">
-      机器人指令、卡片和后台改的都在这里，每个群留最近 100 次。更新到这个版本之前的改动没有记录。
+      包括通过机器人指令、卡片和管理后台进行的改动，每个群保留最近 100 次。更新到支持该功能的版本之前的改动无记录。
     </p>
-    <p v-if="!page.canWrite" class="placeholder">{{ page.writeDisabledReason }}，记录也要这个权限才能看。</p>
-    <p v-else-if="items === null" class="placeholder">{{ loading ? "加载中…" : "没有读到记录。" }}</p>
-    <p v-else-if="items.length === 0" class="placeholder">还没有改动。</p>
+    <p v-if="!page.canWrite" class="placeholder">{{ page.writeDisabledReason }}，查看记录同样需要该权限。</p>
+    <p v-else-if="items === null" class="placeholder">{{ loading ? "加载中…" : "记录加载失败。" }}</p>
+    <p v-else-if="items.length === 0" class="placeholder">暂无改动。</p>
     <ol v-else id="rule-history" class="history">
       <li v-for="item in items.slice(0, shown)" :key="item.changeId">
         <PersonAvatar :id="item.actorId" :entity="item.actor" class="history-avatar" />
@@ -158,13 +158,13 @@ async function confirmRevert(): Promise<void> {
             <b v-if="item.actorId">
               <EntityLabel :entity="item.actor" :fallback="item.actorId" :details="false" />
             </b>
-            <b v-else>未知的人</b>
-            {{ item.revertOf ? "改回了" : "改了" }} {{ item.fields.length }} 项
+            <b v-else>未知用户</b>
+            {{ item.revertOf ? "还原了" : "已修改" }} {{ item.fields.length }} 项
             <time class="muted-text" :title="formatDateTime(item.at)">{{ formatWhen(item.at) }}</time>
           </p>
           <p v-if="item.revertOf" class="hint">
-            改回的是
-            {{ byId.has(item.revertOf) ? formatWhen(byId.get(item.revertOf)?.at) : "一条更早" }}
+            还原的是
+            {{ byId.has(item.revertOf) ? formatWhen(byId.get(item.revertOf)?.at) : "更早" }}
             的改动
           </p>
           <ul>
@@ -181,7 +181,7 @@ async function confirmRevert(): Promise<void> {
             :disabled="busy"
             @click="target = item"
           >
-            改回
+            还原
           </button>
           <span v-else class="hint">{{ blockedReason(item) }}</span>
         </div>
@@ -193,21 +193,21 @@ async function confirmRevert(): Promise<void> {
       class="link mt-3"
       @click="shown += PAGE_SIZE"
     >
-      再看 {{ Math.min(PAGE_SIZE, items.length - shown) }} 条
+      再显示 {{ Math.min(PAGE_SIZE, items.length - shown) }} 条
     </button>
   </section>
 
   <ModalDialog
     :open="target !== null"
-    title="改回这次改动？"
+    title="还原该次改动？"
     :busy="busy"
     :error="page.error"
-    confirm-text="确认改回"
+    confirm-text="确认还原"
     @close="target = null"
     @confirm="confirmRevert"
   >
     <p>
-      {{ page.groupName }}<template v-if="page.isGlobal">：所有没有单独设置的群会一起变</template>
+      {{ page.groupName }}<template v-if="page.isGlobal">：所有未单独设置的群将同步变更</template>
     </p>
     <dl id="rule-revert-diff" class="diff">
       <template v-for="item in preview" :key="item.field">
@@ -216,9 +216,9 @@ async function confirmRevert(): Promise<void> {
       </template>
     </dl>
     <p v-if="target && target.revert.conflicts.length > 0" class="warning">
-      {{ target.revert.conflicts.map(ruleLabel).join("、") }}后来又改过，这次不动。
+      {{ target.revert.conflicts.map(ruleLabel).join("、") }}之后另有改动，本次不处理。
     </p>
-    <p class="muted-text">改回也会记一条，之后还能再改回来。</p>
+    <p class="muted-text">还原操作同样会记录，之后仍可再次还原。</p>
   </ModalDialog>
 </template>
 

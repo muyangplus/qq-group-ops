@@ -79,7 +79,7 @@ function signed(value: number): string {
 async function load(): Promise<void> {
   if (!session.isSuperAdmin && groupFilter.value.length === 0) {
     view.value = null;
-    error.value = "你名下没有达到群管理员（130）的群，看不了报表。";
+    error.value = "当前账号没有具备群管理员（130）权限的群，无法查看报表。";
     return;
   }
   await run(async () => {
@@ -98,7 +98,7 @@ function exportUrl(full: boolean): string {
 
 <template>
   <section>
-    <PageHead title="报表" sub="机器人处理了多少事，以及每天多少人进群、离群。">
+    <PageHead title="报表" sub="机器人的处理量统计，以及每日进群、离群人数。">
       <GroupSelect
         id="report-group"
         v-model="groupFilter"
@@ -107,28 +107,28 @@ function exportUrl(full: boolean): string {
         @change="load"
       />
       <RefreshButton :busy="loading" @click="load" />
-      <a class="button link" :href="exportUrl(false)" title="群只显示群号或短码">导出 CSV</a>
+      <a class="button link" :href="exportUrl(false)" title="群仅显示群号或短码">导出 CSV</a>
       <a
         v-if="session.isSuperAdmin"
         class="button link"
         :href="exportUrl(true)"
-        title="多一列内部群 ID，方便和数据库对照"
+        title="增加内部群 ID 列，便于与数据库对照"
       >
         导出完整 CSV
       </a>
       <template #help>
         <p>
-          <b>群活跃</b>是每天入群审批、处罚、活动报名、通知投递加起来的件数，不是发言量（机器人不统计谁说了多少话）。
+          <b>群活跃</b>为每日入群审批、处罚、活动报名和通知投递的合计件数，不代表发言量（机器人不统计成员发言数）。
         </p>
-        <p>审核量只算已经有结果的申请；还没处理的在「入群审批」页看。</p>
+        <p>审核量仅统计已有结果的申请；未处理的申请请在「入群审批」页查看。</p>
         <p>
-          成员进出从装上带这个功能的版本开始记，机器人离线时的进出不会补上。QQ 不说明离开的人是自己退的还是被移出的，只有机器人自己移出的能分出来。
+          成员进出自安装支持该功能的版本起开始记录，机器人离线期间的进出不会补录。QQ 未提供离开原因，仅能区分由机器人移出的成员。
         </p>
         <p>
-          <b>审核员处理</b>的平均用时，从机器人收到算到处理完，包括夜里和没人在线的时间。离线期间补收的申请从补收那一刻算起，会偏短。直接在 QQ 里处理的不知道是谁，不算进来。
+          <b>审核员处理</b>的平均用时，从机器人收到时起至处理完成，包括夜间和无人在线的时间。离线期间补收的申请自补收时起计算，用时会偏短。直接在 QQ 中处理的无法识别处理人，不计入统计。
         </p>
         <p>通过申诉会同时解除处罚，「申诉」和「处罚处置」各记一次。</p>
-        <p>各项的详细定义见 <code>docs/DECISIONS.md</code> 的 ADR-0059、ADR-0088 和 ADR-0104。</p>
+        <p>各项指标的详细定义见 <code>docs/DECISIONS.md</code> 的 ADR-0059、ADR-0088 和 ADR-0104。</p>
       </template>
     </PageHead>
 
@@ -172,7 +172,7 @@ function exportUrl(full: boolean): string {
         </dl>
         <DailyChart :points="view.daily" />
         <details class="daily">
-          <summary>每天的数字</summary>
+          <summary>每日数据</summary>
           <div class="table-wrap">
             <table class="table">
               <thead>
@@ -221,7 +221,7 @@ function exportUrl(full: boolean): string {
           </div>
         </dl>
         <details class="daily">
-          <summary>每天进出人数</summary>
+          <summary>每日进出人数</summary>
           <div class="table-wrap">
             <table class="table">
               <thead>
@@ -278,7 +278,7 @@ function exportUrl(full: boolean): string {
             </div>
           </dl>
           <p v-if="view.totals.deliveryFailed > 0" class="mt-3">
-            <RouterLink :to="{ name: 'deliveries', query: { status: 'failed' } }">看哪些没送到</RouterLink>
+            <RouterLink :to="{ name: 'deliveries', query: { status: 'failed' } }">查看未送达记录</RouterLink>
           </p>
         </section>
       </div>
@@ -286,27 +286,27 @@ function exportUrl(full: boolean): string {
       <h2 class="section-title">审核员处理</h2>
       <p v-if="view.handlers.robot.joinApproved + view.handlers.robot.joinRejected > 0" class="hint">
         机器人按规则自动通过 {{ view.handlers.robot.joinApproved }} 个申请，拒绝
-        {{ view.handlers.robot.joinRejected }} 个，不算在下面。
+        {{ view.handlers.robot.joinRejected }} 个，不计入下方统计。
       </p>
       <p v-if="view.handlers.people.length === 0" class="hint handlers">
-        这段时间没有人处理过申请、申诉或处罚。
+        该时段内无申请、申诉或处罚的处理记录。
       </p>
       <div v-else class="table-wrap fold handlers">
         <table class="table cards">
           <thead>
             <tr>
-              <th>谁</th>
+              <th>处理人</th>
               <th class="num">通过申请</th>
               <th class="num">拒绝申请</th>
               <th class="num">申请平均用时</th>
               <th class="num">申诉</th>
               <th class="num">申诉平均用时</th>
-              <th class="num" title="解除处罚、改禁言时长、移出群、拉黑">处罚处置</th>
+              <th class="num" title="解除处罚、修改禁言时长、移出群、拉黑">处罚处置</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in view.handlers.people" :key="row.userId">
-              <td data-label="谁">
+              <td data-label="处理人">
                 <EntityLabel avatar class="strong" :entity="row.user" :fallback="row.userId" />
               </td>
               <td data-label="通过申请" class="num">{{ row.joinApproved }}</td>
@@ -343,7 +343,7 @@ function exportUrl(full: boolean): string {
           </div>
         </dl>
       </section>
-      <p v-if="view.activities.length === 0" class="hint activities">这段时间没有人报名活动。</p>
+      <p v-if="view.activities.length === 0" class="hint activities">该时段内无活动报名。</p>
       <div v-else class="table-wrap fold activities">
         <table class="table cards">
           <thead>

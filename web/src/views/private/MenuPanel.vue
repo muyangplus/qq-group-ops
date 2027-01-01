@@ -40,19 +40,19 @@ const STATE_TEXT: Record<
 > = {
   off: {
     badge: "未启用",
-    hint: "启用后，成员打开和机器人的聊天，输入框上方会出现下面这些菜单。",
+    hint: "启用后，成员打开与机器人的聊天时，输入框上方会显示以下菜单。",
     action: "启用",
   },
-  on: { badge: "已启用", hint: "成员现在看到的就是下面这些。", action: "" },
+  on: { badge: "已启用", hint: "成员当前看到的菜单如下。", action: "" },
   outdated: {
     badge: "有新版菜单",
-    hint: "成员看到的还是更新前的菜单，点「更新」换成下面这份。",
+    hint: "成员看到的仍是更新前的菜单，点击「更新」可替换为以下菜单。",
     action: "更新",
   },
   other: {
-    badge: "用的是别处配的菜单",
-    hint: "QQ 上已经有一份不是机器人启用的菜单，可能是在 QQ 开放平台配的。",
-    action: "换成机器人的菜单",
+    badge: "正在使用其他菜单",
+    hint: "QQ 上已有并非由机器人启用的菜单，可能在 QQ 开放平台配置。",
+    action: "替换为机器人菜单",
   },
 };
 
@@ -95,9 +95,9 @@ async function apply(): Promise<void> {
     <template v-if="menu && view">
       <p class="muted-text">{{ view.hint }}</p>
       <template v-if="menu.state === 'other'">
-        <h3>现在的菜单</h3>
+        <h3>当前菜单</h3>
         <MenuPreview id="menu-current" :items="menu.current" />
-        <h3>机器人的菜单</h3>
+        <h3>机器人菜单</h3>
       </template>
       <MenuPreview id="menu-ours" :items="menu.ours" />
       <div class="actions">
@@ -120,12 +120,12 @@ async function apply(): Promise<void> {
         @confirm="apply"
       >
         <p v-if="confirming === 'disable'">
-          {{ menu.restores ? "会恢复成启用前的那份菜单。" : "成员的私信里不再显示菜单，指令照常能用。" }}
+          {{ menu.restores ? "将恢复为启用前的菜单。" : "成员的私信中不再显示菜单，指令仍可正常使用。" }}
         </p>
         <p v-else-if="menu.state === 'other'">
-          所有人的私信菜单会立刻换掉。现在这份会存起来，以后停用时恢复。
+          所有成员的私信菜单将立即替换。当前菜单会保存，停用时恢复。
         </p>
-        <p v-else>所有人的私信里会立刻出现这份菜单，随时可以停用。</p>
+        <p v-else>所有成员的私信中将立即显示该菜单，可随时停用。</p>
       </ModalDialog>
     </template>
   </section>

@@ -22,7 +22,7 @@ export function registerNotifyRoutes(
 
   /** 话题概览（平台超管 240）：门槛与订阅人数。 */
   app.get("/api/notify/topics", async (request) => {
-    const readers = requireSource(options.readers, "数据源未装配（缺少数据库）。");
+    const readers = requireSource(options.readers, "数据源不可用（缺少数据库）。");
     (await ctx.readScope(request)).requirePlatform();
     return { topics: await readers.notifyTopics() };
   });
@@ -31,12 +31,12 @@ export function registerNotifyRoutes(
   app.get("/api/notify/deliveries", async (request): Promise<AdminApiDeliveriesView> => {
     const deliveries = requireSource(
       options.readers?.deliveries,
-      "投递记录数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "投递记录数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
     const query = queryOf(request);
     const group = textOf(query.group);
     const scope = await ctx.readScope(request);
-    scope.requireGroupUnlessPlatform(group, "能看全量投递记录");
+    scope.requireGroupUnlessPlatform(group, "查看全部投递记录");
     const filters = { group, status: textOf(query.status) };
     const page = options.readers?.deliveryPage;
     if (page) {
@@ -55,7 +55,7 @@ export function registerNotifyRoutes(
     (await ctx.readScope(request)).requirePlatform();
     const subscriptions = requireSource(
       options.readers?.notifySubscriptions,
-      "订阅关系数据源未装配（只读巡检模式 / 推送服务未启用）。",
+      "订阅关系数据源不可用（只读巡检模式 / 推送服务未启用）。",
     );
     const query = queryOf(request);
     const view = await subscriptions({

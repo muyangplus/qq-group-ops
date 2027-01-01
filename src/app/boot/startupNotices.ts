@@ -52,11 +52,11 @@ export async function announceKeptSilent(
     runtime,
     [userId],
     renderCard({
-      title: "已停下，保持静默",
+      title: "已停机，保持静默",
       lines: [
-        "服务器会自动拉起机器人，所以进程又起来了，但它不会说话，也不处理别人的消息。",
+        "服务器已自动重新启动机器人进程，但机器人处于静默状态，不发送消息，也不处理非全局超管的消息。",
         "",
-        "要恢复请发 /start。",
+        "如需恢复，请发送 /start。",
       ],
       rows: [[viewButton("resume", "立即恢复", "stop", "resume")]],
     }),
@@ -127,12 +127,12 @@ export async function announceRollbackIfAny(runtime: Runtime): Promise<void> {
     return;
   }
   const card = renderCard({
-    title: "已回滚到上一版",
+    title: "已回滚到上一版本",
     lines: [
       `${notice.reason}`,
       "",
       `当前版本：v${appVersion()} · 回滚时间 ${formatDisplayTime(new Date(notice.at))}`,
-      "修好新版本后可重新部署；期间机器人按上一版继续工作。",
+      "修复新版本后可重新部署，期间机器人以上一版本运行。",
     ],
     rows: [
       [

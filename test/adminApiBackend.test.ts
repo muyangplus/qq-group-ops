@@ -134,11 +134,11 @@ describe("createAdminApiBackend：入群审批", () => {
     expect(auditLog.all().at(-1)?.action).toBe("admin_api:denied");
   });
 
-  it("官方说已经处理过 → 409，而不是 500", async () => {
+  it("官方说已处理过 → 409，而不是 500", async () => {
     const { api, joinAudit, backend } = harness();
     joinAudit.submit("g1", "u1", "想加入", "r1");
     api.approveJoinRequest = async () => {
-      throw new Error("QQ official API error 400: 申请已经被处理");
+      throw new Error("QQ official API error 400: 申请已被处理");
     };
 
     await expect(backend.approveJoin("r1", "boss")).rejects.toMatchObject({
@@ -150,9 +150,9 @@ describe("createAdminApiBackend：入群审批", () => {
     const { api, joinAudit, backend } = harness();
     joinAudit.submit("g1", "u1", "想加入", "r1");
     const cases: Array<[Error, string]> = [
-      [new QQOfficialAPIError(400, "机器人不是群管理员"), "QQ 没有接受这次操作：机器人不是群管理员"],
+      [new QQOfficialAPIError(400, "机器人不是群管理员"), "QQ 未接受本次操作：机器人不是群管理员"],
       [new QQOfficialAPIError(429, "too many requests"), "QQ 限制了操作频率"],
-      [Object.assign(new Error("x"), { name: "TimeoutError" }), "没等到 QQ 的回应"],
+      [Object.assign(new Error("x"), { name: "TimeoutError" }), "未收到 QQ 的响应"],
     ];
     for (const [error, text] of cases) {
       api.approveJoinRequest = async () => {
@@ -166,7 +166,7 @@ describe("createAdminApiBackend：入群审批", () => {
     }
   });
 
-  it("不存在 → 404；已经被处理过 → 409", async () => {
+  it("不存在 → 404；已被处理过 → 409", async () => {
     const { joinAudit, backend } = harness();
     await expect(backend.approveJoin("nope", "boss")).rejects.toMatchObject({
       statusCode: 404,
@@ -190,7 +190,7 @@ describe("createAdminApiBackend：入群审批", () => {
     expect(pending[0]?.groupId).toBe("g1");
   });
 
-  it("离开过本群的申请人带上时间；只离开过别的群的不带", async () => {
+  it("离开过本群的申请人带上时间；只离开过其他群的不带", async () => {
     const { joinAudit, memberChanges, backend } = harness();
     const at = new Date("2026-12-20T04:00:00.000Z");
     memberChanges.recordLeave("g1", "u1", at);
@@ -218,7 +218,7 @@ describe("createAdminApiBackend：展示层（群号 / QQ号 / 短码）", () =>
     });
   }
 
-  it("待审批：群出群号、申请人出 QQ 号、申请出短码，长码留在 officialId", async () => {
+  it("待审批：群出群号、申请人出 QQ号、申请出短码，长码留在 officialId", async () => {
     const { joinAudit, backend } = displayHarness();
     joinAudit.submit("g1", "u1", "想加入", "r1");
 
@@ -439,7 +439,7 @@ describe("createAdminApiBackend：配置页（/api/settings）", () => {
     expect(auditLog.all()).toHaveLength(0);
   });
 
-  it("非平台超管改配置：403 且写一条拒绝审计", async () => {
+  it("非全局超管改配置：403 且写一条拒绝审计", async () => {
     const { backend, auditLog, platform } = settingsHarness();
 
     await expect(
@@ -507,7 +507,7 @@ describe("createAdminApiBackend：规则写回", () => {  it("群管理员改本
     expect(auditLog.all().at(-1)?.status).toBe("rejected");
   });
 
-  it("全局规则（__default__）只有平台超管能改", async () => {
+  it("全局规则（__default__）仅全局超管能改", async () => {
     const { configStore, backend } = harness();
 
     await expect(
@@ -572,7 +572,7 @@ describe("createAdminApiBackend：活动与导出", () => {
     ]);
   });
 
-  it("要求发卡片或通知但这个进程发不了：503，状态不变", async () => {
+  it("要求发送卡片或通知但当前进程发不了：503，状态不变", async () => {
     const { activity, backend } = harness();
     activity.createActivity({
       groupId: "g1",
@@ -610,7 +610,7 @@ describe("createAdminApiBackend：活动与导出", () => {
     expect(activity.getActivity("a1").status).toBe(ActivityStatus.Draft);
   });
 
-  it("名单 CSV：默认脱敏，full=1 才带学号等隐私列（两种都写审计）", async () => {
+  it("名单 CSV：默认脱敏，full=1 才带学号等隐私列（两种均写入审计）", async () => {
     const { auditLog, activity, backend } = harness();
     activity.createActivity({
       groupId: "g1",
@@ -741,7 +741,7 @@ describe("createAdminApiBackend：部署回滚", () => {
     return { backend, auditLog, rolledBack };
   }
 
-  it("平台超管回滚：调同一个安装器、回执写 vX → vY、审计记 Executed", async () => {
+  it("全局超管回滚：调同一个安装器、回执写 vX → vY、审计记 Executed", async () => {
     const h = installerHarness({ version: "0.28.0" });
 
     const result = await h.backend.rollbackDeploy("boss");
@@ -758,7 +758,7 @@ describe("createAdminApiBackend：部署回滚", () => {
     expect(records.at(-1)?.reason).toContain("v0.28.1 → v0.28.0");
   });
 
-  it("非平台超管：403 + 拒绝审计，安装器一次都没被调", async () => {
+  it("非全局超管：403 + 拒绝审计，安装器一次都没被调", async () => {
     const h = installerHarness({ version: "0.28.0" });
 
     await expect(h.backend.rollbackDeploy("op1")).rejects.toMatchObject({
@@ -776,10 +776,10 @@ describe("createAdminApiBackend：部署回滚", () => {
     });
     expect(none.auditLog.all().at(-1)?.status).toBe(AuditStatus.Rejected);
 
-    const failing = installerHarness({ version: "0.28.0", fail: "归档里找不到 v0.28.0 的包。" });
+    const failing = installerHarness({ version: "0.28.0", fail: "归档中未找到 v0.28.0 的包。" });
     await expect(failing.backend.rollbackDeploy("boss")).resolves.toMatchObject({
       ok: false,
-      message: "归档里找不到 v0.28.0 的包。",
+      message: "归档中未找到 v0.28.0 的包。",
     });
     expect(failing.auditLog.all().at(-1)?.status).toBe(AuditStatus.Rejected);
   });

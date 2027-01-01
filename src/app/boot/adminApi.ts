@@ -26,12 +26,12 @@ export async function startAdminApiIfEnabled(
   if (!source.tokens) {
     // 真机上这条曾经误导过一次：明明配了 SQLITE_PATH，却报「没有数据库」——
     // 真实原因是生产装配漏传了 adminTokens 仓储。所以这里必须把**实际原因**写清楚。
-    log.warn("管理 API 已开启但拿不到令牌仓储，跳过监听口", {
+    log.warn("管理 API 已开启但无法获取令牌存储，跳过监听口", {
       databaseDriver: source.databaseDriver,
       hint:
         source.databaseDriver === "memory"
-          ? "当前是内存模式（DATABASE_URL=memory / SQLITE_PATH=:memory:）：没有令牌表，签发与兑换都无处落库；改回 SQLite 文件或 PostgreSQL 后重启。"
-          : "数据库是持久化的，却拿到 undefined 的令牌仓储 —— 这是装配 bug（process 内没接上 adminTokens），请带着这行日志提 issue。",
+          ? "当前是内存模式（DATABASE_URL=memory / SQLITE_PATH=:memory:）：没有令牌表，签发与兑换均无法保存；请改为 SQLite 文件或 PostgreSQL 后重启。"
+          : "数据库是持久化的，但令牌存储未初始化。此为程序错误，请附上该行日志提交 issue。",
     });
     return undefined;
   }

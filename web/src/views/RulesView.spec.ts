@@ -98,7 +98,7 @@ async function click(wrapper: VueWrapper, label: string): Promise<void> {
 }
 
 describe("RulesView", () => {
-  it("覆盖率总览：列出有覆盖的群与字段（平台超管）", async () => {
+  it("覆盖率总览：列出有覆盖的群与字段（全局超管）", async () => {
     signIn(240);
     const fetch = stubRules();
 
@@ -133,7 +133,7 @@ describe("RulesView", () => {
     await mute.setValue("10");
 
     const bar = wrapper.get("#rule-save-bar");
-    expect(bar.text()).toContain("改了 2 项");
+    expect(bar.text()).toContain("已修改 2 项");
     // 还没提交：没有 PUT
     expect(fetch.calls.some((call) => call.method === "PUT")).toBe(false);
 

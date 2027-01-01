@@ -12,15 +12,15 @@ defineProps<{ item: AdminApiAppealItem }>();
     <p>
       <span class="hint">当时的处罚</span> <b>{{ readableActions(item.punishment.actions) }}</b><template
         v-if="item.status === 'pending' && item.punishment.status === 'released'"
-      >（已经解除）</template>
+      >（已解除）</template>
     </p>
-    <p><span class="hint">原因</span> {{ item.punishment.ruleReason || "没有写" }}</p>
+    <p><span class="hint">原因</span> {{ item.punishment.ruleReason || "未填写" }}</p>
     <p>
-      <span class="hint">原话</span>
-      {{ item.punishment.messageExcerpt || "没有保留" }}
+      <span class="hint">原文</span>
+      {{ item.punishment.messageExcerpt || "未保留" }}
     </p>
   </div>
-  <p v-else class="muted-text">那条处罚的记录已经不在了，看不到当时的原因。</p>
+  <p v-else class="muted-text">该处罚记录已不存在，无法查看原因。</p>
 </template>
 
 <style scoped>

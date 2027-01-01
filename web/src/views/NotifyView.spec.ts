@@ -42,7 +42,7 @@ const SUBSCRIPTION = {
   groupId: "g1",
   group: { kind: "group" as const, officialId: "g1", label: "50001" },
   eligible: false,
-  reason: "权限不足：入群申请推送只发给群管理员及以上。",
+  reason: "权限不足：入群申请推送仅发给群管理员及以上。",
 };
 
 const SUBSCRIPTIONS = {
@@ -79,13 +79,13 @@ describe("NotifyView", () => {
     // 门槛用人话显示（与机器人 `/notify level` 同一套文案）
     expect(wrapper.text()).toContain("130（群管理员）");
     expect(wrapper.text()).toContain("全部群 2 人");
-    expect(wrapper.text()).not.toContain("没有可展示的话题");
+    expect(wrapper.text()).not.toContain("暂无话题");
     // 超管才有「改门槛」
-    expect(wrapper.text()).toContain("改门槛");
+    expect(wrapper.text()).toContain("修改门槛");
     fetch.restore();
   });
 
-  it("订阅关系只读表：出成员展示名与「收不到」的原因；勾「只看收不到的」带回 ineligible=1", async () => {
+  it("订阅关系只读表：出成员展示名与「无法接收」的原因；勾「仅显示无法接收的」带回 ineligible=1", async () => {
     signIn(240);
     const fetch = stubNotify();
 
@@ -94,7 +94,7 @@ describe("NotifyView", () => {
 
     expect(fetch.call(1)?.path).toBe("/api/notify/subscriptions?page=1&pageSize=20");
     const table = wrapper.get("#notify-subscriptions");
-    expect(table.text()).toContain("收不到：权限不足：入群申请推送只发给群管理员及以上。");
+    expect(table.text()).toContain("无法接收：权限不足：入群申请推送仅发给群管理员及以上。");
     // 正文（`.entity-label`）只出名：QQ号 / 群号；完整长码收在「详情」里
     expect(table.findAll(".entity-label").map((node) => node.text())).toEqual([
       "10001",
@@ -112,7 +112,7 @@ describe("NotifyView", () => {
     fetch.restore();
   });
 
-  it("非超管：看得到门槛与计数，但只能去机器人里改（按钮换成说明）", async () => {
+  it("非超管：看得到门槛与计数，但只能去机器人中改（按钮换成说明）", async () => {
     signIn(130);
     const fetch = stubNotify();
 
@@ -120,11 +120,11 @@ describe("NotifyView", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("入群申请");
-    expect(wrapper.text()).toContain("需要平台超管（240）");
+    expect(wrapper.text()).toContain("需要全局超管（240）");
     // 表格里没有「改门槛」按钮（弹窗里的说明文案不算）
     const editButtons = wrapper
       .findAll("tbody button")
-      .filter((button) => button.text() === "改门槛");
+      .filter((button) => button.text() === "修改门槛");
     expect(editButtons).toHaveLength(0);
     // 订阅关系是平台超管的面：非超管连请求都不发
     expect(fetch.calls.map((call) => call.path)).toEqual(["/api/notify/topics"]);

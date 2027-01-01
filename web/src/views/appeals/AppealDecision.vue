@@ -25,7 +25,7 @@ const queue = useQueueStore();
 const REASONS = [
   "处罚依据清楚，维持原处罚",
   "多次违规，维持原处罚",
-  "没有说明具体情况，请补充后重新申诉",
+  "未说明具体情况，请补充后重新申诉",
 ];
 
 /** 通过 / 驳回各一个确认弹窗：驳回要填理由、通过不用，所以不共用状态。 */
@@ -93,7 +93,7 @@ async function confirmReject(): Promise<void> {
           :fallback="approveTarget.userId"
           :details="false"
         />
-        的处罚 <code>{{ approveTarget.punishmentCode }}</code>（逐项解除禁言、拉黑等），并私信告诉本人。
+        的处罚 <code>{{ approveTarget.punishmentCode }}</code>（逐项解除禁言、拉黑等），并私信通知本人。
       </p>
       <p><b>撤回消息与移出群不可逆</b>，不会恢复。</p>
     </template>
@@ -120,13 +120,13 @@ async function confirmReject(): Promise<void> {
         />
         的处罚 <code>{{ rejectTarget.punishmentCode }}</code> 会维持不变。
       </p>
-      <label for="appeal-reject-note">驳回理由（会私信给对方；留空就写「已驳回」）</label>
+      <label for="appeal-reject-note">驳回理由（会私信申诉人；留空时显示「已驳回」）</label>
       <input
         id="appeal-reject-note"
         v-model="rejectNote"
         type="text"
         maxlength="200"
-        placeholder="可以自己写，也可以点下面的"
+        placeholder="可自行填写，或选择下方的常用理由"
       />
       <div class="chips">
         <button

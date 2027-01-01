@@ -65,10 +65,10 @@ export function createJoinBackend(
     try {
       request = deps.joinAudit.get(requestId);
     } catch {
-      throw notFound(`找不到待审批申请 ${requestId}。`);
+      throw notFound(`未找到待审批申请 ${requestId}。`);
     }
     if (request.status !== JoinRequestStatus.Pending) {
-      throw conflict("这条申请已经被处理过了（其它管理员 / 群管理后台）。");
+      throw conflict("该申请已被处理（其他管理员或 QQ 群管理后台）。");
     }
     return request;
   };
@@ -159,7 +159,7 @@ export function createJoinBackend(
     syncJoinRequests: async (groupId, actorId) => {
       const service = requireService(
         deps.joinSync,
-        "申请队列同步未装配（只读巡检模式）。",
+        "申请队列同步不可用（只读巡检模式）。",
       );
       requireGroupModerator(actorId, groupId, "同步入群申请");
       const fetched = await service.syncGroup(groupId);
@@ -198,13 +198,13 @@ async function review(run: () => Promise<unknown>): Promise<void> {
       throw conflict(error.message);
     }
     if (isRateLimitedError(error)) {
-      throw qqRejected("QQ 限制了操作频率，这条还没处理，过一会儿再试。");
+      throw qqRejected("QQ 限制了操作频率，该申请尚未处理，请稍后重试。");
     }
     if (error instanceof QQOfficialAPIError) {
-      throw qqRejected(`QQ 没有接受这次操作：${error.reason}`);
+      throw qqRejected(`QQ 未接受本次操作：${error.reason}`);
     }
     if (isUnknownOutcomeError(error)) {
-      throw qqRejected("没等到 QQ 的回应，不确定有没有处理成功，请先从 QQ 同步再看。");
+      throw qqRejected("未收到 QQ 的响应，无法确定是否处理成功，请先从 QQ 同步后查看。");
     }
     throw error;
   }

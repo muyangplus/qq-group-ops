@@ -93,18 +93,18 @@ function intSetting(
     parse: (raw) => {
       const trimmed = raw.trim();
       if (!/^-?\d+$/u.test(trimmed)) {
-        return { ok: false, error: `${label}要写整数（收到：${raw}）` };
+        return { ok: false, error: `${label}必须为整数（收到：${raw}）` };
       }
       const value = Number.parseInt(trimmed, 10);
       if (value < min || value > max) {
         return {
           ok: false,
-          error: `${label}要在 ${min}–${max} 之间（收到：${value}）`,
+          error: `${label}必须在 ${min}–${max} 之间（收到：${value}）`,
         };
       }
       return { ok: true, value };
     },
-    describe: describe ?? ((value: unknown) => `${String(value)}${unit}`),
+    describe: describe ?? ((value: unknown) => `${String(value)}${unit ? ` ${unit}` : ""}`),
   };
 }
 
@@ -128,7 +128,7 @@ function boolSetting(
       if (["0", "off", "false", "关", "否", "no"].includes(value)) {
         return { ok: true, value: false };
       }
-      return { ok: false, error: `${label}要写 开 / 关（或 on / off）` };
+      return { ok: false, error: `${label}只能为 开 / 关（或 on / off）` };
     },
     describe: (value: unknown) => (value === true ? "开" : "关"),
   };
@@ -158,7 +158,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
       ) {
         return { ok: true, value: "persistent" };
       }
-      return { ok: false, error: "要写 persistent（入库去重）或 memory（只记内存）" };
+      return { ok: false, error: "只能为 persistent（入库去重）或 memory（仅内存）" };
     },
     describe: (value: unknown) =>
       value === "persistent" ? "persistent（入库）" : "memory（内存）",
@@ -172,9 +172,9 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   boolSetting("autoRestartOnDeploy", "AUTO_RESTART_ON_DEPLOY", "部署后自动重启", "自动重启"),
   intSetting("deployRestartDelayMinutes", "DEPLOY_RESTART_DELAY_MINUTES", "自动重启宽限", "重启宽限", "分钟", 0, 1440),
   intSetting("deployCheckIntervalMs", "DEPLOY_CHECK_INTERVAL_MS", "部署检查周期", "检查周期", "毫秒", 1000, 3_600_000),
-  boolSetting("pullReleases", "PULL_RELEASES", "自己下载新版本", "自己下载"),
+  boolSetting("pullReleases", "PULL_RELEASES", "自动下载新版本", "自动下载"),
   intSetting("joinSyncIntervalMs", "JOIN_SYNC_INTERVAL_MS", "入群申请对账周期", "申请对账", "毫秒", 0, 86_400_000, (value) =>
-    value === 0 ? "关闭（只在 /sync 时对账）" : `每 ${Math.round(value / 60_000)} 分钟对一次账`,
+    value === 0 ? "关闭（仅在 /sync 时对账）" : `每 ${Math.round(value / 60_000)} 分钟对账一次`,
   ),
   boolSetting("scheduledAnnounceEnabled", "SCHEDULED_ANNOUNCE_ENABLED", "定时发言总开关", "定时发言"),
   intSetting("scheduledAnnounceHourlyLimit", "SCHEDULED_ANNOUNCE_HOURLY_LIMIT", "定时发言每小时上限", "发言上限", "条", 0, 100, (value) =>
@@ -193,7 +193,7 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
         return { ok: true, value: "" };
       }
       if (!/^https?:\/\//u.test(value)) {
-        return { ok: false, error: "要写 http(s):// 开头的地址，或留空" };
+        return { ok: false, error: "必须为 http(s):// 开头的地址，或留空" };
       }
       return { ok: true, value };
     },
@@ -210,11 +210,11 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = [
       const value = raw.trim().toLowerCase();
       return isLineCode(value)
         ? { ok: true, value }
-        : { ok: false, error: "要写 auto（自动）、direct（直连）或镜像代号" };
+        : { ok: false, error: "只能为 auto（自动）、direct（直连）或镜像代号" };
     },
     describe: (value: unknown) =>
       value === "auto"
-        ? "自动（挑最快的）"
+        ? "自动（选择最快的线路）"
         : value === "direct"
           ? "直连"
           : String(value),
@@ -337,7 +337,7 @@ export function parseStored(
   try {
     value = JSON.parse(raw);
   } catch {
-    return { ok: false, error: `库里的值不是 JSON（${raw}），已跳过` };
+    return { ok: false, error: `数据库中的值不是 JSON（${raw}），已跳过` };
   }
   if (typeof value === "number" || typeof value === "boolean") {
     return definition.parse(String(value));
@@ -345,5 +345,5 @@ export function parseStored(
   if (typeof value === "string") {
     return definition.parse(value);
   }
-  return { ok: false, error: `库里的值类型不对（${raw}），已跳过` };
+  return { ok: false, error: `数据库中的值类型不正确（${raw}），已跳过` };
 }

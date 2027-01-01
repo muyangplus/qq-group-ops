@@ -198,7 +198,7 @@ describe("管理 API P2：处罚动作", () => {
     expect(audit?.targetUserId).toBe("u1");
   });
 
-  it("改禁言时长：0 = 解除禁言，动作摘要跟着变", async () => {
+  it("修改禁言时长：0 = 解除禁言，动作摘要跟着变", async () => {
     const h = harness();
     const recordId = await seedPunishment(h);
 
@@ -231,7 +231,7 @@ describe("管理 API P2：处罚动作", () => {
     expect(result.punishment.actions).toContain("移出群");
   });
 
-  it("拉黑：本群 120 可以；全局要平台超管 240", async () => {
+  it("拉黑：本群 120 可以；全局要全局超管 240", async () => {
     const h = harness();
     const recordId = await seedPunishment(h);
 
@@ -352,7 +352,7 @@ describe("管理 API P2：黑名单增删", () => {
     expect(h.blacklist.hasGroup("g1", "u1")).toBe(false);
   });
 
-  it("解除一个不在名单里的人：ok=false 但写审计（不是异常）", async () => {
+  it("解除一个不在名单中的人：ok=false 但写审计（不是异常）", async () => {
     const h = harness();
 
     const result = await h.backend.removeBlacklist({
@@ -446,7 +446,7 @@ describe("管理 API P2：通知门槛与测试推送", () => {
     return { ...h, backend, notifications, notifyTopics };
   }
 
-  it("改门槛：平台超管才行；写审计；返回的视图带当前门槛与订阅计数", async () => {
+  it("修改门槛：全局超管才行；写审计；返回的视图带当前门槛与订阅计数", async () => {
     const h = notifyHarness();
 
     await expect(
@@ -495,7 +495,7 @@ describe("管理 API P2：通知门槛与测试推送", () => {
     ).toBe(true);
   });
 
-  it("测试推送只发给自己：失败时把原因带回来", async () => {
+  it("测试推送仅发给自己：失败时把原因带回来", async () => {
     const h = notifyHarness();
 
     const ok = await h.backend.sendNotifyTest({ userId: "mod" });
@@ -509,12 +509,12 @@ describe("管理 API P2：通知门槛与测试推送", () => {
     h.api.failPrivateMessages = true;
     const failed = await h.backend.sendNotifyTest({ userId: "mod" });
     expect(failed.ok).toBe(false);
-    expect(failed.message).toContain("没发出去");
+    expect(failed.message).toContain("发送失败");
   });
 });
 
 describe("管理 API P2：规则关键词与恢复继承", () => {
-  it("加词：逐词校验（空 / 超长 / 重复跳过并如实报告），成功写审计", async () => {
+  it("添加：逐词校验（空 / 超长 / 重复跳过并如实报告），成功写审计", async () => {
     const h = harness();
 
     const result = await h.backend.addRuleKeywords({
@@ -609,7 +609,7 @@ describe("管理 API P2：规则关键词与恢复继承", () => {
 });
 
 describe("管理 API P2：别名表", () => {
-  it("只有平台超管能改；写入后回整表", async () => {
+  it("仅全局超管能改；写入后回整表", async () => {
     const h = harness();
 
     await expect(
@@ -657,7 +657,7 @@ describe("管理 API P2：别名表", () => {
       actorId: "boss",
     });
     expect(missing.ok).toBe(false);
-    expect(missing.message).toContain("没有");
+    expect(missing.message).toContain("不存在");
   });
 });
 
@@ -706,7 +706,7 @@ describe("管理 API P2：活动创建与发布群绑定", () => {
       groupId: "g2",
       actorId: "admin",
     });
-    expect(again.message).toContain("已经绑定");
+    expect(again.message).toContain("已绑定");
 
     const unbound = await h.backend.unbindActivityGroup({
       code: created.activity.code,
@@ -719,7 +719,7 @@ describe("管理 API P2：活动创建与发布群绑定", () => {
       groupId: "g2",
       actorId: "admin",
     });
-    expect(unboundAgain.message).toContain("本来就没绑定");
+    expect(unboundAgain.message).toContain("未绑定");
 
     const actions = h.auditLog.all().map((row) => row.action);
     expect(actions).toContain("admin_api:activity_create");

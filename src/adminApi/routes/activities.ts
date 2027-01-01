@@ -30,7 +30,7 @@ export function registerActivityRoutes(
   app.get("/api/activities", async (request) => {
     const readers = requireSource(
       ctx.options.readers,
-      "数据源未装配（缺少数据库）。",
+      "数据源不可用（缺少数据库）。",
     );
     const query = queryOf(request);
     const group = textOf(query.group);

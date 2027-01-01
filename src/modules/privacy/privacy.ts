@@ -105,7 +105,7 @@ export class PrivacyService {
     const sections = await this.requireRepository().collect(userId);
     const rows = sections.reduce((sum, section) => sum + section.rows.length, 0);
     if (rows === 0) {
-      return { ok: true, text: "没有查到该用户的数据。", rows: 0 };
+      return { ok: true, text: "未找到该用户的数据。", rows: 0 };
     }
     const summary = sections
       .map((section) => `${section.title} ${section.rows.length} 行`)
@@ -147,7 +147,7 @@ export class PrivacyService {
 
   private requireRepository(): PrivacyRepository {
     if (!this.repository) {
-      throw new Error("个人数据功能未装配（缺少存储层）");
+      throw new Error("个人数据功能不可用（缺少存储层）");
     }
     return this.repository;
   }

@@ -88,9 +88,9 @@ const summary = computed((): string[] => {
   const active = person.punishments.filter((item) => item.status === "active").length;
   return [
     person.punishments.length === 0
-      ? "没有被处罚过"
-      : `被处罚 ${person.punishments.length} 次${active > 0 ? `，${active} 次还在生效` : "，都已解除"}`,
-    person.blacklist.length > 0 ? "在黑名单里" : "",
+      ? "无处罚记录"
+      : `被处罚 ${person.punishments.length} 次${active > 0 ? `，${active} 次仍在生效` : "，都已解除"}`,
+    person.blacklist.length > 0 ? "在黑名单中" : "",
     person.appeals.length > 0 ? `申诉 ${person.appeals.length} 次` : "",
   ].filter((part) => part !== "");
 });
@@ -108,20 +108,20 @@ const prefill = computed(() => view.value?.user.externalId ?? props.userId);
 
 function appealText(item: AdminApiAppealItem): string {
   const about = item.punishment
-    ? `针对「${readableActions(item.punishment.actions)}」（${item.punishment.ruleReason || "没有写原因"}）`
+    ? `针对「${readableActions(item.punishment.actions)}」（${item.punishment.ruleReason || "未填写原因"}）`
     : "";
-  return [item.reason || "没有填写理由", about].filter((part) => part !== "").join("，");
+  return [item.reason || "未填写理由", about].filter((part) => part !== "").join("，");
 }
 
 function joinText(item: AdminApiPendingItem): string {
-  return item.reason || "没有填写理由";
+  return item.reason || "未填写理由";
 }
 </script>
 
 <template>
   <section>
     <PageHead title="个人记录">
-      <RouterLink class="link button" :to="{ name: 'people' }">查别人</RouterLink>
+      <RouterLink class="link button" :to="{ name: 'people' }">查询其他成员</RouterLink>
       <RefreshButton :busy="loading" @click="load" />
     </PageHead>
 
@@ -149,7 +149,7 @@ function joinText(item: AdminApiPendingItem): string {
       </div>
 
       <template v-if="view.pending.length > 0">
-        <h2 class="section-title">等审批的入群申请</h2>
+        <h2 class="section-title">待审批的入群申请</h2>
         <RecordList
           v-slot="{ item }"
           :items="view.pending"
@@ -223,7 +223,7 @@ function joinText(item: AdminApiPendingItem): string {
         @done="onDone"
         @failed="fail"
       />
-      <p v-else class="panel placeholder">没有被处罚过。</p>
+      <p v-else class="panel placeholder">无处罚记录。</p>
 
       <template v-if="view.audit.length > 0">
         <h2 class="section-title">
@@ -260,7 +260,7 @@ function joinText(item: AdminApiPendingItem): string {
       </template>
 
       <p v-if="!view.globalBlacklistVisible" class="hint mt-3">
-        这里只有你管的群里的记录；全局黑名单只有平台超管看得到。
+        此处仅显示有权限的群中的记录；全局黑名单仅全局超管可见。
       </p>
     </template>
 

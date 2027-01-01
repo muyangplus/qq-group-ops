@@ -55,9 +55,9 @@ function submit(): void {
 
 <template>
   <section ref="panel" class="panel pad">
-    <h2 class="panel-title">{{ editing ? `修改「${editing.title}」` : "新建一张" }}</h2>
+    <h2 class="panel-title">{{ editing ? `修改「${editing.title}」` : "新建" }}</h2>
     <p v-if="editing && editing.count > 0" class="muted-text">
-      已经收到 {{ editing.count }} 份。改题目不影响已收到的内容，也不会让他们重新填。
+      已收到 {{ editing.count }} 份。修改题目不影响已收到的内容，也不会要求已填写的成员重新填写。
     </p>
     <form id="form-editor" class="form" @submit.prevent="submit">
       <span class="field short">
@@ -69,13 +69,13 @@ function submit(): void {
         <input id="form-ends" v-model="endsAt" type="datetime-local" required />
       </span>
       <span class="field">
-        <label for="form-intro">说明（可不填）</label>
+        <label for="form-intro">说明（选填）</label>
         <textarea
           id="form-intro"
           v-model="intro"
           rows="2"
           maxlength="200"
-          placeholder="收来做什么用，填写的人会看到"
+          placeholder="收集用途，填写人可见"
         />
       </span>
       <div class="field">
@@ -87,7 +87,7 @@ function submit(): void {
           :disabled="busy"
           :max="MAX_FORM_QUESTIONS"
         >
-          <template #hint>填写选项就是选择题。</template>
+          <template #hint>填写选项后为选择题。</template>
         </QuestionEditor>
       </div>
       <div class="actions">

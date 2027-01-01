@@ -25,7 +25,7 @@ export function registerBlacklistRoutes(
   app.get("/api/blacklist", async (request) => {
     const blacklist = requireSource(
       ctx.options.readers?.blacklist,
-      "黑名单数据源未装配（只读巡检模式 / 缺少数据库）。",
+      "黑名单数据源不可用（只读巡检模式 / 缺少数据库）。",
     );
     const group = requireText(
       queryOf(request).group,

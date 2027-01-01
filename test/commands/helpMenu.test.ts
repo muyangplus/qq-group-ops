@@ -170,7 +170,7 @@ describe("CommandService · helpMenu", () => {
     const result = await service.handle("g1", "unbound", "/menu");
 
     expect(result.ok).toBe(true);
-    expect(result.text).not.toContain("请先绑定 QQ 号");
+    expect(result.text).not.toContain("请先绑定 QQ号");
     expect(result.text).toContain("/bind qq");
   });
 

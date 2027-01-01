@@ -32,12 +32,12 @@ function signIn(platformLevel: number): void {
 const GRANTS = {
   groups: [{ groupId: "g1", group: GROUP_REF }],
   global: [
-    { role: "super", roleLabel: "全局超级管理员", members: [{ userId: "boss", user: BOSS_REF }] },
+    { role: "super", roleLabel: "全局超管", members: [{ userId: "boss", user: BOSS_REF }] },
   ],
   group: {
     group: GROUP_REF,
     roles: [
-      { role: "group_super", roleLabel: "本群超级管理员", members: [] },
+      { role: "group_super", roleLabel: "本群超管", members: [] },
       { role: "group_admin", roleLabel: "群管理员", members: [] },
       { role: "moderator", roleLabel: "审核员", members: [] },
     ],
@@ -57,7 +57,7 @@ const CHANGE = {
 };
 
 describe("PermissionsView", () => {
-  it("平台超管：列出全局与群内角色，授予要先二次确认再发请求", async () => {
+  it("全局超管：列出全局与群内角色，授予要先二次确认再发请求", async () => {
     signIn(240);
     const fetch = stubFetch((call: StubbedCall) => {
       if (call.method === "POST") {
@@ -69,7 +69,7 @@ describe("PermissionsView", () => {
     const wrapper = mount(PermissionsView);
     await flushPromises();
 
-    expect(wrapper.text()).toContain("全局超级管理员");
+    expect(wrapper.text()).toContain("全局超管");
     expect(wrapper.text()).toContain("群管理员");
     // 默认选中第一个有授权的群
     expect(
@@ -109,7 +109,7 @@ describe("PermissionsView", () => {
     fetch.restore();
   });
 
-  it("群里的角色可以授予一段时间，全局超管不给选；成员列表写出到期时间", async () => {
+  it("群内的角色可以授予一段时间，全局超管不给选；成员列表写出到期时间", async () => {
     signIn(240);
     const fetch = stubFetch((call: StubbedCall) =>
       call.method === "POST"
@@ -192,7 +192,7 @@ describe("PermissionsView", () => {
     fetch.restore();
   });
 
-  it("非平台超管：不发请求，直接说明需要 240", async () => {
+  it("非全局超管：不发请求，直接说明需要 240", async () => {
     signIn(140);
     const fetch = stubFetch(() => ({ body: GRANTS }));
 
@@ -200,11 +200,11 @@ describe("PermissionsView", () => {
     await flushPromises();
 
     expect(fetch.calls).toHaveLength(0);
-    expect(wrapper.text()).toContain("需要平台超管（240）");
+    expect(wrapper.text()).toContain("需要全局超管（240）");
     fetch.restore();
   });
 
-  it("没有任何有授权的群时：群角色点按钮只提示「先选一个群」，不发写请求", async () => {
+  it("没有任何有授权的群时：群角色点击按钮只提示「请选择群」，不发写请求", async () => {
     signIn(240);
     // 一个群都还没授权过：群下拉是空的（界面不该让群角色裸奔）
     const fetch = stubFetch(() => ({
@@ -224,7 +224,7 @@ describe("PermissionsView", () => {
     await grant!.trigger("click");
     await flushPromises();
 
-    expect(wrapper.get(".error").text()).toContain("先选一个群");
+    expect(wrapper.get(".error").text()).toContain("请选择一个群");
     expect(fetch.calls.filter((call) => call.method === "POST")).toHaveLength(0);
     fetch.restore();
   });

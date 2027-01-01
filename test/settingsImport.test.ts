@@ -148,7 +148,7 @@ describe("importEnvSettingsToStore", () => {
     expect(reloaded.get("scanIntervalMs")).toBe(5000);
   });
 
-  it("库里有覆盖行（升级前就用 `/config` 改过）→ 忽略 `.env`，且不留痕", async () => {
+  it("数据库中有覆盖行（升级前就用 `/config` 改过）→ 忽略 `.env`，且不留痕", async () => {
     const { repository, store } = await makeStore();
     await store.set("rawMessageRetentionDays", "3");
     await store.flush();
@@ -185,7 +185,7 @@ describe("importEnvSettingsToStore", () => {
     expect(hasImportedSettings(result)).toBe(false);
   });
 
-  it("坏值只记进 problems（不影响启动），空串按「没填」处理", async () => {
+  it("坏值只记进 problems（不影响启动），空串按「未填」处理", async () => {
     const { repository, store } = await makeStore();
     const result = await importEnvSettingsToStore({
       store,
@@ -212,7 +212,7 @@ describe("importEnvSettingsToStore", () => {
    * 「返回 fallback」，而 fallback 就是同一个内置默认值。所以 `AUTO_RESTART_ON_DEPLOY=`
    * 不能变成「关」—— 它的内置默认是「开」。
    */
-  it("空串 = 没填 = 内置默认（布尔项也一样：AUTO_RESTART_ON_DEPLOY= 不等于关）", async () => {
+  it("空串 = 未填 = 内置默认（布尔项也一样：AUTO_RESTART_ON_DEPLOY= 不等于关）", async () => {
     const { repository, store } = await makeStore();
     const result = await importEnvSettingsToStore({
       store,
@@ -241,7 +241,7 @@ describe("importEnvSettingsToStore", () => {
     expect(repository.rows.get("activityStatsFontUrl")).toBe('""');
   });
 
-  it("不碰还留在 `.env` 的核心项（TZ）与没写进 `.env` 的项", async () => {
+  it("不碰还留在 `.env` 的核心项（TZ）与未填写进 `.env` 的项", async () => {
     const { repository, store } = await makeStore();
     const result = await importEnvSettingsToStore({
       store,
@@ -255,7 +255,7 @@ describe("importEnvSettingsToStore", () => {
     expect(store.get("displayTimezone")).toBe("Asia/Shanghai");
   });
 
-  it("纯内存模式（没有仓储）也能导入：只作用于本进程", async () => {
+  it("纯内存模式（没有仓储）也能导入：只作用于当前进程", async () => {
     const store = new PlatformSettingsStore(loadSettings({}));
     await store.load();
     expect(store.persistent).toBe(false);

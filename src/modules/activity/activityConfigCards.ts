@@ -68,7 +68,7 @@ export function renderConfigCard(view: CardView, input: ActivityCardInput): Rich
         activityButton("open", "开放报名", "open", code, {
           style: 1,
           modal: {
-            content: "开放报名并把卡片发到群里？",
+            content: "开放报名并将卡片发送到群？",
             confirmText: "开放",
             cancelText: "取消",
           },
@@ -103,20 +103,20 @@ function configLines(view: CardView, input: ActivityCardInput): string[] {
     }（${
       activity.remindBeforeMinutes === undefined
         ? "开始前不私信提醒"
-        : `提前 ${formatLead(activity.remindBeforeMinutes)}私信已报名的人`
+        : `提前 ${formatLead(activity.remindBeforeMinutes)}私信已报名的成员`
     }）`,
     `**定时提醒**：${
       activity.remindAt === undefined ? "未设置" : formatMonthDayTime(activity.remindAt)
     }`,
     `**递补**：${promotionLabel(activity)}`,
-    `**提醒@全体**：${activity.mentionAll ? "开" : "关"}（开放报名时 @ 一次，每群每天 1 次；要先打开总开关）`,
+    `**提醒@全体**：${activity.mentionAll ? "开" : "关"}（开放报名时 @ 一次，每群每天 1 次；需先开启总开关）`,
     `**报名通知**：${activity.notifyCreator ? "开" : "关"}（有人报名时私信发起人）`,
     ...(activity.questions?.length
       ? [
-          `**附加问题**：${escapeCardText(formatQuestions(activity.questions), 600)}（别收身份证号、银行卡号）`,
+          `**附加问题**：${escapeCardText(formatQuestions(activity.questions), 600)}（请勿收集身份证号、银行卡号）`,
         ]
       : []),
-    `**绑定群**：${boundLabel}（发布与满员广播都发到这些群）`,
+    `**绑定群**：${boundLabel}（发布与满员广播均发送到这些群）`,
     ...formatLinks(activity),
   ];
 }
@@ -163,7 +163,7 @@ export function renderBindGroupsCard(
     "绑定群会收到发布卡片与满员广播。",
     "",
     ...(items.length === 0
-      ? ["（还没有绑定群，点下方「绑定群」补一个）"]
+      ? ["（暂无绑定群，可点击下方「绑定群」添加）"]
       : items.map((groupId, index) => {
           const own = groupId === activity.groupId ? "（归属群）" : "";
           return `${firstSerial + index}. ${escapeCardText(groupLabel(view, groupId))}${own}`;
@@ -246,8 +246,8 @@ export function renderRulesCard(
       `**已选**：${[...selected].join("、") || "（未选择，表示不限）"}`,
       "",
       isCollege
-        ? "点一下切换选中（● 表示已选）；学院来自班级库。"
-        : "点一下切换选中（● 表示已选）。",
+        ? "点击切换选中状态（● 表示已选）；学院来自班级库。"
+        : "点击切换选中状态（● 表示已选）。",
     ],
     rows: [
       // 一行按钮总长 ≤12 字：学院名一行 1 个；年级带 `● ` 标记时每个 4 字，一行 3 个（全选也不超）

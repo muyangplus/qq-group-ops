@@ -74,16 +74,16 @@ onMounted(load);
 
 <template>
   <section>
-    <PageHead title="身份" sub="查某个 QQ 号或群号在机器人里对应哪个内部 ID。只能看，不能改。">
+    <PageHead title="身份" sub="查询 QQ号或群号在机器人中对应的内部 ID。仅供查看，不可修改。">
       <RefreshButton v-if="allowed" :busy="loading" @click="load" />
       <template v-if="allowed" #help>
         <p>
-          代绑（<code>/bind user</code>、<code>/bind groupid</code>）权限太高，只能在机器人里做。
+          代绑（<code>/bind user</code>、<code>/bind groupid</code>）权限要求较高，只能在机器人中执行。
         </p>
       </template>
     </PageHead>
 
-    <p v-if="!allowed" class="panel placeholder">需要平台超管（240）才能看这个页面。</p>
+    <p v-if="!allowed" class="panel placeholder">查看此页面需要全局超管（240）权限。</p>
 
     <template v-else>
       <div class="filters">
@@ -110,7 +110,7 @@ onMounted(load);
             {{ section.title }} <span class="hint">{{ section.rows.length }} 条</span>
           </h2>
           <p v-if="section.rows.length === 0" class="panel placeholder">
-            {{ filter.trim() ? "没有找到。" : "还没有人绑定。" }}
+            {{ filter.trim() ? "未找到匹配结果。" : "暂无绑定记录。" }}
           </p>
           <div v-else class="table-wrap fold">
             <table class="table cards">
@@ -134,7 +134,7 @@ onMounted(load);
           </div>
           <p v-if="section.rows.length > shown" class="mt-3 text-center">
             <button type="button" class="link" @click="shown += PAGE_SIZE">
-              再看 {{ Math.min(PAGE_SIZE, section.rows.length - shown) }} 条
+              再显示 {{ Math.min(PAGE_SIZE, section.rows.length - shown) }} 条
             </button>
           </p>
         </template>

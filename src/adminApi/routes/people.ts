@@ -5,7 +5,7 @@ import type { ReadScope } from "../http/readScope.js";
 import { paramsOf, queryOf, requireText } from "../http/request.js";
 import { requireSource, type AdminApiRouteContext } from "../http/routeContext.js";
 
-const NOT_WIRED = "查人的数据源未装配（只读巡检模式）。";
+const NOT_WIRED = "成员查询的数据源不可用（只读巡检模式）。";
 
 /** 查人：任何登录者都能用，但只看得到自己够审核员（120）的群里的记录。 */
 export function registerPeopleRoutes(

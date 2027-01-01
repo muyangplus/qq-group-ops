@@ -156,12 +156,12 @@ async function main(): Promise<void> {
     mode: "readonly",
   });
   log.warn(
-    "只读巡检模式：写端点（审批 / 规则 / 活动 / 导出）未装配，调用会回 503；" +
-      "写操作请用机器人进程内的那个监听口。",
+    "只读巡检模式：写端点（审批 / 规则 / 活动 / 导出）不可用，调用时返回 503；" +
+      "写操作请使用机器人进程内的监听口。",
   );
   if (config.publicBaseUrl.length === 0) {
     log.warn(
-      "ADMIN_API_PUBLIC_BASE_URL 未配置：/admin login 只会给出令牌，登录页需要手工粘贴。",
+      "ADMIN_API_PUBLIC_BASE_URL 未配置：/admin login 仅提供令牌，需在登录页手动粘贴。",
     );
   } else {
     // 只打一条示例，说明链接形状（真令牌在私信里，不落日志）

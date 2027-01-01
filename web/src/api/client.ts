@@ -62,10 +62,10 @@ function parseBody(text: string): unknown {
 /** 响应里没有中文原因时的说法；502–504 是反代在、机器人没应答（多半正在重启）。 */
 function fallbackMessage(status: number): string {
   if (status === 413) {
-    return "文件太大，被网站的反向代理挡下了。请联系服务器管理员把上传上限调到 8 MB。";
+    return "文件超出网站反向代理的上传上限。请联系服务器管理员将上限调整为 8 MB。";
   }
   return status >= 502 && status <= 504
-    ? `机器人暂时没有响应（HTTP ${status}），可能正在重启，稍后再试。`
+    ? `机器人暂无响应（HTTP ${status}），可能正在重启，请稍后重试。`
     : `请求失败（HTTP ${status}）`;
 }
 
@@ -97,7 +97,7 @@ async function request<T>(
     text = await response.text();
   } catch {
     // 断网 / 机器人停着：浏览器只给英文的「Failed to fetch」，换成能照着做的话
-    throw new ApiError(0, "network", "连不上管理后台：检查网络，或确认机器人正在运行，然后重试。");
+    throw new ApiError(0, "network", "无法连接管理后台。请检查网络，或确认机器人正在运行，然后重试。");
   }
 
   const data = parseBody(text);

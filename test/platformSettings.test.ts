@@ -62,7 +62,7 @@ describe("PlatformSettingsStore", () => {
     expect(repository.rows.get("scanIntervalMs")).toBe("120000");
   });
 
-  it("重启后从库里读回覆盖值（未覆盖项仍取 .env）", async () => {
+  it("重启后从数据库中读回覆盖值（未覆盖项仍取 .env）", async () => {
     const { store, repository } = harness();
     await store.set("autoRestartOnDeploy", "关");
     await store.flush();
@@ -76,7 +76,7 @@ describe("PlatformSettingsStore", () => {
     expect(restarted.sourceOf("scanIntervalMs")).toBe("env");
   });
 
-  it("clear 回落到 .env 并删掉库里的行", async () => {
+  it("clear 回落到 .env 并删除数据库中的行", async () => {
     const { store, repository } = harness();
     await store.set("appealHoldMinutes", "30");
     await store.flush();
@@ -130,7 +130,7 @@ describe("PlatformSettingsStore", () => {
     expect(store.get("downloadMirror")).toBe("m.example.cn");
     expect(await store.set("downloadMirror", "typo.example.cn")).toEqual({
       ok: false,
-      error: "下载镜像只能选：auto、m.example.cn",
+      error: "下载镜像仅可选：auto、m.example.cn",
     });
     expect(
       store.list().find((view) => view.definition.key === "downloadMirror")?.choices,
@@ -141,7 +141,7 @@ describe("PlatformSettingsStore", () => {
     expect((await store.set("activityStatsFontUrl", "https://x/y.ttf")).ok).toBe(true);
   });
 
-  it("库里的坏值 / 未知键只跳过并记进 issues（不让启动失败）", async () => {
+  it("数据库中的坏值 / 未知键只跳过并记进 issues（不让启动失败）", async () => {
     const { store, repository } = harness();
     repository.rows.set("scanIntervalMs", "{不是 JSON");
     repository.rows.set("notASetting", "1");

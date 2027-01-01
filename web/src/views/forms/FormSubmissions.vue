@@ -8,7 +8,7 @@ defineProps<{ detail: AdminApiFormDetail }>();
 </script>
 
 <template>
-  <p v-if="detail.submissions.length === 0" class="placeholder">还没有人填。</p>
+  <p v-if="detail.submissions.length === 0" class="placeholder">暂无填写记录。</p>
   <div v-else class="table-wrap submissions">
     <table class="table">
       <thead>

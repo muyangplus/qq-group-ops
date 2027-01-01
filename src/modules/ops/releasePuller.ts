@@ -125,7 +125,7 @@ export class ReleasePuller {
       throw new Error(`GitHub 接口返回 HTTP ${response.status}`);
     }
     if (response.url && !response.url.startsWith(API_ORIGIN)) {
-      throw new Error("GitHub 接口跳到了别的地址");
+      throw new Error("GitHub 接口重定向到其他地址");
     }
     return readRelease(await response.json());
   }
@@ -166,13 +166,13 @@ export class ReleasePuller {
     });
     if (count === FAILURES_BEFORE_NOTICE) {
       await this.options.notify({
-        title: "新版本没有下载下来",
+        title: "新版本下载失败",
         lines: [
           `**目标版本**：v${found.version}`,
           `**原因**：${formatError(error)}`,
           "",
-          "机器人照常运行，每 10 分钟会再试一次。",
-          "一直不行时，在 `/config` 里换一个 `downloadMirror`，或手动运行一次发布工作流，改由 SSH 上传。",
+          "机器人正常运行，每 10 分钟重试一次。",
+          "如持续失败，请在 `/config` 中更换 `downloadMirror`，或手动运行发布工作流，改由 SSH 上传。",
         ],
         kind: "download-failed",
         version: found.version,

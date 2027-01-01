@@ -147,7 +147,7 @@ export function writeDuplicateEvidence(
         at: new Date().toISOString(),
         hint:
           "另一个机器人进程正在运行（同一个应用目录只能有一份）：" +
-          "先确认 `ps -ef | grep dist/main.js`，只留一份再启动。",
+          "先确认 `ps -ef | grep dist/main.js`，仅保留一个进程后再启动。",
       }),
       "utf8",
     );

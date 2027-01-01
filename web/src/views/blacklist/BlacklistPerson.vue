@@ -53,11 +53,11 @@ function open(): void {
 
 async function confirm(): Promise<void> {
   if (group.value === "") {
-    emit("failed", "先选在哪个群拉黑。");
+    emit("failed", "请选择要拉黑的群。");
     return;
   }
   if (days.value === null) {
-    emit("failed", "先填拉黑几天。");
+    emit("failed", "请填写拉黑天数。");
     return;
   }
   const everywhere = group.value === EVERY_GROUP;
@@ -96,11 +96,11 @@ async function confirm(): Promise<void> {
   >
     <div class="grid gap-3">
       <span class="field">
-        <label for="person-block-group">在哪个群</label>
+        <label for="person-block-group">选择群</label>
         <GroupSelect
           id="person-block-group"
           v-model="group"
-          aria-label="在哪个群"
+          aria-label="选择群"
           :remember="false"
           :group-ids="options"
           empty-label="选择群"
@@ -109,13 +109,13 @@ async function confirm(): Promise<void> {
           <option v-if="session.isSuperAdmin" :value="EVERY_GROUP">所有已绑定群</option>
         </GroupSelect>
       </span>
-      <ExpirySelect v-if="opened" id="person-block-days" v-model="days" label="多久" />
+      <ExpirySelect v-if="opened" id="person-block-days" v-model="days" label="期限" />
       <span class="field">
-        <label for="person-block-reason">理由（可不填）</label>
+        <label for="person-block-reason">理由（选填）</label>
         <input id="person-block-reason" v-model="reason" type="text" maxlength="120" />
       </span>
       <p>
-        会把他移出{{ group === EVERY_GROUP ? "所有已绑定群" : "这个群" }}，并禁止再进。移出群<b>不可逆</b>，之后解除拉黑也不会自动拉回来。
+        将把该成员移出{{ group === EVERY_GROUP ? "所有已绑定群" : "该群" }}，并禁止再次加入。移出群<b>不可逆</b>，解除拉黑后不会自动恢复群成员身份。
       </p>
     </div>
   </ModalDialog>

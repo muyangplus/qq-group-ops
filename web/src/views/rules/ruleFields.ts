@@ -35,9 +35,9 @@ export interface RuleSection {
 const DECISIONS = [
   { value: "manual", label: "全部人工审批" },
   { value: "auto_approve", label: "全部自动通过" },
-  { value: "approve_on_match", label: "符合要求就通过，其余人工" },
-  { value: "reject_on_match", label: "符合要求就拒绝，其余人工" },
-  { value: "reject_on_mismatch", label: "不符合要求就拒绝，其余人工" },
+  { value: "approve_on_match", label: "符合要求时通过，其余转人工" },
+  { value: "reject_on_match", label: "符合要求时拒绝，其余转人工" },
+  { value: "reject_on_mismatch", label: "不符合要求时拒绝，其余转人工" },
 ] as const;
 
 /** 违规处理动作：与机器人规则面板同一顺序、同一叫法。 */
@@ -45,7 +45,7 @@ const PUNISH_ACTIONS = [
   { value: "warn", label: "警告" },
   { value: "recall", label: "撤回" },
   { value: "mute", label: "禁言" },
-  { value: "kick", label: "踢出" },
+  { value: "kick", label: "移出群" },
   { value: "blacklist", label: "拉黑" },
 ] as const;
 
@@ -59,23 +59,23 @@ const PUNISH_ACTIONS = [
 export const RULE_SECTIONS: readonly RuleSection[] = [
   {
     title: "入群审批",
-    hint: "收到入群申请后怎么处理。",
+    hint: "收到入群申请后的处理方式。",
     fields: [
-      { field: "joinAuditEnabled", label: "入群审核", hint: "关掉后不自动处理，申请全部留给人工。", control: "toggle" },
-      { field: "joinDecision", label: "处理方式", hint: "「要求」是下面勾的那几项。", control: "choice", options: DECISIONS },
-      { field: "autoApproveJoin", label: "自动通过（旧开关）", hint: "开着就等于全部自动通过，会盖过上面的「全部人工审批」。", control: "toggle" },
-      { field: "joinRequireClass", label: "回答里要有班级", control: "toggle" },
-      { field: "joinRequireName", label: "回答里要有姓名", control: "toggle" },
-      { field: "joinRequireListed", label: "要在本群名单里", hint: "名单在这一组最下面导入。对不上的转人工，不会自动拒绝；没有名单时全部转人工。", control: "toggle" },
-      { field: "joinAnswerPattern", label: "回答要符合的格式", hint: "写正则表达式；留空表示不检查。", control: "text" },
-      { field: "joinReviewOpinion", label: "给出审核意见", hint: "需要人工时，附上机器人的判断供参考。", control: "toggle" },
-      { field: "notifyAutoApproved", label: "自动处理的也通知", hint: "默认只在需要人工时通知审核员。", control: "toggle" },
-      { field: "joinRemindHours", label: "多久没处理就提醒", hint: "私信提醒订阅了入群申请的人，每条申请只提醒一次，夜里 11 点到早上 8 点不发。填 0 表示不提醒。", control: "number", unit: "小时" },
+      { field: "joinAuditEnabled", label: "入群审核", hint: "关闭后不自动处理，申请全部转人工审批。", control: "toggle" },
+      { field: "joinDecision", label: "处理方式", hint: "「要求」指下方勾选的各项。", control: "choice", options: DECISIONS },
+      { field: "autoApproveJoin", label: "自动通过（旧开关）", hint: "开启后等同于全部自动通过，优先于上方的「全部人工审批」。", control: "toggle" },
+      { field: "joinRequireClass", label: "要求回答包含班级", control: "toggle" },
+      { field: "joinRequireName", label: "要求回答包含姓名", control: "toggle" },
+      { field: "joinRequireListed", label: "要求在本群名单中", hint: "名单在本组底部导入。不一致的转人工审批，不会自动拒绝；无名单时全部转人工审批。", control: "toggle" },
+      { field: "joinAnswerPattern", label: "回答格式要求", hint: "填写正则表达式；留空表示不检查。", control: "text" },
+      { field: "joinReviewOpinion", label: "提供审核意见", hint: "需要人工时，附上机器人的判断供参考。", control: "toggle" },
+      { field: "notifyAutoApproved", label: "通知自动处理结果", hint: "默认仅在需要人工时通知审核员。", control: "toggle" },
+      { field: "joinRemindHours", label: "超时未处理提醒", hint: "私信提醒已订阅入群申请的成员，每条申请仅提醒一次，23:00 至次日 8:00 不发送。填 0 表示不提醒。", control: "number", unit: "小时" },
     ],
   },
   {
     title: "学院与年级",
-    hint: "按班级库限制谁能进群，用逗号或顿号分隔。禁止名单优先；允许名单留空表示不限。",
+    hint: "按班级库限制入群范围，用逗号或顿号分隔。禁止名单优先；允许名单留空表示不限。",
     fields: [
       { field: "allowColleges", label: "允许的学院", control: "list" },
       { field: "denyColleges", label: "禁止的学院", control: "list" },
@@ -85,66 +85,66 @@ export const RULE_SECTIONS: readonly RuleSection[] = [
   },
   {
     title: "消息审核",
-    hint: "群消息命中关键词或正则后怎么处理。禁言时长、警告文案和「不审核的成员」对下面的刷屏、广告也有效。",
+    hint: "群消息命中关键词或正则后的处理方式。禁言时长、警告文案和「不审核的成员」对下面的刷屏、广告也有效。",
     fields: [
       { field: "wordFilterEnabled", label: "检查关键词和正则", control: "toggle" },
-      { field: "punishActions", label: "命中后", hint: "可以多选；一个都不选就是不处理。", control: "actions", options: PUNISH_ACTIONS },
+      { field: "punishActions", label: "命中后", hint: "可以多选；不选择表示不处理。", control: "actions", options: PUNISH_ACTIONS },
       { field: "muteDurationSeconds", label: "禁言时长", control: "duration" },
-      { field: "warningMessage", label: "警告文案", hint: "清空会改用上一级的文案。", control: "textarea" },
-      { field: "keywordExceptions", label: "例外词", hint: "关键词出现在这些词里时不算，例如关键词是「操」，这里填「体操、操场」。", control: "list" },
+      { field: "warningMessage", label: "警告文案", hint: "清空后使用上一级的文案。", control: "textarea" },
+      { field: "keywordExceptions", label: "例外词", hint: "关键词出现在这些词中时不视为命中。例如关键词为「操」时，可填写「体操、操场」。", control: "list" },
       { field: "regexRules", label: "正则规则", hint: "一行一条，不区分大小写。", control: "lines" },
       { field: "userWhitelist", label: "不审核的成员", hint: "QQ号或 #短码，用逗号分隔。", control: "list" },
     ],
   },
   {
     title: "刷屏",
-    hint: "短时间内连着发，或反复发同一句话。需要机器人能收到所有群消息；审核员、群主和 QQ 群管理员不受影响。",
+    hint: "短时间内连续发送消息，或重复发送相同内容。需要机器人可接收所有群消息；审核员、群主和 QQ 群管理员不受影响。",
     fields: [
       { field: "floodEnabled", label: "处理刷屏", control: "toggle" },
-      { field: "floodMaxMessages", label: "发满多少条算刷屏", hint: "一次发 9 张图算 9 条，建议不低于 10。", control: "number", unit: "条" },
-      { field: "floodWindowSeconds", label: "在多长时间内", control: "number", unit: "秒" },
-      { field: "floodMaxRepeats", label: "同一句话重复多少次", hint: "按 1 分钟内算；填 0 表示不看重复。", control: "number", unit: "次" },
-      { field: "floodActions", label: "刷屏后", hint: "撤回会连同这一波前面的消息一起撤。", control: "actions", options: PUNISH_ACTIONS },
+      { field: "floodMaxMessages", label: "刷屏消息数", hint: "一次发送 9 张图片计为 9 条，建议不低于 10。", control: "number", unit: "条" },
+      { field: "floodWindowSeconds", label: "在统计时长", control: "number", unit: "秒" },
+      { field: "floodMaxRepeats", label: "相同内容重复次数", hint: "按 1 分钟内计算；填 0 表示不检查重复。", control: "number", unit: "次" },
+      { field: "floodActions", label: "刷屏后", hint: "撤回时会一并撤回本轮此前的消息。", control: "actions", options: PUNISH_ACTIONS },
     ],
   },
   {
     title: "广告",
-    hint: "只看文字、链接和分享卡片，认不出图片里的广告。拿不准的不处理，只在审计里记一条「转人工审核」。",
+    hint: "仅检查文字、链接和分享卡片，无法识别图片中的广告。无法确定的不处理，仅在审计中记录「转人工审核」。",
     fields: [
-      { field: "blockLinks", label: "拦外部链接", hint: "除了放行的网址，其他链接都算。", control: "toggle" },
-      { field: "blockGroupNumbers", label: "拦群号", hint: "包括加群链接；机器人管的群的群号不算。", control: "toggle" },
-      { field: "blockCards", label: "拦分享卡片", hint: "小程序、名片、图文和视频分享。", control: "toggle" },
-      { field: "allowedHosts", label: "放行的网址", hint: "用逗号分隔，例如 docs.qq.com；子域名一起放行。", control: "list" },
-      { field: "adNewcomerDays", label: "只查进群不满", hint: "填 0 表示查所有人。查不到进群时间的（多半进群较早）按老成员算，不查。", control: "number", unit: "天" },
+      { field: "blockLinks", label: "拦截外部链接", hint: "除允许的网址外，其他链接均视为外部链接。", control: "toggle" },
+      { field: "blockGroupNumbers", label: "拦截群号", hint: "包括加群链接；机器人管理的群除外。", control: "toggle" },
+      { field: "blockCards", label: "拦截分享卡片", hint: "小程序、名片、图文和视频分享。", control: "toggle" },
+      { field: "allowedHosts", label: "允许的网址", hint: "用逗号分隔，例如 docs.qq.com；子域名同样允许。", control: "list" },
+      { field: "adNewcomerDays", label: "仅检查入群不满", hint: "填 0 表示检查所有成员。无法获取入群时间的成员视为老成员，不检查。", control: "number", unit: "天" },
       { field: "adActions", label: "发广告后", control: "actions", options: PUNISH_ACTIONS },
     ],
   },
   {
     title: "屡犯加重",
-    hint: "对关键词、刷屏、广告都有效。开启后，撤回仍按各自的设置，警告、禁言、移出群改由第几次违规决定，也不会自动拉黑。已解除或申诉通过的不算，一分钟内连续违规算一次。",
+    hint: "对关键词、刷屏和广告均有效。开启后，撤回仍按各自的设置执行，警告、禁言和移出群由违规次数决定，且不会自动拉黑。已解除或申诉通过的不计入，一分钟内的连续违规计为一次。",
     fields: [
       { field: "escalationEnabled", label: "按次数加重", control: "toggle" },
-      { field: "escalationDays", label: "统计最近", control: "number", unit: "天" },
-      { field: "escalationSteps", label: "每次怎么处理", hint: "超过最后一档后，一直按最后一档。", control: "steps" },
+      { field: "escalationDays", label: "统计范围", control: "number", unit: "天" },
+      { field: "escalationSteps", label: "各次处理方式", hint: "超过最后一档后，按最后一档处理。", control: "steps" },
     ],
   },
   {
     title: "迎新",
-    hint: "新成员进群时在群里发一条欢迎。",
+    hint: "新成员入群时在群内发送欢迎消息。",
     fields: [
       { field: "welcomeEnabled", label: "发送欢迎", control: "toggle" },
-      { field: "welcomeMessage", label: "欢迎语", hint: "{成员} 会换成 @ 新成员；清空会改用上一级的文案。", control: "textarea" },
-      { field: "welcomeButtons", label: "欢迎卡带按钮", hint: "「看群规」「填资料」「看活动」，点了以后私信回给本人。QQ 没给机器人开自定义按钮时，只发文字。", control: "toggle" },
-      { field: "groupRulesText", label: "群规内容", hint: "点「看群规」时发的内容，最多 1500 字；留空就不放这个按钮。", control: "textarea" },
+      { field: "welcomeMessage", label: "欢迎语", hint: "{成员} 会替换为 @ 新成员；清空后使用上一级的文案。", control: "textarea" },
+      { field: "welcomeButtons", label: "欢迎卡片带按钮", hint: "包含「查看群规」「填写资料」「查看活动」，点击后私信回复本人。机器人未获得 QQ 自定义按钮权限时，仅发送文字。", control: "toggle" },
+      { field: "groupRulesText", label: "群规内容", hint: "点击「查看群规」时发送的内容，最多 1500 字；留空则不显示该按钮。", control: "textarea" },
     ],
   },
   {
     title: "其他",
     hint: "",
     fields: [
-      { field: "enabled", label: "在这个群启用机器人", control: "toggle" },
+      { field: "enabled", label: "在该群启用机器人", control: "toggle" },
       { field: "exportEnabled", label: "允许导出", control: "toggle" },
-      { field: "rawMessageRetentionDays", label: "违规消息原文保留", hint: "0 = 不保存，-1 = 一直保留。", control: "number", unit: "天" },
+      { field: "rawMessageRetentionDays", label: "违规消息原文保留", hint: "0 = 不保存，-1 = 永久保留。", control: "number", unit: "天" },
     ],
   },
 ];
@@ -188,50 +188,50 @@ export function describeJoinPolicy(textOf: (field: string) => string): string {
     return "";
   }
   if (textOf("enabled") === "off") {
-    return "这个群没有启用机器人，申请都要人工审批。";
+    return "该群未启用机器人，所有申请均需人工审批。";
   }
   if (textOf("joinAuditEnabled") === "off") {
-    return "入群审核关着，申请都要人工审批。";
+    return "入群审核已关闭，所有申请均需人工审批。";
   }
   if (decision === "auto_approve" || (decision === "manual" && textOf("autoApproveJoin") === "on")) {
     if (textOf("joinRequireListed") === "on") {
       const denied = hasLists(textOf) ? "学院或年级不在允许范围内的自动拒绝，" : "";
-      return `和本群名单对得上的自动通过；${denied}其余转人工。`;
+      return `与本群名单一致的自动通过；${denied}其余转人工。`;
     }
     return hasLists(textOf)
       ? "申请会自动通过；学院或年级不在允许范围内的自动拒绝。"
       : "所有申请都会自动通过。";
   }
   if (decision === "manual") {
-    return "所有申请都等人工审批。";
+    return "所有申请均需人工审批。";
   }
   const needs = [
-    textOf("joinRequireClass") === "on" ? "写了班级" : "",
-    textOf("joinRequireName") === "on" ? "写了姓名" : "",
+    textOf("joinRequireClass") === "on" ? "包含班级" : "",
+    textOf("joinRequireName") === "on" ? "包含姓名" : "",
     textOf("joinAnswerPattern").trim() !== "" ? "符合指定格式" : "",
     hasLists(textOf) ? "学院和年级在允许范围内" : "",
   ].filter((need) => need !== "");
   const listed = textOf("joinRequireListed") === "on";
   if (needs.length === 0 && listed && decision === "reject_on_mismatch") {
-    return "名单对不上也不会自动拒绝，所以申请都会转人工。";
+    return "名单不一致时不会自动拒绝，因此所有申请均转人工审批。";
   }
   if (needs.length === 0 && !listed) {
-    return "还没有设任何要求，所以申请都会转人工。请在下面至少勾一项。";
+    return "尚未设置任何要求，所有申请均转人工审批。请在下方至少勾选一项。";
   }
   const matched = [
-    needs.length > 0 ? `回答里${needs.join("、")}` : "",
-    listed ? "和本群名单对得上" : "",
+    needs.length > 0 ? `回答${needs.join("、")}` : "",
+    listed ? "与本群名单一致" : "",
   ]
     .filter((part) => part !== "")
     .join("，并且");
   const rest = hasLists(textOf) ? "；学院或年级不符的自动拒绝，其余转人工。" : "；其余转人工。";
   switch (decision) {
     case "approve_on_match":
-      return `${matched}，就自动通过${rest}`;
+      return `${matched}，则自动通过${rest}`;
     case "reject_on_match":
-      return `${matched}，就自动拒绝${rest}`;
+      return `${matched}，则自动拒绝${rest}`;
     case "reject_on_mismatch":
-      return `没做到「${needs.join("、")}」就自动拒绝；做到了的，以及拿不准的转人工。`;
+      return `未满足「${needs.join("、")}」时自动拒绝；已满足或无法确定的转人工审批。`;
     default:
       return "";
   }
@@ -327,7 +327,7 @@ export function describeRuleText(def: RuleFieldDef, text: string): string {
 
 function stepText(step: string): string {
   if (step === "warn") {
-    return "只警告";
+    return "仅警告";
   }
   return step === "kick" ? "移出群" : `禁言 ${durationText(Number(step))}`;
 }

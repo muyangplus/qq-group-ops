@@ -57,7 +57,7 @@ async function click(wrapper: VueWrapper, text: string): Promise<void> {
 }
 
 describe("PunishmentsView", () => {
-  it("改禁言时长：没选或不是整数在弹窗里拦住，改对后才发请求，回执带连带通过的申诉数", async () => {
+  it("修改禁言时长：未选或不是整数在弹窗里拦住，改对后才发请求，回执带连带通过的申诉数", async () => {
     signIn(0, 120);
     const fetch = stub();
     const wrapper = mount(PunishmentsView);
@@ -65,13 +65,13 @@ describe("PunishmentsView", () => {
     // 非超管自动选中自己够 120 的群
     expect(fetch.call(0)?.path).toBe("/api/punishments?page=1&pageSize=30&group=g1");
 
-    await click(wrapper, "改禁言时长");
+    await click(wrapper, "修改禁言时长");
     // 什么都没选就确认：不能当成 0（= 解除禁言）发出去
     await click(wrapper, "确认修改");
-    expect(wrapper.get("dialog .error").text()).toContain("先选禁言多久");
+    expect(wrapper.get("dialog .error").text()).toContain("请选择禁言时长");
     await wrapper.get("#punish-seconds").setValue("十分钟");
     await click(wrapper, "确认修改");
-    expect(wrapper.get("dialog .error").text()).toContain("时长要填整数");
+    expect(wrapper.get("dialog .error").text()).toContain("时长必须为整数");
     expect(fetch.calls).toHaveLength(1);
 
     // 常用时长点一下就填好，数字框跟着变；也可以接着改
@@ -85,12 +85,12 @@ describe("PunishmentsView", () => {
       body: { seconds: 600 },
       csrf: true,
     });
-    expect(wrapper.get("p.ok").text()).toContain("2 条待处理申诉判定为已通过");
+    expect(wrapper.get("p.ok").text()).toContain("2 条待处理申诉标记为已通过");
     expect(wrapper.find("dialog[open]").exists()).toBe(false);
     fetch.restore();
   });
 
-  it("全局拉黑只给平台超管，请求带 scope=global", async () => {
+  it("全局拉黑只给全局超管，请求带 scope=global", async () => {
     signIn(0, 130);
     let fetch = stub();
     let wrapper = mount(PunishmentsView);

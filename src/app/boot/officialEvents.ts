@@ -344,7 +344,7 @@ async function alertUnknownEvent(
       "可在 /notify 里调整或退订这类通知（卡片底部也有「取消订阅」按钮）。",
       ...(topic === "member_join"
         ? [
-            "迎新已可用：群管理员在群内发 /rules →「更多设置 → 迎新」，或 /rules set welcome on。",
+            "迎新已可用：群管理员在群内发送 /rules →「更多设置 → 迎新」，或 /rules set welcome on。",
           ]
         : []),
       ...(topic === "unknown_event"

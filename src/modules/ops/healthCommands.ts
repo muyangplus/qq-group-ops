@@ -18,7 +18,7 @@ export function moduleUnavailableCard(
     [
       reason,
       "",
-      "其它功能不受影响。修好原因后点「重试加载」即可恢复，不用重启。",
+      "其他功能不受影响。修复后点击「重试加载」即可恢复，无需重启。",
     ].join("\n"),
     {
       rows: [
@@ -42,7 +42,7 @@ export async function moduleRetryCard(
 ): Promise<CardResult> {
   if (!isSuperAdmin(ctx, userId)) {
     return {
-      ...cardFromText("权限不足", "重试加载模块只有全局超管可以操作。", {
+      ...cardFromText("权限不足", "重试加载模块仅全局超管可操作。", {
         rows: [[viewButton("status", "查看状态", "status", "proc")]],
       }),
       ok: false,
@@ -52,7 +52,7 @@ export async function moduleRetryCard(
   const module = health?.list().find((status) => status.key === key);
   if (!health || !module) {
     return {
-      ...cardFromText("未知模块", `没有叫「${key}」的模块。`, {
+      ...cardFromText("未知模块", `不存在名为「${key}」的模块。`, {
         rows: [[viewButton("status", "查看状态", "status", "proc")]],
       }),
       ok: false,
@@ -124,6 +124,6 @@ export function startupReportText(
       ? ["", ...moduleStatusLines(undefined, migration)]
       : []),
     "",
-    "修好原因后可在 `/status proc` 里点「重试加载」，不用重启。",
+    "修复后可在 `/status proc` 中点击「重试加载」，无需重启。",
   ].join("\n");
 }

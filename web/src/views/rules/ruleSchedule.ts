@@ -119,7 +119,7 @@ export function rulesText(rules: Record<string, unknown>): string {
 export function schedulesText(value: unknown): string {
   const schedules = Array.isArray(value) ? (value as RuleSchedule[]) : [];
   return schedules.length === 0
-    ? "全天一样"
+    ? "全天相同"
     : schedules
         .map((schedule) => `${scheduleTimeText(schedule)}（${rulesText(schedule.set)}）`)
         .join("；");

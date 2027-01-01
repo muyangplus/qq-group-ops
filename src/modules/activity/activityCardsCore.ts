@@ -202,7 +202,7 @@ export function cancelActivityButton(
   return activityButton("cancel", label, "cancel", code(activity), {
     style: 3,
     modal: {
-      content: "确认取消该活动？会私信通知已报名与候补同学。",
+      content: "确认取消该活动？将私信通知已报名和候补的成员。",
       confirmText,
       cancelText: "返回",
     },

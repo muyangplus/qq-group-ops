@@ -76,7 +76,7 @@ function choicesOf(item: AdminApiSettingItem): Array<{ value: string; label: str
   const value = String(item.value);
   return choices.some((choice) => choice.value === value)
     ? choices
-    : [...choices, { value, label: `${value}（已经不能用）` }];
+    : [...choices, { value, label: `${value}（已失效）` }];
 }
 
 function cancelEdit(): void {
@@ -117,7 +117,7 @@ function applyItem(updated: AdminApiSettingItem): void {
 
 /** 「恢复默认」的提示：说清会回到哪里（`.env` 值还是代码内置值）。 */
 function defaultHint(item: AdminApiSettingItem): string {
-  return item.envBacked ? "改回 .env 里的值" : "改回代码内置默认值";
+  return item.envBacked ? "恢复为 .env 中的值" : "恢复为内置默认值";
 }
 
 /** 恢复成功后的提示语（同上一行口径）。 */
@@ -135,17 +135,17 @@ function envDisplay(item: AdminApiEnvItem): string {
 
 <template>
   <section>
-    <PageHead title="配置" sub="整个机器人的开关和数值，改完立即生效。">
+    <PageHead title="配置" sub="机器人的全局开关和参数，修改后立即生效。">
       <RefreshButton v-if="allowed" :busy="loading" @click="load" />
       <template v-if="allowed" #help>
         <p>
-          和机器人里 <code>/config</code> 改的是同一份，每次修改都会记入审计。这些值存在数据库里，
-          <code>.env</code> 里的同名行只在第一次启动时导入，之后改文件不再起作用。
+          与机器人中的 <code>/config</code> 使用同一份数据，每次修改均会记入审计。配置值保存在数据库中，
+          <code>.env</code> 中的同名项仅在首次启动时导入，之后修改文件不再生效。
         </p>
       </template>
     </PageHead>
 
-    <p v-if="!allowed" class="panel placeholder">需要平台超级管理员（240）才能查看与修改配置。</p>
+    <p v-if="!allowed" class="panel placeholder">需要全局超管（240）才能查看与修改配置。</p>
     <template v-else>
       <PageFeedback
         :error="error"
@@ -209,8 +209,8 @@ function envDisplay(item: AdminApiEnvItem): string {
               </template>
               <template v-else>
                 <div>
-                  <p>{{ item.display }}</p>
-                  <p class="muted-text">{{ item.source === "override" ? "改过" : "默认值" }}</p>
+                  <p class="break-all">{{ item.display }}</p>
+                  <p class="muted-text">{{ item.source === "override" ? "已修改" : "默认值" }}</p>
                 </div>
                 <div class="actions">
                   <button
@@ -230,9 +230,9 @@ function envDisplay(item: AdminApiEnvItem): string {
           </ul>
         </div>
 
-        <h2 class="section-title">只能在服务器上改的项</h2>
+        <h2 class="section-title">仅可在服务器上修改的项</h2>
         <p class="section-sub">
-          在 <code>.env</code>（线上是 <code>data/.env</code>）里改，改完要重启。密钥只显示有没有配。
+          在 <code>.env</code>（线上是 <code>data/.env</code>）中修改，修改后需重启。密钥仅显示是否已配置。
         </p>
         <div class="table-wrap fold">
           <table class="table cards">

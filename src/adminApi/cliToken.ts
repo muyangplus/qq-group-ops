@@ -31,13 +31,13 @@ async function main(): Promise<void> {
   const config = loadAdminApiConfig();
   if (!config.enabled) {
     throw new Error(
-      "管理 API 未开启（ADMIN_API_ENABLED）：签出来的令牌没人能兑换。",
+      "管理 API 未开启（ADMIN_API_ENABLED）：签发的令牌无法兑换。",
     );
   }
   const user = argValue("user")?.trim();
   if (!user) {
     throw new Error(
-      "用法：pnpm admin:token --user=<openid> [--ttl=<分钟>]（openid 用 /whois 查自己）",
+      "用法：pnpm admin:token --user=<openid> [--ttl=<分钟>]（openid 可通过 /whois 查询）",
     );
   }
   const ttlMinutes = Number.parseInt(argValue("ttl") ?? "", 10);
@@ -69,7 +69,7 @@ async function main(): Promise<void> {
         ? await service.issueFor(user)
         : await service.issueFor(user, explicitTtlMs);
     console.log(
-      `一次性登录令牌（${Math.round(issued.ttlMs / 60_000)} 分钟内有效，只能用一次）：`,
+      `一次性登录令牌（${Math.round(issued.ttlMs / 60_000)} 分钟内有效，仅可用一次）：`,
     );
     console.log(issued.token);
     if (issued.link !== undefined) {

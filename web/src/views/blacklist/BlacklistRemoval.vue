@@ -69,7 +69,7 @@ async function confirm(): Promise<void> {
             : `可以重新申请加入群 ${groupLabel(target.groupId)}。`
         }}
       </p>
-      <p>只是不再拦截，<b>不会自动把人拉回群</b>。</p>
+      <p>仅取消拦截，<b>不会自动恢复群成员身份</b>。</p>
     </template>
   </ModalDialog>
 </template>

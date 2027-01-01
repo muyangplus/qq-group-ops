@@ -33,18 +33,18 @@ function openPlatform(
   groupId: string | undefined,
 ): { platform: PlatformSettingsStore } | { denied: CardResult } {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
-    return denied("权限不足", "平台配置只有全局超管可以查看和修改。");
+    return denied("权限不足", "平台配置仅全局超管可查看和修改。");
   }
   if (groupId !== undefined) {
     return denied(
       "请在私信中执行",
-      "平台配置**只能在私信里**改：请私信机器人发送 /config。",
+      "平台配置**仅可在私信中**修改：请私信机器人发送 /config。",
     );
   }
   if (!ctx.platform) {
     return denied(
       "配置不可用",
-      "当前进程没有装配平台配置存储（纯测试环境或直接导入服务层调用时如此）。",
+      "当前进程不支持平台配置（通常为测试环境）。",
     );
   }
   return { platform: ctx.platform };
@@ -92,13 +92,13 @@ export function configPanelCard(
       ...ctx.helpers.renderNotice(notice),
       ...visible.map(settingLine),
       "",
-      "改法：点「填入指令」后补数值发送，或直接发 `/config set <项> <值>`；",
-      "想回落到启动默认值就发 `/config clear <项>`。改完**立即生效**，不用重启。",
-      "这些项都存在库里 —— `.env` 里的同名行只在启动时导入一次，之后改它不再有任何影响。",
+      "修改方法：点击「填入指令」后补充数值发送，或直接发送 `/config set <项> <值>`；",
+      "如需恢复为启动默认值，请发送 `/config clear <项>`。修改后**立即生效**，无需重启。",
+      "以上配置保存在数据库中；`.env` 中的同名项仅在启动时导入一次，之后修改不再生效。",
       ...(platform.issues.length > 0
         ? [
             "",
-            "⚠️ 库里有读不出来的覆盖值（已忽略，按启动默认值跑）：",
+            "⚠️ 数据库中存在无法读取的覆盖值（已忽略，使用启动默认值）：",
             ...platform.issues.map((issue) => `  · ${issue}`),
           ]
         : []),
@@ -160,19 +160,19 @@ export function handleConfig(
       ctx,
       userId,
       1,
-      `未识别的动作「${parts[1]}」：用法是 /config、/config set <项> <值>、/config clear <项>。`,
+      `无法识别的操作「${parts[1]}」。用法： /config、/config set <项> <值>、/config clear <项>。`,
     );
   }
   const key = (parts[2] ?? "").trim();
   if (key === "") {
-    return configPanelCard(ctx, userId, 1, "要写清改哪一项：/config set <项> <值>。");
+    return configPanelCard(ctx, userId, 1, "请指定要修改的配置项：/config set <项> <值>。");
   }
   if (clearing) {
     return clearSetting(ctx, platform, userId, key);
   }
   const value = parts.slice(3).join(" ").trim();
   if (value === "") {
-    return configPanelCard(ctx, userId, 1, `要写新值：/config set ${key} <值>。`);
+    return configPanelCard(ctx, userId, 1, `请填写新值：/config set ${key} <值>。`);
   }
   return setSetting(ctx, platform, userId, key, value);
 }
@@ -189,7 +189,7 @@ async function setSetting(
     return {
       ok: false,
       text: result.error,
-      rich: configPanelCard(ctx, userId, 1, `没改：${result.error}`).rich,
+      rich: configPanelCard(ctx, userId, 1, `未修改：${result.error}`).rich,
     };
   }
   writeAudit(ctx, userId, "platform_config_set", `${key}=${String(result.view.value)}`);
@@ -197,7 +197,7 @@ async function setSetting(
     ctx,
     userId,
     1,
-    `已把「${result.view.definition.label}」改成 ${result.view.definition.describe(
+    `已把「${result.view.definition.label}」改为 ${result.view.definition.describe(
       result.view.value,
     )}（立即生效）。`,
   );
@@ -214,8 +214,8 @@ async function clearSetting(
   if (!result.ok) {
     return {
       ok: false,
-      text: result.error ?? "没改成功",
-      rich: configPanelCard(ctx, userId, 1, `没改：${result.error ?? ""}`).rich,
+      text: result.error ?? "修改失败",
+      rich: configPanelCard(ctx, userId, 1, `未修改：${result.error ?? ""}`).rich,
     };
   }
   writeAudit(ctx, userId, "platform_config_clear", key);
@@ -223,8 +223,8 @@ async function clearSetting(
     ctx,
     userId,
     1,
-    `已把「${definition?.label ?? key}」回落到启动默认值（${
-      definition?.envBacked === true ? "`.env` 里的值" : "代码内置值"
+    `已把「${definition?.label ?? key}」恢复为启动默认值（${
+      definition?.envBacked === true ? "`.env` 中的值" : "代码内置值"
     }）。`,
   );
 }

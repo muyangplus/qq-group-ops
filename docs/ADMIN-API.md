@@ -64,7 +64,7 @@ token:scope1|scope2[@到期 ISO 时间]      多个令牌用 , 分隔
 | `announce` | ✅ | ✅ | 定时发言 |
 | `alias` | ✅ | ✅ | 别名表 |
 | `form` | ✅ | ✅ | 收集表、填写内容与导出 |
-| `feedback` | ✅ | ✅ | 举报和意见、处理与开关 |
+| `feedback` | ✅ | ✅ | 举报与意见、处理与开关 |
 | `private` | ✅ | ✅ | 私信常见问答、私信菜单 |
 | `settings` | ✅ | ✅ | 热改配置 |
 | `reports` | ✅ | | 报表与导出 |
@@ -212,7 +212,7 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 
 处置一条处罚会连带把它的待处理申诉判为通过，响应里的 `acceptedAppeals` 是条数。申诉处理结果会私信申诉人；处罚没能解除时返回 409，申诉保持待处理。
 
-### 查人
+### 成员查询
 
 | 端点 | 说明 |
 |---|---|
@@ -233,7 +233,7 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `POST /api/rules/reset { group }` | 整群恢复继承，包括关键词 |
 | `GET /api/rules/history?group=` | 改动记录，从新到旧，最多 100 条；`revert` 写明现在改回去会改哪些、哪些后来又改过不会动 |
 | `POST /api/rules/revert { group, changeId }` | 改回一次改动；没有可改回的项时 400 |
-| `POST /api/rules/try { group, kind, text, day?, time?, newcomer?, offenses? }` | 试一试，`kind` 是 `message` 或 `join`；`day`（0 = 周日）和 `time`（`23:00`）一起给。只判断不处理，不保存输入 |
+| `POST /api/rules/try { group, kind, text, day?, time?, newcomer?, offenses? }` | 规则测试，`kind` 是 `message` 或 `join`；`day`（0 = 周日）和 `time`（`23:00`）一起给。只判断不处理，不保存输入 |
 | `GET /api/rules/overrides` | 哪些群单独改过哪些字段 |
 
 `group=__default__` 表示全局规则。时段规则是字段 `schedules`，值是 JSON：`[{ start, end, days, set: { 字段: 值 } }]`，`days` 为空表示每天。字段名和取值写法与 `/rules set` 相同，回执的 `changes` 给出改动前后的生效值。
@@ -299,13 +299,13 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `DELETE /api/forms/:code` | 删除，填写内容一起删，不能恢复 |
 | `GET /api/forms/:code/export.csv` | 默认不带填写人，填空题只写「已填」；`full=1` 导出完整内容 |
 
-### 举报和意见
+### 举报与意见
 
 | 端点 | 说明 |
 |---|---|
 | `GET /api/feedback?group=&status=` | 列表，附这个群是否打开 |
-| `POST /api/feedback/:code/done`、`/dismiss` | 标成已处理或不处理，并私信告诉提交人处理完了。不处罚任何人 |
-| `PUT /api/feedback/box` | 打开或关闭某个群的举报和意见箱 |
+| `POST /api/feedback/:code/done`、`/dismiss` | 标成已处理或不处理，并私信告知提交人。不处罚任何人 |
+| `PUT /api/feedback/box` | 打开或关闭某个群的举报与意见箱 |
 
 ### 通知（E1-i、E1-j、E1-p）
 
@@ -314,7 +314,7 @@ QQ 没接受操作（没权限、频率限制）或没等到回应时返回 424�
 | `GET /api/notify/topics` | 话题、当前门槛、订阅人数 |
 | `PUT /api/notify/levels { topic, level }` | 改门槛，所有群共用。`-1` 不限，`110`–`140` 按群内权限，`210`–`240` 按平台权限 |
 | `POST /api/notify/levels/reset` | 恢复默认门槛 |
-| `POST /api/notify/test { group? }` | 给自己发一张测试卡 |
+| `POST /api/notify/test { group? }` | 给自己发一张测试卡片 |
 | `GET /api/notify/subscriptions` | 谁订了什么、现在够不够门槛；可按 `topic`、`group`、`user`、`ineligible=1` 筛选 |
 | `GET /api/notify/deliveries` | 投递记录与失败原因，附按状态汇总 |
 

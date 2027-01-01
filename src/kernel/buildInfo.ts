@@ -267,10 +267,10 @@ export function verifyBuildInfo(dir: string = DIST_DIR): BuildInfoCheck {
   if (actual !== info.distFingerprint) {
     return {
       ok: false,
-      detail: `dist 指纹对不上：现算 ${actual}，build-info 记 ${info.distFingerprint}`,
+      detail: `dist 指纹不一致：实际为 ${actual}，build-info 记录为 ${info.distFingerprint}`,
     };
   }
-  return { ok: true, detail: `指纹自证通过（${actual}）` };
+  return { ok: true, detail: `指纹校验通过（${actual}）` };
 }
 
 /** 进程启动时刻（`process.uptime()` 反推）。 */

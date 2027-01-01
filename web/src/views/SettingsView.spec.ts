@@ -18,7 +18,7 @@ function mirrorSetting(value: string): Record<string, unknown> {
     source: "override",
     envBacked: false,
     choices: [
-      { value: "auto", label: "自动（挑最快的）" },
+      { value: "auto", label: "自动（选择最快的线路）" },
       { value: "m.example.cn", label: "甲" },
     ],
   };
@@ -48,7 +48,7 @@ describe("SettingsView", () => {
     try {
       const select = wrapper.get("select");
       expect(select.findAll("option").map((option) => option.text())).toEqual([
-        "自动（挑最快的）",
+        "自动（选择最快的线路）",
         "甲",
       ]);
       await select.setValue("m.example.cn");
@@ -60,10 +60,10 @@ describe("SettingsView", () => {
     }
   });
 
-  it("存着的镜像已经不在清单里：仍列出来并标明", async () => {
+  it("存着的镜像已不在清单里：仍列出来并标明", async () => {
     const { stub, wrapper } = await openEditor("gone.example.cn");
     try {
-      expect(wrapper.get("select").text()).toContain("gone.example.cn（已经不能用）");
+      expect(wrapper.get("select").text()).toContain("gone.example.cn（已失效）");
     } finally {
       stub.restore();
     }

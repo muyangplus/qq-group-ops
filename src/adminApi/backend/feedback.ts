@@ -17,7 +17,7 @@ export function createFeedbackBackend(
   const requireFeedback = (): FeedbackService =>
     requireService(
       deps.feedback,
-      "举报和意见箱未装配（只读巡检模式 / 缺少数据库）。",
+      "举报与意见箱不可用（只读巡检模式 / 缺少数据库）。",
     );
 
   const itemOf = (
@@ -72,10 +72,10 @@ export function createFeedbackBackend(
       const ticket = service.findFor(actorId, code);
       if (!ticket) {
         // 没权限和针对本人的也走这里：不透露这一条存在
-        throw notFound("没有这一条：可能已经撤回，或者你没有权限看。");
+        throw notFound("该条记录不存在：可能已撤回，或当前账号无权查看。");
       }
       if (ticket.status !== "pending") {
-        throw conflict("这一条已经处理过了。");
+        throw conflict("该条记录已处理。");
       }
       const decided = orBadRequest(() =>
         service.decide(ticket, actorId, decision, note),
@@ -87,21 +87,21 @@ export function createFeedbackBackend(
         ok: true,
         message:
           decision === "done"
-            ? "已标记为已处理，正在私信告诉提交人。"
-            : "已标记为不处理，正在私信告诉提交人已经看过了。",
+            ? "已标记为已处理，正在私信通知提交人。"
+            : "已标记为不处理，正在私信通知提交人。",
         feedback: itemOf(decided, service.canSeeSubmitter(decided, actorId)),
       };
     },
 
     setFeedbackBox: async ({ groupId, enabled, actorId }) => {
       const service = requireFeedback();
-      requireGroupAdmin(actorId, groupId, "开关举报和意见箱");
+      requireGroupAdmin(actorId, groupId, "启用或停用举报与意见箱");
       service.setEnabled(groupId, enabled, actorId);
       return {
         ok: true,
         message: enabled
-          ? "已打开。机器人不会自己在群里宣布，请告诉大家怎么提交。"
-          : "已关闭，不再收新的；已经收到的还能处理。",
+          ? "已启用。机器人不会在群内发布通知，请自行告知成员提交方式。"
+          : "已停用，不再接收新的提交；已收到的仍可处理。",
         enabled,
       };
     },

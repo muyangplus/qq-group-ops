@@ -82,7 +82,7 @@ async function confirmReject(): Promise<void> {
       会加入群
       <EntityLabel :entity="approveTarget.group" :fallback="approveTarget.groupId" />。
     </p>
-    <p class="muted-text">群里不会有提示。</p>
+    <p class="muted-text">群内不会显示提示。</p>
   </ModalDialog>
 
   <ModalDialog

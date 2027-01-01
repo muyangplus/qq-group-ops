@@ -81,7 +81,7 @@ export function parseProfileInput(
   const notes: string[] = [];
   let working = raw.trim();
   if (working.length === 0) {
-    return { fields, notes, error: "没有识别到任何内容。" };
+    return { fields, notes, error: "未识别到任何内容。" };
   }
 
   // 0) 别名先展开成规范名（只展开班级/学院，专业别名对个人资料无意义）
@@ -198,7 +198,7 @@ export function parseProfileInput(
     };
   }
   if (Object.keys(fields).length === 0) {
-    return { fields, notes, error: "没有识别到班级 / 姓名 / 学号。" };
+    return { fields, notes, error: "未识别到班级 / 姓名 / 学号。" };
   }
   return { fields, notes };
 }

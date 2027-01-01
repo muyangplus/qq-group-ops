@@ -116,7 +116,7 @@ async function confirmRemove(): Promise<void> {
 
     <template v-if="faqs">
       <p v-if="faqs.length === 0" class="panel placeholder">
-        还没有问答，在下面写第一条。
+        暂无问答，可在下方新建。
       </p>
       <div v-else class="panel">
         <ul id="faq-list" class="queue">
@@ -131,7 +131,7 @@ async function confirmRemove(): Promise<void> {
                 <template v-if="item.keywords.length > 0">
                   提到「{{ item.keywords.join("」「") }}」时回答。
                 </template>
-                <template v-else>没有关键词，要问得一字不差才会回答。</template>
+                <template v-else>未设置关键词，仅在提问与问题完全一致时回复。</template>
                 {{ entityLabel(item.updatedBy, item.updatedBy.officialId) }}
                 {{ formatWhen(item.updatedAt) }} 改
               </p>
@@ -159,7 +159,7 @@ async function confirmRemove(): Promise<void> {
       </div>
 
       <section ref="form" class="panel pad">
-        <h2 class="panel-title">{{ editingId ? "修改这一条" : "新增一条" }}</h2>
+        <h2 class="panel-title">{{ editingId ? "修改" : "新增" }}</h2>
         <form id="faq-form" class="form" @submit.prevent="submit">
           <span class="field">
             <label for="faq-question">问题</label>
@@ -168,13 +168,13 @@ async function confirmRemove(): Promise<void> {
               v-model="question"
               maxlength="60"
               required
-              placeholder="怎么报名活动？"
+              placeholder="如何报名活动？"
             />
           </span>
           <span class="field">
-            <label for="faq-keywords">关键词（用顿号或逗号隔开）</label>
-            <input id="faq-keywords" v-model="keywords" placeholder="报名、怎么参加" />
-            <span class="muted-text">成员的话里出现任何一个就回答这条。每个至少 2 个字，写得越具体越不容易答错。</span>
+            <label for="faq-keywords">关键词（用顿号或逗号分隔）</label>
+            <input id="faq-keywords" v-model="keywords" placeholder="报名、如何参加" />
+            <span class="muted-text">成员的消息包含任一关键词时回复该条。每个关键词至少 2 个字，越具体匹配越准确。</span>
           </span>
           <span class="field">
             <label for="faq-answer">回答</label>
@@ -194,14 +194,14 @@ async function confirmRemove(): Promise<void> {
 
     <ModalDialog
       :open="removeTarget !== null"
-      title="删除这条问答？"
+      title="删除该问答？"
       confirm-text="确认删除"
       danger
       :busy="busy"
       @close="removeTarget = null"
       @confirm="confirmRemove"
     >
-      <p>「{{ removeTarget?.question }}」删除后不能恢复。只是暂时不用的话，点「停用」就行。</p>
+      <p>「{{ removeTarget?.question }}」删除后无法恢复。如仅需暂停使用，请点击「停用」。</p>
     </ModalDialog>
   </section>
 </template>

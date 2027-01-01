@@ -36,7 +36,7 @@ export function notifyLevelPanel(
 ): CardResult {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
     return {
-      ...cardFromText("权限不足", "话题门槛只有全局超管能查看和修改。"),
+      ...cardFromText("权限不足", "话题门槛仅全局超管能查看和修改。"),
       ok: false,
     };
   }
@@ -60,9 +60,9 @@ export function notifyLevelPanel(
   }
   lines.push(
     "",
-    "改法：点下方按钮（只填指令）后补数值发送，或直接发 `/notify level <话题> <数值>`。",
+    "修改方法：点击下方按钮（仅填入指令）后补充数值发送，或直接发送 `/notify level <话题> <数值>`。",
     "数值：`-1` = 不限 · `110` 群成员 / `120` 审核员 / `130` 群管理员 / `140` 本群超管 · `210`–`240` 平台档；",
-    "门槛全局一套，改一次全群生效。",
+    "门槛全局统一，修改后对所有群生效。",
   );
 
   const rows: CardButton[][] = [];
@@ -109,7 +109,7 @@ export function notifyResetLevelsCard(
 ): CardResult {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
     return {
-      ...cardFromText("权限不足", "话题门槛只有全局超管能修改。"),
+      ...cardFromText("权限不足", "话题门槛仅全局超管能修改。"),
       ok: false,
     };
   }
@@ -132,7 +132,7 @@ export function handleNotifyLevel(
   parts: readonly string[],
 ): CommandResult {
   if (!ctx.permissions.meetsGlobal(userId, PlatformLevel.GlobalSuperAdmin)) {
-    return { ok: false, text: "权限不足：话题门槛只有全局超管能查看和修改。" };
+    return { ok: false, text: "权限不足：话题门槛仅全局超管能查看和修改。" };
   }
   if (!ctx.notifications) {
     return { ok: false, text: "推送服务未启用。" };

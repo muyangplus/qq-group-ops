@@ -84,7 +84,7 @@ function onDone(message: string): void {
       <span>{{ orDash(readableActions(record.actions)) }}</span>
       <StatusBadge kind="punishment" :value="record.status" />
       <!-- 只出规则侧的说法；触发原文收进详情，避免正文被聊天记录撑爆 -->
-      <template #text>{{ record.ruleReason || "没有写原因" }}</template>
+      <template #text>{{ record.ruleReason || "未填写原因" }}</template>
       <template #meta>
         <span>群 <EntityLabel :entity="record.group" :fallback="record.groupId" :details="false" /></span>
         <span>
@@ -99,7 +99,7 @@ function onDone(message: string): void {
           type="button"
           class="link"
           :disabled="!canPunish(record.groupId)"
-          :title="actionTitle(record, '逐项撤销这项处罚（解除禁言 / 解除拉黑等）')"
+          :title="actionTitle(record, '逐项撤销该处罚（解除禁言 / 解除拉黑等）')"
           @click="openAction(record, 'release')"
         >
           解除处罚
@@ -123,10 +123,10 @@ function onDone(message: string): void {
           <button
             type="button"
             :disabled="!canPunish(record.groupId)"
-            :title="actionTitle(record, '改禁言时长（0 = 解除禁言）')"
+            :title="actionTitle(record, '修改禁言时长（0 = 解除禁言）')"
             @click="openAction(record, 'mute')"
           >
-            改禁言时长
+            修改禁言时长
           </button>
           <button
             type="button"
@@ -141,7 +141,7 @@ function onDone(message: string): void {
             type="button"
             class="danger"
             :disabled="!canPunish(record.groupId)"
-            :title="actionTitle(record, '拉黑（默认同时把人移出本群，不可逆）')"
+            :title="actionTitle(record, '拉黑（默认同时移出本群，不可逆）')"
             @click="openAction(record, 'blacklist', 'group')"
           >
             拉黑

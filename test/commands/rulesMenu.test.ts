@@ -230,7 +230,7 @@ describe("rule menu refactor (§C)", async () => {
     expect(labels).toContain("警告 开");
     expect(labels).toContain("撤回 关");
     expect(labels).toContain("禁言 关");
-    expect(labels).toContain("踢出 关");
+    expect(labels).toContain("移出群 关");
     expect(labels).toContain("拉黑 关");
     expect(buttons.find((button) => button.id === "punish-mute")?.action).toMatchObject({
       type: 1,
@@ -305,7 +305,7 @@ describe("rule menu refactor (§C)", async () => {
     expect(configStore.get("g1").keywords).toEqual(["广告"]);
   });
 
-  it("私信里 `/rules keyword <群号>` 打开那个群，规则名是内置属性名时不出错", async () => {
+  it("私信中 `/rules keyword <群号>` 打开那个群，规则名是内置属性名时不出错", async () => {
     const card = await service.handle(undefined, "admin", "/rules keyword 654321");
     expect(card.text).toContain("关键词");
     expect(card.text).toContain("1 条");
@@ -502,7 +502,7 @@ describe("rule menu refactor (§C)", async () => {
       type: 1,
       data: "cb:rules:panel:__default__:toggle",
     });
-    expect(global.rich!.markdown).toContain("只影响未单独覆盖该字段的群");
+    expect(global.rich!.markdown).toContain("仅影响未单独覆盖该字段的群");
 
     // 全局子卡与群子卡同构：目标群是 __default__
     const globalPanel = rulesPanelCard(service.context, "toggle", "__default__", "root");
@@ -519,7 +519,7 @@ describe("rule menu refactor (§C)", async () => {
     // 非超管被拒
     const denied = ruleOverridesCard(service.context, "admin");
     expect(denied.ok).toBe(false);
-    expect(denied.rich.markdown).toContain("仅超级管理员");
+    expect(denied.rich.markdown).toContain("仅全局超管");
   });
 
   it("keeps every rules card inside the card layout limits", async () => {
@@ -551,7 +551,7 @@ describe("rule menu refactor (§C)", async () => {
     expect(configStore.default.warningMessage).toBe("全局文案");
   });
 
-  it("H5 迎新：更多设置里能进子卡，开关与欢迎语可用", async () => {
+  it("H5 迎新：更多设置中能进子卡，开关与欢迎语可用", async () => {
     // 「更多设置」已经占满 5 行，迎新是**子卡**（不能再挤一行进去）
     const more = rulesPanelCard(service.context, "more", "g1", "admin");
     expect(JSON.stringify(more.rich.keyboard)).toContain(

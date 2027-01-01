@@ -30,7 +30,7 @@ export function describeScheduledRules(rules: ScheduledRules): string {
 
 export function describeSchedules(schedules: readonly RuleSchedule[]): string {
   return schedules.length === 0
-    ? "全天一样"
+    ? "全天相同"
     : schedules
         .map(
           (schedule) =>
@@ -41,9 +41,9 @@ export function describeSchedules(schedules: readonly RuleSchedule[]): string {
 
 export function describeActiveSchedule(active: ActiveSchedule | undefined): string {
   if (!active) {
-    return "用平时的规则";
+    return "使用默认规则";
   }
   return Object.keys(active.rules).length > 0
-    ? `在时段「${describeScheduleTime(active.schedule)}」里，${describeScheduledRules(active.rules)}`
-    : `在时段「${describeScheduleTime(active.schedule)}」里，但相关的项本群都单独设置过，仍用本群的`;
+    ? `处于时段「${describeScheduleTime(active.schedule)}」，${describeScheduledRules(active.rules)}`
+    : `处于时段「${describeScheduleTime(active.schedule)}」，但相关项在本群均有单独设置，仍使用本群设置`;
 }

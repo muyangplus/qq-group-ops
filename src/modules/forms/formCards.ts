@@ -27,7 +27,7 @@ export function formCard(form: CollectForm): RichMessage {
       `**${escapeCardText(form.title)}**`,
       ...introLines(form),
       "",
-      `共 ${form.questions.length} 道题，${deadline(form)}截止。点「填写」后在私信里回答，群里看不到。`,
+      `共 ${form.questions.length} 道题，${deadline(form)}截止。点击「填写」后在私信中回答，群内不可见。`,
     ],
     rows: [
       [
@@ -75,7 +75,7 @@ export function formQuestionCard(
         choice,
       ),
     answerCommand,
-    footer: [`答完才算交了。也可以发送：${answerCommand}<答案>`],
+    footer: [`回答全部题目后才会提交。也可发送：${answerCommand}<答案>`],
   });
 }
 
@@ -93,13 +93,13 @@ export function submissionCard(
       ...answerLines(submission.answers),
       "",
       open
-        ? `${deadline(form)}之前可以重填。`
-        : "已经停止收集，不能再改，但可以撤回。",
+        ? `${deadline(form)}前可重新填写。`
+        : "已停止收集，无法修改，但可以撤回。",
     ],
     rows: [
       [
         ...(open
-          ? [viewButton("again", "重填", FORM_NAMESPACE, "again", form.code)]
+          ? [viewButton("again", "重新填写", FORM_NAMESPACE, "again", form.code)]
           : []),
         viewButtonWithOptions(
           "withdraw",
@@ -107,7 +107,7 @@ export function submissionCard(
           encodeCallback(FORM_NAMESPACE, "withdraw", form.code),
           {
             modal: {
-              content: "撤回后，你填的内容会从这张表里删掉。",
+              content: "撤回后，你填写的内容将从该收集表中删除。",
               confirmText: "撤回",
               cancelText: "取消",
             },
@@ -141,13 +141,13 @@ export function formManageCard(
       ? {
           rows: [
             [
-              viewButton("send", "发到群里", FORM_NAMESPACE, "send", form.code),
+              viewButton("send", "发送到群", FORM_NAMESPACE, "send", form.code),
               stopButton(form),
             ],
           ],
         }
       : {}),
-    footer: ["看内容、导出、改题目：管理后台「收集表」"],
+    footer: ["查看内容、导出、修改题目：管理后台「收集表」"],
   });
 }
 
@@ -159,7 +159,7 @@ export function formListCard(
     title: "收集表",
     lines:
       forms.length === 0
-        ? ["本群还没有收集表。", "", ...usage.split("\n")]
+        ? ["本群暂无收集表。", "", ...usage.split("\n")]
         : forms.map(
             ({ form, open, count }, index) =>
               `${index + 1}. **${escapeCardText(form.title)}**（#${form.code}）· ${status(form, open)} · ${count} 份`,
@@ -185,7 +185,7 @@ function introLines({ intro }: CollectForm): string[] {
 
 function privacyNotice(retentionDays: number): string {
   return (
-    "本群群管理员和平台超管能看到你填的内容。" +
+    "本群群管理员和全局超管可查看你填写的内容。" +
     (retentionDays > 0 ? `停止收集 ${retentionDays} 天后自动删除。` : "")
   );
 }
@@ -197,7 +197,7 @@ function stopButton(form: CollectForm): CardButton {
     encodeCallback(FORM_NAMESPACE, "stop", form.code),
     {
       modal: {
-        content: "停止后不能再填，已收到的内容会保留。",
+        content: "停止后无法继续填写，已收到的内容会保留。",
         confirmText: "停止",
         cancelText: "取消",
       },

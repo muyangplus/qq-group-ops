@@ -96,7 +96,7 @@ export async function startAdminApiHost(
   });
   if (config.publicBaseUrl.length === 0) {
     log.warn(
-      "ADMIN_API_PUBLIC_BASE_URL 未配置：/admin login 只会给出令牌，登录页需要手工粘贴。",
+      "ADMIN_API_PUBLIC_BASE_URL 未配置：/admin login 仅提供令牌，需在登录页手动粘贴。",
     );
   } else {
     // 只打一条示例，说明链接形状（真令牌在私信里，不落日志）

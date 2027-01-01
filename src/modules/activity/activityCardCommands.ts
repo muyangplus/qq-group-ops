@@ -139,7 +139,7 @@ export function activityListCard(
   const pageButton = (id: string, label: string, target: number): CardButton =>
     viewButton(id, label, "activity", "page", groupId, target);
   if (list.length === 0) {
-    return cardFromText("活动列表", `群 ${groupLabel} 还没有活动。`, {
+    return cardFromText("活动列表", `群 ${groupLabel} 暂无活动。`, {
       rows: [[pageButton("refresh", "刷新", 1)]],
       footer: [
         "创建活动：/activity create <标题>（群管理员或以上）",
@@ -181,7 +181,7 @@ export function activityListCard(
     footer.push(`上一页：/activity list +${current.page - 1}`);
   }
   if (list.some((activity) => canManageActivity(ctx, userId, activity))) {
-    footer.push("管理入口只在你有权限的活动上显示。");
+    footer.push("仅在有权限的活动上显示管理入口。");
   }
   return cardFromText("活动列表", lines.join("\n"), { rows, footer });
 }

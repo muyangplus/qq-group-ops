@@ -109,17 +109,17 @@ async function followGlobal(): Promise<void> {
 
 <template>
   <section v-if="page.view" class="panel pad">
-    <h2 class="panel-title">分时段</h2>
+    <h2 class="panel-title">时段规则</h2>
     <p class="hint">
-      到了时间自动换成下面写的值，过了时间自动换回来。没写的项全天不变。QQ 没有开放「全员禁言」，这里做不到。
+      在指定时段内自动使用以下设置，时段结束后自动恢复。未设置的项全天不变。QQ 未开放「全员禁言」接口，此处不支持。
     </p>
     <p v-if="!page.isGlobal" class="hint">
       {{
         own
-          ? "这个群用自己的时段。"
+          ? "该群使用单独设置的时段。"
           : saved.length > 0
-            ? "现在跟随全局的时段；这个群单独设置过的项不受影响。改动后只对这个群生效。"
-            : "全局也没有设时段。"
+            ? "当前跟随全局时段；该群单独设置的项不受影响。修改后仅对该群生效。"
+            : "全局未设置时段。"
       }}
       <button
         v-if="own"
@@ -132,7 +132,7 @@ async function followGlobal(): Promise<void> {
       </button>
     </p>
 
-    <p v-if="items.length === 0" class="placeholder">还没有时段，全天用同一套规则。</p>
+    <p v-if="items.length === 0" class="placeholder">暂无时段，全天使用同一套规则。</p>
     <article v-for="(item, at) in items" :key="at" class="schedule">
       <header class="schedule-head">
         <h3>{{ scheduleTimeText(item) }}</h3>
@@ -142,7 +142,7 @@ async function followGlobal(): Promise<void> {
           :disabled="busy || !page.canWrite"
           @click="write(items.filter((_, index) => index !== at))"
         >
-          删掉这个时段
+          删除该时段
         </button>
       </header>
       <div class="schedule-time">
@@ -166,7 +166,7 @@ async function followGlobal(): Promise<void> {
             @change="patch(at, { end: ($event.target as HTMLInputElement).value })"
           />
         </label>
-        <div class="chips" role="group" aria-label="星期几开始">
+        <div class="chips" role="group" aria-label="开始星期">
           <button
             v-for="day in WEEKDAYS"
             :key="day.value"
@@ -179,7 +179,7 @@ async function followGlobal(): Promise<void> {
             {{ day.label }}
           </button>
         </div>
-        <span v-if="item.days.length === 0" class="hint">没选星期就是每天</span>
+        <span v-if="item.days.length === 0" class="hint">未选择星期时为每天</span>
       </div>
       <div v-for="def in chosen(item)" :key="def.field" class="schedule-rule">
         <label :for="`schedule-${at}-${def.field}`">
@@ -196,21 +196,21 @@ async function followGlobal(): Promise<void> {
         <button
           type="button"
           class="text"
-          :aria-label="`不换「${def.label}」`"
+          :aria-label="`移除「${def.label}」`"
           :disabled="busy || !page.canWrite"
           @click="removeField(at, def.field)"
         >
-          去掉
+          移除
         </button>
       </div>
       <select
         v-if="remaining(item).length > 0"
         class="!w-auto"
-        :aria-label="`第 ${at + 1} 个时段要换的规则`"
+        :aria-label="`第 ${at + 1} 个时段的规则`"
         :disabled="busy || !page.canWrite"
         @change="addField(at, $event.target as HTMLSelectElement)"
       >
-        <option value="">加一项要换的规则…</option>
+        <option value="">添加规则…</option>
         <option v-for="def in remaining(item)" :key="def.field" :value="def.field">
           {{ def.label }}
         </option>
@@ -225,7 +225,7 @@ async function followGlobal(): Promise<void> {
         :title="page.canWrite ? '' : page.writeDisabledReason"
         @click="add"
       >
-        加一个时段
+        添加时段
       </button>
       <template v-if="dirty">
         <button type="button" class="link" :disabled="busy" @click="discard">放弃改动</button>

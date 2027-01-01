@@ -14,7 +14,7 @@ export function createFeedbackModule(ctx: FeedbackContext): BotModule {
     kind: FeedbackKind,
   ): CommandDefinition => ({
     names,
-    title: "举报和意见",
+    title: "举报与意见",
     health: "feedback",
     // 提交的人不一定绑过 QQ 号；开关按权限判断
     binding: "none",

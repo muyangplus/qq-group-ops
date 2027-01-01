@@ -36,7 +36,7 @@ describe("rawMessageDaysResolver", () => {
     );
   });
 
-  it("群没设过 → 用平台默认值（含 -1 / 0）", async () => {
+  it("群未设过 → 用平台默认值（含 -1 / 0）", async () => {
     const daysOf = rawMessageDaysResolver(configStore, platform);
     expect(daysOf("g1")).toBe(0);
 

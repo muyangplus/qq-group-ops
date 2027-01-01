@@ -21,4 +21,4 @@ export function mayUseAdminApi(
 }
 
 export const LOGIN_ACCESS_REVOKED =
-  "你现在没有可以管理的群，或者全局超管关闭了群管理员登录。需要的话请联系全局超管。";
+  "当前账号没有可管理的群，或全局超管已关闭群管理员登录。如需使用，请联系全局超管。";

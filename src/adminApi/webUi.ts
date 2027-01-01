@@ -87,7 +87,7 @@ export function registerWebUi(app: FastifyInstance, options: WebUiOptions): bool
       hint:
         configured.length === 0
           ? "ADMIN_API_WEB_DIR 留空：静态资源交给 nginx 等外部托管。"
-          : "没找到站点目录（未构建 / 未部署前端？）：`/`、`/login` 等页面会回 404，接口不受影响。",
+          : "未找到站点目录（未构建 / 未部署前端？）：`/`、`/login` 等页面会返回 404，接口不受影响。",
     });
     return false;
   }

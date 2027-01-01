@@ -98,7 +98,7 @@ describe("身份映射只读（GET /api/identities）", () => {
     expect(view.users[0]).not.toHaveProperty("createdAt");
   });
 
-  it("空表：两条空列表（页面显示「还没有绑定」而不是报错）", async () => {
+  it("空表：两条空列表（页面显示「暂无绑定」而不是报错）", async () => {
     const { backend } = harness({ bindings: [] });
     const view = await backend.identities!();
     expect(view).toEqual({ users: [], groups: [] });

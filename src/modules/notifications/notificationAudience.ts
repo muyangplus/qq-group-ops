@@ -64,7 +64,7 @@ export class NotificationAudience {
     if (scope === NOTIFY_SCOPE_ALL && !this.meetsBinding(userId, topic)) {
       return {
         ok: false,
-        reason: "订阅「全部群」的活动通知需要先绑定 QQ 号（/bind）。",
+        reason: "订阅「全部群」的活动通知需要先绑定 QQ号（/bind）。",
       };
     }
     return { ok: true, reason: "" };
@@ -141,13 +141,13 @@ function reachReason(
   platformTopic: boolean,
 ): string {
   if (topic === "join") {
-    return "权限不足：入群申请推送只发给群管理员及以上。";
+    return "权限不足：入群申请推送仅发给群管理员及以上。";
   }
   if (topic === "punish") {
-    return "权限不足：处罚与申诉推送只发给审核员及以上。";
+    return "权限不足：处罚与申诉推送仅发给审核员及以上。";
   }
   if (platformTopic) {
-    return "权限不足：该通知只发给全局超级管理员。";
+    return "权限不足：该通知仅发给全局超管。";
   }
   if (scope === NOTIFY_SCOPE_ALL) {
     return "权限不足：订阅「全部群」需要你是全局超管，或至少在某个群达到该档位。";

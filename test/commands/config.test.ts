@@ -58,18 +58,18 @@ describe("CommandService · /config", () => {
     });
   });
 
-  it("只有全局超管能用", async () => {
+  it("仅全局超管能用", async () => {
     for (const userId of ["member", "mod", "admin"]) {
       const result = await service.handle(undefined, userId, "/config");
       expect(result.ok, userId).toBe(false);
-      expect(result.text).toContain("只有全局超管");
+      expect(result.text).toContain("仅全局超管");
     }
   });
 
-  it("只能在私信里用", async () => {
+  it("仅可在私信中用", async () => {
     const result = await service.handle("g1", "root", "/config");
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("只能在私信里");
+    expect(result.text).toContain("仅可在私信中");
   });
 
   it("面板列出各项的当前值与来源，并按键盘上限分页", async () => {
@@ -133,7 +133,7 @@ describe("CommandService · /config", () => {
 
     const unknown = await service.handle(undefined, "root", "/config set nope 1");
     expect(unknown.ok).toBe(false);
-    expect(unknown.rich!.markdown).toContain("没有叫");
+    expect(unknown.rich!.markdown).toContain("不存在名为");
   });
 
   it("clear 回落到 .env 默认并记审计", async () => {
@@ -158,9 +158,9 @@ describe("CommandService · /config", () => {
 
   it("用法不对时回面板并提示，不改任何东西", async () => {
     const typo = await service.handle(undefined, "root", "/config set");
-    expect(typo.rich!.markdown).toContain("要写清改哪一项");
+    expect(typo.rich!.markdown).toContain("请指定要修改的配置项");
     const unknownAction = await service.handle(undefined, "root", "/config 删除");
-    expect(unknownAction.rich!.markdown).toContain("未识别的动作");
+    expect(unknownAction.rich!.markdown).toContain("无法识别的操作");
     expect(repository.rows.size).toBe(0);
   });
 
@@ -176,6 +176,6 @@ describe("CommandService · /config", () => {
     });
     const result = await bare.handle(undefined, "root", "/config");
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("没有装配平台配置存储");
+    expect(result.text).toContain("不支持平台配置");
   });
 });

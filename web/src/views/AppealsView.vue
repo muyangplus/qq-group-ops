@@ -36,7 +36,7 @@ const session = useSessionStore();
 const { groupIds } = useGroupScope();
 const { groupFilter, ensureGroup } = useRequiredGroupFilter(
   MODERATOR_LEVEL,
-  "你在任何群里都没有审核员（120）权限，看不到申诉队列。",
+  "当前账号在所有群中均无审核员（120）权限，无法查看申诉队列。",
 );
 /** 默认只看待处理的：进这一页多半是来复核的。 */
 const statusFilter = ref("pending");
@@ -116,7 +116,7 @@ async function onDone(message: string): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="申诉" sub="被处罚的人觉得冤枉时提交的申诉。通过就撤销处罚，两种结果都会私信本人。">
+    <PageHead title="申诉" sub="成员对处罚提出的申诉。通过后撤销处罚，处理结果会私信申诉人。">
       <GroupSelect
         id="appeal-group"
         v-model="groupFilter"
@@ -127,10 +127,10 @@ async function onDone(message: string): Promise<void> {
       <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
-          和在机器人里发 <code>/appeal</code> 复核效果一样。通过 = <b>撤销该处罚</b>，逐项解除禁言、拉黑等；
-          已经撤回的消息和移出群没法恢复。
+          与在机器人中发送 <code>/appeal</code> 复核效果相同。通过 = <b>撤销该处罚</b>，逐项解除禁言、拉黑等；
+          已撤回的消息和移出群无法恢复。
         </p>
-        <p>{{ holdMinutes }} 分钟内没处理的申诉会自动转给其他审核员。</p>
+        <p>{{ holdMinutes }} 分钟内未处理的申诉会自动转给其他审核员。</p>
       </template>
     </PageHead>
 
@@ -170,7 +170,7 @@ async function onDone(message: string): Promise<void> {
         </PersonLine>
       </template>
       <template #text="{ item }">
-        <span :class="{ hint: !item.reason }">{{ item.reason || "没有填写理由" }}</span>
+        <span :class="{ hint: !item.reason }">{{ item.reason || "未填写理由" }}</span>
       </template>
       <template #extra="{ item }">
         <AppealPunishment :item="item" />

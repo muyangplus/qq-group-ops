@@ -42,7 +42,7 @@ describe("监听失败提示", () => {
       who: "inspect",
     });
 
-    expect(hint).toContain("机器人进程内的那个监听口");
+    expect(hint).toContain("机器人进程内的监听口");
     expect(hint).toContain("读写");
   });
 

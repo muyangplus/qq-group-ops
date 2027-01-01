@@ -17,7 +17,7 @@ export function createFormsBackend(
   const { deps, entities, audit, requireGroupAdmin } = ctx;
 
   const requireForms = (): FormService =>
-    requireService(deps.forms, "收集表未装配（只读巡检模式 / 缺少数据库）。");
+    requireService(deps.forms, "收集表不可用（只读巡检模式 / 缺少数据库）。");
 
   const itemOf = (service: FormService, form: CollectForm): AdminApiFormItem => ({
     code: `#${form.code}`,
@@ -43,7 +43,7 @@ export function createFormsBackend(
     const service = requireForms();
     const form = service.find(code);
     if (!form) {
-      throw notFound("没有这张收集表，可能已经删除。");
+      throw notFound("该收集表不存在，可能已删除。");
     }
     requireGroupAdmin(actorId, form.groupId, action);
     return { service, form };
@@ -93,7 +93,7 @@ export function createFormsBackend(
       const service = requireForms();
       requireGroupAdmin(actorId, groupId, "新建收集表");
       const form = orBadRequest(() => service.create(groupId, input, actorId));
-      return resultOf(service, form, "已新建，还没发到群里。");
+      return resultOf(service, form, "已新建，尚未发送到群。");
     },
 
     updateForm: async ({ code, actorId, ...input }) => {
@@ -114,7 +114,7 @@ export function createFormsBackend(
       return resultOf(
         service,
         closed ?? form,
-        closed ? "已停止收集。" : "这张表之前就停止了。",
+        closed ? "已停止收集。" : "该收集表此前已停止。",
       );
     },
 

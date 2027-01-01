@@ -41,7 +41,7 @@ export function normalizeAnnouncementContent(
     lengthError("引用块", quote, ANNOUNCEMENT_QUOTE_MAX) ??
     buttonsError(buttons) ??
     ([title, text, quote].some((part) => EVERYONE_TAG_PATTERN.test(part))
-      ? "正文里不能直接写 @全体 的代码，请打开「@全体成员」"
+      ? "正文中不能直接填写 @全体 的代码，请开启「@全体成员」"
       : undefined);
   if (error !== undefined) {
     return { ok: false, error };
@@ -49,7 +49,7 @@ export function normalizeAnnouncementContent(
   if (mode === "text" && (quote.length > 0 || buttons.length > 0 || reference)) {
     return {
       ok: false,
-      error: "引用块 / 按钮 / 引用回复只能用在卡片形态（把形态改成 card）",
+      error: "引用块 / 按钮 / 引用回复仅可用于卡片形式（请将形式改为 card）",
     };
   }
   return {
@@ -96,7 +96,7 @@ function normalizeButton(button: AnnouncementButton): AnnouncementButton {
 function modeError(mode: string): string | undefined {
   return mode === "text" || mode === "card"
     ? undefined
-    : `形态只能是 text 或 card（收到：${mode}）`;
+    : `形式只能为 text 或 card（收到：${mode}）`;
 }
 
 function lengthError(
@@ -157,7 +157,7 @@ export function describeUpdate(
     changes.push("正文");
   }
   if (before.content.mode !== after.content.mode) {
-    changes.push(`形态 ${before.content.mode} → ${after.content.mode}`);
+    changes.push(`形式 ${before.content.mode} → ${after.content.mode}`);
   }
   if (before.content.title !== after.content.title) {
     changes.push(`标题 → ${after.content.title}`);
@@ -169,7 +169,7 @@ export function describeUpdate(
     changes.push(`按钮 ${before.content.buttons.length} → ${after.content.buttons.length}`);
   }
   if (before.content.image?.file !== after.content.image?.file) {
-    changes.push(after.content.image ? "图片" : "去掉图片");
+    changes.push(after.content.image ? "图片" : "移除图片");
   }
   if (before.content.mentionAll !== after.content.mentionAll) {
     changes.push(after.content.mentionAll ? "开 @全体" : "关 @全体");

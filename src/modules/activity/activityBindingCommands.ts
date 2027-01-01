@@ -36,7 +36,7 @@ export function bindInstructionCard(
     bindingsNotice(
       ctx,
       activity,
-      "点下方「绑定群」会把指令填进输入框，补上群号或 #群短码再发送即可。",
+      "点击下方「绑定群」可将指令填入输入框，补充群号或 #群短码后发送。",
     ),
   );
 }
@@ -59,7 +59,7 @@ export function unbindFromCard(
       activity,
       removed
         ? `**结果**：已解绑 ${label}。`
-        : `**结果**：${label} 本来就没有绑定（可能已经被解绑）。`,
+        : `**结果**：${label} 未绑定（可能已被解绑）。`,
       { page, bindUsage: false },
     );
   });
@@ -133,12 +133,12 @@ function changeText(
 ): string {
   if (action === "bind") {
     return changed
-      ? `**结果**：已绑定 ${label}（发布与满员广播都会发到这个群）。`
-      : `**结果**：${label} 已经绑定过了。`;
+      ? `**结果**：已绑定 ${label}（发布与满员广播都会发送到该群）。`
+      : `**结果**：${label} 已绑定，无需重复操作。`;
   }
   return changed
     ? `**结果**：已解绑 ${label}。`
-    : `**结果**：${label} 本来就没有绑定。`;
+    : `**结果**：${label} 未绑定。`;
 }
 
 /** 提示行 + 绑定群子卡内容。 */

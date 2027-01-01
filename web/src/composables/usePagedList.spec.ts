@@ -37,7 +37,7 @@ describe("usePagedList", () => {
     expect(list.page.value).toBe(1);
   });
 
-  it("失败：显示服务端原因、保留旧数据；下次成功清掉错误", async () => {
+  it("失败：显示服务端原因、保留旧数据；下次成功清除错误", async () => {
     let failing = false;
     const list = usePagedList<string>({
       pageSize: 20,
@@ -118,7 +118,7 @@ describe("usePagedList", () => {
     expect(list.error.value).toBe("没有够权限的群");
   });
 
-  it("最后一页的都处理完了：退到还有内容的那页，不显示成「没有了」", async () => {
+  it("最后一页的都已处理：退到还有内容的那页，不显示成「没有了」", async () => {
     let total = 41;
     const list = usePagedList<string>({
       pageSize: 20,

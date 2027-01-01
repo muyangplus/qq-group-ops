@@ -78,15 +78,15 @@ describe("CommandService · /migrate", () => {
     service = buildService();
   });
 
-  it("只有全局超管能用", async () => {
+  it("仅全局超管能用", async () => {
     for (const userId of ["admin", "mod", "member"]) {
       const result = await service.handle(undefined, userId, "/migrate");
       expect(result.ok, userId).toBe(false);
-      expect(result.text).toContain("只有全局超管");
+      expect(result.text).toContain("仅全局超管");
     }
   });
 
-  it("只能在私信里执行", async () => {
+  it("仅可在私信中执行", async () => {
     const result = await service.handle("g1", "root", "/migrate");
     expect(result.ok).toBe(false);
     expect(result.text).toContain("请在私信中执行");
@@ -99,7 +99,7 @@ describe("CommandService · /migrate", () => {
     expect(result.ok).toBe(true);
     expect(result.rich!.markdown).toContain("数据迁移");
     expect(result.rich!.markdown).toContain("群配置键值：1 行");
-    expect(result.rich!.markdown).toContain("违规处理老字段：1 个群");
+    expect(result.rich!.markdown).toContain("违规处理旧字段：1 个群");
     // 备份提示与幂等说明
     expect(result.rich!.markdown).toContain("备份数据库");
     expect(result.rich!.markdown).toContain("幂等");
@@ -133,7 +133,7 @@ describe("CommandService · /migrate", () => {
     expect(result.rich.markdown).toContain("qq-group-ops_20260929_114503.db");
   });
 
-  it("文本兜底：`/migrate run` 直接执行（按钮没渲染时手输也能走）", async () => {
+  it("文本兜底：`/migrate run` 直接执行（按钮没渲染时手动输入也能走）", async () => {
     const result = await service.handle(undefined, "root", "/migrate run");
 
     expect(result.rich!.markdown).toContain("数据迁移完成");
@@ -176,7 +176,7 @@ describe("CommandService · /migrate", () => {
   it("回调同样只认全局超管与私信", async () => {
     const denied = await migrateRunCard(service.context, "admin", undefined);
     expect(denied.ok).toBe(false);
-    expect(denied.text).toContain("只有全局超管");
+    expect(denied.text).toContain("仅全局超管");
 
     const inGroup = await migrateRunCard(service.context, "root", "g1");
     expect(inGroup.ok).toBe(false);
@@ -186,11 +186,11 @@ describe("CommandService · /migrate", () => {
     expect(localStorage()).toContain("你好");
   });
 
-  it("重新扫描确认已经转好", async () => {
+  it("重新扫描确认已转好", async () => {
     await migrateRunCard(service.context, "root", undefined);
     const again = await migrateRefreshCard(service.context, "root", undefined);
     expect(again.ok).toBe(true);
-    expect(again.rich.markdown).toContain("已经是现行格式");
+    expect(again.rich.markdown).toContain("已是当前格式");
   });
 
   it("没连接数据库时明确拒绝", async () => {

@@ -30,7 +30,7 @@ const IMAGE_MAX_BYTES = 5 * 1_024 * 1_024;
 /** 读选中的图片；不能用的返回原因（服务端还会按文件头再查一遍）。 */
 export async function readImage(file: File): Promise<DraftImage | string> {
   if (!IMAGE_TYPES.includes(file.type)) {
-    return "只支持 png 和 jpg 图片。";
+    return "仅支持 png 和 jpg 图片。";
   }
   if (file.size > IMAGE_MAX_BYTES) {
     return "图片不能超过 5 MB。";
@@ -42,7 +42,7 @@ export async function readImage(file: File): Promise<DraftImage | string> {
     reader.readAsDataURL(file);
   });
   const data = url.slice(url.indexOf(",") + 1);
-  return data.length > 0 ? { url, data } : "这张图片读不出来，换一张试试。";
+  return data.length > 0 ? { url, data } : "无法读取该图片，请更换后重试。";
 }
 
 export function emptyDraft(): AnnouncementDraft {
@@ -88,7 +88,7 @@ export function parseButtons(
     }
     const separator = line.search(/\s/u);
     if (separator < 0) {
-      return `按钮要写成「按钮文字 指令」，例如：查看 /activity（第 ${buttons.length + 1} 行）`;
+      return `按钮格式为「按钮文字 指令」，例如：查看 /activity（第 ${buttons.length + 1} 行）`;
     }
     // 行首尾已经 trim 过，所以空白两侧一定都有内容
     buttons.push({
@@ -97,7 +97,7 @@ export function parseButtons(
     });
   }
   return buttons.length > MAX_BUTTONS
-    ? `按钮最多 ${MAX_BUTTONS} 个（卡片一行放不下更多了）。`
+    ? `按钮最多 ${MAX_BUTTONS} 个。`
     : buttons;
 }
 
@@ -111,7 +111,7 @@ export function draftToRequest(
   }
   const cron = draft.cron.trim();
   if (cron.length === 0) {
-    return "先选好什么时候发：几点，每周的话选星期几。";
+    return "请选择发送时间；每周发送时还需选择星期。";
   }
   const title = draft.title.trim();
   const quote = draft.quote.trim();

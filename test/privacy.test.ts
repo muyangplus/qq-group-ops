@@ -231,7 +231,7 @@ describe("PrivacyService", () => {
     const result = await service.exportCsv("u1", "root");
 
     expect(result.rows).toBe(0);
-    expect(result.text).toContain("没有查到");
+    expect(result.text).toContain("未找到");
     expect(spy.sent).toHaveLength(0);
   });
 

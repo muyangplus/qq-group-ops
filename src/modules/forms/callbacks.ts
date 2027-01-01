@@ -62,7 +62,7 @@ function memberAction(
   const [code, version = "", index, choice] = args;
   const form = service.find(code);
   if (!form) {
-    return cardFromText("填表", "这张表已经删除了。");
+    return cardFromText("填表", "该收集表已删除。");
   }
   switch (action) {
     case "open":

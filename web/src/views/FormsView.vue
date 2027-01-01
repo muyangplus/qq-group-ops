@@ -53,7 +53,7 @@ const { pending: busy, run: runWrite } = useTask((text) => report(text, false));
 async function load(): Promise<void> {
   if (groupFilter.value === "") {
     view.value = null;
-    error.value = "你名下没有达到群管理员（130）的群，用不了收集表。";
+    error.value = "当前账号没有具备群管理员（130）权限的群，无法使用收集表。";
     return;
   }
   await runLoad(async () => {
@@ -76,8 +76,8 @@ function switchGroup(): void {
 const retentionText = computed(() => {
   const days = view.value?.retentionDays ?? 0;
   return days > 0
-    ? `停止收集 ${days} 天后，表和收到的内容会自动删除，要留着请先导出。`
-    : "现在的设置是不自动删除，用完请手动删掉。";
+    ? `停止收集 ${days} 天后，收集表及已收到的内容会自动删除，如需保留请先导出。`
+    : "当前设置为不自动删除，使用完毕后请手动删除。";
 });
 
 // —— 新建 / 修改
@@ -127,9 +127,9 @@ const ACTIONS: Record<
     run: (code: string) => Promise<Pick<AdminApiFormResult, "ok" | "message">>;
   }
 > = {
-  send: { title: "发到群里？", confirm: "确认发送", run: adminApi.sendForm },
+  send: { title: "发送到群？", confirm: "确认发送", run: adminApi.sendForm },
   close: { title: "停止收集？", confirm: "停止收集", run: adminApi.closeForm },
-  remove: { title: "删除这张表？", confirm: "确认删除", run: adminApi.removeForm },
+  remove: { title: "删除该收集表？", confirm: "确认删除", run: adminApi.removeForm },
 };
 
 async function confirmAction(): Promise<void> {
@@ -157,7 +157,7 @@ async function confirmAction(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="收集表" sub="不办活动也能收集信息。成员在私信里填写，只有本群群管理员和平台超管能看到。">
+    <PageHead title="收集表" sub="独立于活动的信息收集。成员在私信中填写，仅本群群管理员和全局超管可查看。">
       <GroupSelect
         id="form-group"
         v-model="groupFilter"
@@ -167,10 +167,9 @@ async function confirmAction(): Promise<void> {
       <RefreshButton :busy="loading" @click="load" />
       <template #help>
         <p>
-          新建后点「发到群里」，群里会出现一张带「填写」按钮的卡片，成员点了以后在私信里一题一题回答。
-          没加过机器人的成员要先私信机器人一次。
+          新建后点击「发送到群」，群内会显示带「填写」按钮的卡片，成员点击后在私信中逐题回答。未添加过机器人的成员需先私信机器人一次。
         </p>
-        <p>每人一份，截止前可以重填，随时可以撤回。QQ 不提供成员名单，所以拿到编号的人都能填。</p>
+        <p>每人限填一份，截止前可重新填写，并可随时撤回。QQ 不提供成员名单，因此持有编号的用户均可填写。</p>
         <p>{{ retentionText }}</p>
       </template>
     </PageHead>
@@ -182,7 +181,7 @@ async function confirmAction(): Promise<void> {
 
     <template v-if="view">
       <p v-if="view.items.length === 0" class="panel placeholder">
-        这个群还没有收集表，在下面新建一张。
+        该群暂无收集表，可在下方新建。
       </p>
       <div v-else class="panel">
         <ul id="form-list" class="queue">
@@ -222,13 +221,13 @@ async function confirmAction(): Promise<void> {
     >
       <template v-if="pendingAction">
         <p v-if="pendingAction.action === 'send'">
-          会立刻在群里发出「{{ pendingAction.item.title }}」的填写卡片。
+          将立即在群内发送「{{ pendingAction.item.title }}」的填写卡片。
         </p>
         <p v-else-if="pendingAction.action === 'close'">
-          「{{ pendingAction.item.title }}」停止后不能再填，已收到的内容会保留。
+          「{{ pendingAction.item.title }}」停止后无法继续填写，已收到的内容会保留。
         </p>
         <p v-else>
-          「{{ pendingAction.item.title }}」和收到的 {{ pendingAction.item.count }} 份内容会一起删掉，不能恢复。
+          「{{ pendingAction.item.title }}」和收到的 {{ pendingAction.item.count }} 份内容将一并删除，无法恢复。
         </p>
       </template>
     </ModalDialog>

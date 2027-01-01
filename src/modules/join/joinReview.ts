@@ -34,11 +34,11 @@ export function describeOutcome(
     : "";
   switch (request.status) {
     case JoinRequestStatus.Approved:
-      return `这条申请已经通过了${by}。`;
+      return `该申请已通过${by}。`;
     case JoinRequestStatus.Rejected:
-      return `这条申请已经拒绝了${by}。`;
+      return `该申请已拒绝${by}。`;
     case JoinRequestStatus.Expired:
-      return "这条申请已经失效（超过有效期，或已在 QQ 那边处理），不能再审批。";
+      return "该申请已失效（超过有效期，或已在 QQ 中处理），无法审批。";
     default:
       return undefined;
   }

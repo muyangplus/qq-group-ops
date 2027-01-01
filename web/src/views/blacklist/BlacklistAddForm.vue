@@ -36,12 +36,12 @@ const { pending: busy, run } = useTask((text) => emit("failed", text));
 /** 还不能提交的原因；空串 = 可以。 */
 const blocked = computed((): string => {
   if (target.value.trim() === "") {
-    return "先填要拉黑谁";
+    return "请填写要拉黑的用户";
   }
   if (scope.value === "group" && props.groupId === "") {
-    return "先选一个群";
+    return "请选择群";
   }
-  return days.value === null ? "先填拉黑几天" : "";
+  return days.value === null ? "请填写拉黑天数" : "";
 });
 
 /** 打开二次确认；不能提交时按钮本来就禁用，这里再挡一次。 */
@@ -81,7 +81,7 @@ async function confirmAdd(): Promise<void> {
     <h2 class="panel-title">加入黑名单</h2>
     <div class="filters add">
       <span class="field">
-        <label for="blacklist-target">谁</label>
+        <label for="blacklist-target">用户</label>
         <input
           id="blacklist-target"
           v-model="target"
@@ -90,20 +90,20 @@ async function confirmAdd(): Promise<void> {
         />
       </span>
       <span class="field grow">
-        <label for="blacklist-reason">理由（可不填）</label>
+        <label for="blacklist-reason">理由（选填）</label>
         <input id="blacklist-reason" v-model="reason" type="text" maxlength="120" />
       </span>
       <span class="field">
         <label for="blacklist-scope">范围</label>
         <select id="blacklist-scope" v-model="scope">
           <option value="group">
-            只在{{ groupId === "" ? "本群" : `群 ${session.groupLabelIn(groupId)}` }}
+            仅在{{ groupId === "" ? "本群" : `群 ${session.groupLabelIn(groupId)}` }}
           </option>
           <!-- 全局拉黑要平台超管 240：非超管连选项都不出现（服务端仍会 403） -->
           <option v-if="session.isSuperAdmin" value="global">所有已绑定群</option>
         </select>
       </span>
-      <ExpirySelect id="blacklist-days" v-model="days" label="多久" />
+      <ExpirySelect id="blacklist-days" v-model="days" label="期限" />
       <button
         type="button"
         class="danger"
@@ -128,14 +128,14 @@ async function confirmAdd(): Promise<void> {
     @confirm="confirmAdd"
   >
     <p v-if="scope === 'global'">
-      会把 <b>{{ target.trim() }}</b> 从<b>所有已绑定群</b>移出，并禁止再进。
+      会把 <b>{{ target.trim() }}</b> 从<b>所有已绑定群</b>移出，并禁止再次加入。
     </p>
     <p v-else>
       会把 <b>{{ target.trim() }}</b> 移出群
-      {{ groupId === "" ? "" : session.groupLabelIn(groupId) }}，并禁止再进；其他群不受影响。
+      {{ groupId === "" ? "" : session.groupLabelIn(groupId) }}，并禁止再次加入；其他群不受影响。
     </p>
     <p>期限：{{ expiryTermText(days) }}。</p>
-    <p>移出群<b>不可逆</b>：之后解除拉黑，也不会自动把人拉回来。</p>
+    <p>移出群<b>不可逆</b>：解除拉黑后，不会自动恢复群成员身份。</p>
     <p v-if="reason.trim()" class="muted-text">理由：{{ reason.trim() }}</p>
   </ModalDialog>
 </template>

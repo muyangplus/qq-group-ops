@@ -89,7 +89,7 @@ async function open(path: string, items: object[]): Promise<{
   return { wrapper, router, fetch };
 }
 
-describe("查人", () => {
+describe("成员查询", () => {
   it("只有一个人对得上：直接进他的记录", async () => {
     const { wrapper, router, fetch } = await open("/people", [match("u1", "10001")]);
     expect(fetch.calls).toHaveLength(0);
@@ -109,13 +109,13 @@ describe("查人", () => {
     ]);
     const rows = wrapper.findAll(".record");
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.text()).toContain("在黑名单里，被处罚 2 次（1 次还在生效）");
-    expect(rows[1]!.text()).toContain("没有被处罚过");
+    expect(rows[0]!.text()).toContain("在黑名单中，被处罚 2 次（1 次仍在生效）");
+    expect(rows[1]!.text()).toContain("无处罚记录");
     expect(router.currentRoute.value.name).toBe("people");
     fetch.restore();
   });
 
-  it("记录页：直接拉黑这个人，默认选他有记录的群，不用再去黑名单页", async () => {
+  it("记录页：直接拉黑该成员，默认选他有记录的群，不用再去黑名单页", async () => {
     const { wrapper, router, fetch } = await open("/people/u1", []);
     const click = async (text: string): Promise<void> => {
       await wrapper.findAll("button").find((button) => button.text() === text)!.trigger("click");
@@ -138,7 +138,7 @@ describe("查人", () => {
 
   it("记录页：处罚能当场解除，照样要确认，完了自动刷新", async () => {
     const { wrapper, fetch } = await open("/people/u1", []);
-    expect(wrapper.text()).toContain("被处罚 1 次，1 次还在生效");
+    expect(wrapper.text()).toContain("被处罚 1 次，1 次仍在生效");
     expect(wrapper.text()).toContain("禁言 10 分钟");
 
     const click = async (text: string): Promise<void> => {

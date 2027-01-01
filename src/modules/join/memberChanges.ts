@@ -183,7 +183,7 @@ export function departureLine({ at, byBot }: Departure): string {
   const time = formatDisplayTime(at);
   return byBot
     ? `**曾被机器人移出本群**：${time}`
-    : `**曾离开本群**：${time}（QQ 不说明是自己退的还是被移出的）`;
+    : `**曾离开本群**：${time}（QQ 未提供是主动退群还是被移出）`;
 }
 
 function removalKey(groupId: string, userId: string): string {

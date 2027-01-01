@@ -41,7 +41,7 @@ export function createPrivateBackend(
   const { deps, entities, audit, requireGlobalSuperAdmin } = ctx;
 
   const requireFaq = (): PrivateFaqService =>
-    requireService(deps.privateFaq, "私信问答未装配（只读巡检模式）。");
+    requireService(deps.privateFaq, "私信问答不可用（只读巡检模式）。");
 
   const itemOf = (faq: PrivateFaq): AdminApiFaqItem => ({
     id: faq.id,
@@ -60,7 +60,7 @@ export function createPrivateBackend(
   });
 
   const requireMenu = (): PrivateMenuService =>
-    requireService(deps.privateMenu, "私信菜单未装配（只读巡检模式）。");
+    requireService(deps.privateMenu, "私信菜单不可用（只读巡检模式）。");
 
   const menuResult = (
     message: string,
@@ -72,7 +72,7 @@ export function createPrivateBackend(
   });
 
   const missing = (): never => {
-    throw notFound("这条问答不存在，可能刚被删掉。");
+    throw notFound("该问答不存在，可能已被删除。");
   };
 
   return {
@@ -88,10 +88,10 @@ export function createPrivateBackend(
         actorId,
         action: "admin_api:private_menu_enable",
         reason: status.previous
-          ? "启用私信菜单，原来的菜单已存起来"
+          ? "启用私信菜单，原菜单已保存"
           : "启用私信菜单",
       });
-      return menuResult("已启用。成员重新打开和机器人的聊天就能看到。", status);
+      return menuResult("已启用。成员重新打开与机器人的聊天后可见。", status);
     },
 
     disablePrivateMenu: async ({ actorId }) => {
@@ -101,10 +101,10 @@ export function createPrivateBackend(
       audit({
         actorId,
         action: "admin_api:private_menu_disable",
-        reason: restored ? "停用私信菜单，恢复原来的菜单" : "停用私信菜单",
+        reason: restored ? "停用私信菜单，恢复原菜单" : "停用私信菜单",
       });
       return menuResult(
-        restored ? "已停用，恢复成原来的菜单。" : "已停用。",
+        restored ? "已停用，并恢复为原菜单。" : "已停用。",
         status,
       );
     },
@@ -180,7 +180,7 @@ function rethrowMenuError(error: unknown): never {
     throw conflict(error.message);
   }
   if (isRateLimitedError(error)) {
-    throw qqRejected("QQ 限制每分钟最多改 5 次菜单，过一会儿再试。");
+    throw qqRejected("QQ 限制每分钟最多修改 5 次菜单，请稍后重试。");
   }
   if (error instanceof QQOfficialAPIError) {
     log.warn("private menu rejected by qq", {
@@ -189,12 +189,12 @@ function rethrowMenuError(error: unknown): never {
     });
     throw qqRejected(
       error.errorCode === NO_PERMISSION_CODE
-        ? "QQ 没有给这个机器人开通私信菜单，菜单没有变化。"
-        : `QQ 没有接受：${error.reason}`,
+        ? "QQ 未为该机器人开通私信菜单，菜单未变更。"
+        : `QQ 未接受：${error.reason}`,
     );
   }
   if (isUnknownOutcomeError(error)) {
-    throw qqRejected("没等到 QQ 的回应，不确定有没有生效，点「刷新」看现在的菜单。");
+    throw qqRejected("未收到 QQ 的响应，无法确定是否生效，请点击「刷新」查看当前菜单。");
   }
   throw error;
 }

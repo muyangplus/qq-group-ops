@@ -66,7 +66,7 @@ function send(content: string, extras: Partial<IncomingMessage> = {}, userId = "
   });
 }
 
-describe("默认都关", () => {
+describe("默认均关", () => {
   it("连发、链接、卡片都不处理", async () => {
     for (let index = 0; index < 30; index += 1) {
       const result = await send("https://evil.example.com 加群 123456789", {
@@ -117,7 +117,7 @@ describe("刷屏", () => {
     expect(api.mutedMembers).toHaveLength(1);
   });
 
-  it("后续消息命中只警告的关键词：照样撤回", async () => {
+  it("后续消息命中仅警告的关键词：照样撤回", async () => {
     configure({
       floodEnabled: true,
       floodMaxMessages: 3,
@@ -214,7 +214,7 @@ describe("广告识别", () => {
   });
 
   it.each(["用 ASP.NET 写的", "https://中文.com", "群：20261222", "裙 123456789"])(
-    "拿不准：%s",
+    "无法确定：%s",
     (text) => {
       const found = scan(text);
       expect(found.length).toBeGreaterThan(0);
@@ -222,7 +222,7 @@ describe("广告识别", () => {
     },
   );
 
-  it("放行的网址后面跟着标点也放行；标点后面的别的网址照拦", () => {
+  it("允许的网址后面跟着标点也放行；标点后面的别的网址照拦", () => {
     const rules = {
       blockLinks: true,
       blockGroupNumbers: true,
@@ -249,7 +249,7 @@ describe("广告识别", () => {
     expect(found("evil.top@张三")).toEqual(["evil.top"]);
   });
 
-  it("分享卡片：放行的网址、位置和图片不算，群相册转人工", () => {
+  it("分享卡片：允许的网址、位置和图片不算，群相册转人工", () => {
     const card = (type: string, url?: string) =>
       detectAds(
         { ...newIncomingMessage("g", "u", "m", ""), cards: [{ type, ...(url ? { url } : {}) }] },
@@ -265,8 +265,8 @@ describe("广告识别", () => {
   });
 });
 
-describe("拦广告", () => {
-  it("撤回并警告；群里只写类别，不写网址", async () => {
+describe("拦截广告", () => {
+  it("撤回并警告；群内只写类别，不写网址", async () => {
     configure({ blockLinks: true });
     await send("https://evil.com/x");
     expect(api.recalledMessages).toEqual([["g1", "m1"]]);
@@ -275,7 +275,7 @@ describe("拦广告", () => {
     expect(punishments.listByGroup("g1")[0]?.ruleReason).toBe("外部链接：evil.com");
   });
 
-  it("拿不准的只转人工，不处罚", async () => {
+  it("无法确定的只转人工，不处罚", async () => {
     configure({ blockLinks: true, keywords: ["代考"] });
     for (const text of ["ASP.NET 作业", "近代考古 ASP.NET"]) {
       const result = await send(text);
@@ -285,7 +285,7 @@ describe("拦广告", () => {
     expect(auditLog.all().at(-1)?.status).toBe(AuditStatus.Pending);
   });
 
-  it("只查新人：老成员和查不到进群时间的都放过", async () => {
+  it("仅检查新成员：老成员和查不到进群时间的都放过", async () => {
     configure({ blockLinks: true, adNewcomerDays: 7 });
     expect((await send("https://evil.com")).matches).toEqual([]);
     joinedAt = new Date(START - 8 * DAY);
@@ -316,7 +316,7 @@ describe("屡犯加重", () => {
     );
   });
 
-  it("只警告不撤回时也要计次", async () => {
+  it("仅警告不撤回时也要计次", async () => {
     configure({ punishActions: { warn: true, recall: false, mute: false, kick: false, blacklist: false } });
     await send("违禁词");
     clock += 3_600_000;
@@ -344,7 +344,7 @@ describe("屡犯加重", () => {
     expect(punishments.listByGroup("g1")).toEqual([]);
   });
 
-  it("一分钟内连续违规算一次", () => {
+  it("一分钟内的连续违规计为一次", () => {
     const at = (seconds: number): Date => new Date(START + seconds * 1000);
     const steps = ["warn", "600", "kick"];
     expect(escalationFor([], at(0), steps)).toEqual({ level: 1, step: { kind: "warn" } });
@@ -361,10 +361,20 @@ describe("规则取值", () => {
   const parse = (field: string, value: string) =>
     parseRuleSetting("g1", field, value, configStore);
 
-  it("放行网址只留域名，乱写的报错", () => {
+  it("允许网址只留域名，乱写的报错", () => {
     expect(parse("allowedHosts", "https://www.hue.edu.cn/a，docs.qq.com:443").allowedHosts)
       .toEqual(["hue.edu.cn", "docs.qq.com"]);
     expect(() => parse("allowedHosts", "随便写")).toThrow("不是有效的网址");
+  });
+
+  it("改名前的中文字段名和动作名仍然可用", () => {
+    expect(parse("拦链接", "on").blockLinks).toBe(true);
+    expect(parse("拦截链接", "on").blockLinks).toBe(true);
+    expect(parse("拦群号", "on").blockGroupNumbers).toBe(true);
+    expect(parse("放行网址", "qq.com").allowedHosts).toEqual(["qq.com"]);
+    expect(parse("要求在名单里", "on").joinRequireListed).toBe(true);
+    expect(parse("escalationSteps", "踢出,移出群,移出").escalationSteps)
+      .toEqual(["kick", "kick", "kick"]);
   });
 
   it("屡犯各档保持顺序；数字超范围、条数过小都拒绝", () => {

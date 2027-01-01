@@ -57,7 +57,7 @@ export function registerAuthRoutes(
       return reply.code(401).send(
         errorBody(
           "invalid_token",
-          "令牌无效、已使用或已过期；请在机器人私信里重新用 /admin login 获取。",
+          "令牌无效、已使用或已过期；请在机器人私信中重新用 /admin login 获取。",
         ),
       );
     }

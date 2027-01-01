@@ -160,7 +160,7 @@ function stubStatus(
           result: {
             module: { key: "config", label: "群规则", state: "ready" },
             recovered: true,
-            message: "「群规则」已重新加载成功，功能立即恢复，不用重启进程。",
+            message: "「群规则」已重新加载成功，功能已恢复，无需重启进程。",
           },
         },
       };
@@ -170,7 +170,7 @@ function stubStatus(
 }
 
 describe("StatusView", () => {
-  it("降级模块可点「重试加载」：带着 CSRF 发 POST，成功后刷新健康与任务", async () => {
+  it("降级模块可点击「重试加载」：带着 CSRF 发 POST，成功后刷新健康与任务", async () => {
     signIn(240);
     const fetch = stubStatus();
 
@@ -208,7 +208,7 @@ describe("StatusView", () => {
     fetch.restore();
   });
 
-  it("重试后仍然起不来：如实显示服务端原话，不当成页面错误", async () => {
+  it("重试后仍然起不来：如实显示服务端原文，不当成页面错误", async () => {
     signIn(240);
     // 模块重试的应答是「仍然失败」：HTTP 200 + ok:false + 原话原因
     const failing = stubFetch((call) => {
@@ -227,7 +227,7 @@ describe("StatusView", () => {
                 error: "bad row",
               },
               recovered: false,
-              message: "「群规则」仍然起不来：bad row。修好数据 / 环境后可再试一次。",
+              message: "「群规则」仍无法加载：bad row。请修复数据或环境后重试。",
             },
           },
         };
@@ -246,7 +246,7 @@ describe("StatusView", () => {
     await flushPromises();
 
     const notice = wrapper.get("#module-retry-notice");
-    expect(notice.text()).toContain("仍然起不来");
+    expect(notice.text()).toContain("仍无法加载");
     expect(notice.text()).toContain("bad row");
     failing.restore();
   });
@@ -353,11 +353,11 @@ describe("StatusView", () => {
     expect(
       wrapper.findAll("button").some((node) => node.text().includes("回滚到 v")),
     ).toBe(false);
-    expect(wrapper.text()).toContain("没有可回滚的上一个包");
+    expect(wrapper.text()).toContain("没有可回滚的部署包");
     fetch.restore();
   });
 
-  it("没装配安装器（health 不带 deploy）：只显示占位，不渲染回滚入口", async () => {
+  it("没装配安装器（health 不带 deploy）：仅显示占位，不渲染回滚入口", async () => {
     signIn(240);
     const fetch = stubStatus();
 
@@ -367,7 +367,7 @@ describe("StatusView", () => {
     expect(
       wrapper.findAll("button").some((node) => node.text().includes("回滚到 v")),
     ).toBe(false);
-    expect(wrapper.text()).toContain("没装配包安装器");
+    expect(wrapper.text()).toContain("部署包安装器不可用");
     fetch.restore();
   });
 });

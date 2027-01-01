@@ -113,7 +113,7 @@ export class RuleEngine {
           ruleId: rule.ruleId,
           pattern: rule.pattern,
           action: ModerationAction.Review,
-          reason: `疑似${rule.reason}（夹在两个词中间，没有处理）`,
+          reason: `疑似${rule.reason}（位于两个词之间，未处理）`,
           risk: RiskLevel.Low,
           suspect: true,
         });

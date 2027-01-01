@@ -70,7 +70,7 @@ export function createAliasesBackend(
         ok: removed,
         message: removed
           ? `已删除别名「${input.alias}」。`
-          : `别名表里没有「${input.alias}」。`,
+          : `别名表中不存在「${input.alias}」。`,
         aliases: aliasItems(),
       };
     },

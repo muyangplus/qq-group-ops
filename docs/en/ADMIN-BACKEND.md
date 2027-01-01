@@ -32,9 +32,9 @@ To keep people from the groups out, turn off 「群管理员登录后台」 on t
 |---|---|---|
 | 工作台 (Dashboard) | `/` | Everything waiting for you |
 | 入群审批 (Join approval) | `/pending` | Approve or reject requests, sync with QQ |
-| 查人 (People) | `/people` | One person's requests, punishments, appeals, blacklist entries and related actions; handle or blacklist on the spot |
+| 成员查询 (People) | `/people` | One person's requests, punishments, appeals, blacklist entries and related actions; handle or blacklist on the spot |
 | 申诉 (Appeals) | `/appeals` | Review appeals |
-| 举报意见 (Reports) | `/feedback` | Read reports and feedback, mark them handled, turn the box on or off |
+| 举报与意见 (Reports) | `/feedback` | Read reports and feedback, mark them handled, turn the box on or off |
 | 处罚 (Punishments) | `/punishments` | Records; release, mute, kick, blacklist |
 | 黑名单 (Blacklist) | `/blacklist` | Group and global blacklists |
 | 群规则 (Group rules) | `/rules` | Global rules, group overrides, keywords, overview of overrides |
@@ -56,13 +56,13 @@ The sidebar groups pages by purpose. On a phone, the first group is at the botto
 
 | Group | Pages |
 |---|---|
-| 待处理 (To do) | 工作台, 入群审批, 申诉, 举报意见 |
-| 成员 (Members) | 查人, 处罚, 黑名单 |
+| 待处理 (To do) | 工作台, 入群审批, 申诉, 举报与意见 |
+| 成员 (Members) | 成员查询, 处罚, 黑名单 |
 | 群运营 (Group) | 活动, 收集表, 定时发言, 群规则 |
 | 记录 (Records) | 报表, 审计, 投递记录 |
 | 平台 (Platform, global super admin) | 运行状态, 配置, 通知, 私信, 权限, 身份, 别名 |
 
-- Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) or 「搜页面或查人」, and type what you want to do or a QQ number to go straight there.
+- Press <kbd>Ctrl</kbd> <kbd>K</kbd> (<kbd>⌘</kbd> <kbd>K</kbd> on a Mac) or 「搜索页面或成员」, and type what you want to do or a QQ number to go straight there.
 - Filters and page numbers are part of the address, so going back, refreshing and bookmarks keep your place.
 
 Dashboard, join approval and reports on a phone, with made-up data. For the desktop pages, see [Screenshots](../images/README.md) (Chinese).

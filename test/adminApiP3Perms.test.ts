@@ -65,7 +65,7 @@ describe("权限总览（GET /api/permissions）", () => {
     expect(all.global).toHaveLength(1);
     expect(all.global[0]).toMatchObject({
       role: "super",
-      roleLabel: "全局超级管理员",
+      roleLabel: "全局超管",
       members: [{ userId: "boss" }],
     });
     expect(all.group).toBeUndefined();
@@ -87,7 +87,7 @@ describe("权限总览（GET /api/permissions）", () => {
     ).toEqual(["u1"]);
   });
 
-  it("选了一个还没有授权的群：groups 里也要带上它（选择器不跳）", async () => {
+  it("选了一个暂无授权的群：groups 里也要带上它（选择器不跳）", async () => {
     const h = harness();
     const view = await h.backend.permissions!({ group: "g9" });
     expect(view.groups.map((row) => row.groupId)).toContain("g9");
@@ -132,7 +132,7 @@ describe("授予 / 撤销（POST /api/permissions）", () => {
       actorId: "boss",
     });
     expect(again.changed).toBe(false);
-    expect(again.message).toContain("本来就有");
+    expect(again.message).toContain("已有");
 
     const missing = await h.backend.setPermission({
       action: "revoke",
@@ -142,7 +142,7 @@ describe("授予 / 撤销（POST /api/permissions）", () => {
       actorId: "boss",
     });
     expect(missing.changed).toBe(false);
-    expect(missing.message).toContain("本来就没有");
+    expect(missing.message).toContain("没有");
 
     const statuses = h.auditLog
       .all()
@@ -151,7 +151,7 @@ describe("授予 / 撤销（POST /api/permissions）", () => {
     expect(statuses).toEqual(["rejected", "rejected"]);
   });
 
-  it("撤销：真删掉时 changed = true，名单里少一个", async () => {
+  it("撤销：真删除时 changed = true，名单中少一个", async () => {
     const h = harness();
     const result = await h.backend.setPermission({
       action: "revoke",
@@ -241,7 +241,7 @@ describe("授予 / 撤销（POST /api/permissions）", () => {
     ).rejects.toBeInstanceOf(AdminApiRequestError);
   });
 
-  it("门槛：只有平台超管（240）能改权限，群管理员也不行", async () => {
+  it("门槛：仅全局超管（240）能改权限，群管理员也不行", async () => {
     const h = harness();
     await expect(
       h.backend.setPermission({

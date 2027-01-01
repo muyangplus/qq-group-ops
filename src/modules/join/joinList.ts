@@ -206,12 +206,12 @@ function cleanEntries(entries: readonly JoinListEntry[]): JoinListEntry[] {
       throw new Error(`第 ${index + 1} 行没有姓名`);
     }
     if (name.length > MAX_NAME_LENGTH || className.length > MAX_CLASS_LENGTH) {
-      throw new Error(`第 ${index + 1} 行的姓名或班级太长`);
+      throw new Error(`第 ${index + 1} 行的姓名或班级过长`);
     }
     seen.set(`${name}\n${className}`, { name, className });
   }
   if (seen.size === 0) {
-    throw new Error("名单是空的");
+    throw new Error("名单为空");
   }
   if (seen.size > JOIN_LIST_MAX_ENTRIES) {
     throw new Error(`名单最多 ${JOIN_LIST_MAX_ENTRIES} 人`);

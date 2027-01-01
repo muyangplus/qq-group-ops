@@ -265,7 +265,7 @@ describe("buildAdminApiReports：分桶与口径", () => {
     expect(csv).toMatch(/daily,left,2026-10-01,.*,1/u);
   });
 
-  it("指定群 = 本群报表：只算这个群，且 groups 只有一行", () => {
+  it("指定群 = 本群报表：只算该群，且 groups 只有一行", () => {
     const view = buildAdminApiReports(
       baseInput({
         groupId: "g1",

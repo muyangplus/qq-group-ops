@@ -41,7 +41,7 @@ function stubNotifications(calls: Array<{ activityId: string; groupIds: readonly
 }
 
 describe("ActivityReminderService", () => {
-  it("到点在所有绑定群广播一次并清掉提醒，重复扫描不重发", async () => {
+  it("到点在所有绑定群广播一次并清除提醒，重复扫描不重发", async () => {
     const { activity, activityId } = makeActivity();
     const calls: Array<{ activityId: string; groupIds: readonly string[]; kind?: string }> = [];
     const reminder = new ActivityReminderService({
@@ -100,7 +100,7 @@ describe("ActivityReminderService", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("广播途中改了提醒时间：新的时间留着", async () => {
+  it("广播途中已修改提醒时间：新的时间留着", async () => {
     const { activity, activityId } = makeActivity();
     const next = new Date("2026-09-25T12:00:00");
     const reminder = new ActivityReminderService({

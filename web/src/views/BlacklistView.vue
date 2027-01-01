@@ -48,7 +48,7 @@ const { pending: loading, run: runLoad } = useTask(fail);
 async function load(): Promise<void> {
   if (groupFilter.value === "") {
     // 还没选群（权限画像刚回来 / 没有任何群）：不发请求，与其等服务端回 400 不如自己先说清
-    error.value = "请先选择一个群：黑名单是群维度的，没有「全部群」。";
+    error.value = "请选择一个群。黑名单按群管理，不支持「全部群」。";
     view.value = null;
     return;
   }
@@ -97,7 +97,7 @@ function openRemove(entry: AdminApiBlacklistEntry): void {
 
 <template>
   <section>
-    <PageHead title="黑名单" sub="进了名单的人不能再入群或发言。加入时会同时把人移出群。">
+    <PageHead title="黑名单" sub="名单中的用户无法入群或发言。加入名单时会同时将其移出群。">
       <!-- 没有「全部群」：黑名单接口是群维度的，后端不带 group 就回 400 -->
       <GroupSelect
         id="blacklist-group"
@@ -107,10 +107,9 @@ function openRemove(entry: AdminApiBlacklistEntry): void {
       />
       <RefreshButton :busy="loading" @click="load" />
       <template #help>
-        <p>本群名单只管所选的群；全局名单管<b>所有已绑定群</b>。</p>
+        <p>本群名单仅对所选群生效；全局名单对<b>所有已绑定群</b>。</p>
         <p>
-          和在机器人里发 <code>/blacklist</code> 效果一样。改本群名单需要审核员（120），
-          改全局名单需要平台超管（240）。
+          与在机器人中发送 <code>/blacklist</code> 效果相同。修改本群名单需要审核员（120），修改全局名单需要全局超管（240）。
         </p>
       </template>
     </PageHead>
@@ -134,7 +133,7 @@ function openRemove(entry: AdminApiBlacklistEntry): void {
       <h2 class="section-title">
         本群名单 <span class="hint">{{ view.entries.length }} 人</span>
       </h2>
-      <p v-if="view.entries.length === 0" class="panel placeholder">这个群的黑名单是空的。</p>
+      <p v-if="view.entries.length === 0" class="panel placeholder">该群黑名单为空。</p>
       <BlacklistTable v-else :entries="view.entries" @remove="openRemove" />
 
       <h2 class="section-title">
@@ -143,10 +142,10 @@ function openRemove(entry: AdminApiBlacklistEntry): void {
       </h2>
       <!-- 权限不够时不要显示成空表：空表会让人以为「全局没人被拉黑」 -->
       <p v-if="!view.globalVisible" class="panel placeholder">
-        全局黑名单只有平台超管可见（需要 240）。
+        全局黑名单仅全局超管（240）可见。
       </p>
       <p v-else-if="view.globalEntries.length === 0" class="panel placeholder">
-        全局黑名单是空的。
+        全局黑名单为空。
       </p>
       <BlacklistTable v-else :entries="view.globalEntries" @remove="openRemove" />
     </template>

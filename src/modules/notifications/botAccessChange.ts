@@ -12,7 +12,7 @@ export interface BotAccessChange {
 /** 官方的管理员权限项 → 少了它做不成的事。 */
 const PERMISSION_LABELS: Readonly<Record<string, string>> = {
   remove_member: "移出成员",
-  recall_others_message: "撤回别人的消息",
+  recall_others_message: "撤回他人的消息",
   at_all_members: "@全体成员",
 };
 
@@ -59,8 +59,8 @@ function describeRole(data: Record<string, unknown>): BotAccessChange | undefine
     return {
       title: "机器人不再是群管理员",
       lines: [
-        "撤回消息、禁言、移出成员、审批入群现在都会失败。",
-        "**怎么恢复**：请群主在群设置里把机器人重新设为管理员。",
+        "撤回消息、禁言、移出成员和审批入群当前均会失败。",
+        "**恢复方法**：请群主在群设置中把机器人重新设为管理员。",
       ],
       restored: false,
     };
@@ -71,10 +71,10 @@ function describeRole(data: Record<string, unknown>): BotAccessChange | undefine
     lines:
       missing.length > 0
         ? [
-            `还没有允许它：${missing.join("、")}。`,
-            "**怎么打开**：请群主在机器人的管理员权限里打开。",
+            `尚未授予的权限：${missing.join("、")}。`,
+            "**开启方法**：请群主在机器人的管理员权限里打开。",
           ]
-        : ["撤回、禁言、移出成员、审批入群可以用了。"],
+        : ["撤回、禁言、移出成员、审批入群现已可用。"],
     restored: missing.length === 0,
   };
 }
@@ -87,16 +87,16 @@ function describePermissions(
   if (lost.length === 0 && gained.length === 0) {
     return undefined;
   }
-  const gainedLine = `现在可以：${gained.join("、")}。`;
+  const gainedLine = `当前可用：${gained.join("、")}。`;
   if (lost.length === 0) {
-    return { title: "机器人权限已打开", lines: [gainedLine], restored: true };
+    return { title: "机器人权限已开启", lines: [gainedLine], restored: true };
   }
   return {
     title: "机器人权限被关闭",
     lines: [
-      `现在不能：${lost.join("、")}。`,
+      `当前不可用：${lost.join("、")}。`,
       ...(gained.length > 0 ? [gainedLine] : []),
-      "**怎么恢复**：请群主在机器人的管理员权限里重新打开。",
+      "**恢复方法**：请群主在机器人的管理员权限里重新打开。",
     ],
     restored: false,
   };
@@ -111,15 +111,15 @@ function describeReceiveScope(
   }
   return scope === "all"
     ? {
-        title: "机器人能收到所有消息了",
+        title: "机器人已可接收所有消息",
         lines: ["关键词等消息审核对全部发言生效。"],
         restored: true,
       }
     : {
-        title: "机器人收不到所有消息了",
+        title: "机器人无法接收所有消息",
         lines: [
-          "现在只收得到 @ 它的消息，关键词等消息审核对其他发言不起作用。",
-          "**怎么恢复**：请群管理员在群里的机器人设置中打开「接收所有消息」。",
+          "当前仅能接收 @ 机器人的消息，关键词等消息审核对其他发言不生效。",
+          "**恢复方法**：请群管理员在群内的机器人设置中打开「接收所有消息」。",
         ],
         restored: false,
       };
@@ -135,15 +135,15 @@ function describeProactive(
   }
   return allowed
     ? {
-        title: "机器人可以主动发消息了",
-        lines: ["定时发言、活动通知、迎新可以发到群里了。"],
+        title: "机器人已可主动发送消息",
+        lines: ["定时发言、活动通知和迎新消息可发送到群。"],
         restored: true,
       }
     : {
-        title: "机器人不能主动发消息了",
+        title: "机器人无法主动发送消息",
         lines: [
-          "定时发言、活动通知、迎新发不到群里。",
-          "**怎么恢复**：请群管理员在群里的机器人设置中允许主动发消息。",
+          "定时发言、活动通知和迎新消息无法发送到群。",
+          "**恢复方法**：请群管理员在群内的机器人设置中允许主动发送消息。",
         ],
         restored: false,
       };

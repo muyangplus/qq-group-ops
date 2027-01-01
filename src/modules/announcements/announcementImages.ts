@@ -37,7 +37,7 @@ export function checkAnnouncementImage(
   data: Uint8Array,
 ): { ok: true; type: ImageType } | { ok: false; error: string } {
   if (data.byteLength === 0) {
-    return { ok: false, error: "图片是空的" };
+    return { ok: false, error: "图片为空" };
   }
   if (data.byteLength > ANNOUNCEMENT_IMAGE_MAX_BYTES) {
     return { ok: false, error: "图片不能超过 5 MB" };
@@ -47,7 +47,7 @@ export function checkAnnouncementImage(
   )?.[0];
   return type
     ? { ok: true, type }
-    : { ok: false, error: "只支持 png 和 jpg 图片" };
+    : { ok: false, error: "仅支持 png 和 jpg 图片" };
 }
 
 export class AnnouncementImageStore {

@@ -106,7 +106,7 @@ describe("build-info.json", () => {
     }
   });
 
-  it("指纹不含 build-info.json：写完自证文件后指纹不变（否则永远自证不过）", () => {
+  it("指纹不含 build-info.json：写完自证文件后指纹不变（否则永远校验未通过）", () => {
     const dist = makeDist({ "main.js": "console.log('a')\n" });
     const before = distFingerprint(dist);
 
@@ -146,7 +146,7 @@ describe("build-info.json", () => {
     expect(verifyBuildInfo(dist).ok).toBe(true);
   });
 
-  it("自证失败：改了产物内容 / 缺自证文件 / 自证文件里没有指纹", () => {
+  it("自证失败：已修改产物内容 / 缺自证文件 / 自证文件里没有指纹", () => {
     const dist = makeDist({ "main.js": "x" });
     writeBuildInfo({ version: "0.28.0", commit: "c", dir: dist });
 
@@ -154,7 +154,7 @@ describe("build-info.json", () => {
     writeFileSync(join(dist, "main.js"), "tampered", "utf8");
     const tampered = verifyBuildInfo(dist);
     expect(tampered.ok).toBe(false);
-    expect(tampered.detail).toContain("指纹对不上");
+    expect(tampered.detail).toContain("指纹不一致");
 
     // 缺自证文件（源码运行 / 老产物包）
     const bare = makeDist({ "main.js": "x" });
@@ -228,7 +228,7 @@ describe("onDiskVersion", () => {
     expect(onDiskVersion(dist, pkg)).toBe("0.30.0");
   });
 
-  it("没有产物自证（源码运行 / 老产物包）→ 回落根 package.json", () => {
+  it("没有产物自证（源码运行 / 老部署包）→ 回落根 package.json", () => {
     const root = temp();
     const dist = join(root, "dist");
     mkdirSync(dist, { recursive: true });

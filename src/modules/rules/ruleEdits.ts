@@ -263,10 +263,10 @@ function deleteListEntry(
   if (removed === undefined) {
     return failure(
       field === "regexRules"
-        ? "没有这条正则规则，请先查看编号。"
+        ? "该正则规则不存在，请先查看编号。"
         : field === "userWhitelist"
-          ? `${label}里没有：${raw}`
-          : `没有这个${label}。`,
+          ? `${label}中不存在：${raw}`
+          : `不存在该${label}。`,
     );
   }
   ctx.configStore.setOverride(

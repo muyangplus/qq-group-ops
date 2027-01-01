@@ -18,10 +18,10 @@ import {
 const log = getLogger("admin-commands");
 
 const DATA_USAGE = [
-  "用法（仅全局超管、只在私信）：",
+  "用法（仅全局超管、仅在私信）：",
   "  /data delete <#用户短码|QQ号|openid> [理由]   预览：列出该用户的数据条数（只读）",
   "  /data anonymize <同上> [理由]                执行匿名化（不可逆：行保留、user_id 换成占位值）",
-  "  /data export <同上>                          把该用户的数据导出成 CSV 私信给你",
+  "  /data export <同上>                          将该用户的数据导出为 CSV 并私信发送",
 ].join("\n");
 
 /**
@@ -64,7 +64,7 @@ export async function handleData(
       const card = cardFromText(
         "没有可匿名化的数据",
         `**目标**：${ctx.helpers.displayUser(targetUserId)}\n\n` +
-          "可能已经处理过，或者这个人本来就没有数据。没有改动任何行。",
+          "可能已处理，或该用户没有数据。未改动任何记录。",
       );
       return { ok: false, text: card.text, rich: card.rich };
     }
@@ -95,7 +95,7 @@ export async function handleData(
         "",
         ...countLines(result.counts),
         "",
-        "行都还在（统计与去重不断），但已经无法关联到本人。重复执行不会再改动任何行。",
+        "记录仍保留（不影响统计与去重），但已无法关联到本人。重复执行不会再改动任何记录。",
       ].join("\n"),
     );
     return { ok: true, text: card.text, rich: card.rich };
@@ -136,19 +136,19 @@ function dataGuard(
   if (!ctx.privacy?.configured) {
     const card = cardFromText(
       "个人数据",
-      "功能未装配：需要连接数据库才能匿名化 / 导出个人数据。",
+      "功能不可用：需要连接数据库才能匿名化 / 导出个人数据。",
     );
     return { ok: false, text: card.text, rich: card.rich };
   }
   if (groupId !== undefined) {
     const card = cardFromText(
-      "只在私信执行",
-      "个人数据操作只在私信里执行（群里会把「查谁的数据」暴露给全群）。",
+      "请在私信中执行",
+      "个人数据操作仅可在私信中执行，以避免在群内暴露查询对象。",
     );
     return { ok: false, text: card.text, rich: card.rich };
   }
   if (!ctx.permissions.meetsGlobal(operatorId, PlatformLevel.GlobalSuperAdmin)) {
-    const card = cardFromText("权限不足", "需要全局超级管理员权限。");
+    const card = cardFromText("权限不足", "需要全局超管权限。");
     return { ok: false, text: card.text, rich: card.rich };
   }
   if (action.length === 0 || rawTarget === undefined) {
@@ -186,7 +186,7 @@ function dataPreviewCard(
     "",
     "匿名化**不可撤销**：所有相关行的 `user_id` 会换成一次性占位值、个人字段清空（行保留，不物理删除）。",
     "重复执行不会再改动任何行。",
-    reason.length > 0 ? `**理由**：${reason}` : "（没有写理由，审计里记为未填写）",
+    reason.length > 0 ? `**理由**：${reason}` : "（未填写理由，审计中记为未填写）",
   ];
   return cardFromText("删除个人数据", lines.join("\n"), {
     rows: [
@@ -195,7 +195,7 @@ function dataPreviewCard(
         viewButton("help", "指令帮助", "help", "home"),
       ],
     ],
-    footer: ["点「确认匿名化」= 发送上面那条指令；也可以手输同样的指令。"],
+    footer: ["点击「确认匿名化」= 发送上述指令；也可手动输入相同的指令。"],
   });
 }
 

@@ -41,19 +41,19 @@ export function describeListenFailure(input: ListenFailureInput): string {
   if (!isAddressInUse(input.error)) {
     return (
       `管理 API 无法监听 ${address}：${message}。` +
-      `检查 ADMIN_API_HOST / ADMIN_API_PORT 是否合法，以及运行账号有没有权限绑定该地址。`
+      `检查 ADMIN_API_HOST / ADMIN_API_PORT 是否合法，以及运行账号是否有权限绑定该地址。`
     );
   }
   const other =
     input.who === "in-process"
-      ? "很可能是 `pnpm admin:api`（只读巡检进程）先占了这个端口"
-      : "很可能是机器人进程内的那个监听口正在用这个端口";
+      ? "很可能是 `pnpm admin:api`（只读巡检进程）已占用该端口"
+      : "很可能是机器人进程内的监听口正在使用该端口";
   const consequence =
     input.who === "in-process"
-      ? "此时端口上服务的只有只读巡检进程：读接口能用，**写端点（审批 / 规则 / 活动 / 导出）会回 503**。"
-      : "机器人进程内的监听口支持读写，巡检进程只是为了「不想重启机器人时的只读排查」。";
+      ? "此时端口上服务的只有只读巡检进程：读接口可用，**写端点（审批 / 规则 / 活动 / 导出）会返回 503**。"
+      : "机器人进程内的监听口支持读写，巡检进程只是为了在不重启机器人时进行只读排查。";
   return (
     `${address} 已被占用（EADDRINUSE）：${other}。${consequence}` +
-    `处理：停掉占用方，或给其中一个换端口（例如只读巡检用 ADMIN_API_PORT=8788）。`
+    `处理：停止占用端口的进程，或为其中一个更换端口（例如只读巡检用 ADMIN_API_PORT=8788）。`
   );
 }

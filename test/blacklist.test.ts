@@ -80,7 +80,7 @@ describe("BlacklistService", () => {
     expect(await blacklist.remove("group", "g1", "u1", "mod")).toBe(false);
   });
 
-  it("解除黑名单也记审计，回执如实写有没有移出群", async () => {
+  it("解除黑名单也记审计，回执如实写有移出群失败", async () => {
     const api = new FakeQQOfficialAPI();
     const auditLog = new AuditLogStore();
     const blacklist = new BlacklistService(api, {
@@ -116,7 +116,7 @@ describe("BlacklistService", () => {
       actorId: "mod",
     });
     expect(failed.kicked).toEqual([]);
-    expect(failed.detail).toContain("没有移出群");
+    expect(failed.detail).toContain("未移出群");
   });
 
   it("join approval rejects a blacklisted applicant before any join rule", async () => {

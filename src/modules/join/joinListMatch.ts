@@ -64,16 +64,16 @@ export function describeJoinListCheck({
   outcome,
   sameName,
 }: JoinListCheck): string {
-  const same = sameName ? "；名单里不止一个人叫这个名字" : "";
+  const same = sameName ? "；名单中存在重名" : "";
   return `${OUTCOME_TEXT[outcome]}${same}`;
 }
 
 const OUTCOME_TEXT: Record<JoinListOutcome, string> = {
-  matched: "和本群名单对得上（只核对了填写的内容，不能证明是本人）",
-  class_mismatch: "姓名在本群名单里，但填写的班级对不上",
-  class_unknown: "姓名在本群名单里，但没认出填写的班级",
-  not_found: "本群名单里没有这个姓名",
-  unreadable: "没认出姓名，没法和本群名单核对",
+  matched: "与本群名单一致（仅核对填写内容，不能证明为本人）",
+  class_mismatch: "姓名列本群名单中，但填写的班级不一致",
+  class_unknown: "姓名列本群名单中，但无法识别填写的班级",
+  not_found: "本群名单中没有这个姓名",
+  unreadable: "未识别到姓名，无法与本群名单核对",
 };
 
 function findPeople(

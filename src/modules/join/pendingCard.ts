@@ -153,7 +153,7 @@ function requestButtons(
     actionButton(`reject-${code}`, "拒绝", `/reject ${code}`, {
       style: 3,
       modal: {
-        content: "确认拒绝该入群申请？（可先补上原因）",
+        content: "确认拒绝该入群申请？（可先补充原因）",
         confirmText: "拒绝",
         cancelText: "取消",
       },

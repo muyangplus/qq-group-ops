@@ -7,14 +7,14 @@ defineProps<{ overrides: AdminApiRuleOverridesView | null; error: string }>();
 </script>
 
 <template>
-  <h2 class="section-title">哪些群单独改过规则</h2>
+  <h2 class="section-title">单独设置规则的群</h2>
   <p class="section-sub">
-    改全局默认只影响没有单独设置的群。
+    修改全局默认仅影响未单独设置的群。
     <template v-if="overrides">共 {{ overrides.totalGroups }} 个群 · {{ overrides.totalFields }} 个字段。</template>
   </p>
   <p v-if="error" class="error">{{ error }}</p>
   <p v-else-if="overrides && overrides.items.length === 0" class="panel placeholder">
-    没有群单独改过，全部使用全局默认。
+    暂无单独设置的群，全部使用全局默认。
   </p>
   <div v-else-if="overrides" class="table-wrap fold">
     <table id="rule-overrides" class="table cards">
@@ -22,7 +22,7 @@ defineProps<{ overrides: AdminApiRuleOverridesView | null; error: string }>();
         <tr>
           <th>群</th>
           <th class="num">项数</th>
-          <th>单独设置了</th>
+          <th>单独设置的项</th>
         </tr>
       </thead>
       <tbody>
@@ -31,7 +31,7 @@ defineProps<{ overrides: AdminApiRuleOverridesView | null; error: string }>();
             <EntityLabel :entity="item.group" :fallback="item.groupId" />
           </td>
           <td data-label="项数" class="num">{{ item.fieldCount }}</td>
-          <td data-label="单独设置了">
+          <td data-label="单独设置的项">
             <ul class="chips">
               <li
                 v-for="(label, index) in item.labels"

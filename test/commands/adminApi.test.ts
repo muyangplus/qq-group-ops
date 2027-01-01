@@ -55,18 +55,18 @@ function build(config = ENABLED_CONFIG, groupLogin = true) {
 }
 
 describe("/admin login", () => {
-  it("群里不签发（令牌不能贴到全群）", async () => {
+  it("群内不签发（令牌不能贴到全群）", async () => {
     const result = await build().handle("g1", "root", "/admin login");
 
     expect(result.ok).toBe(false);
-    expect(result.text).toContain("只在私信执行");
+    expect(result.text).toContain("请在私信中执行");
   });
 
   it("群管理员、审核员也能签发，普通成员不行", async () => {
     for (const userId of ["admin", "mod"]) {
       const result = await build().handle(undefined, userId, "/admin login");
       expect(result.ok).toBe(true);
-      expect(result.text).toContain("只能看到和处理你有权限的群");
+      expect(result.text).toContain("仅可查看和处理有权限的群");
     }
 
     const member = await build().handle(undefined, "member", "/admin login");
@@ -74,7 +74,7 @@ describe("/admin login", () => {
     expect(member.text).toContain("权限不足");
   });
 
-  it("关掉群管理员登录后只剩全局超管，并说明是被关了", async () => {
+  it("关闭群管理员登录后只剩全局超管，并说明是被关了", async () => {
     const service = build(ENABLED_CONFIG, false);
 
     const admin = await service.handle(undefined, "admin", "/admin login");
@@ -89,10 +89,10 @@ describe("/admin login", () => {
     expect(result.ok).toBe(true);
     expect(result.text).toContain("tok-1");
     expect(result.text).toContain("https://ops.example.com/login?token=tok-1");
-    expect(result.text).toContain("只能用一次");
+    expect(result.text).toContain("仅可使用一次");
   });
 
-  it("没配 PUBLIC_BASE_URL 时只给令牌", async () => {
+  it("未配 PUBLIC_BASE_URL 时只给令牌", async () => {
     const config = loadAdminApiConfig({
       ADMIN_API_ENABLED: "true",
       ADMIN_API_SESSION_SECRET: "z".repeat(40),

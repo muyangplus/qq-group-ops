@@ -134,7 +134,7 @@ export function deployNoticeCard(notice: InstallNotice): RichMessage {
   rows.push([
     {
       id: "proc",
-      label: "看看进程状态",
+      label: "查看进程状态",
       callbackData: encodeCallback("status", "proc"),
     },
   ]);

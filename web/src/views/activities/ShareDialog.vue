@@ -44,7 +44,7 @@ async function copyLink(): Promise<void> {
     await navigator.clipboard.writeText(share.value?.url ?? "");
     copied.value = true;
   } catch {
-    error.value = "浏览器不让复制，请选中链接手动复制。";
+    error.value = "浏览器不允许复制，请选中链接后手动复制。";
   }
 }
 
@@ -79,7 +79,7 @@ async function download(): Promise<void> {
     <PageFeedback :error="error" :loading="pending" :empty="pending" />
     <template v-if="share">
       <p v-if="share.status !== 'open'" class="hint">
-        活动现在没有开放报名，扫码的人只会收到一句说明。开放后再发出去。
+        活动当前未开放报名，扫码后仅会收到说明消息。建议开放报名后再分享。
       </p>
       <img class="qr" :src="qr" :alt="`「${share.title}」的二维码`" />
       <input
@@ -96,8 +96,7 @@ async function download(): Promise<void> {
         </button>
       </div>
       <p class="hint">
-        扫码或打开链接，加机器人为好友后会收到活动卡，不在群里的人也能报名。
-        已经是机器人好友的人可能收不到，让他们私信机器人发
+        扫码或打开链接并添加机器人为好友后，会收到活动卡片，非群成员也可报名。已是机器人好友的用户可能无法收到，可私信机器人发送
         <code>/activity #{{ share.code }}</code>。
       </p>
     </template>

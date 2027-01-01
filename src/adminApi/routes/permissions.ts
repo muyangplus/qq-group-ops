@@ -15,7 +15,7 @@ export function registerPermissionRoutes(
   app.get("/api/permissions", async (request) => {
     const permissions = requireSource(
       options.readers?.permissions,
-      "权限数据源未装配（只读巡检模式）。",
+      "权限数据源不可用（只读巡检模式）。",
     );
     (await ctx.readScope(request)).requirePlatform();
     return permissions({ group: textOf(queryOf(request).group) });
@@ -51,7 +51,7 @@ export function registerPermissionRoutes(
   app.get("/api/identities", async (request) => {
     const identities = requireSource(
       options.readers?.identities,
-      "身份映射数据源未装配。",
+      "身份映射数据源不可用。",
     );
     (await ctx.readScope(request)).requirePlatform();
     return identities();

@@ -60,7 +60,7 @@ export function parseAuditBound(raw: string, bound: "from" | "to"): Date {
       date.getMonth() !== (month ?? 1) - 1 ||
       date.getDate() !== day
     ) {
-      throw new Error(`时间格式不认识：${value}（用 YYYY-MM-DD 或 ISO 时间）`);
+      throw new Error(`无法识别的时间格式：${value}（请使用 YYYY-MM-DD 或 ISO 时间）`);
     }
     if (bound === "to") {
       date.setHours(23, 59, 59, 999);
@@ -69,7 +69,7 @@ export function parseAuditBound(raw: string, bound: "from" | "to"): Date {
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    throw new Error(`时间格式不认识：${value}（用 YYYY-MM-DD 或 ISO 时间）`);
+    throw new Error(`无法识别的时间格式：${value}（请使用 YYYY-MM-DD 或 ISO 时间）`);
   }
   return date;
 }

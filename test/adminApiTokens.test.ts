@@ -162,7 +162,7 @@ describe("管理 API 登录令牌：只读列表（按成员聚合，不回传�
     expect(JSON.stringify(view)).not.toContain("token_hash");
   });
 
-  it("仓储未装配（内存模式）时列表回 503 语义", async () => {
+  it("仓储不可用（内存模式）时列表回 503 语义", async () => {
     const bare = harness({ withTokens: false });
 
     const error = await bare.backend
@@ -175,7 +175,7 @@ describe("管理 API 登录令牌：只读列表（按成员聚合，不回传�
 });
 
 describe("管理 API 登录令牌：立即吊销（240）", () => {
-  it("平台超管吊销某成员全部未用令牌：解析 QQ号、写 executed 审计", async () => {
+  it("全局超管吊销某成员全部未用令牌：解析 QQ号、写 executed 审计", async () => {
     const h = harness();
 
     const result = await h.backend.revokeTokens({
@@ -210,7 +210,7 @@ describe("管理 API 登录令牌：立即吊销（240）", () => {
     expect(audit[0]?.status).toBe(AuditStatus.Rejected);
   });
 
-  it("非平台超管 403 + 拒绝审计；仓储未装配 503", async () => {
+  it("非全局超管 403 + 拒绝审计；仓储不可用 503", async () => {
     const h = harness();
 
     const denied = await h.backend

@@ -46,7 +46,7 @@ const IDENTITIES = {
 };
 
 describe("IdentitiesView", () => {
-  it("平台超管：两张表都列出来，缺时间戳的那行显示「—」", async () => {
+  it("全局超管：两张表都列出来，缺时间戳的那行显示「—」", async () => {
     signIn(240);
     const fetch = stubFetch(() => ({ body: IDENTITIES }));
 
@@ -65,7 +65,7 @@ describe("IdentitiesView", () => {
     fetch.restore();
   });
 
-  it("绑定的人很多时先列 100 条，点「再看」接着列；查找仍然查全部", async () => {
+  it("绑定的人很多时先列 100 条，点击「再显示」接着列；查找仍然查全部", async () => {
     signIn(240);
     const users = Array.from({ length: 150 }, (_, index) => ({
       officialId: `u-openid-${index}`,
@@ -82,7 +82,7 @@ describe("IdentitiesView", () => {
     expect(wrapper.findAll("tbody tr")).toHaveLength(1);
 
     await wrapper.get("#identity-filter").setValue("");
-    const more = wrapper.findAll("button").find((button) => button.text() === "再看 50 条");
+    const more = wrapper.findAll("button").find((button) => button.text() === "再显示 50 条");
     await more!.trigger("click");
     expect(wrapper.findAll("tbody tr")).toHaveLength(150);
     fetch.restore();
@@ -103,7 +103,7 @@ describe("IdentitiesView", () => {
     fetch.restore();
   });
 
-  it("非平台超管：不发请求，直接说明需要 240", async () => {
+  it("非全局超管：不发请求，直接说明需要 240", async () => {
     signIn(140);
     const fetch = stubFetch(() => ({ body: IDENTITIES }));
 
@@ -111,7 +111,7 @@ describe("IdentitiesView", () => {
     await flushPromises();
 
     expect(fetch.calls).toHaveLength(0);
-    expect(wrapper.text()).toContain("需要平台超管（240）");
+    expect(wrapper.text()).toContain("需要全局超管（240）");
     fetch.restore();
   });
 });

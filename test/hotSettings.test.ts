@@ -45,7 +45,7 @@ class ManualScheduler implements Scheduler {
  * 每次用的时候读平台配置的当前值。
  */
 describe("热配置立即生效", () => {
-  it("保留期：改成 0 之后这一轮就不再清理（同一个服务实例）", async () => {
+  it("保留期：改为 0 之后这一轮就不再清理（同一个服务实例）", async () => {
     const repository = new FakeRepository();
     const store = new PlatformSettingsStore(loadSettings({}), repository);
     await store.load();
@@ -74,7 +74,7 @@ describe("热配置立即生效", () => {
     expect(second.auditRecordsRemoved).toBe(0);
   });
 
-  it("扫描周期：改完 restart() 按新值排节拍，改成 0 就停", async () => {
+  it("扫描周期：改完 restart() 按新值排节拍，改为 0 就停", async () => {
     const repository = new FakeRepository();
     const store = new PlatformSettingsStore(loadSettings({}), repository);
     await store.load();

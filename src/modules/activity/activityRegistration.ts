@@ -81,7 +81,7 @@ export class ActivityRegistrationDesk {
       throw new ActivityRuleError(`活动名额已满（${activity.capacity} 人）`);
     }
     if (current.some((registration) => registration.userId === input.userId)) {
-      throw new ActivityRuleError("你已经报名过该活动了");
+      throw new ActivityRuleError("你已报名该活动");
     }
     const registrationId = input.registrationId ?? randomUUID();
     if (this.store.getRegistration(registrationId)) {
@@ -143,11 +143,11 @@ export class ActivityRegistrationDesk {
       );
     }
     if (this.store.findRegistration(activity.activityId, userId)) {
-      throw new ActivityRuleError("你已经报名过该活动了");
+      throw new ActivityRuleError("你已报名该活动");
     }
     const position = this.waitlistPosition(activity.activityId, userId);
     if (position !== undefined) {
-      throw new ActivityRuleError(`你已经在候补名单里（第 ${position} 位）`);
+      throw new ActivityRuleError(`你已在候补名单中（第 ${position} 位）`);
     }
   }
 

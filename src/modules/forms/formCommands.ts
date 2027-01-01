@@ -19,21 +19,21 @@ import {
 import type { FormService } from "./formService.js";
 
 const FILL_USAGE = [
-  "填表（私信机器人）：",
-  "  /form fill <#编号>            开始填，或看自己填过的",
-  "  /form withdraw <#编号>        撤回自己填的内容",
-  "  /form mine                   我填过的表",
+  "填写（私信机器人）：",
+  "  /form fill <#编号>            开始填写，或查看已填写的内容",
+  "  /form withdraw <#编号>        撤回已填写的内容",
+  "  /form mine                   我填写的收集表",
 ].join("\n");
 
 export const FORM_USAGE = [
   FILL_USAGE,
   "管理（本群群管理员）：",
-  "  /form new 标题 | 题目；题目              新建，默认收 7 天",
+  "  /form new 标题 | 题目；题目              新建，默认收集 7 天",
   "  /form new 标题 | 组别=A组/B组；备注（选填） | 截止 3天",
   "  /form                        本群的收集表",
-  "  /form send <#编号>            把填写入口发到群里",
+  "  /form send <#编号>            将填写入口发送到群",
   "  /form close <#编号>           停止收集",
-  "  /form <群号|#群短码> <动作> …   私信里指定群（只管一个群时可省略）",
+  "  /form <群号|#群短码> <动作> …   在私信中指定群（仅管理一个群时可省略）",
 ].join("\n");
 
 type FormAction =
@@ -73,7 +73,7 @@ const LIST_LIMIT = 5;
 
 const failure = (text: string): CommandResult => ({ ok: false, text });
 
-const NOT_FOUND = "没有这个编号的收集表，可能已经删除。";
+const NOT_FOUND = "该编号的收集表不存在，可能已删除。";
 
 /** `/form`：成员填表，群管理员新建和管理。看内容和导出只在管理后台。 */
 export async function handleForm(
@@ -159,7 +159,7 @@ export async function manageForm(
     return manageCard(
       service,
       closed ?? form,
-      closed ? "已停止收集。" : "这张表之前就停止了。",
+      closed ? "已停止收集。" : "该收集表此前已停止。",
     );
   }
   return manageCard(service, form);
@@ -206,7 +206,7 @@ function groupAction(
         command: "/form",
         intro: () =>
           startsWithAction
-            ? "你管理多个群，请把群号写在动作前面，或先选群："
+            ? "你管理多个群，请在操作前填写群号，或先选择群："
             : "请选择要管理收集表的群：",
       });
       if (scope.kind === "card") {
@@ -243,7 +243,7 @@ function groupAction(
     case "new":
       try {
         const form = service.createFromText(target, rest.join(" "), userId);
-        return manageCard(service, form, "已新建，还没发到群里。");
+        return manageCard(service, form, "已新建，尚未发送到群。");
       } catch (error) {
         return failure(`${formatError(error)}\n\n${FORM_USAGE}`);
       }

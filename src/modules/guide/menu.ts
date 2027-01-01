@@ -170,7 +170,7 @@ function buildSpec(
   access: MenuAccess,
 ): SpecResult {
   if (!context.bound && section !== "main") {
-    return denial("请先绑定 QQ 号：/bind qq <QQ号>");
+    return denial("请先绑定 QQ号：/bind qq <QQ号>");
   }
   switch (section) {
     case "main":
@@ -199,8 +199,8 @@ function buildSpec(
       if (!access.isSuperAdmin) {
         return denial(
           access.isGroupSuperAdmin
-            ? "本群超级管理员请使用管理菜单（/menu admin）。"
-            : "需要全局超级管理员权限。",
+            ? "本群超管请使用管理菜单（/menu admin）。"
+            : "需要全局超管权限。",
         );
       }
       if (context.groupId !== undefined) {

@@ -125,7 +125,7 @@ export function createPeopleBackend(
       };
       // 看不到任何记录时连号码和昵称也不给：不能拿别群的 id 来换身份
       if (audit.length === 0 && Object.values(found).every((items) => items.length === 0)) {
-        throw notFound("没有这个人的记录，或者记录不在你能看的群里。");
+        throw notFound("未找到该成员的记录，或记录所在的群无查看权限。");
       }
       return {
         userId,

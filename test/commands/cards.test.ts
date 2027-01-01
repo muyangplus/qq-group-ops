@@ -176,7 +176,7 @@ describe("CommandService · cards", () => {
     expect(denied.text).toContain("权限不足");
     const inPrivate = await svc.handle(undefined, "root", "/testat");
     expect(inPrivate.ok).toBe(false);
-    expect(inPrivate.text).toContain("请在群里执行 /testat");
+    expect(inPrivate.text).toContain("请在群内执行 /testat");
     expect(api.sentMessages).toHaveLength(0);
 
     const result = await svc.handle("g1", "root", "/testat");

@@ -24,7 +24,7 @@ export const router = createRouter({
     { path: "/blacklist", name: "blacklist", meta: { title: "黑名单" }, component: () => import("@/views/BlacklistView.vue") },
     { path: "/appeals", name: "appeals", meta: { title: "申诉" }, component: () => import("@/views/AppealsView.vue") },
     // 查人：一个人的申请、处罚、申诉、黑名单、审计放在一页
-    { path: "/people", name: "people", meta: { title: "查人" }, props: (to) => ({ q: String(to.query["q"] ?? "") }), component: () => import("@/views/PeopleView.vue") },
+    { path: "/people", name: "people", meta: { title: "成员查询" }, props: (to) => ({ q: String(to.query["q"] ?? "") }), component: () => import("@/views/PeopleView.vue") },
     { path: "/people/:userId", name: "person", meta: { title: "个人记录" }, props: true, component: () => import("@/views/PersonView.vue") },
     { path: "/deliveries", name: "deliveries", meta: { title: "投递记录" }, component: () => import("@/views/DeliveriesView.vue") },
     { path: "/notify", name: "notify", meta: { title: "通知" }, component: () => import("@/views/NotifyView.vue") },
@@ -35,7 +35,7 @@ export const router = createRouter({
     { path: "/private", name: "private", meta: { title: "私信" }, component: () => import("@/views/PrivateView.vue") },
     { path: "/activities", name: "activities", meta: { title: "活动" }, component: () => import("@/views/ActivitiesView.vue") },
     { path: "/forms", name: "forms", meta: { title: "收集表" }, component: () => import("@/views/FormsView.vue") },
-    { path: "/feedback", name: "feedback", meta: { title: "举报意见" }, component: () => import("@/views/FeedbackView.vue") },
+    { path: "/feedback", name: "feedback", meta: { title: "举报与意见" }, component: () => import("@/views/FeedbackView.vue") },
     // 定时发言（P0）：每群群管 130 各自配本群，入口对所有人可见（页面里选自己够 130 的群）
     { path: "/announcements", name: "announcements", meta: { title: "定时发言" }, component: () => import("@/views/AnnouncementsView.vue") },
     // 报表（E5）：平台超管看全量，其余人看本群（页面里选自己 ≥130 的群）
@@ -98,7 +98,7 @@ router.onError((_error, to) => {
 router.afterEach((to) => {
   const title = to.meta["title"];
   document.title =
-    typeof title === "string" ? `${title} · QQ 群管后台` : "QQ 群管后台";
+    typeof title === "string" ? `${title} · QQ 群管理后台` : "QQ 群管理后台";
 });
 
 /**

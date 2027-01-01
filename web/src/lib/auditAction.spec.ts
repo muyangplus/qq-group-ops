@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AUDIT_ACTION_OPTIONS, auditActionText } from "@/lib/auditAction";
 
 describe("auditAction", () => {
-  it("机器人里和后台做的同一件事，名字一样，筛选里分得开", () => {
+  it("机器人中和后台做的同一件事，名字一样，筛选里分得开", () => {
     expect(auditActionText("approve_join_request")).toBe("通过入群申请");
     expect(auditActionText("admin_api:approve_join")).toBe("通过入群申请");
     const labels = AUDIT_ACTION_OPTIONS[0]!.options.map((option) => option.label);

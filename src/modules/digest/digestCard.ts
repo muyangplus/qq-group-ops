@@ -32,18 +32,18 @@ export function digestCard(
       : `每周小结 · ${dayLabel(range.from)}至${lastDay}`,
     lines: [
       ...(only ? [`**群**：${only.label}`] : []),
-      `**现在待处理**：入群申请 ${total.pendingJoins} 条，申诉 ${total.pendingAppeals} 条`,
+      `**当前待处理**：入群申请 ${total.pendingJoins} 条，申诉 ${total.pendingAppeals} 条`,
       `**${daily ? "昨天" : "上周"}新增**：处罚 ${total.punishments} 次，活动报名 ${total.registrations} 人次`,
       ...(only ? [] : groupLines(groups)),
     ],
     footer: [
-      ...(waiting.length > 1 ? ["看某个群的申请：/pending <群号>"] : []),
-      "没有内容的日子不会发。",
+      ...(waiting.length > 1 ? ["查看某个群的申请：/pending <群号>"] : []),
+      "无内容时不发送。",
     ],
     ...(target
       ? {
           rows: [
-            [viewButton("pending", "去审批", "pending", "view", target.groupId, 1)],
+            [viewButton("pending", "前往审批", "pending", "view", target.groupId, 1)],
           ],
         }
       : {}),

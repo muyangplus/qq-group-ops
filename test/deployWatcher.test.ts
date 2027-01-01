@@ -101,7 +101,7 @@ function createHarness(options: {
 }
 
 describe("DeployWatcher", () => {
-  it("版本没变（或读不到）时什么都不做", async () => {
+  it("版本没变（或无法读取）时什么都不做", async () => {
     const h = createHarness();
     await h.watcher.runOnce();
     await h.watcher.runOnce();
@@ -225,7 +225,7 @@ describe("DeployWatcher", () => {
     // 延后 5 分钟重试
     expect(Date.parse(pending!.deadlineAt) - Date.parse(created)).toBe(300_000);
     expect(
-      h.notices.some((item) => item.card.markdown.includes("自动重启没成功")),
+      h.notices.some((item) => item.card.markdown.includes("自动重启失败")),
     ).toBe(true);
   });
 
@@ -342,7 +342,7 @@ describe("DeployWatcher", () => {
       expect(h.watcher.pending()).toBeUndefined();
       // 提示只发一次，且不是「发现新版本」那张
       expect(h.notices).toHaveLength(2);
-      expect(h.notices[0]?.card.markdown).toContain("版本号变了，但代码没变");
+      expect(h.notices[0]?.card.markdown).toContain("版本号已变更，但代码未变更");
     });
 
     it("指纹随后变了（上传还在继续）→ 仍然提醒并按时重启", async () => {
@@ -370,7 +370,7 @@ describe("DeployWatcher", () => {
       expect(h.restarts.map((item) => item.targetVersion)).toEqual(["0.21.0"]);
     });
 
-    it("指纹读不到时退回版本号判据（宁可多提醒，也不能漏真部署）", async () => {
+    it("指纹无法读取时退回版本号判据（宁可多提醒，也不能漏真部署）", async () => {
       const h = createHarness({
         disk: "0.21.0",
         running: "0.20.0",
@@ -394,7 +394,7 @@ describe("DeployWatcher", () => {
       expect(h.notices.length).toBeGreaterThan(0);
     });
 
-    it("指纹没变不再静默：私信超管「可能是上传被跳过，请检查 dist/」，同一版本只提醒一次", async () => {
+    it("指纹没变不再静默：私信超管「可能是上传被跳过，请检查 dist/」，同一版本仅提醒一次", async () => {
       // 真机现场（ADR-0065 第 3 条）：版本号升了但 dist 是旧的 —— 以前只记一行日志，
       // 等于对「版本号骗人」哑巴；现在必须私信超管去查。
       const h = createHarness({
@@ -429,7 +429,7 @@ describe("DeployWatcher", () => {
       expect(h.watcher.pending()?.targetVersion).toBe("0.21.0");
     });
 
-    it("指纹读不到时仍然按版本号判据，也不发「上传被跳过」提示", async () => {
+    it("指纹无法读取时仍然按版本号判据，也不发「上传被跳过」提示", async () => {
       const h = createHarness({
         disk: "0.21.0",
         running: "0.20.0",
@@ -445,7 +445,7 @@ describe("DeployWatcher", () => {
   });
 
   describe("提醒与自动重启解耦（AUTO_RESTART_ON_DEPLOY 只管「到点动不动手」）", () => {
-    it("关掉自动重启：照样提醒，但到点不动手；同一版本只提醒一次", async () => {
+    it("关闭自动重启：照样提醒，但到点不动手；同一版本仅提醒一次", async () => {
       const h = createHarness({ autoRestart: false, delayMs: 0 });
       h.setDisk("0.21.0");
 
@@ -487,7 +487,7 @@ describe("DeployWatcher", () => {
       expect(h.notices).toHaveLength(2);
     });
 
-    it("关着自动重启时点「立即重启」仍然有效（那是人主动要换版本）", async () => {
+    it("关着自动重启时点击「立即重启」仍然有效（那是人主动要换版本）", async () => {
       const h = createHarness({ autoRestart: false });
       h.setDisk("0.21.0");
       await h.watcher.runOnce();

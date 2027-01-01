@@ -132,7 +132,7 @@ describe("定时发言：管理 API 后端（本群 130）", () => {
         },
         actorId: "admin",
       }),
-    ).rejects.toThrow(/卡片形态/u);
+    ).rejects.toThrow(/卡片形式/u);
 
     expect((await h.backend.scheduledAnnouncements!("g1")).total).toBe(0);
   });
@@ -227,7 +227,7 @@ describe("定时发言：管理 API 后端（本群 130）", () => {
     expect(fired[0]?.actorId).toBe("admin");
   });
 
-  it("未装配领域服务（只读巡检进程）时写操作明确 503", async () => {
+  it("不可用领域服务（只读巡检进程）时写操作明确 503", async () => {
     const h = harness({ withService: false });
     await expect(
       h.backend.createAnnouncement({
@@ -563,7 +563,7 @@ describe("定时发言：HTTP 层", () => {
   it("writer 抛的领域错误映射成对应状态码（400 / 403 / 503）", async () => {
     const writers = stubWriters({
       createAnnouncement: async () => {
-        throw new AdminApiRequestError(400, "bad_request", "cron 要正好 5 段");
+        throw new AdminApiRequestError(400, "bad_request", "cron 必须为 5 段");
       },
     });
     const { app, cookie } = await loggedIn(writers);

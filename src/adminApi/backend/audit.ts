@@ -68,11 +68,11 @@ export function createAuditBackend(
     exportAuditCsv: async (actorId, options) => {
       const service = requireService(
         deps.exportService,
-        "审计导出未装配（只读巡检模式）。",
+        "审计导出不可用（只读巡检模式）。",
       );
       const groupId = options.group;
       if (groupId === undefined) {
-        requireGlobalSuperAdmin(actorId, "导出全量审计");
+        requireGlobalSuperAdmin(actorId, "导出全部审计");
       } else {
         requireGroupAdmin(actorId, groupId, "导出审计记录");
       }

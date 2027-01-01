@@ -68,7 +68,7 @@ export function buildPunishmentNoticeCard(
       "",
       `**时间**：${formatDisplayTime(input.createdAt)}`,
       "",
-      "**说明**：解除会按记录逐项撤销（撤回与踢出无法撤销）。",
+      "**说明**：解除会按记录逐项撤销（撤回与移出群无法撤销）。",
     ],
     ...(input.withButtons ? { rows: punishmentRows(input) } : {}),
     footer: customMuteFooter(input.recordId),

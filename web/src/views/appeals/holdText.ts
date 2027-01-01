@@ -10,5 +10,5 @@ export function holdText(item: AdminApiAppealItem): string {
   }
   return item.holdRemainingMinutes === undefined
     ? ""
-    : `还剩 ${item.holdRemainingMinutes} 分钟`;
+    : `剩余 ${item.holdRemainingMinutes} 分钟`;
 }

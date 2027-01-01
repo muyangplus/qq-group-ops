@@ -194,7 +194,7 @@ describe("EventRouter", () => {
     expect(api.sentMessages).toHaveLength(0);
   });
 
-  it("没有正文的消息也查分享卡片，但只在开了之后", async () => {
+  it("没有正文的消息也查分享卡片，但仅在开了之后", async () => {
     configStore.setOverride({ groupId: "g1", blockCards: true });
     const result = await router.handle({
       type: "group_message",

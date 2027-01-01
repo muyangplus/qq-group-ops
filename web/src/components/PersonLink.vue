@@ -9,7 +9,7 @@ defineProps<{ userId: string }>();
   <RouterLink
     class="person-link"
     :to="{ name: 'person', params: { userId } }"
-    title="看这个人的全部记录"
+    title="查看该成员的全部记录"
   >
     <slot />
   </RouterLink>

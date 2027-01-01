@@ -152,28 +152,27 @@ async function confirmRemove(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="别名" sub="把同学常用的简称对应到正式的班级、学院、专业名，所有群通用。">
+    <PageHead title="别名" sub="将常用简称对应到正式的班级、学院或专业名称，所有群共用。">
       <RefreshButton v-if="allowed" :busy="loading" @click="load" />
       <template v-if="allowed" #help>
         <p>
-          群规则里的班级、学院限制和 <code>/profile</code> 填资料时都会用到：先按别名换成正式名，再去班级库里找。
-          匹配不看空格，长的别名优先。
+          群规则里的班级、学院限制和 <code>/profile</code> 填写个人资料时均会使用：先将别名转换为正式名，再在班级库中查找。匹配时忽略空格，较长的别名优先。
         </p>
-        <p>是班级、学院还是专业，按班级库自动判断。正式名必须在班级库里，不然存不进去。</p>
+        <p>类型（班级、学院或专业）根据班级库自动判断。正式名必须存在于班级库中，否则无法保存。</p>
         <p>
           提示「班级库未加载」时，先在服务器上运行 <code>pnpm class:index</code>
-          生成班级库，再重启机器人。
+          生成班级库，然后重启机器人。
         </p>
       </template>
     </PageHead>
 
-    <p v-if="!allowed" class="panel placeholder">需要平台超管（240）</p>
+    <p v-if="!allowed" class="panel placeholder">需要全局超管（240）</p>
     <template v-else>
       <!-- `ok=false`（例如删一个本来就不存在的别名）按错误色显示，别当成成功 -->
       <p v-if="notice" :class="noticeOk ? 'ok' : 'error'" role="status">{{ notice }}</p>
 
       <section class="panel pad">
-        <h2 class="panel-title">加一个别名</h2>
+        <h2 class="panel-title">添加别名</h2>
         <form class="filters add" @submit.prevent="submit">
           <span class="field">
             <label for="alias-name">别名</label>
@@ -197,11 +196,11 @@ async function confirmRemove(): Promise<void> {
             />
           </span>
           <button type="submit" :disabled="!canSubmit || submitting">
-            {{ existing ? "覆盖" : "新增" }}
+            {{ existing ? "覆盖" : "添加" }}
           </button>
         </form>
         <p v-if="existing" class="muted-text">
-          「{{ existing.alias }}」已经对应「{{ existing.target }}」（{{ kindLabel(existing.kind) }}），提交会覆盖它。
+          「{{ existing.alias }}」已对应「{{ existing.target }}」（{{ kindLabel(existing.kind) }}），提交后将覆盖原有设置。
         </p>
       </section>
 
@@ -209,7 +208,7 @@ async function confirmRemove(): Promise<void> {
         :error="error"
         :loading="loading"
         :empty="aliases.length === 0"
-        empty-text="还没有配过别名。"
+        empty-text="暂无别名。"
       />
 
       <template v-if="aliases.length > 0">
@@ -261,9 +260,9 @@ async function confirmRemove(): Promise<void> {
       @confirm="save"
     >
       <p v-if="existing">
-        「{{ existing.alias }}」现在对应「{{ existing.target }}」（{{
+        「{{ existing.alias }}」当前对应「{{ existing.target }}」（{{
           kindLabel(existing.kind)
-        }}），会改成「{{ target.trim() }}」。
+        }}），将改为「{{ target.trim() }}」。
       </p>
     </ModalDialog>
 
@@ -279,7 +278,7 @@ async function confirmRemove(): Promise<void> {
       @confirm="confirmRemove"
     >
       <p v-if="removeTarget">
-        删掉后，「{{ removeTarget.alias }}」不再当作「{{ removeTarget.target }}」，填这个写法的人会匹配不上。
+        删除后，「{{ removeTarget.alias }}」不再识别为「{{ removeTarget.target }}」，使用该写法的内容将无法匹配。
       </p>
     </ModalDialog>
   </section>

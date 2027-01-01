@@ -50,7 +50,7 @@ async function withTimeout(step: ShutdownStep, timeoutMs: number): Promise<void>
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(
-      () => reject(new Error(`超过 ${timeoutMs} 毫秒没有完成`)),
+      () => reject(new Error(`超过 ${timeoutMs} 毫秒未完成`)),
       timeoutMs,
     );
   });

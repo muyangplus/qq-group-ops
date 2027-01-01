@@ -131,7 +131,7 @@ export function describeLevel(level: PermissionLevel): string {
     case PermissionLevel.GroupAdmin:
       return "群管理员";
     case PermissionLevel.SuperAdmin:
-      return "超级管理员";
+      return "本群超管";
     case PermissionLevel.PlatformUser:
       return "平台用户";
     case PermissionLevel.GlobalModerator:
@@ -139,7 +139,7 @@ export function describeLevel(level: PermissionLevel): string {
     case PermissionLevel.GlobalGroupAdmin:
       return "全局管理员";
     case PermissionLevel.GlobalSuperAdmin:
-      return "全局超级管理员";
+      return "全局超管";
     default:
       return `等级 ${level as number}`;
   }

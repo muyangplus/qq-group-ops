@@ -168,7 +168,7 @@ async function sync(): Promise<void> {
 
 <template>
   <section>
-    <PageHead title="入群审批" sub="等人工处理的入群申请。通过或拒绝后，结果会同步到 QQ。">
+    <PageHead title="入群审批" sub="待人工处理的入群申请。通过或拒绝后，结果会同步到 QQ。">
       <GroupSelect
         id="group-filter"
         v-model="groupFilter"
@@ -183,7 +183,7 @@ async function sync(): Promise<void> {
         :disabled="syncing || syncTargets.length === 0"
         :title="
           syncTargets.length > 0
-            ? '从 QQ 拉一次最新的申请（重复点没有副作用）'
+            ? '从 QQ 获取最新申请，可重复执行'
             : '需要该群的审核员（120）'
         "
         @click="sync"
@@ -200,11 +200,11 @@ async function sync(): Promise<void> {
       <template #help>
         <p>查看需要本群审核员（120），通过或拒绝需要本群群管理员（130）。</p>
         <p>
-          勾选多条后可以一起通过或拒绝，会先确认，再逐条提交并显示每条的结果。没成功的留在列表里，可以再试。
+          勾选多条后可批量通过或拒绝。确认后逐条提交并显示结果，未成功的保留在列表中，可重试。
         </p>
-        <p>「从 QQ 同步」会拉一次最新的申请：选了群只同步那个群，没选就把你管的群都同步一遍。</p>
+        <p>「从 QQ 同步」会获取最新申请：已选择群时仅同步该群，未选择时同步所有可管理的群。</p>
         <p>
-          资料里的学号只显示头尾几位；完整学号只在活动的完整名单里导出（需要群管理员，会记入审计）。
+          资料中的学号仅显示首尾几位；完整学号仅可通过活动的完整名单导出（需要群管理员权限，并会记入审计）。
         </p>
       </template>
     </PageHead>
@@ -265,7 +265,7 @@ async function sync(): Promise<void> {
         </PersonLine>
       </template>
       <template #text="{ item }">
-        <span :class="{ hint: !item.reason }">{{ item.reason || "没有填写理由" }}</span>
+        <span :class="{ hint: !item.reason }">{{ item.reason || "未填写理由" }}</span>
       </template>
       <!-- 申请人资料：卡片里填过的字段（学号已脱敏），一项不落；空资料明说「没填资料」 -->
       <template #extra="{ item }">
@@ -275,10 +275,10 @@ async function sync(): Promise<void> {
         </p>
         <ul class="chips">
           <li v-for="tag in profileTags(item)" :key="tag" class="chip">{{ tag }}</li>
-          <li v-if="!item.profile" class="chip hint">没填资料</li>
+          <li v-if="!item.profile" class="chip hint">未填写资料</li>
         </ul>
         <p class="muted-text">
-          <PersonLink :user-id="item.userId">看这个人以前的记录</PersonLink>
+          <PersonLink :user-id="item.userId">查看该成员的历史记录</PersonLink>
         </p>
       </template>
       <template #actions="{ item, keys }">
@@ -291,7 +291,7 @@ async function sync(): Promise<void> {
           <dt>上次离开</dt>
           <dd>
             {{ formatDateTime(item.left.at) }}，{{
-              item.left.byBot ? "被机器人移出" : "QQ 不说明是自己退的还是被移出的"
+              item.left.byBot ? "被机器人移出" : "QQ 未提供是主动退群还是被移出"
             }}
           </dd>
         </template>

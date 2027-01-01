@@ -28,7 +28,7 @@ export function activityNotFoundCard(code: string | undefined): CardResult {
     {
       title: "活动不存在",
       lines: [
-        `没有找到活动：${escapeCardText(code ?? "") || "（空短码）"}`,
+        `未找到活动：${escapeCardText(code ?? "") || "（空短码）"}`,
         "短码形如 #A7K2Q9，可从活动列表或活动卡片上复制。",
       ],
       rows: [[activityHelpButton()]],

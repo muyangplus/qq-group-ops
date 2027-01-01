@@ -94,7 +94,7 @@ async function as(userId: string) {
 }
 
 describe("收集表接口", () => {
-  it("审核员看不到列表和内容，也导不出", async () => {
+  it("审核员无法查看列表和内容，也导不出", async () => {
     const call = await as("mod");
     for (const url of [
       "/api/forms?group=g1",
@@ -132,8 +132,8 @@ describe("收集表接口", () => {
   });
 });
 
-describe("举报意见接口", () => {
-  it("被举报的审核员拿不到这一条，也看不到别的群开没开", async () => {
+describe("举报与意见接口", () => {
+  it("被举报的审核员无法获取这一条，也无法查看其他群开没开", async () => {
     const call = await as("mod");
     const view = (await call("GET", "/api/feedback?group=g1")).json();
     expect(view).toEqual({ items: [], pendingCount: 0, enabledGroups: ["g1"] });
@@ -145,7 +145,7 @@ describe("举报意见接口", () => {
     expect(feedback.list()[0]?.status).toBe("pending");
   });
 
-  it("平台超管看全部并处理；处理过的再处理回 409", async () => {
+  it("全局超管查看全部并处理；处理过的再处理回 409", async () => {
     const call = await as("root");
     const [item] = (await call("GET", "/api/feedback?status=pending")).json().items;
     expect(item).toMatchObject({ targetQq: "10002", submitter: { officialId: "member" } });

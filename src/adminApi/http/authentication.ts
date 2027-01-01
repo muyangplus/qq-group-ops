@@ -114,7 +114,7 @@ function authenticateMachine(
     return reply
       .code(401)
       .send(
-        errorBody("unauthorized", "请先登录：在机器人私信里发送 /admin login。"),
+        errorBody("unauthorized", "请先登录：在机器人私信中发送 /admin login。"),
       );
   }
   // 没登记的端点回落到 read / write —— 细粒度 token 因此访问不了没登记的端点（fail-closed）
@@ -129,7 +129,7 @@ function authenticateMachine(
       .send(
         errorBody(
           "forbidden",
-          `这个机器令牌没有 \`${requiredScope}\` 权限（当前：${machine.scopes.join("|")}）。`,
+          `该机器令牌没有 \`${requiredScope}\` 权限（当前：${machine.scopes.join("|")}）。`,
         ),
       );
   }
@@ -170,7 +170,7 @@ export function hasCsrfHeader(request: FastifyRequest): boolean {
 export function rateLimited(reply: FastifyReply): FastifyReply {
   return reply
     .code(429)
-    .send(errorBody("rate_limited", "请求过于频繁，请稍后再试。"));
+    .send(errorBody("rate_limited", "请求过于频繁，请稍后重试。"));
 }
 
 function isWriteMethod(method: string): boolean {

@@ -77,14 +77,14 @@ function sharedCard(ctx: EnabledContext, activity: Activity, userId: string): Ri
   // 草稿的标题和内容还没公开，不写出来
   if (activity.status === ActivityStatus.Draft) {
     return renderCard({
-      title: "活动还没开放报名",
-      lines: [`开放后私信我发 /activity ${codeOf(activity)} 就能报名。`],
+      title: "活动尚未开放报名",
+      lines: [`开放后，私信机器人发送 /activity ${codeOf(activity)} 即可报名。`],
     });
   }
   return renderCard({
     title: activity.title,
     lines: [
-      activity.status === ActivityStatus.Cancelled ? "这个活动已取消。" : "这个活动已经停止报名。",
+      activity.status === ActivityStatus.Cancelled ? "该活动已取消。" : "该活动已停止报名。",
     ],
   });
 }
@@ -104,7 +104,7 @@ export function shareActivity(
       }
       const code = codeOf(activity);
       if (!ctx.shareLinks) {
-        return shareNotice("分享链接功能没有启用。");
+        return shareNotice("分享链接功能未启用。");
       }
       let url: string;
       try {
@@ -114,7 +114,7 @@ export function shareActivity(
           activityId: activity.activityId,
           error: formatError(error),
         });
-        return shareNotice(`QQ 没有给出链接：${escapeCardText(formatError(error))}`);
+        return shareNotice(`QQ 未返回链接：${escapeCardText(formatError(error))}`);
       }
       return renderResult({
         title: `活动分享 ${code}`,
@@ -124,14 +124,14 @@ export function shareActivity(
           "",
           url,
           "",
-          "对方打开后加机器人为好友，会收到活动卡，不在群里的人也能报名。",
-          `已经是机器人好友的人可能收不到，让他们私信机器人发 /activity ${code}。`,
+          "打开链接并添加机器人为好友后，会收到活动卡片，非群成员也可报名。",
+          `已是机器人好友的用户可能无法收到，可私信机器人发送 /activity ${code}。`,
           ...(activity.status === ActivityStatus.Open
             ? []
-            : ["活动现在没有开放报名，开放后再发出去。"]),
+            : ["活动当前未开放报名，建议开放后再分享。"]),
         ],
         rows: [[viewButton("manage", "管理活动", "activity", "manage", code)]],
-        footer: ["二维码在管理后台「活动」页，点这个活动的「分享」。"],
+        footer: ["如需二维码，请在管理后台「活动」页点击该活动的「分享和二维码」。"],
       });
     },
   );

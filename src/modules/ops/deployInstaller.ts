@@ -434,7 +434,7 @@ export class DeployInstaller implements DeployControl, InstallerControl {
     } catch (error) {
       return {
         code: "replace_failed",
-        message: `替换产物目录失败（已整体回退，现役产物未变）：${formatError(error)}`,
+        message: `替换运行目录失败（已整体回退，运行文件未变更）：${formatError(error)}`,
       };
     }
 
@@ -444,7 +444,7 @@ export class DeployInstaller implements DeployControl, InstallerControl {
     if (!liveCheck.ok) {
       return {
         code: "replace_failed",
-        message: `替换后现役 dist 自证不过（${liveCheck.detail}）：已把产物还原成上一个包，继续跑旧版本。`,
+        message: `替换后的 dist 校验未通过（${liveCheck.detail}）：已恢复为上一个部署包，继续运行旧版本。`,
         restoredVersion: restoreApplied(this.root, previous, this.dirs),
       };
     }
@@ -458,7 +458,7 @@ export class DeployInstaller implements DeployControl, InstallerControl {
       return {
         code: "restart_rejected",
         message:
-          "重启未被受理（重启钩子没装配或助手起不来）：已把产物还原成上一个包，继续跑旧版本。",
+          "重启未被受理（重启功能不可用或重启助手启动失败）：已恢复为上一个部署包，继续运行旧版本。",
         restoredVersion: restoreApplied(this.root, previous, this.dirs),
       };
     }

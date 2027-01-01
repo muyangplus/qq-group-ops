@@ -131,13 +131,13 @@ const headline = computed((): string => {
     return "";
   }
   const total = queue.joins + queue.appeals + queue.feedback;
-  return total > 0 ? `${total} 件事等你处理` : "现在没有等你处理的事";
+  return total > 0 ? `${total} 项待处理` : "暂无待处理事项";
 });
 const overdue = computed(() => (appeals.value ?? []).filter((item) => item.overdue).length);
 const summary = computed(() =>
   [
-    overdue.value > 0 ? `先看申诉：有 ${overdue.value} 条已经超时，会转给别的审核员。` : "",
-    look.value === "sky" && queue.feedback > 0 ? `另有 ${queue.feedback} 条举报和意见。` : "",
+    overdue.value > 0 ? `请优先处理申诉：${overdue.value} 条已超时，将转给其他审核员。` : "",
+    look.value === "sky" && queue.feedback > 0 ? `另有 ${queue.feedback} 条举报与意见。` : "",
   ].join(""),
 );
 
@@ -158,7 +158,7 @@ const kpis = computed((): Kpi[] => [
   },
   {
     icon: "feedback",
-    label: "举报意见",
+    label: "举报与意见",
     to: { name: "feedback" },
     value: queue.feedback,
     tone: "tone-5",
@@ -217,15 +217,14 @@ const platform = computed(() => ({
       <h2 class="text-[28px] font-bold leading-tight tracking-tight">{{ headline }}</h2>
       <p v-if="summary" class="mt-1 text-muted">{{ summary }}</p>
       <p v-if="queue.feedback > 0" class="mt-1 text-muted">
-        另有 {{ queue.feedback }} 条举报和意见，<RouterLink :to="{ name: 'feedback' }">去处理</RouterLink>。
+        另有 {{ queue.feedback }} 条举报与意见，<RouterLink :to="{ name: 'feedback' }">前往处理</RouterLink>。
       </p>
     </header>
 
     <PageFeedback :error="actionError" :notice="notice" />
 
     <p v-if="!canReview" class="panel placeholder mb-[18px]">
-      你在任何群里都还没有审核员（120）权限，所以这里没有要处理的事。
-      请让群超管给你授权后重新登录。
+      当前账号在所有群中均无审核员（120）权限，暂无可处理的事项。请联系本群超管授权后重新登录。
     </p>
     <KpiStrip v-else-if="look === 'sky'" :items="kpis" class="mb-[18px]" />
 
@@ -264,7 +263,7 @@ const platform = computed(() => ({
             link="全部活动"
             :error="activitiesError"
             :loading="activities === null"
-            :empty="activities?.length === 0 ? '现在没有开放报名的活动。' : undefined"
+            :empty="activities?.length === 0 ? '暂无开放报名的活动。' : undefined"
           >
             <ul class="grid gap-3.5 pt-1.5">
               <li v-for="item in activities ?? []" :key="item.activityId">

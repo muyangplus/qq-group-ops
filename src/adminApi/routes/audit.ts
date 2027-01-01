@@ -19,14 +19,14 @@ export function registerAuditRoutes(
   app.get("/api/audit", async (request) => {
     const reader = requireSource(
       ctx.options.auditReader,
-      "审计数据源未装配（缺少数据库）。",
+      "审计数据源不可用（缺少数据库）。",
     );
     const query = queryOf(request);
     const group = textOf(query.group);
     const from = auditBound(query.from, "from");
     const to = auditBound(query.to, "to");
     const scope = await ctx.readScope(request);
-    scope.requireGroupUnlessPlatform(group, "能查全量审计");
+    scope.requireGroupUnlessPlatform(group, "查看全部审计");
 
     const filters = {
       group,

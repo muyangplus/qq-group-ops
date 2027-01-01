@@ -61,7 +61,7 @@ function harness(options: { withNotifications?: boolean } = {}): Harness {
   return { backend, notifications, permissions };
 }
 
-describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够门槛", () => {
+describe("管理 API 订阅关系只读：谁订了什么 + 当前还够不够门槛", () => {
   it("列出全部订阅行（排序稳定），资格与推送同一份判据", async () => {
     const h = harness();
 
@@ -95,7 +95,7 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
       (item) => item.userId === "u1" && item.topic === "join",
     );
     expect(u1Join?.eligible).toBe(false);
-    expect(u1Join?.reason).toContain("入群申请推送只发给群管理员及以上");
+    expect(u1Join?.reason).toContain("入群申请推送仅发给群管理员及以上");
     // 「全部群」范围不返回 groupId / group（不是某个群）
     const u1Punish = view.items.find(
       (item) => item.userId === "u1" && item.topic === "punish",
@@ -103,7 +103,7 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
     expect(u1Punish?.scope).toBe("all");
     expect(u1Punish?.groupId).toBeUndefined();
     expect(u1Punish?.eligible).toBe(false);
-    expect(u1Punish?.reason).toContain("处罚与申诉推送只发给审核员及以上");
+    expect(u1Punish?.reason).toContain("处罚与申诉推送仅发给审核员及以上");
 
     // 计数与 /api/notify/topics 同一口径（始终按全部行算）
     const join = view.counts.find((topic) => topic.topic === "join");
@@ -112,7 +112,7 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
     expect(botJoin).toMatchObject({ allScope: 1, groupScopes: 0 });
   });
 
-  it("筛选：话题 / 范围 / 成员 / 只看收不到的（计数不受筛选影响）", async () => {
+  it("筛选：话题 / 范围 / 成员 / 仅显示无法接收的（计数不受筛选影响）", async () => {
     const h = harness();
 
     expect((await h.backend.notifySubscriptions!({ topic: "join" })).total).toBe(2);
@@ -139,7 +139,7 @@ describe("管理 API 订阅关系只读：谁订了什么 + 现在还够不够�
     ).toBe(2);
   });
 
-  it("未知话题 400（列出可用值）、推送服务未装配 503", async () => {
+  it("未知话题 400（列出可用值）、推送服务不可用 503", async () => {
     const h = harness();
 
     const unknown = await h.backend

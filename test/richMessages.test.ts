@@ -146,7 +146,7 @@ describe("RichMessageSender", () => {
    * 超时（我们没等到响应）之后又降级重发了一次，用户就看到两条。
    * 同时钉住一个旧坑：超时不该被当成「平台不支持按钮」而把该目标的键盘永久关掉。
    */
-  it("超时（结果未知）只发一次、不降级重发，也不关掉键盘", async () => {
+  it("超时（结果未知）只发一次、不降级重发，也不关闭键盘", async () => {
     const api = new FakeQQOfficialAPI();
     const sender = new RichMessageSender(api);
     let calls = 0;

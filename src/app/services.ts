@@ -375,7 +375,7 @@ export function createServices(
    */
   const lineLists = new LineListStore();
   platform.offerChoices("downloadMirror", () => [
-    { value: "auto", label: "自动（挑最快的）" },
+    { value: "auto", label: "自动（选择最快的线路）" },
     { value: "direct", label: "直连" },
     ...mirrorsFor(lineLists.current(), "github", "raw"),
   ]);

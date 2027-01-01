@@ -37,7 +37,7 @@ function canModerate(groupId: string): boolean {
     label="黑名单"
   >
     <RecordRow :user-id="entry.userId" :person="entry.user">
-      <template #text>{{ entry.reason || "没有写原因" }}</template>
+      <template #text>{{ entry.reason || "未填写原因" }}</template>
       <template #meta>
         <span v-if="showScope">
           {{ entry.scope === "global" ? "所有群" : `群 ${session.groupLabelIn(entry.groupId)}` }}
