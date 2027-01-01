@@ -541,7 +541,7 @@ describe("ActivityService", () => {
       mentionAll: true,
       notifyCreator: true,
       waitlistPromotion: "auto",
-      closeAt: new Date("2026-12-31T23:59:00.000Z"),
+      closeAt: new Date("2099-12-31T23:59:00.000Z"),
     });
     first.joinActivity({ activityId: "a1", userId: "u1" });
     first.joinActivity({ activityId: "a1", userId: "u2", displayName: "小红" });
@@ -594,7 +594,7 @@ describe("ActivityService", () => {
       waitlistPromotion: "auto",
     });
     expect(restarted.getActivity("a1").closeAt?.toISOString()).toBe(
-      "2026-12-31T23:59:00.000Z",
+      "2099-12-31T23:59:00.000Z",
     );
     expect(restarted.listWaitlist("a1").map((entry) => entry.userId)).toEqual(["u2"]);
     // 冻结名额也随重启恢复
