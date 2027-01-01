@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.9.0] - 2027-01-01
+
 ### 新增
 
 - **程序图标**：浏览器标签页、手机主屏幕、后台左上角、登录页和启动画面都换成新图标，README 顶部也加上。
@@ -2097,7 +2101,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.5.0...v1.6.0
