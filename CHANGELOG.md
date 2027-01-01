@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+（暂无未发布改动）
+
+## [1.10.1] - 2027-01-01
+
 ### 变更
 
 - **机器人回复、卡片按钮和管理后台的文字统一为书面语**：同一操作在各处使用同一个词，用词规范写入 `docs/STYLE.md`。
@@ -2142,7 +2146,8 @@
 - **可观测性**：结构化日志（控制台 + 文件），统一调用与耗时记录，日志不含敏感信息。
 - **交付形态**：Dockerfile 与 Docker Compose，附带架构、配置、路线图、合规、决策记录与验收清单等文档。
 
-[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/muyangplus/qq-group-ops/compare/v1.10.1...HEAD
+[1.10.1]: https://github.com/muyangplus/qq-group-ops/compare/v1.10.0...v1.10.1
 [1.10.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/muyangplus/qq-group-ops/compare/v1.7.0...v1.8.0
