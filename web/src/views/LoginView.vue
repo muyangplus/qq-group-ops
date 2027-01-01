@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import AppIcon from "@/components/AppIcon.vue";
+import BrandMark from "@/components/BrandMark.vue";
 import { useSessionStore } from "@/stores/session";
 
 /**
@@ -61,7 +61,7 @@ async function submit(): Promise<void> {
 <template>
   <section class="login">
     <div class="panel login-form">
-      <span class="brand-mark"><AppIcon name="logo" :size="22" /></span>
+      <span class="brand-mark"><BrandMark :size="34" /></span>
       <div>
         <h1 class="text-[26px] font-bold leading-tight tracking-tight">登录群管后台</h1>
         <p class="hint mt-1">处理入群申请和申诉，管理处罚、活动与群规则。全局超管能看到所有群，群管理员和审核员只能看到自己的群。</p>
